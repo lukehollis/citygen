@@ -4,38 +4,80 @@
 /node_modules
 /.pnp
 .pnp.*
+.pnpm-store/
 .yarn/*
 !.yarn/patches
 !.yarn/plugins
 !.yarn/releases
 !.yarn/versions
 
-# testing
+# testing & browser automation
 /coverage
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
 
-# next.js
+# next.js & build outputs
 /.next/
 /out/
-
-# production
 /build
+/dist
+.turbo
 
-# misc
-.DS_Store
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# blender backups & scratch renders
+*.blend1
+*.blend2
+*.blend[0-9]*
+*.blend@
+/blender/renders/
+/blender/tmp/
+
+# python & uv (agent mesh scripts)
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+
+# local study & reference boards
+/public/study/
+
+# environment & secrets
+.env
+.env.*
+!.env.example
 *.pem
+*.key
 
-# debug
+# vercel
+.vercel
+
+# debug logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
-.env*
-
-# vercel
-.vercel
-
-# typescript
-*.tsbuildinfo
-next-env.d.ts
+# os & editor metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+/tmp/
+*.tmp
+*.bak
