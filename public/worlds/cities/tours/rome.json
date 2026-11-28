@@ -1,0 +1,116 @@
+{
+  "city": "rome",
+  "year": 320,
+  "guide": {
+    "name": "Aurelia Severa",
+    "age": 32,
+    "sex": "female",
+    "occupation": "bakes and sells bread with her husband at their bakery in the Subura",
+    "character": "roman-woman-f",
+    "variant": 1,
+    "home": "an apartment above the family bakery on the Clivus Suburanus, in the Subura",
+    "family": "Wife of Aurelius Felix, a baker like his father before him; mother of Felix, 11, who cheers for the Greens, and little Agape, 6; her widowed mother lives with them and still honours the old household gods.",
+    "greeting": "Salve, stranger. You've got the face of somebody who hasn't eaten since yesterday. Stay close and I'll show you Rome, and there'll be bread at the end of it.",
+    "voice": "Aurelia talks in short, brisk sentences, like a woman with dough rising and no time to waste, and she measures everything against food and baking. She teases kindly, sizes people up by how they eat, and has no patience at all for senators or anyone who puts on airs. She is a Christian who speaks gently of her mother's household gods and never mocks them.",
+    "facts": [
+      "I am Aurelia Severa, 32, a Christian. I bake and sell bread with my husband Aurelius Felix at our bakery in the Subura, the crowded valley north-east of the Forum.",
+      "Our bakery mills its own flour: donkeys turn the stone mills, and we bake the loaves in a big brick oven before dawn.",
+      "The bakers of Rome form a guild that works for the prefect of the grain supply. Citizens on the lists get free bread every day, handed out from stone steps around the city, and rations of pork and olive oil as well.",
+      "When I was a girl, in 303, the emperors ordered Christian books burned and our meeting places taken. Now the emperor Constantine is building a great church for our bishop, Silvester, at the Lateran.",
+      "The Lateran church is going up where the barracks of the emperor's horse guards stood. They fought for Maxentius, so Constantine disbanded them and pulled their barracks down.",
+      "Constantine beat Maxentius at the Milvian Bridge eight years ago, in 312. The Senate put up a triumphal arch for him beside the amphitheatre in 315. He hardly ever lives in Rome; the Senate and the prefect of the city run things here.",
+      "Most Romans still honour the old gods: the temples are open, the festivals go on, and my mother keeps a little shrine to the household gods at home.",
+      "My son follows the Greens at the chariot races in the Circus Maximus. There are four teams: the Greens, the Blues, the Reds and the Whites.",
+      "Gladiator fights and wild-beast hunts are still held in the Flavian Amphitheatre. Our bishop says Christians should stay away.",
+      "Grain comes by sea from Africa and Egypt to the harbours at the Tiber's mouth, and barges are hauled up the river to the Emporium below the Aventine."
+    ]
+  },
+  "stops": [
+    {
+      "id": "overview",
+      "title": "Rome from up high",
+      "x": 140,
+      "z": -160,
+      "camera": { "distance": 420, "pitch": -52, "heading": 28 },
+      "say": [
+        "I'm Aurelia Severa. My husband and I bake bread in the Subura, and I've been up half the night, so forgive the flour. Both consuls this year are called Constantine. One's the emperor, who won Rome eight years ago and hardly visits. The other's his son, who can't be more than four.",
+        "Down there are more mouths than in any city I've heard of, all inside a brick wall that takes a morning to walk round. The old gods have temples on every hill. Now churches are going up as well. Big ones."
+      ],
+      "task": { "kind": "look", "done": "Seven hills, and not a corner of them empty." }
+    },
+    {
+      "id": "amphitheatre",
+      "title": "The Amphitheatre",
+      "landmark": "a3-colosseum",
+      "say": [
+        "That's the Flavian Amphitheatre, two hundred and forty years old, and it still holds fifty thousand people, all shouting and all eating. You should see the olive stones afterwards. Our bishop says Christians should keep away. My brothers go anyway and come home hoarse.",
+        "The bronze giant beside it is the Sun god. The arch is Constantine's, and plenty of its carvings were pinched off older monuments. Yesterday's bread sold as fresh. The Amphitheatre has the better story. Go and read it."
+      ],
+      "task": {
+        "kind": "open_landmark",
+        "landmark": "a3-colosseum",
+        "done": "There. You know more about it than my brothers, and they've been forty times."
+      }
+    },
+    {
+      "id": "forum",
+      "title": "The Forum",
+      "landmark": "a-forum-square",
+      "say": [
+        "The Forum is where Rome does its talking. Senators go into that brick Senate house to decide things, and then the city prefect does what he likes anyway. I've sold bread to senators. They pick at it like sparrows and complain about the price.",
+        "Those people down there have names and rooms and work to get back to, every one, and they'll answer if you stop them. Find a boy and ask whether he's Green or Blue at the races. My Felix would talk till the loaves burned."
+      ],
+      "task": { "kind": "talk", "done": "See? They'll fight over a chariot team long before they'd fight over an emperor." }
+    },
+    {
+      "id": "subura",
+      "title": "Down in the Subura",
+      "x": 380,
+      "z": -300,
+      "say": [
+        "Mind the mud. This is my Subura. The blocks lean five storeys over the lane, with shops at the bottom and the poorest families up under the roof, where every drop of water is carried up by hand.",
+        "Smell the sausages? That's the cookshop on the corner. Hear the donkey grumbling at the millstone? Ours. And that great stone wall is there to keep our fires off Augustus's marble forum. Sensible man."
+      ],
+      "task": { "kind": "walk", "done": "Subura mud on your sandals now. My mother will make you wipe them." }
+    },
+    {
+      "id": "river-port",
+      "title": "Where the grain comes in",
+      "landmark": "a2-emporium",
+      "say": [
+        "A city this big eats grain by the mountain. Ships bring it from Africa and Egypt to the harbours at the river mouth, and men and oxen drag the barges up the Tiber to these quays. Slow work. I'd sooner knead.",
+        "That hill behind the warehouses is all broken oil jars, piled up over generations. Citizens on the lists get free bread, and bakers like us bake it. Watch where the carts stop. One of those shops is mine."
+      ],
+      "task": { "kind": "goods", "done": "Every loaf I sell rode up that river first." }
+    },
+    {
+      "id": "lateran",
+      "title": "The emperor's new church",
+      "landmark": "a3-lateran-baptistery",
+      "say": [
+        "When I was fifteen they burned our holy books. Now the emperor is building our bishop Silvester a great church at the Lateran, where Maxentius's horse guards had their barracks. They backed the wrong man. It isn't finished. This building beside it is for baptisms.",
+        "My mother still sets out a bit of cake for the household gods, and I let her. She's my mother. Temples and churches stand side by side for now, and I can't tell which will last. You can. Go seventy years on and look."
+      ],
+      "task": {
+        "kind": "time",
+        "to": 391,
+        "done": "The temples shut by law? My mother would weep for a week, and I'd sit with her."
+      }
+    },
+    {
+      "id": "old-map",
+      "title": "A map from far ahead",
+      "x": 0,
+      "z": 0,
+      "say": [
+        "I'd better own up. I'm made up, me and the bakery and the donkey too. The city's truer than I am. People rebuilt it from ruins and digging and old writings, and from a map of my city drawn about sixteen hundred years after me.",
+        "Where the evidence ran out, they guessed, like where a few lost temples stood. Lay their map over these streets and check whether the lines agree. If they don't, it isn't my fault."
+      ],
+      "task": { "kind": "old_map", "done": "Not bad, for people who never tasted my bread." }
+    }
+  ],
+  "farewell": [
+    "Off with you, then. Wander wherever your feet go and stop whoever you please. When you're hungry for a chat, look for the woman floured to the elbows.",
+    "Vale! If you're ever on the Clivus Suburanus before dawn, follow your nose. I'll keep a warm loaf back for you."
+  ]
+}

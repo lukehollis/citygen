@@ -7,11 +7,11 @@ import {
   mulberry32,
   sampleGladeField,
 } from "./noise";
+import { isInsideAgriculturalClearance } from "./farmEstateLayout";
 import {
   createBrushLeafTexture,
   createFlowerSpikeTexture,
   createSoftPuffTexture,
-  createVineClusterTexture,
 } from "./textures";
 import type { AtmosphereState } from "./skyAndLighting";
 import type { VillaAnchors } from "./villaEnhancer";
@@ -51,7 +51,6 @@ export function createWoodlandAndClutter(
 
   const leafTex = createBrushLeafTexture();
   const flowerTex = createFlowerSpikeTexture();
-  const vineTex = createVineClusterTexture();
   const puffTex = createSoftPuffTexture();
   const floretTex = createDaintyFloretTexture();
 
@@ -83,7 +82,12 @@ export function createWoodlandAndClutter(
     const x = posAttr.getX(i);
     const z = posAttr.getZ(i);
     const s = sampleGladeField(x, z);
-    posAttr.setY(i, s.height);
+    // Smoothly tuck the outer square perimeter (r > 57.5m -> 64.5m) beneath the circular
+    // 3D Campanian valley skirt (r = 53..176m) so the 130x130 square NEVER forms a horizon cliff!
+    const rCenter = Math.hypot(x, z);
+    const edgeU = Math.max(0, Math.min(1, (rCenter - 57.5) / (64.5 - 57.5)));
+    const edgeTuck = edgeU * edgeU * (3.0 - 2.0 * edgeU) * 1.45;
+    posAttr.setY(i, s.height - edgeTuck);
     weightsAttr[i * 4 + 0] = s.pathWeight;
     weightsAttr[i * 4 + 1] = s.courtyardWeight;
     weightsAttr[i * 4 + 2] = s.wallClutterWeight;
@@ -215,11 +219,13 @@ export function createWoodlandAndClutter(
     const tz = Math.sin(ang) * dist + 1.0;
 
     if (tz < 0.2 && tz > -25.5 && tx > -14.2 && tx < 11.8) continue;
+    if (tz < -8.2 && tz > -18.5 && tx > -17.2 && tx <= -14.2) continue;
     if (tz <= -25.5 && Math.abs(tx - 1.2) < 4.5) continue;
 
     const f = sampleGladeField(tx, tz);
     if (f.pathWeight > 0.18 || f.courtyardWeight > 0.08) continue;
     if (isInsideSolidFootprint(tx, tz, 3.5)) continue;
+    if (isInsideAgriculturalClearance(tx, tz, 2.2)) continue;
 
     let tooClose = false;
     for (const other of trees) {
@@ -421,6 +427,7 @@ export function createWoodlandAndClutter(
     const bx = -0.6 + Math.cos(ang) * rad;
     const bz = -1.2 + Math.sin(ang) * rad;
     if (isInsideSolidFootprint(bx, bz, 0.75)) continue;
+    if (isInsideAgriculturalClearance(bx, bz, 0.55)) continue;
     if (distToPath(bx, bz) < 1.55) continue;
     const dw = distToWalls(bx, bz);
     if (dw < 0.55 || (dw > 2.3 && rng() > 0.20)) continue;
@@ -791,6 +798,7 @@ export function createWoodlandAndClutter(
     const gz = -5.2 + Math.sin(ang) * r;
 
     if (isInsideSolidFootprint(gx, gz, 0.16)) continue;
+    if (isInsideAgriculturalClearance(gx, gz, 0.08)) continue;
     const dPath = distToPath(gx, gz);
     const f = sampleGladeField(gx, gz);
 
@@ -902,6 +910,7 @@ export function createWoodlandAndClutter(
     const fz = -4.5 + Math.sin(ang) * r;
 
     if (isInsideSolidFootprint(fx, fz, 0.35)) continue;
+    if (isInsideAgriculturalClearance(fx, fz, 0.22)) continue;
     const dPath = distToPath(fx, fz);
     if (dPath < 1.08) continue;
     const f = sampleGladeField(fx, fz);
@@ -1015,14 +1024,13 @@ export function createWoodlandAndClutter(
   flowerInst.frustumCulled = false;
 
   let fPlaced = 0;
-  // Window-box flowers + 3 Courtyard Round Terracotta Herb Pots!
+  // Window-box flowers + 3 Courtyard Round Terracotta Herb Pots (synced to BVHTree-verified coordinates!)
   const planterSpots: [number, number, number, number][] = [
-    [-3.35, 2.34, -0.63, 0.30],
-    [0.45, 2.34, -0.63, 0.30],
-    [0.45, 0.80, -0.63, 0.30],
-    [-2.58, 0.33, -0.62, 0.42], // Herb Pot 1 beside Ostium
-    [1.22, 0.33, -2.56, 0.42],  // Herb Pot 2 cleanly clear of Labrum
-    [-4.52, 0.33, -2.95, 0.42], // Herb Pot 3 beside Pergola
+    [-3.30, 2.59, -0.665, 0.30], // Upper South-Left flowerbox
+    [0.16, 0.77, -0.665, 0.28],  // Lower South-Right flowerbox
+    [-2.90, 0.33, -0.78, 0.42],  // Herb Pot 1 beside Ostium
+    [1.28, 0.33, -2.86, 0.42],   // Herb Pot 2 beside Labrum
+    [-4.48, 0.33, -3.12, 0.42],  // Herb Pot 3 beside Pergola
   ];
   for (const [wx, wy, wz, pScale] of planterSpots) {
     for (let k = 0; k < 5 && fPlaced < FLOWER_COUNT; k++) {
@@ -1052,6 +1060,7 @@ export function createWoodlandAndClutter(
     const fz = -2.8 + Math.sin(ang) * r;
 
     if (isInsideSolidFootprint(fx, fz, 0.42)) continue;
+    if (isInsideAgriculturalClearance(fx, fz, 0.28)) continue;
     if (distToWalls(fx, fz) < 0.34) continue;
     if (distToPath(fx, fz) < 1.15) continue;
     const f = sampleGladeField(fx, fz);
@@ -1091,56 +1100,114 @@ export function createWoodlandAndClutter(
   group.add(flowerInst);
 
   // ============================================================================
-  // 6. 3D SURFACE-HUGGING PROCEDURAL CLIMBING IVY & BLOSSOMS (PERGOLA + HOUSE!)
-  //    Anchored directly to Blender 3D woody stems on Pergola, Domus, Ostium, Turris & Porta!
+  // 6. TRUE SOLID 3D SCULPTED HEDERA IVY LEAVES & 5-PETAL CLIMBING BLOSSOMS
+  //    Individual 3-lobed cordate 3D leaves + cupped blossoms anchored directly
+  //    by petiole to Blender 3D woody stems, rafters, tendrils & masonry!
   // ============================================================================
-  const rawIvyNodes = anchors.ivyNodes ?? [];
-  // Combine exact stem-sampled nodes from Blender + extra lush overhead rafter tufts on Pergola
-  interface PlacedIvyCluster {
-    p: THREE.Vector3;
-    n: THREE.Vector3;
-    scale: number;
-    tip: number;
-  }
-  const ivyClusters: PlacedIvyCluster[] = [];
-  for (const nd of rawIvyNodes) {
-    ivyClusters.push({
-      p: new THREE.Vector3(nd.p[0], nd.p[1], nd.p[2]),
-      n: new THREE.Vector3(nd.n[0], nd.n[1], nd.n[2]).normalize(),
-      scale: nd.s * 1.28,
-      tip: nd.tip,
-    });
-  }
-  // Extra lush dappled canopy pockets woven between Pergola rafters
-  for (let i = 0; i < 95; i++) {
-    const vx = -4.28 + rng() * 2.22;
-    const vz = -3.12 + rng() * 2.24;
-    ivyClusters.push({
-      p: new THREE.Vector3(vx, 2.71 + (rng() - 0.4) * 0.09, vz),
-      n: new THREE.Vector3((rng() - 0.5) * 0.35, 0.94, (rng() - 0.5) * 0.35).normalize(),
-      scale: 0.34 + rng() * 0.20,
-      tip: 0.25 + rng() * 0.55,
-    });
+  type RawIvyLeafTuple = [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+
+  let allIvyTuples: RawIvyLeafTuple[] = [];
+  if (anchors.ivyLeaves && anchors.ivyLeaves.length > 0) {
+    allIvyTuples = anchors.ivyLeaves;
+  } else if (anchors.ivyNodes && anchors.ivyNodes.length > 0) {
+    // Safe fallback if loading an older villa_anchors.json without ivyLeaves:
+    // synthesize discrete individual 3D leaves (ZERO billboard/rosette cards!)
+    const upRef = new THREE.Vector3(0, 1, 0);
+    const altRef = new THREE.Vector3(1, 0, 0);
+    const fN = new THREE.Vector3();
+    const fT1 = new THREE.Vector3();
+    const fT2 = new THREE.Vector3();
+    const fD = new THREE.Vector3();
+    for (const nd of anchors.ivyNodes) {
+      fN.set(nd.n[0], nd.n[1], nd.n[2]);
+      if (fN.lengthSq() < 1e-6) fN.set(0, 0, 1);
+      else fN.normalize();
+      fT1.crossVectors(Math.abs(fN.y) < 0.9 ? upRef : altRef, fN).normalize();
+      fT2.crossVectors(fN, fT1).normalize();
+      const subCount = 3;
+      for (let k = 0; k < subCount; k++) {
+        const ang = (k / subCount) * Math.PI * 2 + rng() * 1.4;
+        fD.copy(fT1)
+          .multiplyScalar(Math.cos(ang))
+          .addScaledVector(fT2, Math.sin(ang))
+          .addScaledVector(fN, 0.16)
+          .normalize();
+        const lSize = Math.max(0.055, Math.min(0.145, nd.s * (0.42 + rng() * 0.24)));
+        allIvyTuples.push([
+          nd.p[0] + fN.x * 0.008,
+          nd.p[1] + fN.y * 0.008,
+          nd.p[2] + fN.z * 0.008,
+          fD.x,
+          fD.y,
+          fD.z,
+          fN.x,
+          fN.y,
+          fN.z,
+          lSize,
+          nd.tip,
+          0,
+        ]);
+      }
+      if (rng() < 0.075 && nd.p[1] > 0.55) {
+        allIvyTuples.push([
+          nd.p[0] + fN.x * 0.018,
+          nd.p[1] + fN.y * 0.018,
+          nd.p[2] + fN.z * 0.018,
+          fT2.x,
+          fT2.y,
+          fT2.z,
+          fN.x,
+          fN.y,
+          fN.z,
+          0.068 + rng() * 0.024,
+          nd.tip,
+          1,
+        ]);
+      }
+    }
   }
 
-  const ivyGeo = createIvyRosetteGeometry();
-  const ivyCount = Math.max(1, ivyClusters.length);
-  const aIvyCol = new Float32Array(ivyCount * 3);
-  const aIvyPhase = new Float32Array(ivyCount);
+  const leafTuples: RawIvyLeafTuple[] = [];
+  const blossomTuples: RawIvyLeafTuple[] = [];
+  for (const tup of allIvyTuples) {
+    if (Math.round(tup[11]) === 1) {
+      blossomTuples.push(tup);
+    } else {
+      leafTuples.push(tup);
+    }
+  }
 
-  const cIvyDeep = new THREE.Color("#3b6b2f");
-  const cIvyMid = new THREE.Color("#5a8c3c");
-  const cIvyTip = new THREE.Color("#93be4d");
+  const ivyLeafGeo = createSculpted3DIvyLeafGeometry();
+  const ivyLeafAlloc = Math.max(1, leafTuples.length);
+  const aIvyCol = new Float32Array(ivyLeafAlloc * 3);
+  const aIvyPhase = new Float32Array(ivyLeafAlloc);
 
-  const ivyMat = new THREE.MeshStandardMaterial({
-    map: vineTex,
-    alphaTest: 0.44,
-    roughness: 0.84,
+  // Painterly Tiny Glade desaturated sage-olive -> moss-sage -> sunlit tender sage-gold
+  const cIvyDeep = new THREE.Color("#436630");
+  const cIvyMid = new THREE.Color("#698842");
+  const cIvyTip = new THREE.Color("#9ab259");
+
+  const ivyLeafMat = new THREE.MeshStandardMaterial({
+    color: "#ffffff",
+    roughness: 0.80,
     metalness: 0.0,
     side: THREE.DoubleSide,
   });
 
-  ivyMat.onBeforeCompile = (shader) => {
+  ivyLeafMat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uTime;
     shader.uniforms.uWind = uWind;
     shader.uniforms.uSunDir = uSunDir;
@@ -1154,6 +1221,7 @@ export function createWoodlandAndClutter(
         attribute vec3 aIvyCol;
         attribute float aIvyPhase;
         varying vec3 vIvyCol;
+        varying vec2 vLeafUv;
         varying vec3 vIvyWorld;
         varying vec3 vIvySoftViewN;
         uniform float uTime;
@@ -1166,17 +1234,22 @@ export function createWoodlandAndClutter(
         /* glsl */ `
         #include <begin_vertex>
         vIvyCol = aIvyCol;
-        vec3 nodeW = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        vLeafUv = uv;
+
+        // Petiole attachment at local (0, 0, 0) stays pinned to stem; blade flutters along +Y lever arm!
+        vec3 petioleW = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
         vec2 wDir = normalize(vec2(0.82, 0.57));
-        float gust = smoothstep(0.42, 0.86, gFbmWind(nodeW.xz * 0.12 - wDir * uTime * 0.85)) * uWind;
-        float leafDist = length(position.xy);
-        float flutter = (sin(uTime * 2.2 + aIvyPhase) * 0.012 + sin(uTime * 6.8 + aIvyPhase * 1.7) * 0.032 * gust) * leafDist;
-        transformed.x += flutter;
-        transformed.z += flutter * 0.45;
+        float gust = smoothstep(0.42, 0.86, gFbmWind(petioleW.xz * 0.14 - wDir * uTime * 0.86 + petioleW.y * 0.07)) * uWind;
+        float lever = clamp(position.y, 0.0, 1.0);
+        float calmSway = sin(uTime * (1.85 + fract(aIvyPhase * 0.31) * 0.85) + aIvyPhase) * 0.026 * min(1.0, uWind);
+        float gustFlutter = sin(uTime * (7.1 + fract(aIvyPhase * 0.73) * 4.4) + aIvyPhase * 1.9) * 0.082 * gust;
+        transformed.z += (calmSway + gustFlutter + gust * 0.05) * lever;
+        transformed.x += (calmSway * 0.42 + gustFlutter * 0.52) * lever * lever;
+
         vIvyWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
 
-        // Soft outward-and-upward painterly normal in view space (never harsh black backfaces!)
-        vec3 outW = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * vec3(0.0, 0.25, 0.97) + vec3(0.0, 0.45, 0.0));
+        // Painterly outward-and-upward hemisphere bias blended with sculpted 3D V-fold leaf normals
+        vec3 outW = normalize(mat3(modelMatrix) * normalize(instanceMatrix[2].xyz) + vec3(0.0, 0.36, 0.0));
         vIvySoftViewN = normalize((viewMatrix * vec4(outW, 0.0)).xyz);
         `
       );
@@ -1187,6 +1260,7 @@ export function createWoodlandAndClutter(
         /* glsl */ `
         #include <common>
         varying vec3 vIvyCol;
+        varying vec2 vLeafUv;
         varying vec3 vIvyWorld;
         varying vec3 vIvySoftViewN;
         uniform vec3 uSunDir;
@@ -1197,14 +1271,36 @@ export function createWoodlandAndClutter(
         "#include <color_fragment>",
         /* glsl */ `
         #include <color_fragment>
-        diffuseColor.rgb *= vIvyCol * 1.12;
+        vec3 leafCol = vIvyCol;
+
+        // Darker petiole base AO right where the leaf tucks into the stem/wall
+        float petioleAO = mix(0.68, 1.0, smoothstep(0.0, 0.25, vLeafUv.y));
+        leafCol *= petioleAO;
+
+        // Delicate paler sage-cream central midrib vein + two lateral Hedera lobe veins
+        float dxLeaf = abs(vLeafUv.x - 0.5);
+        float midVein = smoothstep(0.035, 0.0, dxLeaf) * (1.0 - vLeafUv.y * 0.7);
+        float tLat = clamp(dxLeaf / 0.48, 0.0, 1.0);
+        float latDist = abs(vLeafUv.y - (0.14 + tLat * 0.21)) * 0.92;
+        float latVein = smoothstep(0.025, 0.0, latDist) * smoothstep(0.015, 0.075, dxLeaf) * (1.0 - tLat * 0.72) * step(dxLeaf, 0.50);
+        float veinMask = clamp(midVein + latVein * 0.72, 0.0, 1.0);
+
+        vec3 veinTint = mix(leafCol * 1.30, vec3(0.46, 0.54, 0.27), 0.36);
+        leafCol = mix(leafCol, veinTint, veinMask * 0.46);
+
+        // Subtle crisp margin separation so overlapping 3D leaves read individually
+        float marginGlow = smoothstep(0.28, 0.50, dxLeaf + max(0.0, vLeafUv.y - 0.56) * 0.45);
+        leafCol *= (1.0 + marginGlow * 0.055);
+
+        diffuseColor.rgb = leafCol;
         `
       )
       .replace(
         "#include <normal_fragment_begin>",
         /* glsl */ `
         #include <normal_fragment_begin>
-        normal = normalize(vIvySoftViewN);
+        // Preserve crisp 3D V-folded leaf facet relief while preventing harsh black undersides
+        normal = normalize(mix(normal, vIvySoftViewN, 0.36));
         `
       )
       .replace(
@@ -1212,74 +1308,233 @@ export function createWoodlandAndClutter(
         /* glsl */ `
         #include <dithering_fragment>
         vec3 vDir = normalize(cameraPosition - vIvyWorld);
-        float sss = pow(clamp(dot(-vDir, normalize(uSunDir)), 0.0, 1.0), 2.5);
+        float sss = pow(clamp(dot(-vDir, normalize(uSunDir)), 0.0, 1.0), 2.5) * (0.45 + 0.55 * vLeafUv.y);
+        gl_FragColor.rgb += uSunColor * sss * 0.16;
+        gl_FragColor.a = 0.25;
+        `
+      );
+  };
+
+  const ivyLeafInst = new THREE.InstancedMesh(ivyLeafGeo, ivyLeafMat, ivyLeafAlloc);
+  ivyLeafInst.count = leafTuples.length;
+  ivyLeafInst.castShadow = true;
+  ivyLeafInst.receiveShadow = true;
+  ivyLeafInst.frustumCulled = false;
+
+  const vecD = new THREE.Vector3();
+  const vecN = new THREE.Vector3();
+  const vecRight = new THREE.Vector3();
+  const bRight = new THREE.Vector3();
+  const bUp = new THREE.Vector3();
+  const tmpScale = new THREE.Vector3();
+  const basisMat = new THREE.Matrix4();
+  const tmpCol = new THREE.Color();
+
+  for (let i = 0; i < leafTuples.length; i++) {
+    const [px, py, pz, dx, dy, dz, nx, ny, nz, rawSize, rawTip] = leafTuples[i];
+
+    vecD.set(dx, dy, dz);
+    if (vecD.lengthSq() < 1e-8) vecD.set(0, 1, 0);
+    else vecD.normalize();
+
+    vecN.set(nx, ny, nz);
+    vecN.addScaledVector(vecD, -vecN.dot(vecD));
+    if (vecN.lengthSq() < 1e-8) {
+      vecN.set(Math.abs(vecD.y) < 0.9 ? 0 : 1, Math.abs(vecD.y) < 0.9 ? 1 : 0, 0);
+      vecN.addScaledVector(vecD, -vecN.dot(vecD));
+    }
+    vecN.normalize();
+
+    vecRight.crossVectors(vecD, vecN).normalize();
+    vecN.crossVectors(vecRight, vecD).normalize();
+
+    const leafSize = Math.max(0.03, rawSize);
+    basisMat.makeBasis(vecRight, vecD, vecN);
+    basisMat.scale(tmpScale.set(leafSize * (0.94 + rng() * 0.12), leafSize, leafSize));
+    basisMat.setPosition(px, py, pz);
+    ivyLeafInst.setMatrixAt(i, basisMat);
+
+    const ageTip = Math.max(0, Math.min(1, rawTip));
+    if (ageTip < 0.5) {
+      tmpCol.copy(cIvyDeep).lerp(cIvyMid, ageTip * 2.0);
+    } else {
+      tmpCol.copy(cIvyMid).lerp(cIvyTip, (ageTip - 0.5) * 2.0);
+    }
+    tmpCol.offsetHSL((rng() - 0.5) * 0.026, (rng() - 0.5) * 0.055, (rng() - 0.5) * 0.042);
+    aIvyCol[i * 3 + 0] = tmpCol.r;
+    aIvyCol[i * 3 + 1] = tmpCol.g;
+    aIvyCol[i * 3 + 2] = tmpCol.b;
+    aIvyPhase[i] = rng() * Math.PI * 2;
+  }
+
+  ivyLeafGeo.setAttribute("aIvyCol", new THREE.InstancedBufferAttribute(aIvyCol, 3));
+  ivyLeafGeo.setAttribute("aIvyPhase", new THREE.InstancedBufferAttribute(aIvyPhase, 1));
+  ivyLeafInst.instanceMatrix.needsUpdate = true;
+  group.add(ivyLeafInst);
+
+  // 3D Sculpted 5-Petal Cupped Climbing Blossoms (kind === 1)
+  const ivyBlossomGeo = createSculpted3DIvyBlossomGeometry();
+  const ivyBlossomAlloc = Math.max(1, blossomTuples.length);
+  const aBlossomCol = new Float32Array(ivyBlossomAlloc * 3);
+  const aBlossomPhase = new Float32Array(ivyBlossomAlloc);
+
+  const climbingBlossomPalette = [
+    new THREE.Color("#e37e6b"), // Tiny Glade salmon-coral
+    new THREE.Color("#efa395"), // Dusty-rose
+    new THREE.Color("#f8ebd4"), // Warm cream
+  ];
+
+  const ivyBlossomMat = new THREE.MeshStandardMaterial({
+    color: "#ffffff",
+    roughness: 0.78,
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+  });
+
+  ivyBlossomMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = uTime;
+    shader.uniforms.uWind = uWind;
+    shader.uniforms.uSunDir = uSunDir;
+    shader.uniforms.uSunColor = uSunColor;
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        /* glsl */ `
+        #include <common>
+        attribute vec3 aBlossomCol;
+        attribute float aBlossomPhase;
+        varying vec3 vBlossomCol;
+        varying vec2 vBlossomUv;
+        varying vec3 vBlossomWorld;
+        varying vec3 vBlossomSoftN;
+        uniform float uTime;
+        uniform float uWind;
+        ${GLSL_WIND_NOISE}
+        `
+      )
+      .replace(
+        "#include <begin_vertex>",
+        /* glsl */ `
+        #include <begin_vertex>
+        vBlossomCol = aBlossomCol;
+        vBlossomUv = uv;
+
+        vec3 stemW = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        vec2 wDir = normalize(vec2(0.82, 0.57));
+        float gust = smoothstep(0.42, 0.86, gFbmWind(stemW.xz * 0.14 - wDir * uTime * 0.86 + stemW.y * 0.07)) * uWind;
+        float nod = (sin(uTime * 2.1 + aBlossomPhase) * 0.022 * min(1.0, uWind) + sin(uTime * 6.8 + aBlossomPhase * 1.7) * 0.065 * gust) * uv.y;
+        transformed.x += nod;
+        transformed.y += nod * 0.65;
+
+        vBlossomWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+        vec3 outW = normalize(mat3(modelMatrix) * normalize(instanceMatrix[2].xyz) + vec3(0.0, 0.35, 0.0));
+        vBlossomSoftN = normalize((viewMatrix * vec4(outW, 0.0)).xyz);
+        `
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        /* glsl */ `
+        #include <common>
+        varying vec3 vBlossomCol;
+        varying vec2 vBlossomUv;
+        varying vec3 vBlossomWorld;
+        varying vec3 vBlossomSoftN;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        `
+      )
+      .replace(
+        "#include <color_fragment>",
+        /* glsl */ `
+        #include <color_fragment>
+        if (vBlossomUv.x < 0.5) {
+          // Warm golden-amber stamen cushion center
+          vec3 stamenDeep = vec3(0.68, 0.32, 0.05);
+          vec3 stamenGold = vec3(0.95, 0.68, 0.14);
+          diffuseColor.rgb = mix(stamenDeep, stamenGold, vBlossomUv.y);
+        } else {
+          // Cupped 3D petal: warm creamy-honey throat grading into salmon-coral / dusty-rose / cream
+          vec3 throatWarm = mix(vBlossomCol * 0.82, vec3(0.92, 0.78, 0.46), 0.38);
+          vec3 petalTip = vBlossomCol * 1.06;
+          diffuseColor.rgb = mix(throatWarm, petalTip, smoothstep(0.08, 0.88, vBlossomUv.y));
+        }
+        `
+      )
+      .replace(
+        "#include <normal_fragment_begin>",
+        /* glsl */ `
+        #include <normal_fragment_begin>
+        normal = normalize(mix(normal, vBlossomSoftN, 0.38));
+        `
+      )
+      .replace(
+        "#include <dithering_fragment>",
+        /* glsl */ `
+        #include <dithering_fragment>
+        vec3 vDir = normalize(cameraPosition - vBlossomWorld);
+        float sss = pow(clamp(dot(-vDir, normalize(uSunDir)), 0.0, 1.0), 2.4);
         gl_FragColor.rgb += uSunColor * sss * 0.18;
         gl_FragColor.a = 0.25;
         `
       );
   };
 
-  const ivyInst = new THREE.InstancedMesh(ivyGeo, ivyMat, ivyCount);
-  ivyInst.castShadow = true;
-  ivyInst.receiveShadow = true;
-  ivyInst.frustumCulled = false;
-
-  const tmpQuat = new THREE.Quaternion();
-  const rollQuat = new THREE.Quaternion();
-  const zAxis = new THREE.Vector3(0, 0, 1);
-  const tmpCol = new THREE.Color();
-
-  // Also sprinkle dainty climbing-ivy blossoms on mature sun-kissed vine pockets!
-  const IVY_BLOSSOM_MAX = 90;
-  const ivyBlossomGeo = new THREE.PlaneGeometry(0.12, 0.12);
-  const ivyBlossomCols = new Float32Array(IVY_BLOSSOM_MAX * 3);
-  const ivyBlossomInst = new THREE.InstancedMesh(ivyBlossomGeo, floretMat, IVY_BLOSSOM_MAX);
+  const ivyBlossomInst = new THREE.InstancedMesh(ivyBlossomGeo, ivyBlossomMat, ivyBlossomAlloc);
+  ivyBlossomInst.count = blossomTuples.length;
+  ivyBlossomInst.castShadow = true;
+  ivyBlossomInst.receiveShadow = true;
   ivyBlossomInst.frustumCulled = false;
-  let ibCount = 0;
 
-  ivyClusters.forEach((cl, idx) => {
-    tmpQuat.setFromUnitVectors(zAxis, cl.n);
-    rollQuat.setFromAxisAngle(zAxis, rng() * Math.PI * 2);
-    tmpQuat.multiply(rollQuat);
+  for (let i = 0; i < blossomTuples.length; i++) {
+    const [px, py, pz, dx, dy, dz, nx, ny, nz, rawSize] = blossomTuples[i];
 
-    dummy.position.copy(cl.p);
-    dummy.quaternion.copy(tmpQuat);
-    dummy.scale.setScalar(cl.scale);
-    dummy.updateMatrix();
-    ivyInst.setMatrixAt(idx, dummy.matrix);
+    vecD.set(dx, dy, dz);
+    if (vecD.lengthSq() < 1e-8) vecD.set(0, 1, 0);
+    else vecD.normalize();
 
-    if (cl.tip < 0.5) {
-      tmpCol.copy(cIvyDeep).lerp(cIvyMid, cl.tip * 2.0);
-    } else {
-      tmpCol.copy(cIvyMid).lerp(cIvyTip, (cl.tip - 0.5) * 2.0);
+    vecN.set(nx, ny, nz);
+    vecN.addScaledVector(vecD, -vecN.dot(vecD));
+    if (vecN.lengthSq() < 1e-8) {
+      vecN.set(Math.abs(vecD.y) < 0.9 ? 0 : 1, Math.abs(vecD.y) < 0.9 ? 1 : 0, 0);
+      vecN.addScaledVector(vecD, -vecN.dot(vecD));
     }
-    tmpCol.offsetHSL((rng() - 0.5) * 0.03, (rng() - 0.5) * 0.06, (rng() - 0.5) * 0.05);
-    aIvyCol[idx * 3 + 0] = tmpCol.r;
-    aIvyCol[idx * 3 + 1] = tmpCol.g;
-    aIvyCol[idx * 3 + 2] = tmpCol.b;
-    aIvyPhase[idx] = rng() * Math.PI * 2;
+    vecN.normalize();
 
-    if (ibCount < IVY_BLOSSOM_MAX && rng() < 0.085 && cl.p.y > 0.55) {
-      dummy.position.copy(cl.p).addScaledVector(cl.n, 0.045 * cl.scale + 0.018);
-      dummy.quaternion.copy(tmpQuat);
-      dummy.scale.setScalar(0.68 + rng() * 0.45);
-      dummy.updateMatrix();
-      ivyBlossomInst.setMatrixAt(ibCount, dummy.matrix);
-      const bc = floretPalette[ibCount % 3];
-      ivyBlossomCols[ibCount * 3 + 0] = bc.r;
-      ivyBlossomCols[ibCount * 3 + 1] = bc.g;
-      ivyBlossomCols[ibCount * 3 + 2] = bc.b;
-      ibCount++;
-    }
-  });
+    vecRight.crossVectors(vecD, vecN).normalize();
+    vecN.crossVectors(vecRight, vecD).normalize();
 
-  ivyGeo.setAttribute("aIvyCol", new THREE.InstancedBufferAttribute(aIvyCol, 3));
-  ivyGeo.setAttribute("aIvyPhase", new THREE.InstancedBufferAttribute(aIvyPhase, 1));
-  ivyInst.instanceMatrix.needsUpdate = true;
-  group.add(ivyInst);
+    // Natural petal spin in-plane around surface normal +Z
+    const spin = rng() * Math.PI * 2;
+    const cs = Math.cos(spin);
+    const sn = Math.sin(spin);
+    bRight.copy(vecRight).multiplyScalar(cs).addScaledVector(vecD, sn);
+    bUp.copy(vecD).multiplyScalar(cs).addScaledVector(vecRight, -sn);
 
-  ivyBlossomInst.count = ibCount;
-  ivyBlossomGeo.setAttribute("aFloretCol", new THREE.InstancedBufferAttribute(ivyBlossomCols, 3));
+    const bSize = Math.max(0.035, rawSize);
+    basisMat.makeBasis(bRight, bUp, vecN);
+    basisMat.scale(tmpScale.setScalar(bSize));
+    basisMat.setPosition(px, py, pz);
+    ivyBlossomInst.setMatrixAt(i, basisMat);
+
+    const pick = rng();
+    const baseBc =
+      pick < 0.36
+        ? climbingBlossomPalette[0]
+        : pick < 0.72
+        ? climbingBlossomPalette[1]
+        : climbingBlossomPalette[2];
+    tmpCol.copy(baseBc).offsetHSL((rng() - 0.5) * 0.018, (rng() - 0.5) * 0.05, (rng() - 0.5) * 0.035);
+    aBlossomCol[i * 3 + 0] = tmpCol.r;
+    aBlossomCol[i * 3 + 1] = tmpCol.g;
+    aBlossomCol[i * 3 + 2] = tmpCol.b;
+    aBlossomPhase[i] = rng() * Math.PI * 2;
+  }
+
+  ivyBlossomGeo.setAttribute("aBlossomCol", new THREE.InstancedBufferAttribute(aBlossomCol, 3));
+  ivyBlossomGeo.setAttribute("aBlossomPhase", new THREE.InstancedBufferAttribute(aBlossomPhase, 1));
   ivyBlossomInst.instanceMatrix.needsUpdate = true;
   group.add(ivyBlossomInst);
 
@@ -1513,33 +1768,121 @@ function createTinyGladeGrassTuftGeometry(): THREE.BufferGeometry {
 }
 
 /**
- * 3D 2-layer cupped ivy rosette oriented along local +Z (surface normal),
- * giving real parallax & wall-hugging depth from every camera angle!
+ * Crisp 3D sculpted 3-lobed cordate (heart-spade) Hedera ivy leaf in local unit space:
+ * - (0, 0, 0) = petiole base attachment
+ * - +Y = midrib direction to arched apical tip (0, 1.0, -0.05)
+ * - +Z = outward face normal with realistic V-folded central midrib & raised lateral lobes
  */
-function createIvyRosetteGeometry(): THREE.BufferGeometry {
-  const pA = new THREE.PlaneGeometry(1.0, 1.0, 2, 2);
-  const posA = pA.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < posA.count; i++) {
-    const x = posA.getX(i);
-    const y = posA.getY(i);
-    // Gentle outward dome (+Z) so edges hug the masonry/timber while center puffs out!
-    posA.setZ(i, (0.28 - (x * x + y * y) * 0.42) * 0.35 + 0.04);
-  }
-  pA.rotateX(-0.22);
-  pA.computeVertexNormals();
+function createSculpted3DIvyLeafGeometry(): THREE.BufferGeometry {
+  const verts: [number, number, number][] = [
+    [0.0, 0.0, 0.0], // 0: petiole base (cordate notch)
+    [-0.34, -0.07, 0.03], // 1: left rounded cordate basal lobe
+    [0.34, -0.07, 0.03], // 2: right rounded cordate basal lobe
+    [0.0, 0.34, -0.035], // 3: V-folded lower central midrib crease
+    [-0.52, 0.36, 0.045], // 4: pointed left Hedera lateral lobe
+    [0.52, 0.36, 0.045], // 5: pointed right Hedera lateral lobe
+    [-0.29, 0.57, 0.02], // 6: upper-left sinus
+    [0.29, 0.57, 0.02], // 7: upper-right sinus
+    [0.0, 0.68, -0.02], // 8: upper central midrib
+    [0.0, 1.0, -0.05], // 9: pointed arched apical tip
+  ];
 
-  const pB = new THREE.PlaneGeometry(0.86, 0.86, 2, 2);
-  const posB = pB.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < posB.count; i++) {
-    const x = posB.getX(i);
-    const y = posB.getY(i);
-    posB.setZ(i, (0.25 - (x * x + y * y) * 0.40) * 0.35 + 0.13);
+  const positions = new Float32Array(verts.length * 3);
+  const uvs = new Float32Array(verts.length * 2);
+  for (let i = 0; i < verts.length; i++) {
+    const [x, y, z] = verts[i];
+    positions[i * 3 + 0] = x;
+    positions[i * 3 + 1] = y;
+    positions[i * 3 + 2] = z;
+    uvs[i * 2 + 0] = x + 0.5;
+    uvs[i * 2 + 1] = Math.max(0.0, Math.min(1.0, y));
   }
-  pB.rotateZ(1.05);
-  pB.rotateY(0.28);
-  pB.computeVertexNormals();
 
-  return mergeSimpleGeometries([pA, pB]);
+  // Watertight symmetric CCW (+Z) triangulation across the 3-lobed cordate silhouette
+  const indices = new Uint16Array([
+    // Right blade half
+    0, 2, 3,
+    3, 2, 5,
+    3, 5, 7,
+    3, 7, 8,
+    8, 7, 9,
+    // Left blade half
+    0, 3, 1,
+    3, 4, 1,
+    3, 6, 4,
+    3, 8, 6,
+    8, 9, 6,
+  ]);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(new THREE.BufferAttribute(indices, 1));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * 3D sculpted 5-petal cupped climbing blossom around a warm golden stamen cushion.
+ * uv.x = 0.0 marks the golden stamen center; uv.x = 1.0 marks the 5 cupped petals.
+ */
+function createSculpted3DIvyBlossomGeometry(): THREE.BufferGeometry {
+  const posList: number[] = [];
+  const uvList: number[] = [];
+  const idxList: number[] = [];
+
+  // 5 cupped low-poly petals radiating around +Z
+  const PETALS = 5;
+  for (let p = 0; p < PETALS; p++) {
+    const ang = (p / PETALS) * Math.PI * 2;
+    const base = posList.length / 3;
+
+    const ringSpecs: [number, number, number, number][] = [
+      [0.10, 0.0, 0.09, 0.05], // 0: throat base
+      [0.30, -0.30, 0.16, 0.42], // 1: lower-left cupped cheek
+      [0.30, 0.30, 0.16, 0.42], // 2: lower-right cupped cheek
+      [0.47, -0.21, 0.25, 0.80], // 3: upper-left rounded petal lobe
+      [0.47, 0.21, 0.25, 0.80], // 4: upper-right rounded petal lobe
+      [0.55, 0.0, 0.22, 1.00], // 5: gently recurved petal tip
+    ];
+
+    for (const [rad, dAng, zLift, vRad] of ringSpecs) {
+      const a = ang + dAng;
+      posList.push(Math.cos(a) * rad, Math.sin(a) * rad, zLift);
+      uvList.push(1.0, vRad);
+    }
+
+    idxList.push(
+      base + 0, base + 1, base + 2,
+      base + 1, base + 3, base + 2,
+      base + 2, base + 3, base + 4,
+      base + 3, base + 5, base + 4
+    );
+  }
+
+  // Warm golden domed stamen cushion center (5-sided button)
+  const centerIdx = posList.length / 3;
+  posList.push(0.0, 0.0, 0.21);
+  uvList.push(0.0, 1.0);
+
+  for (let p = 0; p < PETALS; p++) {
+    const a = (p / PETALS) * Math.PI * 2 + Math.PI / PETALS;
+    posList.push(Math.cos(a) * 0.145, Math.sin(a) * 0.145, 0.11);
+    uvList.push(0.0, 0.15);
+  }
+
+  for (let p = 0; p < PETALS; p++) {
+    const r0 = centerIdx + 1 + p;
+    const r1 = centerIdx + 1 + ((p + 1) % PETALS);
+    idxList.push(centerIdx, r0, r1);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(posList), 3));
+  geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(uvList), 2));
+  geo.setIndex(new THREE.BufferAttribute(new Uint16Array(idxList), 1));
+  geo.computeVertexNormals();
+  return geo;
 }
 
 function createDaintyFloretTexture(): THREE.CanvasTexture {

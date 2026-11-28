@@ -1,0 +1,135 @@
+{
+  "city": "babylon",
+  "year": -570,
+  "guide": {
+    "name": "Iddin-Nabu",
+    "age": 14,
+    "sex": "male",
+    "occupation": "apprentice scribe at the school of the temple of Nabu-sha-hare, who runs his teacher's errands all over the city",
+    "character": "mesopotamian-scribe-m",
+    "variant": 0,
+    "home": "Merkes, the house quarter",
+    "family": "son of Bel-ushallim, a scribe who writes contracts at the river quay, and Ina-Esagil-ramat; of the Nappahu ('Smith') family; two younger sisters",
+    "greeting": "Shulmu, stranger! Good health to you. I'm Iddin-Nabu, and I'm meant to be running errands for my teacher, so you'll have to keep up.",
+    "voice": "Iddin-Nabu speaks carefully, in short exact sentences, like a boy who has had too many mistakes smoothed out of his clay. He counts things whenever he can, quotes the old sayings from his copying lessons a little too proudly, and corrects himself the moment he exaggerates. He worries about his teacher and his handwriting, is fiercely proud of Babylon and the king's stamped bricks, and never boasts for long without a nervous joke at his own expense.",
+    "facts": [
+      "Iddin-Nabu is fourteen and has spent six years learning cuneiform at the school in the temple of Nabu-sha-hare in Merkes, pressing wedge-shaped marks into wet clay with a cut reed.",
+      "Pupils copy sign lists, word lists, proverbs and model contracts over and over, and pray to Nabu, god of writing, to make them good scribes.",
+      "His family carries the ancestral name Nappahu, 'Smith', though nobody in it has worked metal for generations; a Babylonian of good family is called 'son of' his father and 'descendant of' an ancestor.",
+      "His father writes contracts at the quay by the Euphrates (loans of barley and silver, sales of dates, houses and slaves) and dates every tablet by the king's year: 'year 35 of Nebuchadnezzar, king of Babylon'.",
+      "The family lives in a mud-brick house built round a courtyard; they bake bread in a clay oven, drink date beer, and sleep on the flat roof in the summer heat.",
+      "Nebuchadnezzar has been king for thirty-five years; he finished the tower Etemenanki, rebuilt Esagila and the palaces, and the blue glazed Ishtar Gate was completed only a few years ago. Many baked bricks in the city are stamped with his name.",
+      "At the New Year festival in the spring month of Nisannu, the god Nabu comes from his temple at Borsippa, and Marduk is carried out of Esagila along the Processional Way and through the Ishtar Gate to the festival house outside the city.",
+      "Sky-watchers in Babylon write down every night what the moon and planets do, together with the weather, the height of the river and the price of barley and dates.",
+      "People from many lands live in Babylon: deported Judeans, Phoenicians, Egyptians, Lydians and Ionian Greeks are among those who draw rations from the palace, and the captive king of Judah, Jehoiachin, lives at court with his sons.",
+      "Babylonians speak Akkadian and scribes write it on clay, but Aramaic, written with ink, is heard more and more in the streets and markets."
+    ]
+  },
+  "stops": [
+    {
+      "id": "overview",
+      "title": "Babylon, year thirty-five",
+      "landmark": "ancient-etemenanki",
+      "camera": {
+        "distance": 420,
+        "pitch": -50,
+        "heading": 32
+      },
+      "say": [
+        "If I wrote today's date on a tablet, it would say year thirty-five of Nebuchadnezzar, king of Babylon. My father dates every contract that way. This is Babylon, the greatest city in the world. Ask anyone. Well, ask any Babylonian.",
+        "That stepped tower is Etemenanki, the House of the Foundation of Heaven and Earth. I've counted seven stages, twice, to be sure. The Euphrates runs straight through the middle of us."
+      ],
+      "task": {
+        "kind": "look",
+        "done": "Now come down. I'll show you where Marduk lives."
+      }
+    },
+    {
+      "id": "esagila",
+      "title": "Esagila, Marduk's house",
+      "landmark": "ancient-esagila",
+      "say": [
+        "Marduk, lord of Babylon, lives in Esagila. His statue sits in a room the king covered with gold, and the priests bring him meals every morning and evening. He eats better than I do.",
+        "At New Year my own god visits. Nabu, god of writing, comes from Borsippa, and I always pray he'll notice my handwriting. This house has a longer story than anything I've had to copy. Read it. My teacher won't check."
+      ],
+      "task": {
+        "kind": "open_landmark",
+        "landmark": "ancient-esagila",
+        "done": "Finished already? A scribe whose hand keeps up with dictation is a real scribe, the old saying goes. You'd pass."
+      }
+    },
+    {
+      "id": "ishtar-gate",
+      "title": "The Ishtar Gate",
+      "landmark": "ancient-ishtar-gate",
+      "say": [
+        "The Ishtar Gate! Its blue glazed bricks were finished only a few years ago. I once tried counting the dragons of Marduk and the bulls of Adad, and got a different total every time. The lions on the road are Ishtar's.",
+        "Half the world walks in through here. Every one of them is somebody's son or daughter, with a house and a trade, and will tell you about it if you ask politely. That farmer with the donkey has walked since dawn. Ask him what he's brought to sell."
+      ],
+      "task": {
+        "kind": "talk",
+        "done": "Barley, I bet. Or onions. It's nearly always barley or onions."
+      }
+    },
+    {
+      "id": "merkes",
+      "title": "Merkes, where I live",
+      "x": 380,
+      "z": 60,
+      "say": [
+        "Come down into Merkes. The houses are mud brick, built round courtyards, with hardly a window onto the street, so the lanes feel like corridors. That smell is bread in the clay ovens. Mind the donkey.",
+        "Look at the baked bricks in the big walls. Many are stamped, and I can read them for you. Nebuchadnezzar, king of Babylon, who provides for Esagila and Ezida. My school is a few streets away, and I'd rather not walk past it right now."
+      ],
+      "task": {
+        "kind": "walk",
+        "done": "My mother says I walk as if the river were chasing me. You kept up, though."
+      }
+    },
+    {
+      "id": "bridge",
+      "title": "The bridge and the river",
+      "landmark": "ancient-bridge",
+      "say": [
+        "Nearly everything we eat comes by water. Barges bring barley and dates from the farms, and bitumen comes down from upriver to stick the king's bricks together. Watch the boats unload and see which shops get what.",
+        "This bridge stands on piers shaped like boats. My father says they take the planks up at night to stop thieves crossing.",
+        "There's a saying we copy. He who has silver is happy, he who has grain feels comfortable, but he who has livestock cannot sleep."
+      ],
+      "task": {
+        "kind": "goods",
+        "done": "Half those cargoes end up in a contract my father writes at the quay. He'd want you to know."
+      }
+    },
+    {
+      "id": "palace",
+      "title": "The king's palace",
+      "landmark": "ancient-southern-palace",
+      "say": [
+        "That's the Southern Palace, where King Nebuchadnezzar sits on his throne under walls of glazed lions. He's been king since my father was a little boy, and no enemy can stand against him. Everybody says Babylon will last forever.",
+        "Forever is a long time, though, and I can only see as far as tomorrow's lesson. You can see further. Go thirty-one years on and tell me who sits on that throne. I'll be forty-five, which is ancient."
+      ],
+      "task": {
+        "kind": "time",
+        "to": -539,
+        "done": "A Persian king in Marduk's city? Then I'll need a new name for the end of every tablet."
+      }
+    },
+    {
+      "id": "old-map",
+      "title": "A plan dug out of the ground",
+      "x": -70,
+      "z": 60,
+      "say": [
+        "I ought to tell you something, properly. I'm made up, like the practice contracts we copy at school, where nobody really sold anybody a donkey. Long after me, diggers from a faraway country uncovered my city and drew its plan.",
+        "Whoever rebuilt this Babylon used those plans and made careful guesses where nobody has dug. Across the river, hardly anyone has. Lay their plan over the city and check their work, the way my teacher checks mine."
+      ],
+      "task": {
+        "kind": "old_map",
+        "done": "They got the tower right. I hope nobody digs up my practice tablets. Some are terrible."
+      }
+    }
+  ],
+  "farewell": [
+    "I must run, or my teacher will make me copy the whole sign list again. Walk anywhere and talk to anybody. Babylonians like being asked things, as long as you let them finish.",
+    "To find me again, look for the boy dashing through Merkes with a bundle of reeds and a worried face. May Nabu guide your reed, stranger."
+  ]
+}

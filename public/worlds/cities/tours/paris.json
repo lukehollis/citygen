@@ -1,0 +1,133 @@
+{
+  "city": "paris",
+  "year": 1790,
+  "guide": {
+    "name": "Geneviève Royer",
+    "age": 36,
+    "sex": "female",
+    "occupation": "sells herring and sea fish from a stall in the Halles, as her mother did",
+    "character": "early_modern-woman-f",
+    "variant": 1,
+    "home": "Two rooms up four flights in rue de la Cossonnerie, in Les Halles and the Champeaux",
+    "family": "Married to Jacques Royer, a porter at the Halles; a daughter, Marie-Louise (13), who helps at the stall, and a son, Pierre (9); her sister Madeleine is married to a joiner in the Faubourg Saint-Antoine",
+    "greeting": "Bonjour, citizen! Mind the mud, it never comes out. Stay by me and nobody will cheat you.",
+    "voice": "Geneviève talks like the fish market, loud and quick, in short blunt sentences that often end on a joke at somebody's expense, usually the rich, the tax men or her husband. She swears by Sainte Geneviève, calls people citizen when she's being political or teasing, and measures the world in herring, mud and smells. She is proud of the market women who marched to Versailles, never sounds like a book, and talks to a child like a sharp aunt at the stall.",
+    "facts": [
+      "Geneviève sells herring and fresh sea fish at the Halles from a place she took over from her mother; the sea fish come overnight from Dieppe in fast carts called chasse-marée, packed in seaweed.",
+      "She lives in two rooms four flights up in rue de la Cossonnerie with her husband Jacques, a porter at the Halles, and their children Marie-Louise and Pierre; her parish church is Saint-Eustache, beside the market.",
+      "On 5 October 1789 she marched in the rain with thousands of Paris women to Versailles to demand bread; the next day the royal family was brought back to Paris, the crowd singing that they were bringing home the baker, the baker's wife and the baker's boy.",
+      "Since October 1789 the king and his family have lived in the Tuileries, and since November 1789 the National Assembly has met in the riding school (the Manège) beside the Tuileries garden.",
+      "In early July 1790 she dug earth on the Champ de Mars with thousands of volunteers of every class to make the banks for the Fête de la Fédération, where 'Ah! ça ira' was sung; on 14 July 1790, in pouring rain, Lafayette, the National Guards from all of France and the king swore their oaths there.",
+      "The Bastille, stormed on 14 July 1789, is being pulled down by the builder Palloy, who has small models of it made from its stones; on 14 July 1790 there was dancing on its ruins.",
+      "Everything entering Paris (wine, meat, wood, hay) pays duty at the toll houses of the new wall of the Farmers-General, built in the 1780s; crowds burned many of them in the days before the Bastille fell, and Parisians go to the taverns just outside the wall where wine is cheaper.",
+      "In 1790 Paris was divided into 48 sections; Jean Sylvain Bailly is mayor and Lafayette commands the National Guard.",
+      "The price of the four-pound loaf is what every Paris family watches: bread is most of what working people eat.",
+      "Beside the Halles, the old cemetery of the Innocents was closed in 1780 and its bones carried to the old quarries under the city (1785-87); it is now a vegetable market round Goujon's fountain."
+    ]
+  },
+  "stops": [
+    {
+      "id": "overview",
+      "title": "Paris from up high",
+      "x": -120,
+      "z": -60,
+      "camera": {
+        "distance": 400,
+        "pitch": -50,
+        "heading": 30
+      },
+      "say": [
+        "Geneviève Royer, herring, the Halles. I had the stall from my mother, and her voice with it. It's 1790, the second summer since we took the Bastille, and Paris hasn't sat still for one day of it.",
+        "Six hundred thousand of us, packed along the river like herring in a barrel. Find the two square towers of Notre-Dame on the island, then the new dome on the hill to the south. That's Sainte-Geneviève's church, my own saint's. They've only just finished it."
+      ],
+      "task": {
+        "kind": "look",
+        "done": "Up there you can't smell a thing. Lucky you."
+      }
+    },
+    {
+      "id": "tuileries",
+      "title": "The Tuileries",
+      "landmark": "earlymodern-tuileries-palace",
+      "say": [
+        "Last October I walked to Versailles in the rain with thousands of women, because Paris was short of bread. Next day we brought the king home, queen and children too, singing that we had the baker, the baker's wife and the baker's boy.",
+        "Now he lives in there, where Paris can keep an eye on him. Read the palace's story. They say the queen who built it was scared off by a fortune-teller."
+      ],
+      "task": {
+        "kind": "open_landmark",
+        "done": "A king who has to listen to fishwives. My mother never thought she'd see it."
+      }
+    },
+    {
+      "id": "halles",
+      "title": "The Halles",
+      "landmark": "earlymodern-halles-henri-ii",
+      "say": [
+        "My fish left Dieppe last night in a cart packed with seaweed, and by dawn I was shouting about it. All Paris eats out of this place. We market women are the loudest in France. Ask the king.",
+        "Every soul down there is scraping a living and goes home to some garret at night. Stop one, ask their name, and they'll talk. Ask a porter how much he can carry. He'll lie, but nicely. My Jacques is one, so I'd know."
+      ],
+      "task": {
+        "kind": "talk",
+        "done": "Nobody in the Halles stays quiet for long, least of all me."
+      }
+    },
+    {
+      "id": "faubourg",
+      "title": "Where the Bastille was",
+      "x": 1800,
+      "z": 470,
+      "say": [
+        "Feet on the cobbles now, where the Bastille stood. Don't look for it. A builder called Palloy has been pulling it down since the day after it fell, and he has little Bastilles carved from its stones. This summer we danced on the ruins.",
+        "My sister married a joiner out east in the Faubourg Saint-Antoine. Listen for mallets in the courtyards. Sniff, that's glue. And mind the gutter down the middle of the street, because everything goes in it."
+      ],
+      "task": {
+        "kind": "walk",
+        "done": "They make the chairs the rich sit on out here, and they took the Bastille too."
+      }
+    },
+    {
+      "id": "barriere",
+      "title": "The toll house at La Villette",
+      "landmark": "earlymodern-barriere-barriere-de-la-villette-the-rotonde",
+      "say": [
+        "The tax men walled Paris in, and this round house is one of the gates. Wine pays duty here, so we walk out past the wall to drink it cheap. There's a rhyme, le mur murant Paris rend Paris murmurant. The wall makes Paris grumble. It's better in French.",
+        "The week we took the Bastille, crowds burned a lot of these toll houses, and I didn't cry. Now watch how Paris eats. Cattle walk in by these roads and firewood floats down the Seine in rafts. See where it all ends up."
+      ],
+      "task": {
+        "kind": "goods",
+        "done": "Six hundred thousand mouths, and every one of them hungry by noon."
+      }
+    },
+    {
+      "id": "champ-de-mars",
+      "title": "The Champ de Mars",
+      "landmark": "earlymodern-ecole-militaire",
+      "say": [
+        "In July I dug this field myself, me and thousands more, banking it up for the festival. I worked beside a lady in silk who'd never held a spade, and we sang Ça ira. It'll be fine, it'll be fine.",
+        "On the fourteenth it poured, and still the Guards of all France swore to be one nation. Even the king swore. What goes on our field next? Lafayette on a bronze horse, I'd bet. Go a hundred years on, to 1889, and tell me."
+      ],
+      "task": {
+        "kind": "time",
+        "to": 1889,
+        "done": "An iron tower on our field, four times as tall as Notre-Dame? Sainte Geneviève preserve us."
+      }
+    },
+    {
+      "id": "verniquet",
+      "title": "Monsieur Verniquet's plan",
+      "landmark": "earlymodern-observatoire",
+      "say": [
+        "Astronomers sit up all night in this Observatory. A line runs through it north to south, the meridian of Paris. Monsieur Verniquet has spent years measuring every street in the city from it. Even mine, and mine's the width of a fish.",
+        "I'll tell you something, and you may laugh. I'm not a real woman, only one somebody thought up. Paris is real, though. They rebuilt it from what's written down, checked it against his plan, and where the papers ran out they guessed, the way I guess a herring's weight."
+      ],
+      "task": {
+        "kind": "old_map",
+        "done": "Every lane in Paris, drawn true. The man has the patience of a saint."
+      }
+    }
+  ],
+  "farewell": [
+    "That's my Paris, mud and all. Go where you please, citizen, and talk to anyone who'll stand still. When you miss me, come to the fish market. I'm the loud one.",
+    "Now I must run before Marie-Louise sells my herring at half price to some sweet-talking boy. Adieu, and vive la Nation!"
+  ]
+}

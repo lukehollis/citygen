@@ -1,0 +1,928 @@
+// Houses: lots along the streets of each district, and the houses on them in the look of the culture
+// that built them — modeled on the low-poly Ancient Empire style: pale stucco over a stone base course,
+// low tiled roofs with eaves, small windows in groups, loggias and terraces, porticoes of painted columns.
+// Each house carries its lifetime: it rises when its district fills in, may fall to ruin, and is cleared
+// when a later street or monument is built over its lot.
+import type { V2 } from './geo'
+import { orientedBox, pointInPolygon, polylineLength, rotate } from './geo'
+import type { Ground } from './ground'
+import { footprintOf } from './landmarks'
+import { clearSpan, rectSamples, type Obstacles } from './obstacles'
+import type { Palette } from './palette'
+import { cellNoise, type Rng } from './rng'
+import { ruinify } from './ruins'
+import { FACADE, MASONRY, PAVING, ROOF, shade, stamp, SURF, type Solid, type Surface } from './solids'
+import { pickTrade, streetTrade, tradesFor, type Trade } from './society'
+import type { PropSpot } from './props'
+import { pointAlong, type StreetLine } from './streets'
+import { ALWAYS, type Life } from './time'
+import type { Culture, District } from './types'
+
+export interface DistrictCtx {
+  d: District
+  poly: V2[]
+  angle: number
+  life: Life
+  culture: Culture
+  pal: Palette
+  /** smaller districts take precedence where districts overlap */
+  area: number
+  /** the natural setting: half-timbering belongs to the north */
+  biome?: string
+  /** only this ground is the district's (an infill quarter takes the city's holes, not the whole of its square) */
+  mask?: (p: V2) => boolean
+  /** the end of the era being generated: ruins that only come after it are not built */
+  until?: number
+}
+
+export interface Lot {
+  c: V2; rot: number; w: number; d: number; life: Life
+  floors: number
+  /** the plan street it fronts, if any */
+  street?: string
+  /** the trade of its ground floor, if it has a shop or workshop */
+  trade?: string
+  /** a workshop or warehouse rather than a shop */
+  works?: boolean
+  /** the building's own name, for a known building */
+  name?: string
+  /** the way its front faces (to its street) */
+  front?: V2
+}
+
+export interface HouseInfo {
+  /** how many floors (decided by the lot) */
+  floors?: number
+  /** draw a shopfront on the street side */
+  shop?: boolean
+  /** one of a terrace along the street: its roof's ridge runs along the street to join its neighbours' */
+  terrace?: boolean
+  /** the terrace's brick or render, shared by the houses of a run */
+  wall?: string
+}
+
+/** cultures whose town houses stand in terraces with their ridges along the street (Georgian and Victorian London and
+ * New York, the Paris of Louis XIV's builders) */
+const TERRACED: Culture[] = ['early_modern', 'industrial', 'renaissance']
+
+/** how tall a house of this district is */
+export function floorsFor(ctx: DistrictCtx, rng: Rng): number {
+  const { pal, d: district } = ctx
+  const fr = district.floors ? [Math.max(1, district.floors - 1), district.floors + 1] : pal.floors
+  let floors = rng.int(fr[0], fr[1])
+  if (district.use === 'slum') floors = Math.max(1, floors - 1)
+  if (district.use === 'palace' || district.use === 'religious') floors = Math.min(floors, 2)
+  return floors
+}
+
+/** the lifetimes of the houses of a district: they go up between its `begun` and `from` */
+function houseLife(ctx: DistrictCtx, rng: Rng): { life: Life; ruin: Life | null } {
+  const d = ctx.d
+  const from0 = d.from ?? -ALWAYS
+  const start = d.begun ?? from0
+  const built = from0 <= -ALWAYS ? -ALWAYS : start + (from0 - start) * rng()
+  const end = d.to ?? ALWAYS
+  let ruinAt: number | null = null
+  if (d.ruin !== undefined) {
+    // decline: each house is abandoned somewhere between the district's ruin and its end
+    ruinAt = d.ruin + (Math.min(end, d.ruin + 400) - d.ruin) * rng() * 0.85
+  }
+  const life: Life = { begun: built <= -ALWAYS ? -ALWAYS : built - rng.range(1, 3), from: built, to: ruinAt ?? end }
+  const ruin = ruinAt !== null ? { begun: ruinAt, from: ruinAt, to: end } : null
+  return { life, ruin }
+}
+
+export interface HouseOutput {
+  solids: Solid[]
+  lots: Lot[]
+  count: number
+  /** the trees of its yards and gardens */
+  trees: YardTree[]
+  /** places its yards offer for props: a washing line, a woodpile */
+  spots: PropSpot[]
+  /** chimneys that smoke: x, y, z, from, to each */
+  smoke: number[]
+}
+
+export interface YardTree { x: number; z: number; s: number; from: number; to: number; fruit: boolean }
+
+/** cultures whose houses turn inward round a court and fill their plots (the yard is inside the house) */
+const INWARD: Culture[] = ['roman', 'greek', 'egyptian', 'mesopotamian', 'levantine', 'persian', 'indian', 'islamic', 'ottoman',
+  'east_asian', 'mesoamerican', 'andean', 'byzantine']
+
+/**
+ * Houses for one district: along its streets first (the streets of the plan that cross it while it
+ * stands, and its own lanes), then the insides of the blocks that are still open
+ */
+export function districtHouses(
+  ctx: DistrictCtx, streets: StreetLine[], obstacles: Obstacles, ground: Ground, rng: Rng,
+  owns: (p: V2) => boolean, budget: number, handover?: number, keep = 1, mapped?: (p: V2) => number | null, later?: DistrictCtx,
+  keepRadius = 3000, coreR?: number, renew?: { from: number; to: number; ctx: DistrictCtx }, coreFloor = 0.2,
+): HouseOutput {
+  const out: HouseOutput = { solids: [], lots: [], count: 0, trees: [], spots: [], smoke: [] }
+  const takeSmoke = (life: Life) => { for (let i = 0; i + 2 < chimneyTops.length; i += 3) out.smoke.push(chimneyTops[i], chimneyTops[i + 1], chimneyTops[i + 2], life.from, life.to); chimneyTops.length = 0 }
+  const { d, pal } = ctx
+  if (['garden', 'farmland'].includes(d.use ?? '')) return out
+  const density = d.density ?? 0.85
+  if (d.use === 'religious' && density <= 0.1) return out
+  // lots already taken in this district, so its houses don't overlap each other: whole rectangles, so
+  // neighbours along a street can share a party wall (a test by distance between centres kept every other
+  // narrow, deep lot empty)
+  const taken = new Map<number, Lot[]>()
+  const CELL = 40
+  const key = (x: number, z: number) => (Math.floor(x / CELL) + 32768) * 65536 + (Math.floor(z / CELL) + 32768)
+  const overlapsTaken = (c: V2, w: number, dd: number, rot: number) => {
+    const reach = Math.ceil(Math.hypot(w, dd) / CELL)
+    for (let dx = -reach; dx <= reach; dx++) for (let dz = -reach; dz <= reach; dz++) {
+      for (const l of taken.get(key(c[0] + dx * CELL, c[1] + dz * CELL)) ?? []) {
+        if (rectsOverlap(l.c, l.w, l.d, l.rot, c, w, dd, rot, 0.3)) return true
+      }
+    }
+    return false
+  }
+  const take = (l: Lot) => {
+    const k = key(l.c[0], l.c[1])
+    const list = taken.get(k)
+    if (list) list.push(l)
+    else taken.set(k, [l])
+  }
+
+  // 'ok' once a house stands; 'blocked' when the lot runs into another house, a street or a monument (a shallower lot
+  // may fit); 'no' otherwise
+  const place = (c: V2, w: number, dd: number, rot: number, front: V2, street?: StreetLine, run?: { floors: number; wall: string }): 'ok' | 'blocked' | 'no' => {
+    if (out.count >= budget) return 'no'
+    if (!pointInPolygon(c, ctx.poly) || !owns(c)) return 'no'
+    if (overlapsTaken(c, w, dd, rot)) return 'blocked'
+    // a city bigger than the scene can hold keeps its share of houses block by block (see `keep` in generate.ts):
+    // whole blocks stay built or lie open as gardens, densest toward the centre, since thinning house by house
+    // scatters the city like a village
+    if (keep < 1) {
+      const share = coreR !== undefined ? keepAtRadius(Math.hypot(c[0], c[1]) / Math.max(500, keepRadius), coreR, coreFloor) : keepShare(keep, c, keepRadius)
+      if (cellNoise(Math.floor(c[0] / 70), Math.floor(c[1] / 70), 17) > share) return 'no'
+    }
+    const lives = houseLife(ctx, rng)
+    const life = lives.life
+    let ruin = lives.ruin
+    // from the hand-over year, today's footprints stand here instead; where the map has none, the house is rebuilt in
+    // the later style some years after it
+    let rebuild: Life | null = null
+    let handedOver = false
+    const mappedYear = handover !== undefined ? (mapped ? mapped(c) : -1) : null
+    if (handover !== undefined) {
+      if (mappedYear !== null) {
+        // the quarter's houses give way to today's buildings: in the year the one here went up, where the survey says,
+        // or one by one over the hand-over's span
+        const until = ctx.d.osm_until ?? (ctx.d.rebuilt && ctx.d.rebuilt.to > handover ? ctx.d.rebuilt.to : handover)
+        const end = mappedYear > 0 ? mappedYear : handover + rng() * Math.max(0, until - handover)
+        if (life.begun >= end) return 'no'
+        life.to = Math.min(life.to, end)
+        if (ruin) ruin.to = Math.min(ruin.to, end)
+        handedOver = true
+      } else if (later && life.begun < handover && life.to > handover) {
+        const at = handover + rng.range(0, 30)
+        if (at < life.to) {
+          rebuild = { begun: at, from: at + 2, to: ruin ? ruin.to : life.to }
+          life.to = at
+          ruin = null
+        }
+      }
+    }
+    // the district rebuilt in a later style (Georgian streets in Victorian brick, timber in concrete): each house at its
+    // own moment in the span
+    let laterCtx = later
+    // a mapped house handed over during the renewal is replaced by today's building, not by a generated one; one handed
+    // over long after it (today's building of 1920 where the quarter was rebuilt after a fire in 1835) is rebuilt first
+    const overDuring = handedOver && renew && life.to <= renew.to + 5
+    if (!rebuild && !overDuring && renew && life.begun < renew.to && life.to > renew.from) {
+      const at = Math.max(life.from + 8, renew.from + (renew.to - renew.from) * rng())
+      if (at < life.to) {
+        rebuild = { begun: at, from: at + 2, to: ruin ? ruin.to : life.to }
+        life.to = at
+        ruin = null
+        laterCtx = renew.ctx
+      }
+    }
+    // a lot along a street exists while the street does
+    if (street && (street.life.begun > life.from || street.life.to <= life.from)) return 'no'
+    // it goes up once whatever stood on the lot has gone, and gives way to whatever is built there later
+    const free = clearSpan(obstacles, rectSamples(c, w, dd, rot), { ...life, to: rebuild ? rebuild.to : ruin ? ruin.to : life.to },
+      o => o.kind === 'street' && o.id === street?.id)
+    if (free === null) return 'blocked'
+    if (free.begun > life.begun) {
+      const build = life.from - life.begun
+      life.begun = free.begun
+      life.from = free.begun + build
+    }
+    const end = free.to
+    const lifeNow: Life = { ...life, to: Math.min(life.to, end) }
+    if (lifeNow.to - lifeNow.from < 1) return 'no'
+    // a shop on the ground floor along a street: busier streets and market quarters have more
+    const floors = run?.floors ?? floorsFor(ctx, rng)
+    let trade: Trade | null = null, works = false
+    if (street) {
+      const market = d.use === 'market' || d.use === 'commercial'
+      const p = market ? 0.8 : d.use === 'port' ? 0.55 : d.use === 'industrial' ? 0.5 : street.major || !street.auto ? 0.6 : 0.22
+      if (rng() < p * (d.wealth && d.wealth > 0.8 ? 0.4 : 1) && !['palace', 'religious', 'military', 'garden', 'farmland'].includes(d.use ?? '')) {
+        const trades = tradesFor(ctx.culture, lifeNow.from)
+        trade = streetTrade(street.name, trades) ?? pickTrade(rng, trades, market ? 'market' : d.use === 'port' ? 'port' : street.major ? 'major' : 'any')
+      }
+    } else if (d.use === 'industrial' || d.use === 'port') {
+      const trades = tradesFor(ctx.culture, lifeNow.from)
+      if (rng() < 0.4) { trade = pickTrade(rng, trades, d.use === 'port' ? 'port' : 'any'); works = true }
+    }
+    // the house stands at the street and its plot runs back as a yard or garden (in the north and the modern city; an
+    // inward-turning house round its own court fills its plot)
+    let hd = dd
+    // (a dense commercial, port or industrial quarter builds over its plots: stores and counting houses to the back)
+    const builtOver = density >= 0.8 && ['commercial', 'market', 'port', 'industrial'].includes(d.use ?? '')
+    if (!INWARD.includes(ctx.culture) && d.use !== 'palace' && !builtOver) {
+      const want = rng.range(pal.depth[0], pal.depth[1]) * (density >= 0.85 ? 1.1 : 0.9)
+      if (dd - want >= 3.5) hd = Math.max(6, want)
+    }
+    const hc: V2 = [c[0] + front[0] * (dd - hd) / 2, c[1] + front[1] * (dd - hd) / 2]
+    const lot: Lot = { c: hc, rot, w, d: hd, life: lifeNow, floors, street: street && !street.auto ? street.id : undefined, trade: trade?.id, works, front }
+    take({ ...lot, c, d: dd })
+    out.lots.push(lot)
+    chimneyTops.length = 0
+    const parts = house(hc, run ? w : w - 0.15, hd - 0.4, rot, front, ctx, ground, rng, { floors, shop: !!trade && !works, terrace: !!run, wall: run?.wall })
+    takeSmoke(lifeNow)
+    // a tree in a Chinese compound's court (the pagoda tree and the elm of Chang'an's courts)
+    if (ctx.culture === 'east_asian' && hd >= 10 && w >= 10 && rng.chance(0.84)) out.trees.push({ x: hc[0], z: hc[1], s: rng.range(0.68, 0.95), from: lifeNow.from, to: lifeNow.to, fruit: false })
+    const y = parts.length ? parts[0].g ?? 0 : 0
+    out.solids.push(...stamp(parts, lifeNow, y))
+    if (hd < dd - 0.5) {
+      const yc: V2 = [c[0] - front[0] * hd / 2, c[1] - front[1] * hd / 2]
+      yard(out, yc, w, dd - hd, rot, front, ctx, ground, rng, density, { ...lifeNow, to: rebuild && !(laterCtx === later && later) && laterCtx?.culture !== 'modern' && laterCtx?.culture !== 'industrial' ? Math.max(lifeNow.to, rebuild.to) : lifeNow.to })
+    }
+    if (ruin && end > ruin.from && ruin.begun < (ctx.until ?? Infinity)) {
+      const r: Life = { ...ruin, to: Math.min(ruin.to, end) }
+      out.solids.push(...stamp(ruinify(parts.map(p => ({ ...p })), rng, y, 0.4), r, y))
+    }
+    out.count++
+    if (rebuild && laterCtx && rebuild.begun < end) {
+      const lifeR: Life = { ...rebuild, to: Math.min(rebuild.to, end) }
+      if (lifeR.to - lifeR.from >= 1) {
+        const floorsR = floorsFor(laterCtx, rng)
+        // the block of flats that replaces a house covers more of its plot (and of its neighbours' yards); a rebuilt
+        // terrace keeps its plot
+        const grow = laterCtx === later ? 1.5 : 1
+        const wR = Math.max(w, Math.min(w * grow, laterCtx.pal.frontage[1])), dR = Math.max(dd, Math.min(dd * grow, laterCtx.pal.depth[1]))
+        const lotR: Lot = { ...lot, w: grow > 1 ? wR : w, d: grow > 1 ? dR : dd, life: lifeR, floors: floorsR }
+        out.lots.push(lotR)
+        const cR: V2 = grow > 1 ? c : hc
+        const lotR2: Lot = { ...lotR, c: cR, d: grow > 1 ? lotR.d : hd }
+        out.lots[out.lots.length - 1] = lotR2
+        const partsR = house(cR, lotR2.w - 0.15, lotR2.d - 0.4, rot, front, laterCtx, ground, rng, { floors: floorsR, shop: !!trade && !works })
+        takeSmoke(lifeR)
+        out.solids.push(...stamp(partsR, lifeR, partsR.length ? partsR[0].g ?? y : y))
+        out.count++
+      }
+    }
+    return 'ok'
+  }
+
+  // along the streets
+  const ordered = [...streets].sort((a, b) => Number(a.auto) - Number(b.auto))
+  for (const s of ordered) {
+    if (out.count >= budget) break
+    const total = polylineLength(s.pts)
+    for (const side of [1, -1]) {
+      let along = rng.range(0, 4)
+      // a terrace is built a run of houses at a time, alike in height and brick
+      let run: { floors: number; wall: string } | undefined, runLeft = 0
+      while (along < total && out.count < budget) {
+        const front = rng.range(pal.frontage[0], pal.frontage[1]) * (d.wealth && d.wealth > 0.7 ? 1.25 : 1)
+          * ((ctx.culture === 'roman' || ctx.culture === 'byzantine') && density >= 0.75 && d.use !== 'palace' ? 1.6 : 1)
+        // an urban quarter's houses stand wall to wall along the street (excavated towns, from Olynthus to
+        // Pompeii and medieval London, share party walls): its unbuilt ground is passages, yards and the odd
+        // garden plot; a thin settlement leaves whole plots empty
+        const urban = density >= 0.5 && !['palace', 'religious', 'garden', 'farmland', 'military'].includes(d.use ?? '')
+        if (rng() > density) { along += urban && rng() > 0.25 ? rng.range(0.6, 1.8) : front; runLeft = 0; continue }
+        const terraced = urban && TERRACED.includes(ctx.culture) && density >= 0.7
+        if (terraced && runLeft <= 0) { run = { floors: floorsFor(ctx, rng), wall: rng.pick(pal.walls) }; runLeft = rng.int(4, 9) }
+        const at = pointAlong(s.pts, Math.min(total, along + front / 2))
+        along += front
+        // lots reach back to the middle of the block (the row behind fronts the next street)
+        const blockDepth = (d.street_spacing_m ?? pal.streetSpacing) * 0.42
+        const depth = urban ? Math.max(4.5, Math.min(pal.depth[1] * 1.6, blockDepth * rng.range(0.85, 1)))
+          : Math.min(rng.range(pal.depth[0], pal.depth[1]) * (d.use === 'palace' ? 1.6 : 1), Math.max(6, blockDepth * 1.2))
+        const n: V2 = [-at.dir[1] * side, at.dir[0] * side]
+        // in a tight block (a medieval City lane, a court) a shallower lot may fit where a deep one meets the next street
+        let placed: 'ok' | 'blocked' | 'no' = 'blocked'
+        for (const k of urban ? [1, 0.68, 0.45] : [1]) {
+          const dd = Math.max(5, depth * k)
+          const c: V2 = [at.p[0] + n[0] * (s.width / 2 + 1 + dd / 2), at.p[1] + n[1] * (s.width / 2 + 1 + dd / 2)]
+          // (the house's front, its door and shopfront, faces the street: against the normal into the block)
+          placed = place(c, front, dd, Math.atan2(at.dir[1], at.dir[0]), [-n[0], -n[1]], s, terraced ? run : undefined)
+          if (placed !== 'blocked') break
+        }
+        runLeft--
+        // where no lot fits (a corner, a street crossing), try again a little further on rather than a whole frontage on
+        if (placed !== 'ok' && urban) { along -= front * 0.66; runLeft = 0 }
+      }
+    }
+  }
+  // the insides of the blocks
+  // (a civic quarter's blocks hold its public buildings; in a Chinese capital they are walled compounds of offices)
+  if (d.use !== 'civic' || ctx.culture === 'east_asian') {
+    const box = orientedBox(ctx.poly)
+    const eastWard = ctx.culture === 'east_asian'
+    const step = (pal.frontage[0] + pal.frontage[1]) / 2 + (eastWard ? 1.2 : 2)
+    for (let u = -box.L / 2; u < box.L / 2 && out.count < budget; u += step) {
+      for (let v = -box.W / 2; v < box.W / 2 && out.count < budget; v += step) {
+        // (a Chinese ward is packed with compounds down its lanes; elsewhere the block's inside is fuller near its streets)
+        if (rng() > density * (eastWard ? 0.98 : 0.7)) continue
+        const j = eastWard ? 0.6 : 2
+        const q = rotate([u + rng.range(-j, j), v + rng.range(-j, j)], box.rot)
+        const c: V2 = [box.c[0] + q[0], box.c[1] + q[1]]
+        const w = step * rng.range(eastWard ? 0.84 : 0.6, eastWard ? 0.96 : 0.85)
+        const dd = step * rng.range(eastWard ? 0.84 : 0.6, eastWard ? 0.96 : 0.85)
+        place(c, w, dd, ctx.angle, [-Math.sin(ctx.angle), Math.cos(ctx.angle)])
+      }
+    }
+  }
+  return out
+}
+
+// --- yards and gardens --------------------------------------------------------------------------------
+
+const NORTH_YARD: Culture[] = ['medieval', 'renaissance', 'early_modern', 'industrial', 'modern', 'future']
+
+/**
+ * The back of a plot behind its house: in a crowded quarter a paved or trodden court behind a wall; elsewhere a garden
+ * (kitchen beds, grass, an apple or pear tree, a shed), fenced or hedged at the back; in the modern city a green
+ * back yard
+ */
+function yard(out: HouseOutput, c: V2, w: number, d: number, rot: number, front: V2, ctx: DistrictCtx, ground: Ground, rng: Rng, density: number, life: Life) {
+  if (d < 2 || w < 2.5) return
+  const fp = footprintOf({ c, L: w, W: d, H: 0, rot, y: 0 })
+  const y = ground.minUnder(fp) - 0.3
+  const g: Solid[] = []
+  const grass = ctx.pal.grass
+  const court = density >= 0.85 || ['market', 'commercial', 'port', 'industrial', 'slum', 'religious', 'civic', 'palace'].includes(ctx.d.use ?? '')
+    || ((ctx.culture === 'modern' || ctx.culture === 'future' || ctx.culture === 'industrial') && density >= 0.6)
+  const along: V2 = [Math.cos(rot), Math.sin(rot)]
+  const at = (u: number, v: number): V2 => [c[0] + along[0] * u - front[0] * v, c[1] + along[1] * u - front[1] * v]
+  if (court) {
+    // a court of setts or beaten earth, a pump or a water butt, a woodpile against the back wall
+    g.push({ t: 'box', x: c[0], y, z: c[1], w: w - 0.2, d: d - 0.2, h: 0.36, rot, c: rng.pick(['#b3a68c', '#a99c84', '#9f9580']), top: { k: SURF.paving, s: 2, a: 0.3 } })
+    if (rng.chance(0.4)) { const p = at(rng.range(-w / 3, w / 3), d / 2 - 0.6); g.push({ t: 'box', x: p[0], y: y + 0.3, z: p[1], w: Math.min(2.2, w * 0.4), d: 0.7, h: 0.9, rot, c: '#7a5a3e', detail: true }) }
+    if (rng.chance(0.3)) { const p = at(rng.range(-w / 3, w / 3), rng.range(-d / 4, d / 4)); g.push({ t: 'cyl', x: p[0], y: y + 0.3, z: p[1], r: 0.35, h: 0.9, seg: 8, c: '#6b5a44', detail: true }) }
+  } else {
+    // grass with kitchen beds (rows of tilled earth and green), the rich man's lawn and gravel path
+    const lawn = shade(grass, rng.range(0.93, 1.07))
+    g.push({ t: 'box', x: c[0], y, z: c[1], w: w - 0.2, d: d - 0.2, h: 0.36, rot, c: lawn })
+    const beds = d > 4 && rng.chance(NORTH_YARD.includes(ctx.culture) && ctx.culture !== 'modern' ? 0.7 : 0.25)
+    if (beds) {
+      const n = Math.max(2, Math.min(6, Math.floor((w - 1) / 1.1)))
+      const bl = Math.min(d * 0.55, 6)
+      for (let i = 0; i < n; i++) {
+        const u = -w / 2 + 0.7 + (i + 0.5) * ((w - 1.4) / n)
+        const p = at(u, -d / 2 + 0.5 + bl / 2)
+        g.push({ t: 'box', x: p[0], y: y + 0.3, z: p[1], w: (w - 1.4) / n * 0.62, d: bl, h: 0.18, rot, c: i % 2 ? '#7d6447' : shade(rng.pick(['#6f9244', '#829c4c', '#9aa85a']), 1), detail: true })
+      }
+    }
+  }
+  // the back: a wall of the town's stone or brick round a court, a fence or a hedge round a garden
+  const bw: V2 = at(0, d / 2 - 0.15)
+  if (court || rng.chance(0.35)) {
+    const brick = NORTH_YARD.includes(ctx.culture) && rng.chance(0.6)
+    const wallC = brick ? rng.pick(['#9a5a42', '#a8674a', '#8f5240']) : shade(ctx.pal.stone, 0.95)
+    g.push({ t: 'box', x: bw[0], y, z: bw[1], w, d: 0.35, h: 2.1 + 0.3, rot, c: wallC, surf: { k: SURF.masonry, s: brick ? MASONRY.brick : 0, a: brick ? 0.3 : 0.6, b: brick ? 0.6 : 1.2 }, detail: true })
+  } else if (rng.chance(0.55)) {
+    g.push({ t: 'box', x: bw[0], y: y + 0.3, z: bw[1], w, d: 0.9, h: 1.3, rot, c: shade('#5c7a3a', rng.range(0.9, 1.1)), surf: { k: SURF.foliage, s: 0, a: 0 }, detail: true })
+  } else {
+    g.push({ t: 'box', x: bw[0], y: y + 0.3, z: bw[1], w, d: 0.1, h: 1.05, rot, c: '#8a6d4c', surf: { k: SURF.wood, s: 0, a: 0 }, detail: true })
+  }
+  // a shed or privy at the back of a deep garden
+  if (!court && d > 6 && w > 4 && rng.chance(0.22)) {
+    const sp = at(w / 2 - 1.3, d / 2 - 1.4)
+    g.push({ t: 'box', x: sp[0], y: y + 0.3, z: sp[1], w: 2, d: 1.8, h: 2.1, rot, c: '#8a6d4c', surf: { k: SURF.wood, s: 0, a: 0 } })
+    g.push({ t: 'gable', x: sp[0], y: y + 2.4, z: sp[1], w: 2.4, d: 2.2, h: 0.8, rot, c: rng.pick(ctx.pal.roofs) })
+  }
+  out.solids.push(...stamp(g, life, y))
+  // washing on a line across the yard, a woodpile against the back wall (drawn as props: props.ts)
+  if (d >= 3 && w >= 4.5 && rng.chance(ctx.culture === 'modern' || ctx.culture === 'future' ? 0.06 : 0.3)) {
+    const p = at(rng.range(-w / 8, w / 8), rng.range(-d / 6, d / 6))
+    out.spots.push({ slot: 'yard', x: p[0], z: p[1], r: -rot, life, culture: ctx.culture })
+  }
+  // grass and flowers on a lawn (props near the camera)
+  if (!court) {
+    for (let i = 0, n = Math.min(4, Math.round((w * d) / 25)); i < n; i++) {
+      const p = at(rng.range(-w / 2 + 0.6, w / 2 - 0.6), rng.range(-d / 2 + 0.6, d / 2 - 0.6))
+      out.spots.push({ slot: 'lawn', x: p[0], z: p[1], r: rng() * 6.28, life, culture: ctx.culture })
+    }
+  }
+  // hens scratching in a garden or a back court, in all but the modern city
+  if (d >= 3 && w >= 4 && ctx.culture !== 'modern' && ctx.culture !== 'future' && rng.chance(density >= 0.85 ? 0.08 : 0.2)) {
+    const p = at(rng.range(-w / 4, w / 4), rng.range(-d / 5, d / 5))
+    out.spots.push({ slot: 'hens', x: p[0], z: p[1], r: rng() * 6.28, life, culture: ctx.culture })
+  }
+  if (d >= 3.2 && w >= 4 && NORTH_YARD.includes(ctx.culture) && ctx.culture !== 'modern' && rng.chance(0.2)) {
+    const p = at(-w / 2 + 1.2, d / 2 - 1.3)
+    out.spots.push({ slot: 'woodpile', x: p[0], z: p[1], r: -rot, life, culture: ctx.culture })
+  }
+  // a tree in a garden: an apple or a pear, or a shade tree in a big one
+  if (!court && d > 4.5 && w > 4 && rng.chance(d * w > 60 ? 0.6 : 0.35)) {
+    const p = at(rng.range(-w / 4, w / 4), rng.range(0, d / 4))
+    out.trees.push({ x: p[0], z: p[1], s: rng.range(0.55, 0.85), from: life.from, to: life.to, fruit: d * w < 120 })
+  }
+}
+
+// --- the houses themselves ----------------------------------------------------------------------------
+
+const ASHLAR = '#b7b1a6'
+const BEAM = '#7a5a3e'
+const IRON = '#2f3134'
+const PAINT = ['#a8432f', '#b8672e', '#8f3a2a']
+// awnings of undyed linen, madder, ochre, woad and weld: muted, as plant-dyed cloth faded in the sun
+const AWNINGS = ['#d8c8a8', '#a8573f', '#c9a46a', '#6f7f8f', '#8a8f5a', '#b98a6a']
+
+/**
+ * A house's relief: a string course at the first floor (a pale band, as on Nova Roma's insulae and a Georgian
+ * terrace's stucco band), and on Roman and Byzantine houses the painted dado of red or yellow ochre at its foot
+ * (as in Pompeii and Herculaneum). One thin box each, drawn up close only
+ */
+function trim(gd: (s: Solid) => Solid, c: V2, w: number, d: number, rot: number, y: number, floors: number, fh: number, wall: string, culture: Culture, terrace = false) {
+  const southern = culture === 'roman' || culture === 'byzantine' || culture === 'greek'
+  const painted = culture === 'roman' || culture === 'byzantine'
+  if (floors >= 2 && culture !== 'prehistoric' && culture !== 'native_american' && culture !== 'mesoamerican' && culture !== 'east_asian') {
+    const band = southern || culture === 'renaissance' || culture === 'early_modern' || culture === 'industrial' ? '#f1ebe0' : shade(wall, 0.86)
+    gd({ t: 'box', x: c[0], y: y + fh - 0.05, z: c[1], w: w + (terrace ? 0 : 0.28), d: d + 0.28, h: 0.22, rot, c: band })
+  }
+  if (painted) {
+    const dado = PAINT[Math.abs(Math.floor((c[0] * 7 + c[1] * 13))) % PAINT.length]
+    gd({ t: 'box', x: c[0], y: y + 0.05, z: c[1], w: w + 0.06, d: d + 0.06, h: 1.15, rot, c: dado })
+  }
+}
+
+function facade(style: number, floorH: number, base: number, bay = 3.2, stone = true): Surface {
+  // a: floor height; b: bay width; style carries the base course: +10 if the wall stands on stone
+  return { k: SURF.facade, s: style, a: floorH, b: bay, base, stoneBase: stone }
+}
+
+/**
+ * One house on a lot (center c, frontage w along rot, depth d), its front facing `front`. Its parts all
+ * stand on the ground at the lot's lowest corner.
+ */
+export function house(c: V2, w: number, d: number, rot: number, front: V2, ctx: DistrictCtx, ground: Ground, rng: Rng, info: HouseInfo = {}): Solid[] {
+  const { pal, culture, d: district } = ctx
+  const out: Solid[] = []
+  const fp = footprintOf({ c, L: w, W: d, H: 0, rot, y: 0 })
+  const y = ground.minUnder(fp) - 0.3
+  const wealth = district.wealth ?? 0.4
+  const floors = info.floors ?? floorsFor(ctx, rng)
+  const fh = pal.floorHeight
+  const H = floors * fh + rng.range(-0.3, 0.3)
+  const wall = info.wall ?? rng.pick(pal.walls)
+  const roof = rng.pick(pal.roofs)
+  // a quarter of mansards has no flat roofs among them
+  const flat = district.roof === 'flat' ? true : district.roof === 'mansard' || district.roof === 'stepped' || district.roof === 'pitched' ? false : rng() < pal.flatRoofs
+  const g = (s: Solid) => { s.g = y; out.push(s); return s }
+  // small things only drawn up close
+  const gd = (s: Solid) => { s.detail = true; return g(s) }
+
+  if (culture === 'prehistoric' || culture === 'native_american') return hut(c, w, d, rot, y, pal, culture, rng, g, out)
+
+  const modern = culture === 'modern' || culture === 'future' || culture === 'industrial'
+  const style = facadeStyle(culture, floors, wealth, rng, ctx.biome)
+  const surf = facade(style, fh, y, modern ? 3.6 : 3.2, !modern || rng.chance(0.3))
+  const tiles: Surface = { k: SURF.roof, s: roofStyle(culture), a: 0.5 }
+
+  // a rich ancient or Mediterranean house turns inward around a courtyard (atrium, peristyle, patio); a Roman insula
+  // of three to five storeys stands round its light well (Ostia's Casa di Diana, the Ara Coeli block), its roofs a
+  // square ring from above
+  const insula = (culture === 'roman' || culture === 'byzantine') && floors >= 3 && w >= 13 && d >= 13
+  // a Chinese house is a compound of halls round a court (the Tang courtyard house, later the siheyuan)
+  const compound = culture === 'east_asian' && floors <= 2 && w >= 10 && d >= 10
+  const courtyard = insula || compound || (wealth > 0.65 && floors <= 2 && w > 12 && d > 12 && !modern)
+  if (courtyard) {
+    const t = Math.min(w, d) * (insula ? 0.34 : 0.3)
+    const parts: [number, number, number, number][] = [[0, -d / 2 + t / 2, w, t], [0, d / 2 - t / 2, w, t], [-w / 2 + t / 2, 0, t, d - 2 * t], [w / 2 - t / 2, 0, t, d - 2 * t]]
+    for (const [u, v, pw, pd] of parts) {
+      const q = rotate([u, v], rot)
+      const x = c[0] + q[0], z = c[1] + q[1]
+      g({ t: 'box', x, y, z, w: pw, d: pd, h: H, rot, c: wall, surf })
+      if (!flat) roofOver(g, x, y + H, z, pw, pd, rot, roof, tiles, culture, rng, true)
+      else parapet(g, x, y + H, z, pw, pd, rot, wall)
+    }
+    doorway(gd, c, w, d, rot, front, y, ground, ctx, rng, false)
+    trim(gd, c, w, d, rot, y, floors, fh, wall, culture)
+    if (insula) {
+      // the tabernae along the street front: shop bays divided by travertine piers under a tiled pent roof, and balconies above
+      const along: V2 = [Math.cos(rot), Math.sin(rot)]
+      const q: V2 = [c[0] + front[0] * (d / 2 + 0.22), c[1] + front[1] * (d / 2 + 0.22)]
+      gd({ t: 'box', x: q[0], y, z: q[1], w: w * 0.9, d: 0.45, h: fh * 0.82, rot, c: shade(wall, 0.58) })
+      const nPiers = Math.max(3, Math.round(w / 3.4))
+      for (let i = 0; i <= nPiers; i++) {
+        const u = (-0.45 + (0.9 * i) / nPiers) * w
+        const px = q[0] + along[0] * u + front[0] * 0.08, pz = q[1] + along[1] * u + front[1] * 0.08
+        gd({ t: 'box', x: px, y, z: pz, w: 0.36, d: 0.52, h: fh * 0.88, rot, c: shade(pal.stone, 0.98) })
+      }
+      const b: V2 = [c[0] + front[0] * (d / 2 + 0.9), c[1] + front[1] * (d / 2 + 0.9)]
+      gd({ t: 'box', x: b[0], y: y + fh * 1.02, z: b[1], w: w * 0.92, d: 1.6, h: 0.25, rot, c: BEAM })
+      gd({ t: 'gable', x: b[0], y: y + fh * 1.02 + 0.25, z: b[1], w: w * 0.92, d: 1.6, h: 0.38, rot, c: roof, surf: tiles })
+      if (rng.chance(0.75)) {
+        const by = y + fh * 2
+        gd({ t: 'box', x: b[0], y: by, z: b[1], w: w * rng.range(0.45, 0.78), d: 1.25, h: 0.22, rot, c: BEAM })
+        gd({ t: 'box', x: b[0] + front[0] * 0.55, y: by + 0.22, z: b[1] + front[1] * 0.55, w: w * 0.45, d: 0.1, h: 0.92, rot, c: BEAM })
+      }
+      // the lightwell itself: a paved court with a stone fountain/cistern basin at the centre
+      const cw = w - 2 * t - 0.6, cd = d - 2 * t - 0.6
+      g({ t: 'box', x: c[0], y: y + 0.1, z: c[1], w: cw, d: cd, h: 0.2, rot, c: '#cfc3ad', surf: { k: SURF.paving, s: PAVING.marble, a: 0.8 } })
+      if (cw > 3.5 && cd > 3.5) {
+        gd({ t: 'cyl', x: c[0], y: y + 0.3, z: c[1], r: 0.85, h: 0.75, seg: 10, c: pal.stone })
+        gd({ t: 'cyl', x: c[0], y: y + 0.5, z: c[1], r: 0.65, h: 0.58, seg: 10, c: '#5f9fb5' })
+      }
+      return out
+    }
+    // the court: a garden with a marble-rimmed impluvium pool or fountain, and a painted peristyle colonnade round it
+    const cw = w - 2 * t - 1, cd = d - 2 * t - 1
+    // (a Chinese court is paved in grey brick, with a tree or a pot of flowers; a Mediterranean one a garden with a pool)
+    g({ t: 'box', x: c[0], y: y + 0.15, z: c[1], w: cw, d: cd, h: 0.2, rot, c: compound ? '#a9a59c' : pal.grass, top: compound ? { k: SURF.paving, s: PAVING.brick, a: 0.4 } : undefined })
+    if (!compound && cw > 4.5 && cd > 4.5) {
+      g({ t: 'box', x: c[0], y: y + 0.22, z: c[1], w: cw * 0.46, d: cd * 0.42, h: 0.24, rot, c: pal.marble })
+      g({ t: 'box', x: c[0], y: y + 0.26, z: c[1], w: cw * 0.38, d: cd * 0.34, h: 0.22, rot, c: '#5f9fb5' })
+    }
+    if (wealth > 0.72 && cw > 5.5 && cd > 5.5) {
+      const n = Math.max(3, Math.round(cw / 2.8))
+      const paint = culture === 'roman' || culture === 'byzantine' ? '#a8432f' : undefined
+      for (let i = 0; i < n; i++) for (const sv of [-1, 1]) {
+        const q = rotate([-cw / 2 + 0.6 + ((cw - 1.2) * i) / (n - 1), sv * (cd / 2 - 0.6)], rot)
+        // red-lacquered timber posts round a Chinese court, stone columns (painted red at the foot in Rome) round a peristyle
+        g({ t: 'column', x: c[0] + q[0], y, z: c[1] + q[1], r: 0.22, h: fh * 0.95, order: culture === 'east_asian' ? 'plain' : 'tuscan', c: culture === 'east_asian' ? '#8f2f22' : pal.marble, paint })
+      }
+    }
+    return out
+  }
+
+  // the body of the house; the shader draws doors only on modern fronts, the rest get a real doorway
+  g({ t: 'box', x: c[0], y, z: c[1], w, d, h: H, rot, c: wall, surf: modern ? { ...surf, front: frontEdge(rot, front) } : surf })
+  if (!modern) doorway(gd, c, w, d, rot, front, y, ground, ctx, rng, !!info.shop)
+  if (!modern || culture === 'industrial') trim(gd, c, w, d, rot, y, floors, fh, wall, culture, !!info.terrace)
+
+  // shops on the ground floor of busy streets (and under multi-storey Roman insulae): a darker opening band and an awning or a pent roof
+  if (info.shop || ((culture === 'roman' || culture === 'byzantine') && floors >= 3)) {
+    const along: V2 = [Math.cos(rot), Math.sin(rot)]
+    const q: V2 = [c[0] + front[0] * (d / 2 + 0.25), c[1] + front[1] * (d / 2 + 0.25)]
+    gd({ t: 'box', x: q[0], y, z: q[1], w: w * 0.92, d: 0.5, h: fh * 0.82, rot, c: shade(wall, 0.62) })
+    const b: V2 = [c[0] + front[0] * (d / 2 + 0.9), c[1] + front[1] * (d / 2 + 0.9)]
+    if (culture === 'roman' || culture === 'byzantine') {
+      // stone jamb piers between the tabernae and a terracotta pent roof on wooden brackets
+      const nPiers = Math.max(2, Math.round(w / 3.6))
+      for (let i = 0; i <= nPiers; i++) {
+        const u = (-0.45 + (0.9 * i) / nPiers) * w
+        gd({ t: 'box', x: q[0] + along[0] * u + front[0] * 0.06, y, z: q[1] + along[1] * u + front[1] * 0.06, w: 0.32, d: 0.52, h: fh * 0.86, rot, c: shade(pal.stone, 0.98) })
+      }
+      gd({ t: 'box', x: b[0], y: y + fh * 1.02, z: b[1], w: w * 0.9, d: 1.6, h: 0.25, rot, c: BEAM })
+      gd({ t: 'gable', x: b[0], y: y + fh * 1.02 + 0.25, z: b[1], w: w * 0.9, d: 1.6, h: 0.35, rot, c: roof, surf: tiles })
+    } else {
+      gd({ t: 'box', x: b[0], y: y + fh * 0.95, z: b[1], w: w * 0.8, d: 1.4, h: 0.12, rot, c: rng.pick(AWNINGS) })
+    }
+  }
+
+  if (modern) {
+    if (floors > 6 && rng.chance(0.4)) {
+      g({ t: 'box', x: c[0], y: y + H, z: c[1], w: w * 0.72, d: d * 0.72, h: fh * rng.int(1, 3), rot, c: shade(wall, 1.04), surf: { ...surf, base: y + H } })
+    }
+    if (district.roof === 'mansard' && !flat) {
+      // a Paris block: the balconies of wrought iron along the second and fifth floors, a mansard of zinc
+      if (floors >= 5 && culture === 'industrial') {
+        for (const f of [2, 5]) {
+          if (f >= floors) continue
+          const b: V2 = [c[0] + front[0] * (d / 2 + 0.35), c[1] + front[1] * (d / 2 + 0.35)]
+          gd({ t: 'box', x: b[0], y: y + fh * f, z: b[1], w: w * 0.96, d: 0.7, h: 0.18, rot, c: shade(wall, 0.9) })
+          gd({ t: 'box', x: b[0] + front[0] * 0.3, y: y + fh * f + 0.18, z: b[1] + front[1] * 0.3, w: w * 0.96, d: 0.06, h: 0.95, rot, c: IRON })
+        }
+      }
+      mansard(g, gd, c, w, d, rot, y + H, fh, roof, wall, front, rng)
+    } else if (culture === 'industrial' && !flat) {
+      // a mansard or a pitched slate roof with chimneys
+      roofOver(g, c[0], y + H, c[1], w, d, rot, roof, { k: SURF.roof, s: ROOF.slate, a: 0.4 }, culture, rng, false)
+      chimneys(g, c, w, d, rot, y + H, wall, rng)
+    } else {
+      // the projecting cornice of a 19th-century store or tenement: brownstone, or iron painted dark
+      if (culture === 'industrial') gd({ t: 'box', x: c[0], y: y + H - 0.45, z: c[1], w: w + 0.5, d: d + 0.5, h: 0.45, rot, c: rng.pick(['#d8cfbf', '#5a4a3e', '#8a6a52', '#cfc6b4']) })
+      parapet(g, c[0], y + H, c[1], w, d, rot, shade(wall, 0.92))
+      if (rng.chance(0.5)) g({ t: 'box', x: c[0] + rng.range(-w / 5, w / 5), y: y + H, z: c[1], w: Math.min(4, w * 0.3), d: Math.min(4, d * 0.3), h: 2.2, rot, c: '#9a9da2' })
+    }
+    return out
+  }
+
+  if (flat) {
+    // flat roofs are terraces: a parapet, a stair hut, and often a pergola with a vine
+    parapet(g, c[0], y + H, c[1], w, d, rot, shade(wall, 0.95))
+    if (rng.chance(0.3)) g({ t: 'box', x: c[0] + rng.range(-w / 4, w / 4), y: y + H, z: c[1], w: Math.min(3.5, w * 0.3), d: Math.min(3.5, d * 0.3), h: 2.4, rot, c: wall, surf: { ...surf, base: y + H } })
+    if (rng.chance(0.25)) pergola(g, c, w, d, rot, y + H, rng)
+    // the life of a flat roof: storage jars, a mat of drying figs or grain, an awning against the sun (Builders of
+    // Greece's and the Near East's roofs)
+    const at = (u: number, v: number): V2 => { const q = rotate([u, v], rot); return [c[0] + q[0], c[1] + q[1]] }
+    if (rng.chance(0.4)) for (let i = 0, n = rng.int(2, 4); i < n; i++) {
+      const p = at(rng.range(-w / 3, w / 3), rng.range(-d / 3, d / 3))
+      gd({ t: 'cyl', x: p[0], y: y + H + 0.12, z: p[1], r: 0.26, r2: 0.16, h: 0.7, seg: 6, c: rng.pick(['#b8603a', '#c9825c', '#a8573f']) })
+    }
+    if (rng.chance(0.3)) {
+      const p = at(rng.range(-w / 5, w / 5), rng.range(-d / 5, d / 5))
+      gd({ t: 'box', x: p[0], y: y + H + 0.12, z: p[1], w: Math.min(2.4, w * 0.35), d: Math.min(1.6, d * 0.3), h: 0.05, rot: rot + rng.range(-0.3, 0.3), c: rng.pick(['#c9a46a', '#a8573f', '#d8c8a8', '#8a8f5a', '#7a5a3e']) })
+    }
+    if (rng.chance(0.18) && w > 5 && d > 5) {
+      const p = at(rng.range(-w / 6, w / 6), rng.range(-d / 6, d / 6))
+      const corners = [[-1.2, -1], [1.2, -1], [1.2, 1], [-1.2, 1]].map(([du, dv]) => { const q = rotate([du, dv], rot); return [p[0] + q[0], p[1] + q[1]] })
+      for (const q of corners) gd({ t: 'box', x: q[0], y: y + H + 0.12, z: q[1], w: 0.1, d: 0.1, h: 2.0, rot, c: BEAM })
+      gd({ t: 'box', x: p[0], y: y + H + 2.1, z: p[1], w: 2.7, d: 2.3, h: 0.06, rot, c: rng.pick(AWNINGS) })
+    }
+  } else {
+    // (an Italian and Mediterranean form: not in the north's towns)
+    const southern = ctx.biome === 'mediterranean' || ctx.biome === 'desert'
+    const loggia = southern && floors >= 2 && rng.chance(culture === 'roman' || culture === 'greek' ? 0.28 : 0.12) && w > 7
+    if (loggia) {
+      // an open top floor under the roof, on columns (painted at the foot, as in the Ancient Empire houses)
+      const n = Math.max(2, Math.round(w / 3))
+      const paint = rng.pick(PAINT)
+      for (let i = 0; i < n; i++) {
+        const q = rotate([-w / 2 + 0.4 + ((w - 0.8) * i) / (n - 1), front[0] * 0 + 0], rot)
+        const f: V2 = [c[0] + q[0] + front[0] * (d / 2 - 0.4), c[1] + q[1] + front[1] * (d / 2 - 0.4)]
+        g({ t: 'column', x: f[0], y: y + H, z: f[1], r: 0.2, h: fh * 0.9, order: 'tuscan', c: pal.marble, top: { k: SURF.plain }, paint })
+      }
+      g({ t: 'box', x: c[0] - front[0] * 0.8, y: y + H, z: c[1] - front[1] * 0.8, w, d: d - 1.8, h: fh * 0.9, rot, c: wall, surf: { ...surf, base: y + H } })
+      roofOver(g, c[0], y + H + fh * 0.9, c[1], w, d, rot, roof, tiles, culture, rng, true)
+    } else if (district.roof === 'mansard') {
+      mansard(g, gd, c, w, d, rot, y + H, fh, roof, wall, front, rng)
+    } else if (district.roof === 'stepped') {
+      steppedGable(g, gd, c, w, d, rot, front, y + H, wall, roof, tiles, rng)
+    } else {
+      roofOver(g, c[0], y + H, c[1], w, d, rot, roof, tiles, culture, rng, !info.terrace && culture !== 'medieval' && culture !== 'renaissance' && culture !== 'early_modern', !!info.terrace)
+    }
+    if ((culture === 'medieval' || culture === 'early_modern' || culture === 'renaissance') && district.roof !== 'mansard' && district.roof !== 'stepped') chimneys(g, c, w, d, rot, y + H, wall, rng)
+  }
+  // a wooden balcony on an upper floor (the maeniana of Roman insulae, the gallerie of later houses)
+  if (floors >= 3 && rng.chance(culture === 'roman' || culture === 'byzantine' ? 0.65 : 0.3)) {
+    const b: V2 = [c[0] + front[0] * (d / 2 + 0.6), c[1] + front[1] * (d / 2 + 0.6)]
+    const by = y + fh * rng.int(1, floors - 1)
+    gd({ t: 'box', x: b[0], y: by, z: b[1], w: w * rng.range(0.4, 0.8), d: 1.2, h: 0.22, rot, c: BEAM })
+    gd({ t: 'box', x: b[0] + front[0] * 0.55, y: by + 0.22, z: b[1] + front[1] * 0.55, w: w * 0.4, d: 0.08, h: 0.9, rot, c: BEAM })
+  }
+  return out
+}
+
+function frontEdge(rot: number, front: V2): number {
+  // box edges (see solids.corners): 0 faces local -z, 1 +x, 2 +z, 3 -x
+  const local = rotate(front, -rot)
+  if (Math.abs(local[0]) > Math.abs(local[1])) return local[0] > 0 ? 1 : 3
+  return local[1] > 0 ? 2 : 0
+}
+
+function facadeStyle(culture: Culture, floors: number, wealth: number, rng: Rng, biome?: string): number {
+  const north = biome === 'temperate' || biome === 'continental' || biome === 'boreal'
+  switch (culture) {
+    case 'roman': case 'byzantine': return floors >= 3 ? FACADE.insula : FACADE.domus
+    case 'greek': case 'levantine': return FACADE.greek
+    case 'egyptian': case 'mesopotamian': case 'persian': case 'islamic': case 'ottoman': case 'indian': return FACADE.mudbrick
+    case 'east_asian': return FACADE.lattice
+    case 'medieval': return north && rng.chance(0.45) ? FACADE.timber : FACADE.townhouse
+    case 'renaissance': return north && rng.chance(0.25) ? FACADE.timber : FACADE.townhouse
+    case 'early_modern': return FACADE.townhouse
+    case 'industrial': return FACADE.townhouse
+    case 'modern': return floors > 8 || wealth > 0.8 ? FACADE.office : FACADE.townhouse
+    case 'future': return FACADE.office
+    default: return FACADE.domus
+  }
+}
+
+function roofStyle(culture: Culture): number {
+  switch (culture) {
+    case 'medieval': return ROOF.terracotta
+    case 'east_asian': return ROOF.slate
+    case 'prehistoric': case 'native_american': return ROOF.thatch
+    default: return ROOF.terracotta
+  }
+}
+
+type Emit = (s: Solid) => Solid
+
+/** a low tiled roof with eaves: hipped for the ancient and Mediterranean houses, gabled further north */
+function roofOver(g: Emit, x: number, y: number, z: number, w: number, d: number, rot: number, color: string, tiles: Surface, culture: Culture, rng: Rng, hip: boolean, terrace = false) {
+  // a terrace house's roof runs along the street from party wall to party wall, so a row reads as one long roof
+  const eave = 0.45
+  const along = terrace || w >= d
+  const span = Math.min(w, d)
+  const pitch = culture === 'medieval' || culture === 'industrial' ? 0.55 : culture === 'east_asian' ? 0.3 : 0.24
+  // the eave board: a thin course under the tiles, like the Ancient Empire roofs' trim
+  const side = terrace ? 0.01 : eave
+  g({ t: 'box', x, y: y - 0.05, z, w: w + side * 2, d: d + eave * 2, h: 0.18, rot, c: shade(color, 0.7), surf: { k: SURF.plain }, detail: true })
+  g({
+    t: hip ? 'hip' : 'gable', x, y: y + 0.13, z, w: (along ? w + side * 2 : d + eave * 2), d: (along ? d + eave * 2 : w + side * 2),
+    h: span * pitch + 0.3, rot: along ? rot : rot + Math.PI / 2, c: color, surf: tiles, top: { k: SURF.facade, s: 0, a: 3, b: 3, base: y },
+  })
+  void rng
+}
+
+function parapet(g: Emit, x: number, y: number, z: number, w: number, d: number, rot: number, color: string) {
+  const t = 0.3, h = 0.8
+  const cs = Math.cos(rot), sn = Math.sin(rot)
+  const at = (u: number, v: number): [number, number] => [x + u * cs - v * sn, z + u * sn + v * cs]
+  for (const [u, v, pw, pd] of [[0, -d / 2 + t / 2, w, t], [0, d / 2 - t / 2, w, t], [-w / 2 + t / 2, 0, t, d], [w / 2 - t / 2, 0, t, d]] as const) {
+    const [px, pz] = at(u, v)
+    g({ t: 'box', x: px, y, z: pz, w: pw, d: pd, h, rot, c: color, detail: true })
+  }
+  // the terrace floor
+  g({ t: 'box', x, y, z, w: w - 0.2, d: d - 0.2, h: 0.12, rot, c: '#cfc6b6', surf: { k: SURF.paving, s: 1, a: 0.8 } })
+}
+
+function pergola(g: Emit, c: V2, w: number, d: number, rot: number, y: number, rng: Rng) {
+  const pw = Math.min(5, w * 0.5), pd = Math.min(4, d * 0.5)
+  const cs = Math.cos(rot), sn = Math.sin(rot)
+  const ox = rng.range(-w / 6, w / 6)
+  for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    const uu = ox + (u * pw) / 2, vv = (v * pd) / 2
+    g({ t: 'box', x: c[0] + uu * cs - vv * sn, y, z: c[1] + uu * sn + vv * cs, w: 0.18, d: 0.18, h: 2.3, rot, c: BEAM, detail: true })
+  }
+  const cx = c[0] + ox * cs, cz = c[1] + ox * sn
+  g({ t: 'box', x: cx, y: y + 2.3, z: cz, w: pw + 0.4, d: pd + 0.4, h: 0.12, rot, c: BEAM, detail: true })
+  // the vine over it
+  g({ t: 'box', x: cx, y: y + 2.42, z: cz, w: pw * 0.9, d: pd * 0.85, h: 0.35, rot, c: '#6f8a3e', surf: { k: SURF.foliage } })
+}
+
+/**
+ * A mansard (Paris from Mansart to Haussmann): a steep lower slope of slate or zinc a storey high, its dormers in a row
+ * over the windows, a low slope on top, and the tall stacks of the party walls at the ends
+ */
+function mansard(g: Emit, gd: Emit, c: V2, w: number, d: number, rot: number, y: number, fh: number, roof: string, wall: string, front: V2, rng: Rng) {
+  const inset = Math.min(1.5, Math.min(w, d) * 0.16)
+  const h1 = fh * 0.95
+  const tiles: Surface = { k: SURF.roof, s: ROOF.slate, a: 0.35 }
+  // the cornice the roof stands on
+  g({ t: 'box', x: c[0], y: y - 0.1, z: c[1], w: w + 0.5, d: d + 0.5, h: 0.32, rot, c: shade(wall, 0.92), surf: { k: SURF.plain }, detail: true })
+  g({ t: 'frustum', x: c[0], y: y + 0.2, z: c[1], w: w + 0.1, d: d + 0.1, w2: w - inset * 2, d2: d - inset * 2, h: h1, rot, c: roof, surf: tiles })
+  const top = y + 0.2 + h1
+  const tw = w - inset * 2, td = d - inset * 2
+  const along = tw >= td
+  g({ t: 'hip', x: c[0], y: top, z: c[1], w: along ? tw : td, d: along ? td : tw, h: Math.min(tw, td) * 0.18 + 0.2, rot: along ? rot : rot + Math.PI / 2, c: shade(roof, 1.08), surf: tiles })
+  // dormers on the street slope, one over each bay
+  const n = Math.max(1, Math.floor(w / 3.4))
+  const out = inset * 0.55
+  for (let i = 0; i < n; i++) {
+    const u = -w / 2 + (w / n) * (i + 0.5)
+    const q = rotate([u, 0], rot)
+    const p: V2 = [c[0] + q[0] + front[0] * (d / 2 - out), c[1] + q[1] + front[1] * (d / 2 - out)]
+    gd({ t: 'box', x: p[0], y: y + 0.35, z: p[1], w: 1.05, d: 1.1, h: h1 * 0.62, rot, c: shade(wall, 1.04) })
+    gd({ t: 'box', x: p[0] + front[0] * 0.56, y: y + 0.55, z: p[1] + front[1] * 0.56, w: 0.62, d: 0.04, h: h1 * 0.4, rot, c: '#3b4048' })
+    gd({ t: 'gable', x: p[0], y: y + 0.35 + h1 * 0.62, z: p[1], w: 1.0, d: 1.25, h: 0.45, rot: rot + Math.PI / 2, c: roof })
+  }
+  // the party-wall stacks, at the two ends of the block, with their clay pots
+  for (const sv of [-1, 1]) {
+    if (!rng.chance(0.85)) continue
+    const q = rotate([sv * (w / 2 - 0.45), rng.range(-d / 6, d / 6)], rot)
+    const sh = h1 + Math.min(tw, td) * 0.18 + rng.range(0.9, 1.6)
+    g({ t: 'box', x: c[0] + q[0], y: y + 0.2, z: c[1] + q[1], w: 0.75, d: Math.min(d * 0.45, 4.2), h: sh, rot, c: shade(wall, 0.9), surf: { k: SURF.masonry, s: MASONRY.brick, a: 0.2, b: 0.5 }, detail: true })
+    gd({ t: 'box', x: c[0] + q[0], y: y + 0.2 + sh, z: c[1] + q[1], w: 0.5, d: Math.min(d * 0.4, 3.6), h: 0.35, rot, c: '#b0623f' })
+  }
+}
+
+/**
+ * A Dutch house's roof (New Amsterdam, after the Castello plan): steep, its ridge running back from the street so the
+ * gable faces it, and the gable's brick front stepped up to the ridge (a trapgevel), with an anchor-iron date and a
+ * chimney on the ridge
+ */
+function steppedGable(g: Emit, gd: Emit, c: V2, w: number, d: number, rot: number, front: V2, y: number, wall: string, roof: string, tiles: Surface, rng: Rng) {
+  const roofH = Math.min(w * 0.95, 7.5)
+  g({ t: 'gable', x: c[0], y, z: c[1], w: d + 0.2, d: w + 0.3, h: roofH, rot: rot + Math.PI / 2, c: roof, surf: tiles })
+  const n = Math.max(3, Math.round(roofH / 1.4))
+  for (const side of [1, -1]) {
+    const f: V2 = [c[0] + front[0] * side * (d / 2 + 0.12), c[1] + front[1] * side * (d / 2 + 0.12)]
+    for (let k = 0; k < n; k++) {
+      const ww = w * (1 - k / n) + 0.15
+      const hh = roofH / n
+      g({ t: 'box', x: f[0], y: y + k * hh - 0.05, z: f[1], w: ww, d: 0.55, h: hh + 0.35, rot, c: wall })
+    }
+    // the top step's little pediment
+    gd({ t: 'box', x: f[0], y: y + roofH, z: f[1], w: Math.max(0.6, w / n), d: 0.55, h: 0.6, rot, c: shade(wall, 0.92) })
+  }
+  if (rng.chance(0.7)) {
+    const q = rotate([0, rng.range(-d / 4, d / 4)], rot)
+    gd({ t: 'box', x: c[0] + q[0], y: y + roofH * 0.7, z: c[1] + q[1], w: 0.8, d: 0.8, h: roofH * 0.55, rot, c: shade(wall, 0.85) })
+  }
+}
+
+/** the tops of the chimneys that smoke, x, y, z each, gathered while a house is built (place() takes them) */
+const chimneyTops: number[] = []
+
+function chimneys(g: Emit, c: V2, w: number, d: number, rot: number, y: number, wall: string, rng: Rng) {
+  const n = rng.int(0, 2)
+  for (let i = 0; i < n; i++) {
+    const q = rotate([rng.range(-w / 3, w / 3), rng.range(-d / 4, d / 4)], rot)
+    const h = Math.min(w, d) * 0.45 + 1.6
+    g({ t: 'box', x: c[0] + q[0], y, z: c[1] + q[1], w: 0.7, d: 0.7, h, rot, c: shade(wall, 0.85), surf: { k: SURF.masonry, s: MASONRY.brick, a: 0.25, b: 0.5 }, detail: true })
+    // a fire lit in about one house in three
+    if (rng.chance(0.35)) chimneyTops.push(c[0] + q[0], y + h + 0.3, c[1] + q[1])
+  }
+}
+
+/** round and long huts of wattle, daub and thatch: the Iron Age villages, the Eastern Woodlands */
+function hut(c: V2, w: number, d: number, rot: number, y: number, pal: Palette, culture: Culture, rng: Rng, g: Emit, out: Solid[]): Solid[] {
+  const thatch: Surface = { k: SURF.roof, s: ROOF.thatch, a: 0.4 }
+  const wall = rng.pick(pal.walls), roof = rng.pick(pal.roofs)
+  if (culture === 'native_american' && w > 9) {
+    // a longhouse: a long barrel of bark over a low wall
+    const L = Math.min(w, 22), W = Math.min(d, 6.5)
+    g({ t: 'box', x: c[0], y, z: c[1], w: L, d: W, h: 1.4, rot, c: wall })
+    g({ t: 'vault', x: c[0], y: y + 1.4, z: c[1], w: L, d: W, h: 2.6, rot, seg: 6, c: roof, surf: thatch })
+    return out
+  }
+  // a round (or oval) hut with a conical thatch roof
+  const r = Math.min(w, d) * 0.42
+  g({ t: 'cyl', x: c[0], y, z: c[1], r, h: 1.7, seg: 9, c: wall })
+  g({ t: 'cyl', x: c[0], y: y + 1.6, z: c[1], r: r * 1.18, r2: 0, h: r * 1.35 + 0.8, seg: 9, c: roof, surf: thatch })
+  void ASHLAR
+  return out
+}
+
+/** whether two rectangles (centre, width along rot, depth across) overlap by more than `slack` meters */
+export function rectsOverlap(ac: V2, aw: number, ad: number, arot: number, bc: V2, bw: number, bd: number, brot: number, slack = 0): boolean {
+  const dx = bc[0] - ac[0], dz = bc[1] - ac[1]
+  const ca = Math.cos(arot), sa = Math.sin(arot), cb = Math.cos(brot), sb = Math.sin(brot)
+  const ahw = Math.max(0, aw / 2 - slack), ahd = Math.max(0, ad / 2 - slack), bhw = Math.max(0, bw / 2 - slack), bhd = Math.max(0, bd / 2 - slack)
+  // separating axes: the two sides of each rectangle
+  for (const [ux, uz] of [[ca, sa], [-sa, ca], [cb, sb], [-sb, cb]]) {
+    const ra = Math.abs(ux * ca + uz * sa) * ahw + Math.abs(-ux * sa + uz * ca) * ahd
+    const rb = Math.abs(ux * cb + uz * sb) * bhw + Math.abs(-ux * sb + uz * cb) * bhd
+    if (Math.abs(dx * ux + dz * uz) >= ra + rb) return false
+  }
+  return true
+}
+
+// --- doorways and doorsteps ---------------------------------------------------------------------------
+
+const WOOD_DOOR = ['#5a3d28', '#6b4a30', '#4f3624', '#734f33']
+const MEDITERRANEAN: Culture[] = ['roman', 'greek', 'byzantine', 'levantine', 'egyptian', 'mesopotamian', 'persian', 'islamic', 'ottoman', 'indian', 'mesoamerican', 'andean']
+const NORTHERN: Culture[] = ['medieval', 'renaissance', 'early_modern', 'industrial']
+
+/**
+ * The street door: a frame and lintel standing proud of the wall, the leaf inside it, a step down to the
+ * street, and now and then the things a household keeps by its door — jars and a bench in the south,
+ * barrels and a stack of firewood in the north, pots of plants. A shop's opening is its door.
+ */
+function doorway(g: Emit, c: V2, w: number, d: number, rot: number, front: V2, y: number, ground: Ground, ctx: DistrictCtx, rng: Rng, shop: boolean) {
+  const { pal, culture } = ctx
+  if (w < 3.2) return
+  const along: V2 = [Math.cos(rot), Math.sin(rot)]
+  // the door's place along the front: off-centre in narrow houses, often central in wide ones
+  const u = w > 9 && rng.chance(0.5) ? rng.range(-0.6, 0.6) : rng.range(-w / 2 + 1.4, w / 2 - 1.4) * (shop ? 0 : 1)
+  const at = (du: number, out: number): V2 => [c[0] + along[0] * (u + du) + front[0] * (d / 2 + out), c[1] + along[1] * (u + du) + front[1] * (d / 2 + out)]
+  const north = NORTHERN.includes(culture)
+  const asian = culture === 'east_asian'
+  const frameC = asian ? rng.pick(['#7a2e22', '#4a3a2e']) : north && rng.chance(0.5) ? '#6b4a30' : shade(pal.stone, 1.02)
+  const doorW = shop ? 0 : asian ? 1.6 : 1.05, doorH = asian ? 2.3 : 2.15
+  // things in front of the house stand on the street, which may be higher than the house's lowest corner
+  const on = (p: V2) => Math.max(y + 0.3, ground.height(p[0], p[1]))
+  const fy = on(at(0, 0.35))
+  if (!shop) {
+    // jambs and lintel, then the leaf a hand's breadth behind their face
+    for (const s of [-1, 1]) {
+      const p = at(s * (doorW / 2 + 0.11), 0.07)
+      g({ t: 'box', x: p[0], y, z: p[1], w: 0.22, d: 0.16, h: fy - y + doorH + 0.05, rot, c: frameC, surf: { k: SURF.plain } })
+    }
+    const l = at(0, 0.08)
+    g({ t: 'box', x: l[0], y: fy + doorH, z: l[1], w: doorW + 0.6, d: 0.2, h: 0.24, rot, c: frameC, surf: { k: SURF.plain } })
+    const leaf = at(0, 0.02)
+    g({ t: 'box', x: leaf[0], y: fy + 0.1, z: leaf[1], w: doorW, d: 0.06, h: doorH - 0.1, rot, c: rng.pick(WOOD_DOOR), surf: { k: SURF.wood } })
+  }
+  // the step: a threshold slab, the house's floor a little above the street
+  const st = at(0, 0.35)
+  g({ t: 'box', x: st[0], y: fy - 0.08, z: st[1], w: shop ? w * 0.6 : doorW + 0.7, d: 0.62, h: 0.2, rot, c: shade(pal.stone, 0.95), surf: { k: SURF.paving, s: 1, a: 0.6 } })
+  if (shop || !rng.chance(0.42)) return
+  // the household's things by the door, on one side or the other, in a loose cluster
+  const side = rng.chance(0.5) ? 1 : -1
+  const room = w / 2 - Math.abs(u) - doorW / 2 - 0.4
+  if (room < 0.9 && !rng.chance(0.3)) return
+  const by = (k: number, out: number) => at(side * (doorW / 2 + 0.55 + k), out)
+  // (the jars, barrels and pots by the door are props, drawn instanced near the camera: props.ts)
+  if (MEDITERRANEAN.includes(culture) || culture === 'east_asian') {
+    if (rng.chance(0.45)) {
+      // a bench against the wall, of stone or plank
+      const b = at(-side * (doorW / 2 + 1.2), 0.25)
+      g({ t: 'box', x: b[0], y: on(b), z: b[1], w: 1.4, d: 0.38, h: 0.45, rot, c: rng.chance(0.5) ? shade(pal.stone, 0.92) : '#8b6744', surf: { k: SURF.plain } })
+    }
+  } else if (north) {
+    if (rng.chance(0.45)) {
+      // firewood stacked against the wall
+      const p = by(0.4, 0.3)
+      g({ t: 'box', x: p[0], y: on(p), z: p[1], w: 1.3, d: 0.5, h: 0.75, rot, c: '#9a7650', surf: { k: SURF.wood } })
+    }
+  } else {
+    const p = by(0.3, 0.35)
+    g({ t: 'box', x: p[0], y: on(p), z: p[1], w: 0.6, d: 0.5, h: 0.45, rot, c: '#8b6744', surf: { k: SURF.wood } })
+  }
+}
+
+/** the share of blocks kept at a distance r (a fraction of the city's radius) when the core out to r0 keeps them all:
+ * thinning over the next third of the radius to a floor of a fifth */
+export function keepAtRadius(r: number, r0: number, floor = 0.2): number {
+  return r <= r0 ? 1 : Math.max(floor, 1 - (r - r0) / 0.35)
+}
+
+/** the share of blocks kept at a point when the city keeps `keep` of its houses overall: more near the centre */
+export function keepShare(keep: number, c: V2, radius: number): number {
+  const r = Math.min(1, Math.hypot(c[0], c[1]) / Math.max(500, radius))
+  return Math.min(1, keep * Math.max(0.25, 2.5 - 2.4 * r))
+}

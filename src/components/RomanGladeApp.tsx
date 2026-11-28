@@ -6,6 +6,13 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { loadAndEnhanceRomanVilla } from "@/scene/villaEnhancer";
 import { createSkyAndLighting } from "@/scene/skyAndLighting";
 import { createWoodlandAndClutter } from "@/scene/foliageAndTerrain";
+import { createRomanBackgroundVista } from "@/scene/romanBackgroundVista";
+import { createRomanCropFields } from "@/scene/romanCropFields";
+import { createRomanOutbuildings } from "@/scene/romanOutbuildings";
+import { createWoodlandFauna } from "@/scene/woodlandFauna";
+import { createRomanFarmAnimals } from "@/scene/romanFarmAnimals";
+import { createRomanVillagers } from "@/scene/romanVillagers";
+import { createVolumetricLight } from "@/scene/volumetricLight";
 import { createTinyGladePostPipeline } from "@/scene/postprocessing";
 
 interface CameraPreset {
@@ -32,6 +39,27 @@ const CAMERA_PRESETS: CameraPreset[] = [
     fov: 42,
   },
   {
+    id: "vineyard-seges",
+    label: "Crops",
+    position: [-0.35, 4.45, -22.6],
+    target: [-8.85, 1.45, -10.6],
+    fov: 44,
+  },
+  {
+    id: "workshops-horreum",
+    label: "Workshops",
+    position: [-9.5, 4.0, -24.5],
+    target: [-12.0, 1.45, -8.5],
+    fov: 42,
+  },
+  {
+    id: "pond-paddock",
+    label: "Pasture",
+    position: [-2.15, 3.65, -16.8],
+    target: [5.55, 1.05, -8.2],
+    fov: 42,
+  },
+  {
     id: "porticus-dolia",
     label: "Portico",
     position: [-3.4, 2.45, -4.9],
@@ -39,18 +67,11 @@ const CAMERA_PRESETS: CameraPreset[] = [
     fov: 42,
   },
   {
-    id: "turris-pergola",
-    label: "Turris",
-    position: [-9.8, 3.25, -10.6],
-    target: [-3.2, 3.45, 0.6],
-    fov: 41,
-  },
-  {
     id: "diorama-birdseye",
     label: "Diorama",
-    position: [-11.8, 11.4, -15.8],
-    target: [-0.6, 1.8, -0.2],
-    fov: 35,
+    position: [-12.8, 18.8, -28.4],
+    target: [-2.8, 1.45, -6.4],
+    fov: 42,
   },
 ];
 
@@ -80,6 +101,7 @@ export default function RomanGladeApp() {
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const sunSliderRef = useRef<HTMLInputElement | null>(null);
   const azSliderRef = useRef<HTMLInputElement | null>(null);
+  const sunbeamsSliderRef = useRef<HTMLInputElement | null>(null);
   const breezeSliderRef = useRef<HTMLInputElement | null>(null);
   const tiltSliderRef = useRef<HTMLInputElement | null>(null);
 
@@ -90,6 +112,7 @@ export default function RomanGladeApp() {
   const [activeTimeId, setActiveTimeId] = useState<string>("golden-sunset");
   const [timeOfDay, setTimeOfDay] = useState<number>(0.76);
   const [sunAzimuth, setSunAzimuth] = useState<number>(-124);
+  const [sunbeams, setSunbeams] = useState<number>(1.0);
   const [breeze, setBreeze] = useState<number>(1.0);
   const [tiltShift, setTiltShift] = useState<number>(0.42);
   const [isPaused, setIsPaused] = useState<boolean>(false);
@@ -100,6 +123,7 @@ export default function RomanGladeApp() {
   const stateRef = useRef({
     timeOfDay: 0.76,
     sunAzimuth: -124,
+    sunbeams: 1.0,
     breeze: 1.0,
     tiltShift: 0.42,
     isPaused: false,
@@ -115,12 +139,13 @@ export default function RomanGladeApp() {
   useEffect(() => {
     stateRef.current.timeOfDay = timeOfDay;
     stateRef.current.sunAzimuth = sunAzimuth;
+    stateRef.current.sunbeams = sunbeams;
     stateRef.current.breeze = breeze;
     stateRef.current.tiltShift = tiltShift;
     stateRef.current.isPaused = isPaused;
     stateRef.current.needsSingleRender = true;
     wakeRenderLoopRef.current?.();
-  }, [timeOfDay, sunAzimuth, breeze, tiltShift, isPaused]);
+  }, [timeOfDay, sunAzimuth, sunbeams, breeze, tiltShift, isPaused]);
 
   // Progressive enhancement polyfill for Popover API & roving-tabindex fallback for focusgroup
   useEffect(() => {
@@ -181,9 +206,10 @@ export default function RomanGladeApp() {
   useEffect(() => {
     syncRangeCssVars(sunSliderRef.current);
     syncRangeCssVars(azSliderRef.current);
+    syncRangeCssVars(sunbeamsSliderRef.current);
     syncRangeCssVars(breezeSliderRef.current);
     syncRangeCssVars(tiltSliderRef.current);
-  }, [timeOfDay, sunAzimuth, breeze, tiltShift]);
+  }, [timeOfDay, sunAzimuth, sunbeams, breeze, tiltShift]);
 
   // Mount Three.js Tiny Glade Roman Villa Scene
   useEffect(() => {
@@ -224,7 +250,7 @@ export default function RomanGladeApp() {
       preset0.fov,
       width / height,
       0.25,
-      240
+      330
     );
     camera.position.set(...preset0.position);
 
@@ -232,8 +258,8 @@ export default function RomanGladeApp() {
     controls.target.set(...preset0.target);
     controls.enableDamping = true;
     controls.dampingFactor = 0.055;
-    controls.minDistance = 4.2;
-    controls.maxDistance = 42.0;
+    controls.minDistance = 2.2;
+    controls.maxDistance = 62.0;
     controls.maxPolarAngle = Math.PI * 0.482; // Keep camera gently above meadow grass!
     controls.minPolarAngle = 0.14;
     controls.update();
@@ -286,6 +312,13 @@ export default function RomanGladeApp() {
     resizeObserver.observe(host);
 
     const clock = new THREE.Clock();
+    let backgroundVistaCleanup: (() => void) | null = null;
+    let cropFieldsCleanup: (() => void) | null = null;
+    let outbuildingsCleanup: (() => void) | null = null;
+    let faunaCleanup: (() => void) | null = null;
+    let farmAnimalsCleanup: (() => void) | null = null;
+    let villagersCleanup: (() => void) | null = null;
+    let volumetricsCleanup: (() => void) | null = null;
 
     (async () => {
       const villa = await loadAndEnhanceRomanVilla(scene);
@@ -293,20 +326,68 @@ export default function RomanGladeApp() {
 
       const atmoRig = createSkyAndLighting(scene, villa.anchors.lanterns);
       const woodland = createWoodlandAndClutter(scene, villa.anchors);
+      const backgroundVista = createRomanBackgroundVista(scene);
+      const cropFields = createRomanCropFields(scene, villa.anchors);
+      const outbuildings = createRomanOutbuildings(scene, villa.anchors);
+      const fauna = createWoodlandFauna(scene, villa.anchors);
+      const farmAnimals = createRomanFarmAnimals(scene, villa.anchors);
+      const villagers = createRomanVillagers(scene, villa.anchors);
+      const volumetrics = createVolumetricLight(scene, villa.anchors);
+      backgroundVistaCleanup = () => backgroundVista.dispose();
+      cropFieldsCleanup = () => cropFields.dispose();
+      outbuildingsCleanup = () => outbuildings.dispose();
+      faunaCleanup = () => fauna.dispose();
+      farmAnimalsCleanup = () => farmAnimals.dispose();
+      villagersCleanup = () => villagers.dispose();
+      volumetricsCleanup = () => volumetrics.dispose();
+
+      let frozenElapsed = 0;
 
       // Initial synchronous update before revealing frame
       atmoRig.update(
         stateRef.current.timeOfDay,
         stateRef.current.sunAzimuth,
-        0
+        frozenElapsed
       );
-      villa.update(0, stateRef.current.breeze, atmoRig.state);
-      woodland.update(0, stateRef.current.breeze, atmoRig.state);
-      postPipeline.update(camera, stateRef.current.tiltShift);
+      villa.update(frozenElapsed, stateRef.current.breeze, atmoRig.state);
+      woodland.update(frozenElapsed, stateRef.current.breeze, atmoRig.state);
+      backgroundVista.update(
+        frozenElapsed,
+        stateRef.current.breeze,
+        atmoRig.state
+      );
+      outbuildings.update(
+        frozenElapsed,
+        stateRef.current.breeze,
+        atmoRig.state
+      );
+      fauna.update(frozenElapsed, atmoRig.state);
+      villagers.update(0, atmoRig.state);
+      farmAnimals.update(
+        frozenElapsed,
+        atmoRig.state,
+        villagers.getActiveFeedBroadcasts(),
+        villagers.getVillagerPositions()
+      );
+      cropFields.update(
+        frozenElapsed,
+        stateRef.current.breeze,
+        atmoRig.state,
+        farmAnimals.getPondSwimmers()
+      );
+      volumetrics.update(
+        frozenElapsed,
+        atmoRig.state,
+        stateRef.current.sunbeams
+      );
+      postPipeline.update(camera, stateRef.current.tiltShift, {
+        sunLight: atmoRig.sunLight,
+        atmo: atmoRig.state,
+        elapsed: frozenElapsed,
+        sunbeamsIntensity: stateRef.current.sunbeams,
+      });
 
       setIsLoaded(true);
-
-      let frozenElapsed = 0;
 
       tickFn = () => {
         loopRunning = false;
@@ -337,7 +418,29 @@ export default function RomanGladeApp() {
         atmoRig.update(st.timeOfDay, st.sunAzimuth, frozenElapsed);
         villa.update(frozenElapsed, st.breeze, atmoRig.state);
         woodland.update(frozenElapsed, st.breeze, atmoRig.state);
-        postPipeline.update(camera, st.tiltShift);
+        backgroundVista.update(frozenElapsed, st.breeze, atmoRig.state);
+        outbuildings.update(frozenElapsed, st.breeze, atmoRig.state);
+        fauna.update(frozenElapsed, atmoRig.state);
+        villagers.update(frozenElapsed, atmoRig.state);
+        farmAnimals.update(
+          frozenElapsed,
+          atmoRig.state,
+          villagers.getActiveFeedBroadcasts(),
+          villagers.getVillagerPositions()
+        );
+        cropFields.update(
+          frozenElapsed,
+          st.breeze,
+          atmoRig.state,
+          farmAnimals.getPondSwimmers()
+        );
+        volumetrics.update(frozenElapsed, atmoRig.state, st.sunbeams);
+        postPipeline.update(camera, st.tiltShift, {
+          sunLight: atmoRig.sunLight,
+          atmo: atmoRig.state,
+          elapsed: frozenElapsed,
+          sunbeamsIntensity: st.sunbeams,
+        });
         postPipeline.render();
 
         st.needsSingleRender = false;
@@ -345,7 +448,7 @@ export default function RomanGladeApp() {
         if (!st.isPaused || st.animatingCamera || didControlMove) {
           ensureLoop();
         }
-      }
+      };
 
       ensureLoop();
     })();
@@ -358,6 +461,13 @@ export default function RomanGladeApp() {
       controls.removeEventListener("change", markDirtyOnControl);
       controls.dispose();
       resizeObserver.disconnect();
+      backgroundVistaCleanup?.();
+      cropFieldsCleanup?.();
+      outbuildingsCleanup?.();
+      faunaCleanup?.();
+      farmAnimalsCleanup?.();
+      villagersCleanup?.();
+      volumetricsCleanup?.();
       postPipeline.dispose();
       renderer.dispose();
     };
@@ -598,6 +708,27 @@ export default function RomanGladeApp() {
 
         <div className="glade-field">
           <div className="glade-label-row">
+            <label htmlFor="slider-sunbeams">Sunbeams</label>
+            <span>{Math.round(sunbeams * 100)}%</span>
+          </div>
+          <input
+            ref={sunbeamsSliderRef}
+            id="slider-sunbeams"
+            type="range"
+            min="0"
+            max="2"
+            step="0.05"
+            value={sunbeams}
+            aria-valuetext={`${Math.round(sunbeams * 100)} percent sunbeams`}
+            onChange={(e) => {
+              setSunbeams(parseFloat(e.target.value));
+              syncRangeCssVars(e.currentTarget);
+            }}
+          />
+        </div>
+
+        <div className="glade-field">
+          <div className="glade-label-row">
             <label htmlFor="slider-breeze">Woodland Breeze</label>
             <span>{Math.round(breeze * 100)}%</span>
           </div>
@@ -663,6 +794,30 @@ export default function RomanGladeApp() {
             <em>turris</em> dovecote tower with exterior masonry stairs, low{" "}
             <em>tegulae et imbrices</em> roofs, rustic <em>trichila</em>{" "}
             grapevine pergola, and freestanding round-arched <em>porta</em>.
+          </li>
+          <li>
+            <strong>
+              Campanian <em>Familia Rustica</em> (Cato &amp; Columella):
+            </strong>{" "}
+            Working agricultural household led by the estate steward (
+            <em>vilicus</em>) and matron (<em>vilica</em>), alongside the
+            vine-dresser (<em>vindemiator</em>), wine-cellar worker (
+            <em>cellarius</em>), water-bearer (<em>aquaria</em>), hooded
+            shepherd (<em>pastor</em>), visiting <em>dominus</em>, and a
+            freeborn child wearing a golden protective <em>bulla</em>.
+          </li>
+          <li>
+            <strong>
+              <em>Pars Fructuaria &amp; Rustica</em> Workshops:
+            </strong>{" "}
+            Raised <em>horreum</em> granary on <em>suspensurae</em> piers,{" "}
+            <em>opus listatum</em> cylindrical <em>turris granaria</em> silo,
+            rotary lava <em>trapetum</em> &amp; lever-screw <em>prelum</em>{" "}
+            olive press, blacksmith&apos;s <em>fabrica</em> forge &amp; oak
+            workbench, Pompeian <em>pistrinum</em> mill &amp; brick{" "}
+            <em>furnus</em> bread oven, wayside <em>compitum</em> shrine, woven{" "}
+            <em>apiarium</em> hives, and distant <em>Aqua Campana</em> valley
+            aqueduct.
           </li>
           <li>
             <strong>Tiny Glade Craftsmanship:</strong> Authored in Blender 5.0

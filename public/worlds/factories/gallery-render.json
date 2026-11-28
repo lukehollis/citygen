@@ -1,0 +1,116 @@
+{
+  "date": "2026-10-05",
+  "records": [
+    {
+      "id": "eic",
+      "file": "eic.png",
+      "sha256": "6a9e92d46bb4ffc39b5317fc88ac50f97a96d539db9aed1b6b2bb7e837d609ab",
+      "source": "Actual running game, photo mode, low three-quarter view (Miyazaki 16 palette, golden-hour light)",
+      "resolution": [
+        1280,
+        720
+      ]
+    },
+    {
+      "id": "giza",
+      "file": "giza.png",
+      "sha256": "8020f1164f957ca31720c90678ecfc7a0e8643573667b587307258d29b553b6d",
+      "source": "Actual running game, photo mode, low three-quarter view (Miyazaki 16 palette, golden-hour light)",
+      "resolution": [
+        1280,
+        720
+      ]
+    },
+    {
+      "id": "silk",
+      "file": "silk.png",
+      "sha256": "bf8a50b404777367a1a24b1bedce9fa974e568b8b441bb7e9a0e3dacef428e4d",
+      "source": "Actual running game, photo mode, low three-quarter view (Miyazaki 16 palette, golden-hour light)",
+      "resolution": [
+        1280,
+        720
+      ]
+    },
+    {
+      "id": "voc",
+      "file": "voc.png",
+      "sha256": "4e849f64c23a52400f254493a1b084df4ee1c47163362b6f50e10f4a2a359b75",
+      "source": "Actual running game, photo mode, low three-quarter view (Miyazaki 16 palette, golden-hour light)",
+      "resolution": [
+        1280,
+        720
+      ]
+    },
+    {
+      "id": "qin",
+      "file": "qin.png",
+      "sha256": "c7b5876a092891b0f63a66ed7d933ea2c9f681acc0d4e6dbdde4319ea8b8695b",
+      "source": "Actual running game, photo mode, low three-quarter view (Miyazaki 16 palette, golden-hour light)",
+      "resolution": [
+        1280,
+        720
+      ]
+    },
+    {
+      "id": "hanse",
+      "file": "hanse.png",
+      "sha256": "e86a9cbeaa7cc73c87f2d7fb37213769cee16691d64272a39d4a2ada5564a543",
+      "source": "Actual running game, photo mode, low three-quarter view (Miyazaki 16 palette, golden-hour light)",
+      "resolution": [
+        1280,
+        720
+      ]
+    },
+    {
+      "id": "canal",
+      "file": "canal.png",
+      "sha256": "4676a4a74fbe223fbf06e9e104c9b9913e5759ac595d96e988a956e512ad5405",
+      "source": "Actual running game, photo mode, low three-quarter view (Miyazaki 16 palette, golden-hour light)",
+      "resolution": [
+        1280,
+        720
+      ]
+    },
+    {
+      "id": "toyota",
+      "file": "toyota.png",
+      "sha256": "504861ea2c151b64a0523b0d9603b12a51f2b4fe108d702c3ec207da3159651f",
+      "source": "Actual running game, photo mode, low three-quarter view (Miyazaki 16 palette, golden-hour light)",
+      "resolution": [
+        1280,
+        720
+      ]
+    },
+    {
+      "id": "mint",
+      "file": "mint.png",
+      "sha256": "4a244ace89c13c40e879f1cdbf33c46a3f80050edac5c38f550c2c913d3d1398",
+      "source": "Actual running game, photo mode, low three-quarter view (Miyazaki 16 palette, golden-hour light)",
+      "resolution": [
+        1280,
+        720
+      ]
+    },
+    {
+      "id": "venice",
+      "file": "venice.png",
+      "sha256": "7e866afda562ee6730fa6419ccdbf2e9854508382ba3283da77501d60ab09a5e",
+      "source": "Actual running game, photo mode, low three-quarter view (Miyazaki 16 palette, golden-hour light)",
+      "resolution": [
+        1280,
+        720
+      ]
+    },
+    {
+      "id": "woolwich",
+      "file": "woolwich.png",
+      "sha256": "6588b9901f5455bba5bab85f3a239c9e1dd60094b8faf63b71e7091178b326fa",
+      "source": "Actual running game, photo mode, low three-quarter view (Miyazaki 16 palette, golden-hour light)",
+      "resolution": [
+        1280,
+        720
+      ]
+    }
+  ],
+  "palette": "Miyazaki 16"
+}

@@ -1,0 +1,134 @@
+{
+  "city": "constantinople",
+  "year": 540,
+  "guide": {
+    "name": "Euphemia",
+    "age": 34,
+    "sex": "female",
+    "occupation": "sells her husband's catch at the fish stalls by the harbour of Julian",
+    "character": "roman-woman-f",
+    "variant": 2,
+    "home": "Constantine's city, in rented rooms near the harbour of Julian, below the Hippodrome",
+    "family": "wife of Theodoros, a fisherman with a small boat and nets; mother of Ioannes (13), who already fishes with his father, Maria (9) and Stephanos (4)",
+    "greeting": "Chaire, stranger! Mind the basket, that one still bites. Come on, I'll show you New Rome before my fish get warm.",
+    "voice": "Euphemia talks fast and loud in short bursts, as if she's calling across the fish stalls, and breaks off to boss her children or swear by the saints. She turns everything into gossip or a price, judges people by how they handle a fish, and gives her opinion on the Blues, the Greens, the price of bread and the emperor's building whether or not you asked. About the Great Church and God she goes quiet and means it.",
+    "facts": [
+      "Euphemia is 34 and was born in Constantinople; her husband Theodoros fishes the Sea of Marmara from a small boat with nets, and she sells his catch at the stalls by the harbour of Julian.",
+      "They have three children: Ioannes, 13, who already goes out on the boat, Maria, 9, and little Stephanos, 4. They rent rooms in a brick house near the harbour, below the Hippodrome.",
+      "In autumn great shoals of bonito and tunny come down the Bosporus and everyone eats well; the city has grown rich on these fish since it was Greek Byzantion.",
+      "Eight years ago, in the Nika riot, the Blues and the Greens rose together against the emperor; the old Great Church, the Senate House and the Chalke burned, and soldiers killed many thousands in the Hippodrome.",
+      "Since then Justinian has rebuilt the centre: Hagia Sophia, dedicated at Christmas three years ago, the church of Saints Sergius and Bacchus, and the great cistern under the Basilica.",
+      "On feast days she goes to Hagia Sophia and stands with the other women in the galleries upstairs.",
+      "This year General Belisarius came home from Italy with the captured Gothic king Witiges, and news came that the Persian king Khosrow had taken and burned Antioch.",
+      "Grain for the city's bread comes on the fleet from Egypt every summer; some households hold the right to free daily loaves, handed out from stone steps around the city, but hers buys its bread.",
+      "Silk comes from the far east through Persian middlemen, so it is very dear, and the best purple silk is for the emperor's household alone.",
+      "Everyone speaks Greek in the streets, though the army and the law courts still use a good deal of Latin; documents are dated by the emperor's year, and this is the fourteenth year of Justinian."
+    ]
+  },
+  "stops": [
+    {
+      "id": "overview",
+      "title": "New Rome from above",
+      "landmark": "byzantine-hagia-sophia",
+      "camera": {
+        "distance": 400,
+        "pitch": -50,
+        "heading": 32
+      },
+      "say": [
+        "Fourteenth year of our emperor Justinian, God keep him, and I'm Euphemia. My Theodoros catches the fish and I sell them on the harbour of Julian, louder than anyone. I know this city by its smells.",
+        "Sea on three sides, which is why our fish are the best. More people live here than in any other city on our sea, and every one of them eats."
+      ],
+      "task": {
+        "kind": "look",
+        "done": "Beautiful, isn't she? Now come and see the Great Church."
+      }
+    },
+    {
+      "id": "hagia-sophia",
+      "title": "The Great Church",
+      "landmark": "byzantine-hagia-sophia",
+      "say": [
+        "The old church burned in the riot eight years ago, when the Blues and the Greens got together for once in their lives. I watched the smoke with Maria on my hip. The emperor built this in under six years. Six! Theodoros can't mend a net in six years.",
+        "On feast days I stand up in the women's gallery with my mouth open. That dome floats, I swear it. How they keep it up there I'd love to know, so read its story and tell me."
+      ],
+      "task": {
+        "kind": "open_landmark",
+        "landmark": "byzantine-hagia-sophia",
+        "done": "Barely three years old and already the wonder of the world."
+      }
+    },
+    {
+      "id": "forum",
+      "title": "Constantine's round forum",
+      "landmark": "byzantine-forum-of-constantine",
+      "say": [
+        "Round as a plate, this forum, on the Mese, our Middle Street. That's Constantine up on the purple column, with sun rays round his crown. The porches are full of silversmiths, and cookshops for when they've cleaned you out.",
+        "Stop anybody here and they'll talk. Each one has a name, a bed somewhere and a living to earn, and opinions, God knows. See the man in the good cloak? He sells silk. Ask where it comes from and watch him try to make it sound simple."
+      ],
+      "task": {
+        "kind": "talk",
+        "done": "From the end of the world, and the Persians take their cut. No wonder I've never owned a thread."
+      }
+    },
+    {
+      "id": "harbour-quarter",
+      "title": "Home by the harbour",
+      "x": 300,
+      "z": 1150,
+      "say": [
+        "Down we go to my quarter, by the harbour. Brick houses, several floors high, with wooden balconies leaning over the lane. There's a law says houses must stand twelve feet apart. Look around you. Nobody listens.",
+        "Breathe in. That's fish, and fish sauce, which tastes better than it smells. When there are races the roar rolls down from the Hippodrome. Theodoros is a Green and I'm a Blue, so you can tell who won by who's sulking at supper."
+      ],
+      "task": {
+        "kind": "walk",
+        "done": "That's our boat at the end. Small, but it feeds five of us and half the street."
+      }
+    },
+    {
+      "id": "theodosian-harbour",
+      "title": "The Harbour of Theodosius",
+      "x": -1092,
+      "z": 1150,
+      "say": [
+        "Biggest harbour in the city, and in summer you can hardly see the water for ships. The grain fleet comes up from Alexandria, and that Egyptian wheat is our bread. Some families get free loaves, handed out from stone steps. Not us. We pay, and it's never cheap.",
+        "Marble comes from Proconnesus for the emperor's building, wine and oil from the islands. Go and see where it all comes from. Some of it has travelled further than you have."
+      ],
+      "task": {
+        "kind": "goods",
+        "done": "The emperor watches those grain ships like a hawk. No ships, no bread, and then there's trouble."
+      }
+    },
+    {
+      "id": "golden-gate",
+      "title": "The Golden Gate",
+      "landmark": "byzantine-golden-gate",
+      "say": [
+        "The Golden Gate. When an emperor comes home from a victory he rides in through here. Belisarius came home this year with the king of the Goths himself. Did he get a parade? He did not. I'm not saying anything. I'm just saying.",
+        "These walls have stood over a hundred years and nobody's broken them. You can go forward where I can't. Go nine hundred years and more and see. I'll bet you a basket of mackerel they're still standing."
+      ],
+      "task": {
+        "kind": "time",
+        "to": 1453,
+        "done": "Nine hundred years before anyone got in? That's a good wall. God have mercy on the people inside that day."
+      }
+    },
+    {
+      "id": "old-map",
+      "title": "My city on paper",
+      "landmark": "byzantine-valens-aqueduct",
+      "say": [
+        "The aqueduct of Valens brings our water over the valley from the hills of Thrace, or we'd all be drinking the sea. Here's an odd thing. Long after I'm gone, a scholar will draw my city from old books and ruins.",
+        "Odder still, I'm made up. Women like me shouted over fish here for hundreds of years, but nobody wrote down a Euphemia. The walls and churches are another matter. They rebuilt those from that map and the diggings, and guessed where nobody knew. Lay his map over it."
+      ],
+      "task": {
+        "kind": "old_map",
+        "done": "He forgot my fish stall. Otherwise, not bad at all."
+      }
+    }
+  ],
+  "farewell": [
+    "Go on, the whole city's yours. Nobody here has shut up in their lives, so pick anyone. When you want more gossip, it's the harbour of Julian, third stall, the one with the cat.",
+    "Right, I'm off before my fish turn in this sun. God and the Mother of God keep you, little one."
+  ]
+}

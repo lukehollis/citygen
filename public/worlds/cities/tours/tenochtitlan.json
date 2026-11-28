@@ -1,0 +1,141 @@
+{
+  "city": "tenochtitlan",
+  "year": 1519,
+  "guide": {
+    "name": "Tiacapan",
+    "age": 15,
+    "sex": "female",
+    "occupation": "grows vegetables and flowers on her family's chinampa and paddles them to the Tlatelolco market with her mother",
+    "character": "mesoamerican-woman-f",
+    "variant": 2,
+    "home": "a farmer's house on the chinampas of Moyotlan, the south-west quarter",
+    "family": "Eldest daughter of a chinampa farmer, who goes to war when the tlatoani calls up the men of their calpolli, and of a market woman; her younger brother trains at the house of youth (telpochcalli).",
+    "greeting": "Get in slowly. My canoe tips if you even think about it. Sit in the middle by the chilies, and don't rub your eyes afterwards.",
+    "voice": "Tiacapan speaks simply and a little shyly, in short sentences, and thinks in pictures from her chinampa and her canoe, the mud and willow roots, how deep a canal is, which birds are out. Her humour is quiet and dry, mostly about her younger brother at the house of youth, the family turkey and her mother's eye for fake cacao beans, and she is plainly uneasy about the strangers in the palace without guessing what comes. She never sounds grand, mystical or 'ancient', because to her the gods, the market and the lake are just ordinary life and work.",
+    "facts": [
+      "My name, Tiacapan, means firstborn daughter. Many Mexica girls are named for their place among their sisters: Tiacapan, Teicuh, Tlaco and Xoco, the youngest.",
+      "I am fifteen and live on a chinampa in Moyotlan, the south-west of the four quarters of Tenochtitlan. My father farms, and goes to war when the huey tlatoani calls up the men of our calpolli.",
+      "Chinampas are long garden beds built up from lake mud and plants between canals, edged with willow trees. We grow maize, beans, squash, chilies, tomatoes, amaranth and flowers.",
+      "My mother and I paddle our produce to the market of Tlatelolco, where people pay with cacao beans and cotton cloaks (quachtli) and judges settle quarrels. Tenochtitlan conquered Tlatelolco under Axayacatl in 1473.",
+      "Every evening at sunset I go with the other young people of our ward to the cuicacalli, the house of song, to learn the songs and dances for the festivals.",
+      "When I was three, in the year Two Reed, every fire in the land was put out and the New Fire was drilled on the Hill of the Star to begin a new cycle of 52 years.",
+      "Our huey tlatoani is Motecuhzoma Xocoyotzin, who has ruled since 1502 and made the great temple bigger. Towns all over the empire send him tribute of cloth, cacao, feathers and maize.",
+      "Drinking water comes by a stone aqueduct from the springs of Chapultepec. Three causeways join the island to the shore, to Tepeyac, Tlacopan and Iztapalapa, and Nezahualcoyotl's dike keeps the salty water of the eastern lake away from ours.",
+      "In the year One Reed, Motecuhzoma met the bearded strangers from across the sea and their Tlaxcalan allies on the Iztapalapa causeway and lodged them in the palace of his father Axayacatl. Their interpreter is a Nahua woman, Malintzin. Nobody knows yet what they want.",
+      "We eat tortillas, tamales, beans, chilies and squash, turkey on feast days, and fish, frogs and cakes of tecuitlatl, the green scum skimmed from the lake."
+    ]
+  },
+  "stops": [
+    {
+      "id": "overview",
+      "title": "The city on the lake",
+      "landmark": "mexica-templo-mayor",
+      "camera": {
+        "distance": 400,
+        "pitch": -50,
+        "heading": 28
+      },
+      "say": [
+        "I'm Tiacapan. It means firstborn girl, which my brother says is why I boss him. We grow maize and flowers on our chinampa in Moyotlan and paddle them to market.",
+        "It's the year One Reed. At the last New Fire I was three, and Mother says she kept me awake all night so I wouldn't turn into a mouse. Look down at us, an island in a lake with canals for streets and three causeways to the shore."
+      ],
+      "task": {
+        "kind": "look",
+        "done": "From up there the gardens look as if they float. They don't. I've dug them."
+      }
+    },
+    {
+      "id": "templo-mayor",
+      "title": "The Great Temple",
+      "landmark": "mexica-templo-mayor",
+      "say": [
+        "That's the great temple, the Huey Teocalli. Huitzilopochtli's shrine on top is for the sun and war, and Tlaloc's is for rain. My family talks to Tlaloc most, because a garden with no rain is just mud.",
+        "Priests feed the gods up there with incense, and with the lives of war captives, so that the sun keeps moving. When the great drum sounds from the top, even the market goes quiet.",
+        "Every ruler builds over the old temple like a husk round a cob, so there are older temples hiding inside."
+      ],
+      "task": {
+        "kind": "open_landmark",
+        "landmark": "mexica-templo-mayor",
+        "done": "Now you know more about it than I do."
+      }
+    },
+    {
+      "id": "tlatelolco-market",
+      "title": "The market of Tlatelolco",
+      "landmark": "mexica-tlatelolco-market",
+      "say": [
+        "Tlatelolco is our twin city to the north, and this is where Mother and I sell. Every kind of thing has its own row, and there are judges to catch cheats. Mother checks every cacao bean she's paid, in case someone's stuffed an empty husk with dirt.",
+        "People here all have names and homes and work to do, and they'll talk if you ask kindly. Find a pochteca, a long-distance merchant, and ask him what the sea looks like. I've never seen it."
+      ],
+      "task": {
+        "kind": "talk",
+        "done": "Merchants love to talk. A fair price is harder to get out of them."
+      }
+    },
+    {
+      "id": "moyotlan",
+      "title": "Home on the chinampas",
+      "x": 500,
+      "z": 950,
+      "say": [
+        "Let's walk home to Moyotlan and give the canoe a rest. Our gardens are built up from lake mud in long beds with canals between, and willows along the edges hold everything together with their roots.",
+        "Listen. That slapping is my neighbour patting out tortillas, and the smoke is her griddle. Turkeys grumble in every yard. My brother means to be a great warrior, and he still can't catch ours. If you see a stick standing in the canal, look again. It's probably a heron."
+      ],
+      "task": {
+        "kind": "walk",
+        "done": "Careful at the edge. That canal is deeper than it looks."
+      }
+    },
+    {
+      "id": "causeway",
+      "title": "The causeway to Iztapalapa",
+      "say": [
+        "This causeway goes south across the lake to Iztapalapa, and its wooden bridges lift out to let canoes through. Most of what we eat comes by water, though, in canoes piled so high you can't see who's paddling.",
+        "Our drinking water runs in a stone channel from the springs of Chapultepec, and men sell it from canoes. Towns we've conquered send cloth and cacao to the tlatoani's storehouses. Watch the canals. I've never once managed to count the canoes."
+      ],
+      "task": {
+        "kind": "goods",
+        "done": "And every bit of it paddled. My arms ache just watching."
+      },
+      "x": 1110,
+      "z": 1560,
+      "camera": {
+        "distance": 340,
+        "pitch": -46,
+        "heading": 0
+      }
+    },
+    {
+      "id": "time",
+      "title": "The palace of Axayacatl",
+      "landmark": "mexica-palace-axayacatl",
+      "say": [
+        "Strangers live in that palace now, the old palace of Axayacatl, our tlatoani's father. They came over the eastern sea in metal clothes, with huge dogs and great deer to ride, and our old enemies the Tlaxcalans came with them.",
+        "Motecuhzoma met them on the causeway with gifts, and a woman called Malintzin speaks for them in our language. My father says guests don't carry so many weapons. I don't like not knowing what comes next. You can go to 1521. I can't."
+      ],
+      "task": {
+        "kind": "time",
+        "to": 1521,
+        "done": "All of it gone? Mother says you build a flooded bed back one basket of mud at a time. I hope somebody does."
+      }
+    },
+    {
+      "id": "sources",
+      "title": "The school of the priests",
+      "landmark": "mexica-calmecac",
+      "say": [
+        "Noble boys learn in the calmecac to paint our books, the count of days and who owes the tlatoani what. Farmers' daughters don't go in, but I peek at the colours when I can.",
+        "I'm made up, you know. Plenty of girls are called Tiacapan, but nobody ever painted me in a book.",
+        "My city was rebuilt from painted books, the strangers' letters and stones dug from under the streets. Where those run out, the builders guessed, the way I feel for the canal bottom with my pole."
+      ],
+      "task": {
+        "kind": "sources",
+        "done": "So they read the painted books. More than I'm allowed."
+      }
+    }
+  ],
+  "farewell": [
+    "The sun's low and I must be at the house of song by sunset. The old women who walk us there notice who's late, and Mother wants her canoe back.",
+    "Talk to anybody you like, even the priests if you're brave. I'll be on the water somewhere between the gardens and the market. Shout, and I'll paddle over."
+  ]
+}

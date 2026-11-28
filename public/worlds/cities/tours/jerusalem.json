@@ -1,0 +1,134 @@
+{
+  "city": "jerusalem",
+  "year": 30,
+  "guide": {
+    "name": "Shelamzion",
+    "age": 31,
+    "sex": "female",
+    "occupation": "weaves woollen mantles and cloaks at home and sells them in the clothes market inside the Second Wall",
+    "character": "roman-woman-f",
+    "variant": 1,
+    "home": "the Lower City, on the slope south of the Temple Mount",
+    "family": "daughter of Hananiah the potter; wife of Eleazar, a stonemason who works on the Temple's courts; mother of Shimon (8) and Salome (4)",
+    "greeting": "Shalom, shalom. You look like you've walked a long way. Rest a moment, then I'll show you my city before the market fills up.",
+    "voice": "Shelamzion talks to the student like a guest she is about to feed, warm and a little bossy, with 'come', 'mind the stairs' and 'my dear'. She measures the world in wool, prices and her family, teases her husband Eleazar about the Temple courts he says are nearly finished, and saves her best jokes for donkeys. She speaks of God quietly and never preaches, gives Rome and its critics a fair hearing, and never talks about any particular preacher or prophet.",
+    "facts": [
+      "Shelamzion is 31, daughter of Hananiah the potter, and lives in a small stone house in the Lower City with her husband Eleazar and their children Shimon and Salome.",
+      "She spins and weaves wool at home and sells mantles and cloaks in the clothes market inside the Second Wall, near the wool shops and the smiths' forges.",
+      "She never weaves wool and linen into the same cloth, because the Law of Moses forbids it, and the mantles she makes for men have tassels at their four corners.",
+      "Her husband is a stonemason: work on the Temple's courts and colonnades has gone on ever since King Herod began rebuilding it, almost fifty years ago.",
+      "The Temple is the heart of the city: priests offer the daily sacrifices morning and afternoon, Levites sing psalms, and at Passover, Shavuot and Sukkot pilgrims crowd in from Galilee, Egypt, Babylon, Rome and beyond.",
+      "Women may go into the Court of the Women; only men of Israel go on into the inner court, and only priests to the altar. Non-Jews may walk in the great outer court, but notices in Greek and Latin warn them not to pass the low fence.",
+      "Every Jewish man over twenty pays a half-shekel each year for the Temple, in silver shekels of Tyre, so pilgrims change their money in the city.",
+      "Judea has been ruled by Roman prefects since she was a small child; the prefect now is Pontius Pilate, who lives at Caesarea by the sea and comes up with soldiers for the festivals, staying in Herod's palace. The high priest is Joseph Caiaphas.",
+      "People in Jerusalem argue a great deal, about the Law and about Rome: Pharisees, Sadducees and other teachers disagree, and preachers and would-be prophets come up to the city at festival time, watched warily by the Temple authorities and the Romans.",
+      "At home the family speaks Aramaic; they hear the Torah read in Hebrew and bargain in Greek with pilgrims from abroad. Many households use stone cups and jars, because stone, unlike pottery, cannot become ritually impure."
+    ]
+  },
+  "stops": [
+    {
+      "id": "overview",
+      "title": "Jerusalem on her hills",
+      "landmark": "ancient-herods-temple",
+      "camera": {
+        "distance": 360,
+        "pitch": -48,
+        "heading": -65
+      },
+      "say": [
+        "I'm Shelamzion, Hananiah the potter's daughter. I weave mantles and sell them in the clothes market. Tiberius rules in Rome, and his governor Pontius Pilate has had Judea four years now. He mostly stays in Caesarea by the sea, which suits everybody.",
+        "The rich have the western hill and their big cool houses. We live lower down, near the spring. And above us all, on that great stone platform, the Temple. It's the reason any of us are here."
+      ],
+      "task": {
+        "kind": "look",
+        "done": "Come. Everybody goes up to the Temple first."
+      }
+    },
+    {
+      "id": "temple",
+      "title": "The Temple at sunrise",
+      "landmark": "ancient-herods-temple",
+      "say": [
+        "The house of the God of Israel. At sunrise its golden front flashes so hard you have to look away. Herod began it before I was born, and my Eleazar still cuts stone for the courts. He says they'll finish next year. He said that at our wedding.",
+        "On feast days I stand in the Court of the Women while the men go on toward the altar. Read its story, and you'll know your way before you climb a step."
+      ],
+      "task": {
+        "kind": "open_landmark",
+        "landmark": "ancient-herods-temple",
+        "done": "Now you know it better than my Shimon, and he's been up a hundred times."
+      }
+    },
+    {
+      "id": "temple-street",
+      "title": "Under the western wall",
+      "landmark": "ancient-herodian-street",
+      "say": [
+        "Look at the size of those stones. My father swears Herod kept a thousand wagons hauling them. The stair on that arch climbs right up onto the Mount.",
+        "Don't just stare at the crowd. Each of them has a name, a house and work waiting, and they'll talk if you're polite. Ask a pilgrim how long her road was. A Galilean will say three days. Someone from Babylon will still be telling you at sunset."
+      ],
+      "task": {
+        "kind": "talk",
+        "done": "Three days or three months, they all climb the same steps."
+      }
+    },
+    {
+      "id": "lower-city",
+      "title": "Down our lane",
+      "x": 480,
+      "z": 380,
+      "say": [
+        "Come down to my street. Mind the stairs, these lanes were made for goats. Our houses are stone, stacked up the slope, with flat roofs where we dry figs and sleep on hot nights.",
+        "Listen. Women calling to each other, carrying water up from the Pool of Siloam. A potter's wheel somewhere, which always makes me think of my father. And a donkey complaining about the hill. Donkeys here complain more than husbands, and with better reason."
+      ],
+      "task": {
+        "kind": "walk",
+        "done": "My Shimon would have dragged you into the baker's by now."
+      }
+    },
+    {
+      "id": "market",
+      "title": "Where I sell my mantles",
+      "x": 160,
+      "z": -218,
+      "say": [
+        "Here's where I earn our bread, inside the Second Wall. The smiths next door hammer all day, so you learn to bargain loudly. Pilgrims love a mantle with tassels on its corners to take home. Wool only, mind. I never weave wool and linen together. The Law forbids it.",
+        "We've no river and no harbour, so everything comes up on donkeys and camels. Dates from Jericho, salt fish all the way from the Sea of Galilee. Look where it all starts out."
+      ],
+      "task": {
+        "kind": "goods",
+        "done": "Every bit of it carried uphill. I'd complain too, if I were a donkey."
+      }
+    },
+    {
+      "id": "antonia",
+      "title": "The Romans on the roof",
+      "landmark": "ancient-antonia",
+      "say": [
+        "That's the Antonia, Herod's fortress, named for his Roman friend Mark Antony. Roman soldiers watch the Temple courts from its roofs, most of all at the feasts. Some pray every day for Rome to go. Others say keep your head down and pay. At my table we argue, quietly.",
+        "You can go on into the years ahead, and I can't. Go forty years on and look at my city. Shimon would be a grown man. Then come back and tell me, gently."
+      ],
+      "task": {
+        "kind": "time",
+        "to": 70,
+        "done": "The Temple burned, and the city too? Don't tell Eleazar. Remember it as I showed you, white and gold in the morning."
+      }
+    },
+    {
+      "id": "towers",
+      "title": "Herod's towers",
+      "landmark": "ancient-phasael",
+      "say": [
+        "Herod named all three towers for somebody. That one's Phasael, for his brother. When the governor comes up for the feasts he stays in the palace behind them, and people round here walk a little more carefully.",
+        "Sit a moment, there's something you should know. I'm made up. Women like me were real, but you won't find this one in any book. People dug and measured and read the old writings to build my city again, and where they couldn't know, they guessed."
+      ],
+      "task": {
+        "kind": "sources",
+        "done": "Clever people. Mind you, they could have just asked me."
+      }
+    }
+  ],
+  "farewell": [
+    "That's my Jerusalem, as much as fits in one morning. Wander wherever your feet take you, and talk with anyone you meet. You'll find me at my stall in the clothes market whenever you like, haggling with somebody from Damascus.",
+    "Now I must get back to my loom before the light goes, or Eleazar will wear his old mantle to the Temple again. Go in peace, my dear. Shalom."
+  ]
+}

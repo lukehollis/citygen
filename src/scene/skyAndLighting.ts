@@ -153,8 +153,8 @@ export function createSkyAndLighting(
     starVisibility: 0.0,
   };
 
-  // 1. Sky Dome
-  const skyGeo = new THREE.SphereGeometry(185, 48, 32);
+  // 1. Sky Dome (expanded to r = 255m so outer 3D Campanian valley skirt & 2.5D hill rings sit comfortably inside!)
+  const skyGeo = new THREE.SphereGeometry(255, 48, 32);
   const skyMaterial = new THREE.ShaderMaterial({
     vertexShader: SKY_VERT,
     fragmentShader: SKY_FRAG,
@@ -241,8 +241,8 @@ export function createSkyAndLighting(
   sunLight.shadow.needsUpdate = true;
   sunLight.shadow.mapSize.set(2048, 2048);
   sunLight.shadow.camera.near = 2.0;
-  sunLight.shadow.camera.far = 85.0;
-  const frustum = 18.5;
+  sunLight.shadow.camera.far = 92.0;
+  const frustum = 24.5;
   sunLight.shadow.camera.left = -frustum;
   sunLight.shadow.camera.right = frustum;
   sunLight.shadow.camera.top = frustum;
@@ -252,7 +252,7 @@ export function createSkyAndLighting(
   sunLight.shadow.radius = 2.0;
   group.add(sunLight);
   group.add(sunLight.target);
-  sunLight.target.position.set(-0.8, 1.2, 0.2);
+  sunLight.target.position.set(-1.6, 0.9, -6.2);
 
   // 4. Velvety Tiny Glade Sky-Lavender / Warm-Earth Hemisphere Bounce (zero harsh black shadows!)
   const hemiLight = new THREE.HemisphereLight("#8d8ec8", "#a87054", 1.28);
@@ -266,32 +266,33 @@ export function createSkyAndLighting(
   // 6. 6 Warm Subtle Roman Oil Lantern PointLights (soft cozy pool, never blowing out stone!)
   const lanternLights: THREE.PointLight[] = [];
   for (const [lx, ly, lz] of lanternPositions) {
-    const pt = new THREE.PointLight("#ff9e44", 0.85, 6.2, 1.85);
+    const pt = new THREE.PointLight("#ff9c42", 0.95, 7.6, 1.75);
     pt.position.set(lx, ly - 0.04, lz);
     pt.castShadow = false;
     group.add(pt);
     lanternLights.push(pt);
   }
 
-  scene.fog = new THREE.FogExp2("#d99a9e", 0.0095);
+  scene.fog = new THREE.FogExp2("#d99a9e", 0.0072);
   scene.add(group);
 
   // Palette keyframes across continuous timeOfDay [0..1]:
   // 0.25 = Fresh Morning, 0.50 = Sunny Midday Glade, 0.77 = Cozy Sunset (Hero Default!), 0.92 = Starlit Blue Hour
-  const cMorningTop = new THREE.Color("#5da3e0");
-  const cMorningHor = new THREE.Color("#f5d4b3");
-  const cNoonTop = new THREE.Color("#4f9be0");
-  const cNoonHor = new THREE.Color("#bfe2f7");
+  const cMorningTop = new THREE.Color("#4a96dc");
+  const cMorningHor = new THREE.Color("#f8d9b8");
+  const cNoonTop = new THREE.Color("#4b98e2");
+  const cNoonHor = new THREE.Color("#c2e4f8");
   const cSunsetTop = new THREE.Color("#5b599c");
   const cSunsetHor = new THREE.Color("#f0959e");
-  const cNightTop = new THREE.Color("#161f47");
-  const cNightHor = new THREE.Color("#2e3e75");
+  const cNightTop = new THREE.Color("#151e48");
+  const cNightHor = new THREE.Color("#323f7a");
 
   const cSunNoon = new THREE.Color("#fff1d6");
   const cSunGolden = new THREE.Color("#ff9d52");
   const cSunNight = new THREE.Color("#6e8ad8");
 
   let lastSunKey = "";
+  let lastShadowElapsed = -1;
 
   function update(timeOfDay: number, sunAzimuthDeg: number, elapsed: number) {
     state.timeOfDay = timeOfDay;
@@ -330,11 +331,11 @@ export function createSkyAndLighting(
       state.skyTopColor.copy(cSunsetTop).lerp(cNightTop, t);
       state.skyHorizonColor.copy(cSunsetHor).lerp(cNightHor, t);
       state.sunColor.copy(cSunGolden).lerp(cSunNight, t);
-      state.cloudLitColor.set("#ffcaa8").lerp(new THREE.Color("#5b6ea8"), t);
-      state.cloudShadowColor.set("#9580ba").lerp(new THREE.Color("#273363"), t);
-      state.sunIntensity = THREE.MathUtils.lerp(2.95, 0.92, t);
-      state.hemiIntensity = THREE.MathUtils.lerp(1.30, 0.88, t);
-      state.lanternFactor = THREE.MathUtils.lerp(0.22, 0.68, t);
+      state.cloudLitColor.set("#ffcaa8").lerp(new THREE.Color("#6377b8"), t);
+      state.cloudShadowColor.set("#9580ba").lerp(new THREE.Color("#293468"), t);
+      state.sunIntensity = THREE.MathUtils.lerp(2.95, 1.02, t);
+      state.hemiIntensity = THREE.MathUtils.lerp(1.30, 0.96, t);
+      state.lanternFactor = THREE.MathUtils.lerp(0.24, 0.88, t);
       state.starVisibility = THREE.MathUtils.lerp(0.25, 1.0, t);
     }
 
@@ -352,15 +353,19 @@ export function createSkyAndLighting(
     sunLight.intensity = state.sunIntensity;
 
     const sunKey = `${timeOfDay.toFixed(3)}_${sunAzimuthDeg.toFixed(1)}`;
-    if (sunKey !== lastSunKey) {
+    if (sunKey !== lastSunKey || Math.abs(elapsed - lastShadowElapsed) > 1e-4) {
       lastSunKey = sunKey;
+      lastShadowElapsed = elapsed;
       sunLight.shadow.needsUpdate = true;
     }
 
-    // Velvety Tiny Glade shadow bounce
+    // Velvety Tiny Glade shadow bounce (shifting toward jewel-like indigo-plum in Blue Hour / Dusk!)
+    const duskT = THREE.MathUtils.smoothstep(timeOfDay, 0.80, 0.92);
     const hemiSky = state.skyTopColor.clone().lerp(state.skyHorizonColor, 0.42);
-    hemiSky.offsetHSL(0, 0.06, 0.08);
-    const hemiGround = new THREE.Color("#9b7352").lerp(state.sunColor, 0.25);
+    hemiSky.offsetHSL(0, 0.06 + duskT * 0.06, 0.08);
+    const hemiGround = new THREE.Color("#9b7352")
+      .lerp(state.sunColor, 0.25)
+      .lerp(new THREE.Color("#36274c"), duskT * 0.72);
     hemiLight.color.copy(hemiSky);
     hemiLight.groundColor.copy(hemiGround);
     hemiLight.intensity = state.hemiIntensity;
@@ -372,7 +377,13 @@ export function createSkyAndLighting(
     state.fogColor.copy(state.skyHorizonColor).lerp(state.sunColor, 0.16);
     if (scene.fog instanceof THREE.FogExp2) {
       scene.fog.color.copy(state.fogColor);
-      scene.fog.density = timeOfDay > 0.84 ? 0.0085 : 0.0072;
+      // Crisp dew-clear Morning & Midday air (~0.0056), warm golden Sunset haze (0.0070), velvety Dusk (0.0078)
+      scene.fog.density =
+        timeOfDay < 0.60
+          ? 0.0056
+          : timeOfDay > 0.84
+          ? 0.0078
+          : 0.0070;
     }
 
     skyMaterial.uniforms.uSkyTop.value.copy(state.skyTopColor);
@@ -394,7 +405,7 @@ export function createSkyAndLighting(
         0.95 +
         0.03 * Math.sin(elapsed * 3.5 + i * 1.9) +
         0.02 * Math.cos(elapsed * 7.6 + i * 3.1);
-      pt.intensity = 0.92 * state.lanternFactor * flicker;
+      pt.intensity = 1.15 * state.lanternFactor * flicker;
     });
   }
 

@@ -1,0 +1,116 @@
+{
+  "animal-cow": {
+    "source": "TFP_Cow_01",
+    "triangles": 3520,
+    "clips": [
+      "Eat",
+      "Idle",
+      "Walk"
+    ],
+    "missing": []
+  },
+  "animal-bull": {
+    "source": "TFP_Bull_01",
+    "triangles": 3472,
+    "clips": [
+      "Eat",
+      "Idle",
+      "Walk"
+    ],
+    "missing": []
+  },
+  "animal-calf": {
+    "source": "TFP_Calf_01",
+    "triangles": 3316,
+    "clips": [
+      "Eat",
+      "Idle",
+      "Walk"
+    ],
+    "missing": []
+  },
+  "animal-goat": {
+    "source": "TFP_Goat_01",
+    "triangles": 1802,
+    "clips": [
+      "Eat",
+      "Idle",
+      "Walk"
+    ],
+    "missing": []
+  },
+  "animal-sheep": {
+    "source": "TFP_Lamb_01",
+    "triangles": 1470,
+    "clips": [
+      "Eat",
+      "Idle",
+      "Walk"
+    ],
+    "missing": []
+  },
+  "animal-pig": {
+    "source": "TFP_Pig_01",
+    "triangles": 1550,
+    "clips": [
+      "Idle",
+      "Walk"
+    ],
+    "missing": [
+      "Eat"
+    ]
+  },
+  "animal-dog": {
+    "source": "TFP_Dog_01",
+    "triangles": 2128,
+    "clips": [
+      "Idle",
+      "Walk"
+    ],
+    "missing": [
+      "Eat"
+    ]
+  },
+  "animal-chicken": {
+    "source": "TFP_Chicken_01",
+    "triangles": 766,
+    "clips": [
+      "Eat",
+      "Idle",
+      "Walk"
+    ],
+    "missing": []
+  },
+  "animal-duck": {
+    "source": "TFP_Duck_01",
+    "triangles": 694,
+    "clips": [
+      "Idle",
+      "Walk"
+    ],
+    "missing": [
+      "Eat"
+    ]
+  },
+  "animal-goose": {
+    "source": "TFP_Goose_01",
+    "triangles": 748,
+    "clips": [
+      "Idle",
+      "Walk"
+    ],
+    "missing": [
+      "Eat"
+    ]
+  },
+  "animal-horse": {
+    "source": "TFP_Horse_01",
+    "triangles": 2756,
+    "clips": [
+      "Eat",
+      "Idle",
+      "Walk"
+    ],
+    "missing": []
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "metric": "English Wikipedia human pageviews; direct article titles only; calendar year 2025; curated candidates, not exhaustive internet discussion counts",
+  "candidates": [
+    {
+      "article": "East India Company",
+      "views": 1473643,
+      "months": 12,
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/East_India_Company/monthly/2025010100/2025123100"
+    },
+    {
+      "article": "Great Pyramid of Giza",
+      "views": 1406193,
+      "months": 12,
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Great_Pyramid_of_Giza/monthly/2025010100/2025123100"
+    },
+    {
+      "article": "Silk Road",
+      "views": 907142,
+      "months": 12,
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Silk_Road/monthly/2025010100/2025123100"
+    },
+    {
+      "article": "Dutch East India Company",
+      "views": 869005,
+      "months": 12,
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Dutch_East_India_Company/monthly/2025010100/2025123100"
+    },
+    {
+      "article": "Terracotta Army",
+      "views": 841206,
+      "months": 12,
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Terracotta_Army/monthly/2025010100/2025123100"
+    },
+    {
+      "article": "Hanseatic League",
+      "views": 486732,
+      "months": 12,
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Hanseatic_League/monthly/2025010100/2025123100"
+    },
+    {
+      "article": "Grand Canal (China)",
+      "views": 167150,
+      "months": 12,
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Grand_Canal_%28China%29/monthly/2025010100/2025123100"
+    },
+    {
+      "article": "Toyota Production System",
+      "views": 89400,
+      "months": 12,
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Toyota_Production_System/monthly/2025010100/2025123100"
+    },
+    {
+      "article": "Royal Mint",
+      "views": 89070,
+      "months": 12,
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Royal_Mint/monthly/2025010100/2025123100"
+    },
+    {
+      "article": "Venetian Arsenal",
+      "views": 76536,
+      "months": 12,
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Venetian_Arsenal/monthly/2025010100/2025123100"
+    },
+    {
+      "article": "Royal Arsenal",
+      "views": 66111,
+      "months": 12,
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Royal_Arsenal/monthly/2025010100/2025123100"
+    },
+    {
+      "article": "Ford River Rouge complex",
+      "views": 57022,
+      "months": 12,
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Ford_River_Rouge_complex/monthly/2025010100/2025123100"
+    },
+    {
+      "article": "Port of London",
+      "views": 34919,
+      "months": 12,
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Port_of_London/monthly/2025010100/2025123100"
+    },
+    {
+      "article": "Highland Park Ford Plant",
+      "views": 22040,
+      "months": 12,
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Highland_Park_Ford_Plant/monthly/2025010100/2025123100"
+    },
+    {
+      "article": "Lowell mills",
+      "views": 14726,
+      "months": 12,
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Lowell_mills/monthly/2025010100/2025123100"
+    },
+    {
+      "article": "Cromford Mill",
+      "views": 13718,
+      "months": 12,
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Cromford_Mill/monthly/2025010100/2025123100"
+    },
+    {
+      "article": "Ditherington Flax Mill",
+      "views": 6994,
+      "months": 12,
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Ditherington_Flax_Mill/monthly/2025010100/2025123100"
+    },
+    {
+      "article": "Soho Manufactory",
+      "views": 5946,
+      "months": 12,
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Soho_Manufactory/monthly/2025010100/2025123100"
+    },
+    {
+      "article": "Etruria Works",
+      "views": 5572,
+      "months": 12,
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Etruria_Works/monthly/2025010100/2025123100"
+    },
+    {
+      "article": "Arsenale di Napoli",
+      "error": "HTTP Error 404: Not Found",
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Arsenale_di_Napoli/monthly/2025010100/2025123100"
+    },
+    {
+      "article": "Port of Ostia",
+      "error": "HTTP Error 404: Not Found",
+      "url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Port_of_Ostia/monthly/2025010100/2025123100"
+    }
+  ]
+}

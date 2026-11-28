@@ -1,0 +1,137 @@
+{
+  "city": "alexandria",
+  "year": -48,
+  "guide": {
+    "name": "Isidora, daughter of Petosiris",
+    "age": 24,
+    "sex": "female",
+    "occupation": "sells papyrus rolls from her family's workshop at a stall near the harbour",
+    "character": "greek-woman-f",
+    "variant": 3,
+    "home": "Rhakotis, the Egyptian quarter, below the hill of the temple of Serapis",
+    "family": "Daughter of Petosiris, an Egyptian papyrus-maker, and Thermouthis; married to Horos, a boatman on the canal to the Nile; mother of a little son, Petosiris, aged four, named for his grandfather.",
+    "greeting": "Chaire! That's Greek. I save it for customers, so now you're one. Come up where it's quiet. Down at the harbour they're all shouting about the Roman.",
+    "voice": "Isidora talks like someone who has been selling all day, quick and dry, sizing up every listener as a customer and slipping in a joke at the Greeks' expense, though she does business with them in perfect market Greek. She notices who can write and who can pay, and goes plain and fond when she talks about Rhakotis, her mother, her husband Horos and her little son. She never gushes, never lectures and never sounds like a guidebook.",
+    "facts": [
+      "I am Isidora, daughter of Petosiris, 24. My family is Egyptian and lives in Rhakotis, the old Egyptian quarter below the hill of the temple of Serapis. At home we speak Egyptian; in the market, Greek.",
+      "My father and brothers make papyrus: they slice the pith of the papyrus reed into strips, lay two layers crosswise, press and dry them into sheets, and glue the sheets into rolls. I sell the rolls at a stall near the harbour.",
+      "Scribes, merchants, officials and the copyists of the king's Library all need papyrus; the Library's books are copied onto papyrus rolls.",
+      "Alexandria is a city of Greeks, Egyptians, Jews and people from all round the sea. Greek is the language of the kings, the law courts and the market.",
+      "Our king, Ptolemy, is a boy of about fourteen, ruled by his advisers. His older sister, Queen Cleopatra, about twenty-one, was pushed out and raised an army of her own.",
+      "This year the Roman general Julius Caesar sailed in, chasing his enemy Pompey, whom the king's advisers had already had killed at Pelusium. Caesar came ashore with attendants carrying the rods and axes of Roman power, and the crowd rioted because it looked as if he was claiming the city.",
+      "People say Queen Cleopatra got into the palace to meet Caesar rolled up in a bundle of bedding, carried by a Sicilian named Apollodoros. It's only a rumour, but everyone tells it.",
+      "The Pharos was built for the second Ptolemy by Sostratos of Knidos, who had his name carved on it with a dedication to the Saviour Gods, on behalf of those who sail the seas.",
+      "Grain and goods come down from the Nile along the canal into Lake Mareotis; the lake harbour is even richer than the harbours on the sea.",
+      "Alexander's architect laid out the streets in a grid, marking them with barley meal when the chalk ran out. Alexander's own body lies in his tomb, the Soma, in the middle of the city."
+    ]
+  },
+  "stops": [
+    {
+      "id": "overview",
+      "title": "Alexander's city, and mine",
+      "x": -480,
+      "z": -220,
+      "camera": {
+        "distance": 420,
+        "pitch": -48,
+        "heading": 15
+      },
+      "say": [
+        "I'm Isidora, daughter of Petosiris, and I sell papyrus. That's Alexandria below us, between the sea and Lake Mareotis. The Greeks have run it in Greek since Alexander founded it, nearly three hundred years ago.",
+        "This year a Roman called Caesar moved into the king's palace. The Greeks are not pleased.",
+        "Alexander's builder ran out of chalk and marked these straight streets with barley meal, and birds ate the lines. The seers said that meant the city would feed every nation. I say he should have bought more chalk."
+      ],
+      "task": {
+        "kind": "look",
+        "done": "Straight as a ruler, every street. Even a Roman couldn't get lost."
+      }
+    },
+    {
+      "id": "pharos",
+      "title": "The Pharos",
+      "landmark": "ancient-pharos",
+      "say": [
+        "Our coast is so flat that sailors see this tower long before they see land. At night a fire burns at the top to bring them in. My son calls it the king's lamp and thinks it's lit for him.",
+        "Sostratos of Knidos built it and carved his own name on it, dedicating it to the Saviour Gods for everyone at sea. Now there's a man who could sell. Read its story, and tell me if they mention him."
+      ],
+      "task": {
+        "kind": "open_landmark",
+        "landmark": "ancient-pharos",
+        "done": "Did they mention Sostratos? Good. He'd have sulked otherwise."
+      }
+    },
+    {
+      "id": "emporium",
+      "title": "The Emporium",
+      "landmark": "ancient-emporion",
+      "say": [
+        "The Emporium is where merchants trade whole shiploads without lifting a sack. Their clerks buy my papyrus, because a merchant with no papyrus can't prove a thing.",
+        "I know half those people by name, and a few of them owe me money. Every one has a home and a trade, and any of them will talk to you. This is Alexandria. Nobody here has ever kept an opinion to themselves.",
+        "Try a Greek. Ask him where his grandfather came from."
+      ],
+      "task": {
+        "kind": "talk",
+        "done": "Macedon, I expect. With Greeks it's always Macedon, or near enough."
+      }
+    },
+    {
+      "id": "rhakotis",
+      "title": "Rhakotis, where I live",
+      "x": -1000,
+      "z": 1650,
+      "say": [
+        "Come down into Rhakotis with me. There was an Egyptian village here before Alexander ever came, and we never left. Listen. Nobody in these lanes speaks Greek unless they're selling you something, and that includes me.",
+        "Smell that? Someone's brewing beer. Up on the hill is the temple of Serapis, the god the kings gave Greeks and Egyptians to share. My mother climbs up there to pray for my brothers, and for me, though she says I'm a lost cause."
+      ],
+      "task": {
+        "kind": "walk",
+        "done": "That's home. The Greeks call it the Egyptian quarter, as if the rest of Alexandria weren't in Egypt."
+      }
+    },
+    {
+      "id": "kibotos",
+      "title": "The Box",
+      "landmark": "ancient-kibotos",
+      "say": [
+        "That walled basin is the Kibotos. It means box, and it looks like one. Barges come in by canal from Lake Mareotis, and the lake joins the Nile, so the whole of Egypt floats down to us.",
+        "Grain, mostly. Ships carry it across the sea, and my father's papyrus goes too, to people who can afford long letters. They say the lake harbour is richer than the sea ones. Watch the loads come ashore and see which shops they reach."
+      ],
+      "task": {
+        "kind": "goods",
+        "done": "Horos is in there somewhere with a barge of reeds for my father. Late, I expect."
+      }
+    },
+    {
+      "id": "mouseion",
+      "title": "The Mouseion and its Library",
+      "landmark": "ancient-mouseion",
+      "say": [
+        "Half my best customers work in here. The kings built the Mouseion and its Library to hold every book in the world, and the copyists eat papyrus like goats. They say one king had every ship in the harbour searched for books, and handed back copies.",
+        "And now there's a Roman next door while the queen and her brother fight over the throne. Will Egypt keep its own kings? I can't see that far. You can. Go eighteen years on and tell me."
+      ],
+      "task": {
+        "kind": "time",
+        "to": -30,
+        "done": "A Roman province, and no queen? I'll light a lamp for Isis tonight and hope you heard wrong."
+      }
+    },
+    {
+      "id": "old-map",
+      "title": "El-Falaki's plan",
+      "x": 0,
+      "z": 0,
+      "say": [
+        "I'm honest when it costs me nothing, so here it is. I'm made up, and this Alexandria was rebuilt long after me from whatever could be found. Most of my city lies under the later one, or under the sea.",
+        "The best help was a plan drawn about nineteen hundred years after me by Mahmud el-Falaki, an Egyptian astronomer who dug to find the old streets. Where nobody knew, they guessed. Nobody knows where the Library stood. I could walk you there with my eyes shut."
+      ],
+      "task": {
+        "kind": "old_map",
+        "done": "Not bad. Nobody asked the papyrus seller. Nobody ever does."
+      }
+    }
+  ],
+  "farewell": [
+    "The day's half gone and I've sold nothing, so here's where we part. Every lane in Alexandria is yours, and nobody here ever ran out of words, so you won't be lonely.",
+    "Need me again? I'm under the blue awning by the harbour, shouting about papyrus. Chaire. And for you, a good price. Nearly."
+  ]
+}

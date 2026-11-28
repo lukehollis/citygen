@@ -1,0 +1,1507 @@
+[
+ {
+  "id": "roman-plebeian-m",
+  "culture": "roman",
+  "role": "plebeian",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "roman-plebeian-f",
+  "culture": "roman",
+  "role": "plebeian",
+  "body": "female",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "roman-citizen-m",
+  "culture": "roman",
+  "role": "citizen",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "roman-senator-m",
+  "culture": "roman",
+  "role": "senator",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "roman-woman-f",
+  "culture": "roman",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "roman-slave-m",
+  "culture": "roman",
+  "role": "slave",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "roman-legionary-m",
+  "culture": "roman",
+  "role": "legionary",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "roman-merchant-m",
+  "culture": "roman",
+  "role": "merchant",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "roman-priest-m",
+  "culture": "roman",
+  "role": "priest",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "roman-child",
+  "culture": "roman",
+  "role": "child",
+  "body": "child",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "roman-leader-m",
+  "culture": "roman",
+  "role": "senator",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "greek-citizen-m",
+  "culture": "greek",
+  "role": "citizen",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "greek-woman-f",
+  "culture": "greek",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "greek-hoplite-m",
+  "culture": "greek",
+  "role": "hoplite",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "greek-craftsman-m",
+  "culture": "greek",
+  "role": "craftsman",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "greek-slave-m",
+  "culture": "greek",
+  "role": "slave",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "greek-philosopher-m",
+  "culture": "greek",
+  "role": "philosopher",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "greek-priest-f",
+  "culture": "greek",
+  "role": "priest",
+  "body": "female",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "greek-child",
+  "culture": "greek",
+  "role": "child",
+  "body": "child",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "egyptian-farmer-m",
+  "culture": "egyptian",
+  "role": "farmer",
+  "body": "male",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "egyptian-woman-f",
+  "culture": "egyptian",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "egyptian-scribe-m",
+  "culture": "egyptian",
+  "role": "scribe",
+  "body": "male",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "egyptian-priest-m",
+  "culture": "egyptian",
+  "role": "priest",
+  "body": "male",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "egyptian-soldier-m",
+  "culture": "egyptian",
+  "role": "soldier",
+  "body": "male",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "egyptian-noble-m",
+  "culture": "egyptian",
+  "role": "noble",
+  "body": "male",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "egyptian-worker-m",
+  "culture": "egyptian",
+  "role": "worker",
+  "body": "male",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "egyptian-child",
+  "culture": "egyptian",
+  "role": "child",
+  "body": "child",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "medieval-peasant-m",
+  "culture": "medieval",
+  "role": "peasant",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "medieval-woman-f",
+  "culture": "medieval",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "medieval-merchant-m",
+  "culture": "medieval",
+  "role": "merchant",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "medieval-monk-m",
+  "culture": "medieval",
+  "role": "monk",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "medieval-guard-m",
+  "culture": "medieval",
+  "role": "guard",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "medieval-noble-m",
+  "culture": "medieval",
+  "role": "noble",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "medieval-noblewoman-f",
+  "culture": "medieval",
+  "role": "noble",
+  "body": "female",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "medieval-child",
+  "culture": "medieval",
+  "role": "child",
+  "body": "child",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "mesoamerican-commoner-m",
+  "culture": "mesoamerican",
+  "role": "commoner",
+  "body": "male",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "mesoamerican-woman-f",
+  "culture": "mesoamerican",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "mesoamerican-warrior-m",
+  "culture": "mesoamerican",
+  "role": "warrior",
+  "body": "male",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "mesoamerican-priest-m",
+  "culture": "mesoamerican",
+  "role": "priest",
+  "body": "male",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "mesoamerican-noble-m",
+  "culture": "mesoamerican",
+  "role": "noble",
+  "body": "male",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "mesoamerican-merchant-m",
+  "culture": "mesoamerican",
+  "role": "commoner",
+  "body": "male",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "mesoamerican-child",
+  "culture": "mesoamerican",
+  "role": "child",
+  "body": "child",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "modern-commuter-m",
+  "culture": "modern",
+  "role": "commuter",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "modern-commuter-f",
+  "culture": "modern",
+  "role": "commuter",
+  "body": "female",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "modern-resident-m",
+  "culture": "modern",
+  "role": "resident",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "modern-resident-f",
+  "culture": "modern",
+  "role": "resident",
+  "body": "female",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "modern-student-m",
+  "culture": "modern",
+  "role": "student",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "modern-child",
+  "culture": "modern",
+  "role": "child",
+  "body": "child",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "future-citizen-m",
+  "culture": "future",
+  "role": "citizen",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "future-citizen-f",
+  "culture": "future",
+  "role": "citizen",
+  "body": "female",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "future-engineer-m",
+  "culture": "future",
+  "role": "engineer",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "future-child",
+  "culture": "future",
+  "role": "child",
+  "body": "child",
+  "variants": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "prehistoric-farmer-m",
+  "culture": "prehistoric",
+  "role": "farmer",
+  "body": "male",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "prehistoric-woman-f",
+  "culture": "prehistoric",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "prehistoric-warrior-m",
+  "culture": "prehistoric",
+  "role": "warrior",
+  "body": "male",
+  "variants": [
+   0,
+   1
+  ],
+  "regions": [
+   "italy"
+  ]
+ },
+ {
+  "id": "prehistoric-elder-m",
+  "culture": "prehistoric",
+  "role": "elder",
+  "body": "male",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "prehistoric-child",
+  "culture": "prehistoric",
+  "role": "child",
+  "body": "child",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "prehistoric-spinner-f",
+  "culture": "prehistoric",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "prehistoric-herder-m",
+  "culture": "prehistoric",
+  "role": "farmer",
+  "body": "male",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "byzantine-citizen-m",
+  "culture": "byzantine",
+  "role": "citizen",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "byzantine-woman-f",
+  "culture": "byzantine",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "byzantine-merchant-m",
+  "culture": "byzantine",
+  "role": "merchant",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "byzantine-priest-m",
+  "culture": "byzantine",
+  "role": "priest",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "byzantine-monk-m",
+  "culture": "byzantine",
+  "role": "priest",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "byzantine-soldier-m",
+  "culture": "byzantine",
+  "role": "soldier",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "byzantine-noble-m",
+  "culture": "byzantine",
+  "role": "noble",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "byzantine-lady-f",
+  "culture": "byzantine",
+  "role": "noble",
+  "body": "female",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "byzantine-child",
+  "culture": "byzantine",
+  "role": "child",
+  "body": "child",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "islamic-citizen-m",
+  "culture": "islamic",
+  "role": "citizen",
+  "body": "male",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "islamic-woman-f",
+  "culture": "islamic",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "islamic-merchant-m",
+  "culture": "islamic",
+  "role": "merchant",
+  "body": "male",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "islamic-scholar-m",
+  "culture": "islamic",
+  "role": "scholar",
+  "body": "male",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "islamic-guard-m",
+  "culture": "islamic",
+  "role": "guard",
+  "body": "male",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "islamic-child",
+  "culture": "islamic",
+  "role": "child",
+  "body": "child",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "islamic-waterbearer-f",
+  "culture": "islamic",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "islamic-porter-m",
+  "culture": "islamic",
+  "role": "citizen",
+  "body": "male",
+  "variants": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": "ottoman-citizen-m",
+  "culture": "ottoman",
+  "role": "citizen",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "ottoman-woman-f",
+  "culture": "ottoman",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "ottoman-merchant-m",
+  "culture": "ottoman",
+  "role": "merchant",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "ottoman-scholar-m",
+  "culture": "ottoman",
+  "role": "scholar",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "ottoman-guard-m",
+  "culture": "ottoman",
+  "role": "guard",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "ottoman-child",
+  "culture": "ottoman",
+  "role": "child",
+  "body": "child",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "ottoman-efendi-m",
+  "culture": "ottoman",
+  "role": "citizen",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "ottoman-housewife-f",
+  "culture": "ottoman",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "east_asian-commoner-m",
+  "culture": "east_asian",
+  "role": "commoner",
+  "body": "male",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "east_asian-woman-f",
+  "culture": "east_asian",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "east_asian-official-m",
+  "culture": "east_asian",
+  "role": "official",
+  "body": "male",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "east_asian-monk-m",
+  "culture": "east_asian",
+  "role": "monk",
+  "body": "male",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "east_asian-soldier-m",
+  "culture": "east_asian",
+  "role": "soldier",
+  "body": "male",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "east_asian-merchant-m",
+  "culture": "east_asian",
+  "role": "merchant",
+  "body": "male",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "east_asian-child",
+  "culture": "east_asian",
+  "role": "child",
+  "body": "child",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "east_asian-lady-f",
+  "culture": "east_asian",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "native_american-hunter-m",
+  "culture": "native_american",
+  "role": "hunter",
+  "body": "male",
+  "variants": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "native_american-woman-f",
+  "culture": "native_american",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "native_american-farmer-f",
+  "culture": "native_american",
+  "role": "farmer",
+  "body": "female",
+  "variants": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "native_american-elder-m",
+  "culture": "native_american",
+  "role": "elder",
+  "body": "male",
+  "variants": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "native_american-child",
+  "culture": "native_american",
+  "role": "child",
+  "body": "child",
+  "variants": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "native_american-warrior-m",
+  "culture": "native_american",
+  "role": "hunter",
+  "body": "male",
+  "variants": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "native_american-mother-f",
+  "culture": "native_american",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "mesopotamian-citizen-m",
+  "culture": "mesopotamian",
+  "role": "citizen",
+  "body": "male",
+  "variants": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "mesopotamian-woman-f",
+  "culture": "mesopotamian",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "mesopotamian-priest-m",
+  "culture": "mesopotamian",
+  "role": "priest",
+  "body": "male",
+  "variants": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "mesopotamian-soldier-m",
+  "culture": "mesopotamian",
+  "role": "soldier",
+  "body": "male",
+  "variants": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "mesopotamian-scribe-m",
+  "culture": "mesopotamian",
+  "role": "scribe",
+  "body": "male",
+  "variants": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "mesopotamian-noble-m",
+  "culture": "mesopotamian",
+  "role": "noble",
+  "body": "male",
+  "variants": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "mesopotamian-child",
+  "culture": "mesopotamian",
+  "role": "child",
+  "body": "child",
+  "variants": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "mesopotamian-waterbearer-f",
+  "culture": "mesopotamian",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "renaissance-worker-m",
+  "culture": "renaissance",
+  "role": "worker",
+  "body": "male",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "renaissance-woman-f",
+  "culture": "renaissance",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "renaissance-gentleman-m",
+  "culture": "renaissance",
+  "role": "gentleman",
+  "body": "male",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "renaissance-lady-f",
+  "culture": "renaissance",
+  "role": "lady",
+  "body": "female",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "renaissance-cardinal-m",
+  "culture": "renaissance",
+  "role": "clergy",
+  "body": "male",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "renaissance-friar-m",
+  "culture": "renaissance",
+  "role": "clergy",
+  "body": "male",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "renaissance-soldier-m",
+  "culture": "renaissance",
+  "role": "soldier",
+  "body": "male",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "renaissance-child",
+  "culture": "renaissance",
+  "role": "child",
+  "body": "child",
+  "variants": [
+   0,
+   1
+  ]
+ },
+ {
+  "id": "early_modern-worker-m",
+  "culture": "early_modern",
+  "role": "worker",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "early_modern-woman-f",
+  "culture": "early_modern",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "early_modern-gentleman-m",
+  "culture": "early_modern",
+  "role": "gentleman",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "early_modern-lady-f",
+  "culture": "early_modern",
+  "role": "lady",
+  "body": "female",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "early_modern-clergy-m",
+  "culture": "early_modern",
+  "role": "clergy",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "early_modern-soldier-m",
+  "culture": "early_modern",
+  "role": "soldier",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ],
+  "regions": [
+   "france"
+  ]
+ },
+ {
+  "id": "early_modern-redcoat-m",
+  "culture": "early_modern",
+  "role": "soldier",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ],
+  "regions": [
+   "england@1645-1800",
+   "northamerica@1664-1783"
+  ]
+ },
+ {
+  "id": "early_modern-child",
+  "culture": "early_modern",
+  "role": "child",
+  "body": "child",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "early_modern-maid-f",
+  "culture": "early_modern",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "industrial-worker-m",
+  "culture": "industrial",
+  "role": "worker",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "industrial-woman-f",
+  "culture": "industrial",
+  "role": "woman",
+  "body": "female",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "industrial-gentleman-m",
+  "culture": "industrial",
+  "role": "gentleman",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "industrial-lady-f",
+  "culture": "industrial",
+  "role": "lady",
+  "body": "female",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "industrial-bersagliere-m",
+  "culture": "industrial",
+  "role": "soldier",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ],
+  "regions": [
+   "italy"
+  ]
+ },
+ {
+  "id": "industrial-infantry-m",
+  "culture": "industrial",
+  "role": "soldier",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ],
+  "regions": [
+   "france"
+  ]
+ },
+ {
+  "id": "industrial-redcoat-m",
+  "culture": "industrial",
+  "role": "soldier",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ],
+  "regions": [
+   "england"
+  ]
+ },
+ {
+  "id": "industrial-constable-m",
+  "culture": "industrial",
+  "role": "guard",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ],
+  "regions": [
+   "england",
+   "northamerica"
+  ]
+ },
+ {
+  "id": "industrial-bluecoat-m",
+  "culture": "industrial",
+  "role": "soldier",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ],
+  "regions": [
+   "northamerica@1775-1900"
+  ]
+ },
+ {
+  "id": "industrial-child",
+  "culture": "industrial",
+  "role": "child",
+  "body": "child",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "industrial-girl-f",
+  "culture": "industrial",
+  "role": "child",
+  "body": "child",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "industrial-clerk-m",
+  "culture": "industrial",
+  "role": "worker",
+  "body": "male",
+  "variants": [
+   0,
+   1,
+   2
+  ]
+ }
+]

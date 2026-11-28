@@ -1,0 +1,2140 @@
+{
+  "style": "Original faceted geometry; Ancient Empire palette and proportions reference",
+  "assets": {
+    "warehouse": {
+      "file": "warehouse.glb",
+      "triangles": 6128,
+      "bytes": 452648,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "granary": {
+      "file": "granary.glb",
+      "triangles": 3508,
+      "bytes": 263828,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "workshop": {
+      "file": "workshop.glb",
+      "triangles": 3400,
+      "bytes": 252992,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "dock": {
+      "file": "dock.glb",
+      "triangles": 1448,
+      "bytes": 105364,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "kiln": {
+      "file": "kiln.glb",
+      "triangles": 3580,
+      "bytes": 274148,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "well": {
+      "file": "well.glb",
+      "triangles": 380,
+      "bytes": 32288,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "quarry": {
+      "file": "quarry.glb",
+      "triangles": 264,
+      "bytes": 23260,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "press": {
+      "file": "press.glb",
+      "triangles": 3732,
+      "bytes": 277128,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "powerhouse": {
+      "file": "powerhouse.glb",
+      "triangles": 2744,
+      "bytes": 200896,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "mill": {
+      "file": "mill.glb",
+      "triangles": 4136,
+      "bytes": 306568,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "cart": {
+      "file": "cart.glb",
+      "triangles": 772,
+      "bytes": 55276,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "ship": {
+      "file": "ship.glb",
+      "triangles": 2780,
+      "bytes": 206240,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "camel": {
+      "file": "camel.glb",
+      "triangles": 416,
+      "bytes": 33652,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "car": {
+      "file": "car.glb",
+      "triangles": 308,
+      "bytes": 23356,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "worker": {
+      "file": "worker.glb",
+      "triangles": 352,
+      "bytes": 30484,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "crate": {
+      "file": "crate.glb",
+      "triangles": 116,
+      "bytes": 11396,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "barrel": {
+      "file": "barrel.glb",
+      "triangles": 148,
+      "bytes": 11344,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "market": {
+      "file": "market.glb",
+      "triangles": 3664,
+      "bytes": 270584,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "bakery": {
+      "file": "bakery.glb",
+      "triangles": 3428,
+      "bytes": 254704,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "sawmill": {
+      "file": "sawmill.glb",
+      "triangles": 3456,
+      "bytes": 257172,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "loom": {
+      "file": "loom.glb",
+      "triangles": 3456,
+      "bytes": 258100,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "foundry": {
+      "file": "foundry.glb",
+      "triangles": 3624,
+      "bytes": 277968,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "assembly": {
+      "file": "assembly.glb",
+      "triangles": 3488,
+      "bytes": 260536,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "cannon": {
+      "file": "cannon.glb",
+      "triangles": 328,
+      "bytes": 24112,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "palm": {
+      "file": "palm.glb",
+      "triangles": 42,
+      "bytes": 4700,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "hero-eic": {
+      "file": "hero-eic.glb",
+      "triangles": 30792,
+      "bytes": 2271572,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "hero-giza": {
+      "file": "hero-giza.glb",
+      "triangles": 9108,
+      "bytes": 694800,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "hero-silk": {
+      "file": "hero-silk.glb",
+      "triangles": 13236,
+      "bytes": 954524,
+      "palette": "Miyazaki 16"
+    },
+    "hero-voc": {
+      "file": "hero-voc.glb",
+      "triangles": 17988,
+      "bytes": 1308080,
+      "palette": "Miyazaki 16"
+    },
+    "hero-qin": {
+      "file": "hero-qin.glb",
+      "triangles": 5290,
+      "bytes": 382652,
+      "palette": "Miyazaki 16"
+    },
+    "hero-hanse": {
+      "file": "hero-hanse.glb",
+      "triangles": 18006,
+      "bytes": 1309920,
+      "palette": "Miyazaki 16"
+    },
+    "hero-canal": {
+      "file": "hero-canal.glb",
+      "triangles": 5018,
+      "bytes": 367804,
+      "palette": "Miyazaki 16"
+    },
+    "hero-toyota": {
+      "file": "hero-toyota.glb",
+      "triangles": 18834,
+      "bytes": 1348060,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "hero-mint": {
+      "file": "hero-mint.glb",
+      "triangles": 11847,
+      "bytes": 892968,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "hero-venice": {
+      "file": "hero-venice.glb",
+      "triangles": 4024,
+      "bytes": 296296,
+      "palette": "Miyazaki 16"
+    },
+    "hero-woolwich": {
+      "file": "hero-woolwich.glb",
+      "triangles": 18906,
+      "bytes": 1353404,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "egypt-bakery": {
+      "file": "egypt-bakery.glb",
+      "triangles": 3208,
+      "bytes": 225004,
+      "palette": "Miyazaki 16"
+    },
+    "egypt-workshop": {
+      "file": "egypt-workshop.glb",
+      "triangles": 2672,
+      "bytes": 205288,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "silk-workshop": {
+      "file": "silk-workshop.glb",
+      "triangles": 2162,
+      "bytes": 160980,
+      "palette": "Miyazaki 16"
+    },
+    "silk-loom": {
+      "file": "silk-loom.glb",
+      "triangles": 2022,
+      "bytes": 150912,
+      "palette": "Miyazaki 16"
+    },
+    "qin-workshop": {
+      "file": "qin-workshop.glb",
+      "triangles": 3284,
+      "bytes": 238524,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "electric-power": {
+      "file": "electric-power.glb",
+      "triangles": 916,
+      "bytes": 66380,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "egypt-store": {
+      "file": "egypt-store.glb",
+      "triangles": 2888,
+      "bytes": 218104,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "egypt-water": {
+      "file": "egypt-water.glb",
+      "triangles": 640,
+      "bytes": 45932,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "egypt-landing": {
+      "file": "egypt-landing.glb",
+      "triangles": 700,
+      "bytes": 55760,
+      "palette": "Miyazaki 16"
+    },
+    "silk-store": {
+      "file": "silk-store.glb",
+      "triangles": 2162,
+      "bytes": 160980,
+      "palette": "Miyazaki 16"
+    },
+    "silk-cistern": {
+      "file": "silk-cistern.glb",
+      "triangles": 264,
+      "bytes": 22276,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "qin-store": {
+      "file": "qin-store.glb",
+      "triangles": 3748,
+      "bytes": 272464,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "period-well": {
+      "file": "period-well.glb",
+      "triangles": 264,
+      "bytes": 22276,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "industrial-store": {
+      "file": "industrial-store.glb",
+      "triangles": 3476,
+      "bytes": 252928,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "industrial-rest": {
+      "file": "industrial-rest.glb",
+      "triangles": 3232,
+      "bytes": 236608,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "sledge": {
+      "file": "sledge.glb",
+      "triangles": 464,
+      "bytes": 39008,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "parts-trolley": {
+      "file": "parts-trolley.glb",
+      "triangles": 436,
+      "bytes": 34244,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "nile-boat": {
+      "file": "nile-boat.glb",
+      "triangles": 2848,
+      "bytes": 216812,
+      "palette": "Miyazaki 16"
+    },
+    "baltic-cog": {
+      "file": "baltic-cog.glb",
+      "triangles": 2476,
+      "bytes": 188472,
+      "palette": "Miyazaki 16"
+    },
+    "canal-barge": {
+      "file": "canal-barge.glb",
+      "triangles": 2664,
+      "bytes": 202408,
+      "palette": "Miyazaki 16"
+    },
+    "venetian-galley": {
+      "file": "venetian-galley.glb",
+      "triangles": 4254,
+      "bytes": 323436,
+      "palette": "Miyazaki 16"
+    },
+    "bactrian-camel": {
+      "file": "bactrian-camel.glb",
+      "triangles": 1360,
+      "bytes": 121608,
+      "palette": "Miyazaki 16"
+    },
+    "qin-figure": {
+      "file": "qin-figure.glb",
+      "triangles": 688,
+      "bytes": 52000,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "qin-painted-figure": {
+      "file": "qin-painted-figure.glb",
+      "triangles": 688,
+      "bytes": 55980,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "egypt-brewery": {
+      "file": "egypt-brewery.glb",
+      "triangles": 1888,
+      "bytes": 134884,
+      "palette": "Miyazaki 16"
+    },
+    "period-car": {
+      "file": "period-car.glb",
+      "triangles": 906,
+      "bytes": 64888,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "egypt-completed-pyramid": {
+      "file": "egypt-completed-pyramid.glb",
+      "triangles": 1338,
+      "bytes": 91868,
+      "boundsZUp": [
+        [
+          -13,
+          -13,
+          0
+        ],
+        [
+          13,
+          13,
+          16.559999465942383
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "industrial-press": {
+      "file": "industrial-press.glb",
+      "triangles": 1242,
+      "bytes": 97196,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "industrial-engine": {
+      "file": "industrial-engine.glb",
+      "triangles": 1418,
+      "bytes": 107812,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "industrial-assembly": {
+      "file": "industrial-assembly.glb",
+      "triangles": 1378,
+      "bytes": 104504,
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "venetian-store": {
+      "file": "venetian-store.glb",
+      "triangles": 6328,
+      "bytes": 467456,
+      "palette": "Miyazaki 16"
+    },
+    "cozy-egypt-home": {
+      "file": "cozy-egypt-home.glb",
+      "triangles": 2016,
+      "bytes": 151524,
+      "boundsZUp": [
+        [
+          -3.450000047683716,
+          -3.674999952316284,
+          0.0
+        ],
+        [
+          3.450000047683716,
+          2.950000047683716,
+          4.149999618530273
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-egypt-home-tall": {
+      "file": "cozy-egypt-home-tall.glb",
+      "triangles": 2660,
+      "bytes": 199960,
+      "boundsZUp": [
+        [
+          -3.450000047683716,
+          -3.674999952316284,
+          0.0
+        ],
+        [
+          3.450000047683716,
+          2.950000047683716,
+          6.349999904632568
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-silk-home": {
+      "file": "cozy-silk-home.glb",
+      "triangles": 4296,
+      "bytes": 314440,
+      "boundsZUp": [
+        [
+          -3.450000047683716,
+          -4.615000247955322,
+          -0.01600000262260437
+        ],
+        [
+          3.450000047683716,
+          3.1500000953674316,
+          5.549999713897705
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "cozy-qin-home": {
+      "file": "cozy-qin-home.glb",
+      "triangles": 4360,
+      "bytes": 316972,
+      "boundsZUp": [
+        [
+          -3.916752815246582,
+          -3.8499999046325684,
+          -0.01600000262260437
+        ],
+        [
+          3.916752815246582,
+          3.390000104904175,
+          5.223795413970947
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "cozy-merchant-home": {
+      "file": "cozy-merchant-home.glb",
+      "triangles": 8284,
+      "bytes": 623180,
+      "boundsZUp": [
+        [
+          -3.2895634174346924,
+          -4.355249881744385,
+          0.0
+        ],
+        [
+          3.2895634174346924,
+          3.7899999618530273,
+          9.5649995803833
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "cozy-dutch-home": {
+      "file": "cozy-dutch-home.glb",
+      "triangles": 11596,
+      "bytes": 872920,
+      "boundsZUp": [
+        [
+          -3.2895634174346924,
+          -4.355249881744385,
+          0.0
+        ],
+        [
+          3.2895634174346924,
+          3.7899999618530273,
+          12.364999771118164
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "cozy-hanse-home": {
+      "file": "cozy-hanse-home.glb",
+      "triangles": 10924,
+      "bytes": 821820,
+      "boundsZUp": [
+        [
+          -3.2895634174346924,
+          -4.355249881744385,
+          0.0
+        ],
+        [
+          3.2895634174346924,
+          3.7899999618530273,
+          11.5649995803833
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "cozy-venetian-home": {
+      "file": "cozy-venetian-home.glb",
+      "triangles": 8968,
+      "bytes": 676144,
+      "boundsZUp": [
+        [
+          -3.5787649154663086,
+          -4.449999809265137,
+          0.0
+        ],
+        [
+          3.5787649154663086,
+          3.4900004863739014,
+          8.721065521240234
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "cozy-industrial-office": {
+      "file": "cozy-industrial-office.glb",
+      "triangles": 1568,
+      "bytes": 138068,
+      "boundsZUp": [
+        [
+          -4.050000190734863,
+          -4.549999713897705,
+          -1.4901161193847656e-08
+        ],
+        [
+          4.050000190734863,
+          3.6500000953674316,
+          7.449999809265137
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "cozy-courtyard": {
+      "file": "cozy-courtyard.glb",
+      "triangles": 1384,
+      "bytes": 105464,
+      "boundsZUp": [
+        [
+          -3.8249998092651367,
+          -2.950000047683716,
+          0.0
+        ],
+        [
+          3.8249998092651367,
+          2.950000047683716,
+          2.617500066757202
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-canopy": {
+      "file": "cozy-canopy.glb",
+      "triangles": 284,
+      "bytes": 24872,
+      "boundsZUp": [
+        [
+          -2.065000057220459,
+          -1.4649999141693115,
+          0.0
+        ],
+        [
+          2.065000057220459,
+          1.465000033378601,
+          2.817500114440918
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-reeds": {
+      "file": "cozy-reeds.glb",
+      "triangles": 496,
+      "bytes": 37404,
+      "boundsZUp": [
+        [
+          -1.3199715614318848,
+          -0.679816722869873,
+          -0.002154737710952759
+        ],
+        [
+          1.3943588733673096,
+          0.6406736373901367,
+          1.6613816022872925
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "cozy-flowers": {
+      "file": "cozy-flowers.glb",
+      "triangles": 1792,
+      "bytes": 118536,
+      "boundsZUp": [
+        [
+          -0.8486276865005493,
+          -0.6846792697906494,
+          0.0
+        ],
+        [
+          0.9090615510940552,
+          0.5350021123886108,
+          0.6224166750907898
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "cozy-log-stack": {
+      "file": "cozy-log-stack.glb",
+      "triangles": 888,
+      "bytes": 56636,
+      "boundsZUp": [
+        [
+          -0.949999988079071,
+          -1.1799999475479126,
+          0.002664521336555481
+        ],
+        [
+          0.949999988079071,
+          1.1799999475479126,
+          1.1100000143051147
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-pots": {
+      "file": "cozy-pots.glb",
+      "triangles": 552,
+      "bytes": 37924,
+      "boundsZUp": [
+        [
+          -0.7400000095367432,
+          -0.5,
+          0.0
+        ],
+        [
+          0.8500000238418579,
+          0.4000000059604645,
+          0.9399999976158142
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-limestone": {
+      "file": "cozy-limestone.glb",
+      "triangles": 68,
+      "bytes": 7332,
+      "boundsZUp": [
+        [
+          -0.625,
+          -0.4399999976158142,
+          0.0
+        ],
+        [
+          0.625,
+          0.42500001192092896,
+          0.7599999904632568
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-bread": {
+      "file": "cozy-bread.glb",
+      "triangles": 436,
+      "bytes": 36440,
+      "boundsZUp": [
+        [
+          -0.5600000023841858,
+          -0.45000001788139343,
+          0.005000010132789612
+        ],
+        [
+          0.5600000023841858,
+          0.45000001788139343,
+          0.5180000066757202
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "egypt-quarry": {
+      "file": "egypt-quarry.glb",
+      "triangles": 2148,
+      "bytes": 165916,
+      "boundsZUp": [
+        [
+          -3.4000000953674316,
+          -3.299999952316284,
+          -1.1175870895385742e-08
+        ],
+        [
+          3.4000000953674316,
+          3.299999952316284,
+          1.5
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "egypt-construction": {
+      "file": "egypt-construction.glb",
+      "triangles": 810,
+      "bytes": 66196,
+      "boundsZUp": [
+        [
+          -3.200000047683716,
+          -3.200000047683716,
+          0.0
+        ],
+        [
+          3.200000047683716,
+          3.200000047683716,
+          2.180000066757202
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "period-timber-yard": {
+      "file": "period-timber-yard.glb",
+      "triangles": 2140,
+      "bytes": 139732,
+      "boundsZUp": [
+        [
+          -3.0999999046325684,
+          -3.0999999046325684,
+          0.0
+        ],
+        [
+          3.0999999046325684,
+          3.0999999046325684,
+          1.3100000619888306
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "period-fuel-yard": {
+      "file": "period-fuel-yard.glb",
+      "triangles": 2388,
+      "bytes": 182068,
+      "boundsZUp": [
+        [
+          -3.0999999046325684,
+          -3.0999999046325684,
+          0.0
+        ],
+        [
+          3.0999999046325684,
+          3.0999999046325684,
+          1.5258599519729614
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "period-clay-yard": {
+      "file": "period-clay-yard.glb",
+      "triangles": 804,
+      "bytes": 74140,
+      "boundsZUp": [
+        [
+          -3.0999999046325684,
+          -3.0999999046325684,
+          0.0
+        ],
+        [
+          3.0999999046325684,
+          3.0999999046325684,
+          1.2399998903274536
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-garden-wall": {
+      "file": "cozy-garden-wall.glb",
+      "triangles": 1760,
+      "bytes": 134056,
+      "boundsZUp": [
+        [
+          -2.995000123977661,
+          -0.2849999964237213,
+          0.030000001192092896
+        ],
+        [
+          2.995000123977661,
+          0.2849999964237213,
+          0.8399999737739563
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-grain-bed": {
+      "file": "cozy-grain-bed.glb",
+      "triangles": 8020,
+      "bytes": 566964,
+      "boundsZUp": [
+        [
+          -4.099999904632568,
+          -6.0,
+          0.0
+        ],
+        [
+          4.099999904632568,
+          6.0,
+          1.427947759628296
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "cozy-herb-bed": {
+      "file": "cozy-herb-bed.glb",
+      "triangles": 1300,
+      "bytes": 133896,
+      "boundsZUp": [
+        [
+          -2.3499999046325684,
+          -3.0999999046325684,
+          -1.1175870895385742e-08
+        ],
+        [
+          2.3499999046325684,
+          3.0999999046325684,
+          0.64000004529953
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "cozy-shade-tree": {
+      "file": "cozy-shade-tree.glb",
+      "triangles": 1028,
+      "bytes": 96504,
+      "boundsZUp": [
+        [
+          -2.9814810752868652,
+          -2.9000000953674316,
+          -0.025189921259880066
+        ],
+        [
+          2.774139881134033,
+          2.799999952316284,
+          6.48799991607666
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "cozy-meadow": {
+      "file": "cozy-meadow.glb",
+      "triangles": 460,
+      "bytes": 37296,
+      "boundsZUp": [
+        [
+          -1.059524416923523,
+          -0.8842255473136902,
+          0.0
+        ],
+        [
+          1.228869915008545,
+          0.8273918628692627,
+          0.3543066680431366
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "cozy-market-stall": {
+      "file": "cozy-market-stall.glb",
+      "triangles": 1744,
+      "bytes": 124956,
+      "boundsZUp": [
+        [
+          -2.765000104904175,
+          -1.815000057220459,
+          0.0
+        ],
+        [
+          2.765000104904175,
+          1.815000057220459,
+          2.8675003051757812
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-pergola": {
+      "file": "cozy-pergola.glb",
+      "triangles": 908,
+      "bytes": 71516,
+      "boundsZUp": [
+        [
+          -2.9000000953674316,
+          -2.299999952316284,
+          0.0
+        ],
+        [
+          2.9000000953674316,
+          2.299999713897705,
+          3.2950000762939453
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-river-stones": {
+      "file": "cozy-river-stones.glb",
+      "triangles": 180,
+      "bytes": 20788,
+      "boundsZUp": [
+        [
+          -1.754644513130188,
+          -1.0731067657470703,
+          -0.02833239734172821
+        ],
+        [
+          1.7917178869247437,
+          1.190586805343628,
+          0.4249858260154724
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-oil-bowl": {
+      "file": "cozy-oil-bowl.glb",
+      "triangles": 196,
+      "bytes": 16528,
+      "boundsZUp": [
+        [
+          -0.18000000715255737,
+          -0.18000000715255737,
+          0.0
+        ],
+        [
+          0.18000000715255737,
+          0.18000000715255737,
+          0.2286536991596222
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-grain-bundles": {
+      "file": "cozy-grain-bundles.glb",
+      "triangles": 1140,
+      "bytes": 78160,
+      "boundsZUp": [
+        [
+          -0.8032870292663574,
+          -0.5983155369758606,
+          0.02872145175933838
+        ],
+        [
+          0.9532871246337891,
+          0.45499998331069946,
+          1.2850000858306885
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "giza-gallery": {
+      "file": "giza-gallery.glb",
+      "triangles": 1984,
+      "bytes": 149092,
+      "boundsZUp": [
+        [
+          -4.566127777099609,
+          -11.069999694824219,
+          -4.470348358154297e-08
+        ],
+        [
+          4.566127777099609,
+          11.0,
+          5.8188042640686035
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "giza-mastaba-core": {
+      "file": "giza-mastaba-core.glb",
+      "triangles": 350,
+      "bytes": 28284,
+      "boundsZUp": [
+        [
+          -5.800000190734863,
+          -3.700000047683716,
+          0.0
+        ],
+        [
+          5.800000190734863,
+          3.700000047683716,
+          2.700000047683716
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "giza-temple-foundation": {
+      "file": "giza-temple-foundation.glb",
+      "triangles": 400,
+      "bytes": 33300,
+      "boundsZUp": [
+        [
+          -6.0,
+          -4.5,
+          0.0
+        ],
+        [
+          6.0,
+          4.5,
+          1.2200000286102295
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "giza-quarry-face": {
+      "file": "giza-quarry-face.glb",
+      "triangles": 2320,
+      "bytes": 167784,
+      "boundsZUp": [
+        [
+          -7.0,
+          -3.199031352996826,
+          -5.960464477539063e-08
+        ],
+        [
+          7.0,
+          4.535000324249268,
+          3.4579999446868896
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "giza-pyramid-works": {
+      "file": "giza-pyramid-works.glb",
+      "triangles": 4080,
+      "bytes": 293556,
+      "boundsZUp": [
+        [
+          -13.0,
+          -13.032500267028809,
+          0.030000001192092896
+        ],
+        [
+          13.0,
+          13.032500267028809,
+          14.949999809265137
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "giza-courtyard-home": {
+      "file": "giza-courtyard-home.glb",
+      "triangles": 14664,
+      "bytes": 1042444,
+      "boundsZUp": [
+        [
+          -4.349999904632568,
+          -5.119500160217285,
+          -5.960464477539063e-08
+        ],
+        [
+          4.349999904632568,
+          5.269999980926514,
+          4.390000343322754
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "giza-silo-base": {
+      "file": "giza-silo-base.glb",
+      "triangles": 5824,
+      "bytes": 439144,
+      "boundsZUp": [
+        [
+          -2.3998382091522217,
+          -2.3998382091522217,
+          0.0
+        ],
+        [
+          2.3998382091522217,
+          2.3998382091522217,
+          1.2374999523162842
+        ]
+      ],
+      "materialTreatment": "UV texture multiplied by persistent historical palette",
+      "palette": "Miyazaki 16"
+    },
+    "giza-boat-pit-marker": {
+      "file": "giza-boat-pit-marker.glb",
+      "triangles": 448,
+      "bytes": 36096,
+      "boundsZUp": [
+        [
+          -1.1900004148483276,
+          -4.641997337341309,
+          0.004999600350856781
+        ],
+        [
+          1.190000057220459,
+          4.641997337341309,
+          0.18500038981437683
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "giza-bedrock": {
+      "file": "giza-bedrock.glb",
+      "triangles": 96,
+      "bytes": 11948,
+      "boundsZUp": [
+        [
+          -3.978292226791382,
+          -2.0201685428619385,
+          -0.3212999999523163
+        ],
+        [
+          4.086695194244385,
+          1.692537546157837,
+          1.1066999435424805
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "merchant-ship": {
+      "file": "merchant-ship.glb",
+      "triangles": 5456,
+      "bytes": 401480,
+      "palette": "Miyazaki 16"
+    },
+    "cozy-shrub": {
+      "file": "cozy-shrub.glb",
+      "triangles": 60,
+      "bytes": 8280,
+      "boundsZUp": [
+        [
+          -0.9451009631156921,
+          -0.7470014095306396,
+          -0.05500003695487976
+        ],
+        [
+          0.9487664699554443,
+          0.5840340256690979,
+          0.9075000286102295
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "cozy-acacia": {
+      "file": "cozy-acacia.glb",
+      "triangles": 1036,
+      "bytes": 98428,
+      "boundsZUp": [
+        [
+          -3.6752688884735107,
+          -3.157377243041992,
+          0.03317594528198242
+        ],
+        [
+          3.8832337856292725,
+          3.1573777198791504,
+          4.508000373840332
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "cozy-goods-table": {
+      "file": "cozy-goods-table.glb",
+      "triangles": 2368,
+      "bytes": 169236,
+      "boundsZUp": [
+        [
+          -1.649999976158142,
+          -0.96757572889328,
+          -0.01600000262260437
+        ],
+        [
+          1.695000171661377,
+          0.7962499856948853,
+          1.4700000286102295
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "cozy-linen-line": {
+      "file": "cozy-linen-line.glb",
+      "triangles": 993,
+      "bytes": 74852,
+      "boundsZUp": [
+        [
+          -1.5425000190734863,
+          -0.6080772876739502,
+          -0.016000032424926758
+        ],
+        [
+          1.5425000190734863,
+          0.2699701488018036,
+          2.200000047683716
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "giza-court-linen": {
+      "file": "giza-court-linen.glb",
+      "triangles": 13556,
+      "bytes": 957820,
+      "boundsZUp": [
+        [
+          -4.349999904632568,
+          -5.119500160217285,
+          -5.960464477539063e-08
+        ],
+        [
+          4.349999904632568,
+          5.269999980926514,
+          4.390000343322754
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "find-eic-chest": {
+      "file": "find-eic-chest.glb",
+      "triangles": 1271,
+      "bytes": 97968,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-eic-auction": {
+      "file": "find-eic-auction.glb",
+      "triangles": 2392,
+      "bytes": 166012,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-giza-scribe": {
+      "file": "find-giza-scribe.glb",
+      "triangles": 1632,
+      "bytes": 118768,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-giza-bedja": {
+      "file": "find-giza-bedja.glb",
+      "triangles": 3816,
+      "bytes": 305952,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-silk-textiles": {
+      "file": "find-silk-textiles.glb",
+      "triangles": 2768,
+      "bytes": 202528,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-silk-water": {
+      "file": "find-silk-water.glb",
+      "triangles": 1116,
+      "bytes": 81804,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-voc-nutmeg": {
+      "file": "find-voc-nutmeg.glb",
+      "triangles": 3560,
+      "bytes": 324700,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-voc-cooper": {
+      "file": "find-voc-cooper.glb",
+      "triangles": 1696,
+      "bytes": 126832,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-qin-triggers": {
+      "file": "find-qin-triggers.glb",
+      "triangles": 2412,
+      "bytes": 171348,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-qin-pigments": {
+      "file": "find-qin-pigments.glb",
+      "triangles": 1720,
+      "bytes": 118044,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-hanse-fish": {
+      "file": "find-hanse-fish.glb",
+      "triangles": 1274,
+      "bytes": 121840,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-hanse-salt": {
+      "file": "find-hanse-salt.glb",
+      "triangles": 1384,
+      "bytes": 97476,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-canal-measure": {
+      "file": "find-canal-measure.glb",
+      "triangles": 1252,
+      "bytes": 97548,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-canal-gear": {
+      "file": "find-canal-gear.glb",
+      "triangles": 1260,
+      "bytes": 91984,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-toyota-kanban": {
+      "file": "find-toyota-kanban.glb",
+      "triangles": 1428,
+      "bytes": 95348,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-toyota-ideas": {
+      "file": "find-toyota-ideas.glb",
+      "triangles": 840,
+      "bytes": 69760,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-mint-sizer": {
+      "file": "find-mint-sizer.glb",
+      "triangles": 1644,
+      "bytes": 111060,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-mint-dies": {
+      "file": "find-mint-dies.glb",
+      "triangles": 1648,
+      "bytes": 120592,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-venice-cordage": {
+      "file": "find-venice-cordage.glb",
+      "triangles": 1876,
+      "bytes": 134784,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-venice-oars": {
+      "file": "find-venice-oars.glb",
+      "triangles": 792,
+      "bytes": 59528,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-woolwich-mould": {
+      "file": "find-woolwich-mould.glb",
+      "triangles": 976,
+      "bytes": 75008,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "find-woolwich-boring": {
+      "file": "find-woolwich-boring.glb",
+      "triangles": 1380,
+      "bytes": 103340,
+      "provenance": "Original interpretive working corner; see exploration journal for evidence and limits.",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-silk-home-blue": {
+      "file": "cozy-silk-home-blue.glb",
+      "triangles": 4296,
+      "bytes": 313532,
+      "boundsZUp": [
+        [
+          -3.450000047683716,
+          -4.615000247955322,
+          -0.01600000262260437
+        ],
+        [
+          3.450000047683716,
+          3.1500000953674316,
+          5.549999713897705
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "silk-residential-hall": {
+      "file": "silk-residential-hall.glb",
+      "triangles": 37340,
+      "bytes": 2639496,
+      "materialTreatment": "Original flat palette; IICAS plan relationships at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "silk-sardoba": {
+      "file": "silk-sardoba.glb",
+      "triangles": 13852,
+      "bytes": 988388,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "silk-service-yard": {
+      "file": "silk-service-yard.glb",
+      "triangles": 4116,
+      "bytes": 290836,
+      "materialTreatment": "Original flat palette; IICAS plan relationships at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-steppe-tuft": {
+      "file": "cozy-steppe-tuft.glb",
+      "triangles": 26,
+      "bytes": 4792,
+      "materialTreatment": "Original flat palette; IICAS plan relationships at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "period-canal-bridge": {
+      "file": "period-canal-bridge.glb",
+      "triangles": 13332,
+      "bytes": 1013960,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-london-terrace": {
+      "file": "cozy-london-terrace.glb",
+      "triangles": 8724,
+      "bytes": 645516,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-london-house": {
+      "file": "cozy-london-house.glb",
+      "triangles": 6728,
+      "bytes": 498512,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "toyota-northlight-shed": {
+      "file": "toyota-northlight-shed.glb",
+      "triangles": 3112,
+      "bytes": 226968,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "toyota-utility-pole": {
+      "file": "toyota-utility-pole.glb",
+      "triangles": 636,
+      "bytes": 43752,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-paddy-plot": {
+      "file": "cozy-paddy-plot.glb",
+      "triangles": 524,
+      "bytes": 50844,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "woolwich-grand-store": {
+      "file": "woolwich-grand-store.glb",
+      "triangles": 29506,
+      "bytes": 2141996,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "woolwich-brass-foundry": {
+      "file": "woolwich-brass-foundry.glb",
+      "triangles": 4400,
+      "bytes": 334800,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "venice-ship-shed": {
+      "file": "venice-ship-shed.glb",
+      "triangles": 45840,
+      "bytes": 3310964,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "canal-granary-range": {
+      "file": "canal-granary-range.glb",
+      "triangles": 8622,
+      "bytes": 627728,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "qin-mausoleum-works": {
+      "file": "qin-mausoleum-works.glb",
+      "triangles": 11516,
+      "bytes": 877904,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "qin-covered-pit": {
+      "file": "qin-covered-pit.glb",
+      "triangles": 22254,
+      "bytes": 1615668,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "hanse-brick-basilica": {
+      "file": "hanse-brick-basilica.glb",
+      "triangles": 34020,
+      "bytes": 2455336,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-dutch-home-gable": {
+      "file": "cozy-dutch-home-gable.glb",
+      "triangles": 11156,
+      "bytes": 839560,
+      "boundsZUp": [
+        [
+          -3.2895634174346924,
+          -4.355249881744385,
+          0.0
+        ],
+        [
+          3.2895634174346924,
+          3.7899999618530273,
+          12.364999771118164
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "cozy-dutch-home-plaster": {
+      "file": "cozy-dutch-home-plaster.glb",
+      "triangles": 11596,
+      "bytes": 873460,
+      "boundsZUp": [
+        [
+          -3.2895634174346924,
+          -4.355249881744385,
+          0.0
+        ],
+        [
+          3.2895634174346924,
+          3.7899999618530273,
+          12.364999771118164
+        ]
+      ],
+      "palette": "Miyazaki 16"
+    },
+    "venice-boundary-wall": {
+      "file": "venice-boundary-wall.glb",
+      "triangles": 1532,
+      "bytes": 114200,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "venice-yard-stock": {
+      "file": "venice-yard-stock.glb",
+      "triangles": 1788,
+      "bytes": 135964,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "district-london-block": {
+      "file": "district-london-block.glb",
+      "triangles": 3688,
+      "bytes": 269320,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "district-dutch-block": {
+      "file": "district-dutch-block.glb",
+      "triangles": 2984,
+      "bytes": 214940,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "district-hanse-block": {
+      "file": "district-hanse-block.glb",
+      "triangles": 2984,
+      "bytes": 214948,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "district-venice-block": {
+      "file": "district-venice-block.glb",
+      "triangles": 1528,
+      "bytes": 109636,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "canal-field-parcel": {
+      "file": "canal-field-parcel.glb",
+      "triangles": 2776,
+      "bytes": 221020,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "woolwich-service-range": {
+      "file": "woolwich-service-range.glb",
+      "triangles": 5458,
+      "bytes": 407444,
+      "materialTreatment": "Original flat palette; dated plan / architecture comparanda at interpreted game scale",
+      "palette": "Miyazaki 16"
+    },
+    "street-london-home-0": {
+      "file": "street-london-home-0.glb",
+      "triangles": 7398,
+      "bytes": 555644,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "street-london-home-1": {
+      "file": "street-london-home-1.glb",
+      "triangles": 5914,
+      "bytes": 448464,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "street-london-home-2": {
+      "file": "street-london-home-2.glb",
+      "triangles": 7398,
+      "bytes": 555892,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "street-london-home-3": {
+      "file": "street-london-home-3.glb",
+      "triangles": 7398,
+      "bytes": 557460,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "street-dutch-home-0": {
+      "file": "street-dutch-home-0.glb",
+      "triangles": 9410,
+      "bytes": 704568,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "street-dutch-home-1": {
+      "file": "street-dutch-home-1.glb",
+      "triangles": 6860,
+      "bytes": 519400,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "street-dutch-home-2": {
+      "file": "street-dutch-home-2.glb",
+      "triangles": 9410,
+      "bytes": 707188,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "street-dutch-home-3": {
+      "file": "street-dutch-home-3.glb",
+      "triangles": 9410,
+      "bytes": 705480,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "street-hanse-home-0": {
+      "file": "street-hanse-home-0.glb",
+      "triangles": 10320,
+      "bytes": 769392,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "street-hanse-home-1": {
+      "file": "street-hanse-home-1.glb",
+      "triangles": 9618,
+      "bytes": 718836,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "street-hanse-home-2": {
+      "file": "street-hanse-home-2.glb",
+      "triangles": 10320,
+      "bytes": 771048,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "street-hanse-home-3": {
+      "file": "street-hanse-home-3.glb",
+      "triangles": 10320,
+      "bytes": 772028,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "street-venice-home-0": {
+      "file": "street-venice-home-0.glb",
+      "triangles": 8438,
+      "bytes": 633140,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "street-venice-home-1": {
+      "file": "street-venice-home-1.glb",
+      "triangles": 6590,
+      "bytes": 497584,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "street-venice-home-2": {
+      "file": "street-venice-home-2.glb",
+      "triangles": 8438,
+      "bytes": 633140,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "street-venice-home-3": {
+      "file": "street-venice-home-3.glb",
+      "triangles": 8438,
+      "bytes": 634040,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "rural-qin-home-0": {
+      "file": "rural-qin-home-0.glb",
+      "triangles": 3692,
+      "bytes": 270844,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "rural-qin-home-1": {
+      "file": "rural-qin-home-1.glb",
+      "triangles": 3692,
+      "bytes": 270844,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "rural-qin-home-2": {
+      "file": "rural-qin-home-2.glb",
+      "triangles": 3692,
+      "bytes": 270848,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "rural-canal-home-0": {
+      "file": "rural-canal-home-0.glb",
+      "triangles": 3692,
+      "bytes": 270848,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "rural-canal-home-1": {
+      "file": "rural-canal-home-1.glb",
+      "triangles": 3692,
+      "bytes": 270848,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "rural-canal-home-2": {
+      "file": "rural-canal-home-2.glb",
+      "triangles": 3692,
+      "bytes": 270852,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "rural-japan-home-0": {
+      "file": "rural-japan-home-0.glb",
+      "triangles": 4284,
+      "bytes": 323364,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "rural-japan-home-1": {
+      "file": "rural-japan-home-1.glb",
+      "triangles": 4284,
+      "bytes": 323360,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "rural-japan-home-2": {
+      "file": "rural-japan-home-2.glb",
+      "triangles": 4284,
+      "bytes": 323368,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "trade-eic-yard": {
+      "file": "trade-eic-yard.glb",
+      "triangles": 2392,
+      "bytes": 169780,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "trade-giza-yard": {
+      "file": "trade-giza-yard.glb",
+      "triangles": 1588,
+      "bytes": 120832,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "trade-silk-yard": {
+      "file": "trade-silk-yard.glb",
+      "triangles": 1548,
+      "bytes": 119380,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "trade-voc-yard": {
+      "file": "trade-voc-yard.glb",
+      "triangles": 2392,
+      "bytes": 169784,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "trade-qin-yard": {
+      "file": "trade-qin-yard.glb",
+      "triangles": 2516,
+      "bytes": 180172,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "trade-hanse-yard": {
+      "file": "trade-hanse-yard.glb",
+      "triangles": 2504,
+      "bytes": 182216,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "trade-canal-yard": {
+      "file": "trade-canal-yard.glb",
+      "triangles": 2404,
+      "bytes": 180644,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "trade-toyota-yard": {
+      "file": "trade-toyota-yard.glb",
+      "triangles": 1332,
+      "bytes": 96472,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "trade-mint-yard": {
+      "file": "trade-mint-yard.glb",
+      "triangles": 1312,
+      "bytes": 94500,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "trade-venice-yard": {
+      "file": "trade-venice-yard.glb",
+      "triangles": 2588,
+      "bytes": 183868,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "trade-woolwich-yard": {
+      "file": "trade-woolwich-yard.glb",
+      "triangles": 1312,
+      "bytes": 93572,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-border-garden": {
+      "file": "cozy-border-garden.glb",
+      "triangles": 958,
+      "bytes": 97340,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "silk-camp-tent-0": {
+      "file": "silk-camp-tent-0.glb",
+      "triangles": 970,
+      "bytes": 74384,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "silk-camp-tent-1": {
+      "file": "silk-camp-tent-1.glb",
+      "triangles": 970,
+      "bytes": 74388,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "district-london-block-0": {
+      "file": "district-london-block-0.glb",
+      "triangles": 11944,
+      "bytes": 864888,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "district-london-block-1": {
+      "file": "district-london-block-1.glb",
+      "triangles": 11944,
+      "bytes": 864912,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "district-london-block-2": {
+      "file": "district-london-block-2.glb",
+      "triangles": 11944,
+      "bytes": 864912,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "district-dutch-block-0": {
+      "file": "district-dutch-block-0.glb",
+      "triangles": 13750,
+      "bytes": 1001696,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "district-dutch-block-1": {
+      "file": "district-dutch-block-1.glb",
+      "triangles": 13750,
+      "bytes": 1001692,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "district-dutch-block-2": {
+      "file": "district-dutch-block-2.glb",
+      "triangles": 13750,
+      "bytes": 1001708,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "district-hanse-block-0": {
+      "file": "district-hanse-block-0.glb",
+      "triangles": 13786,
+      "bytes": 985632,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "district-hanse-block-1": {
+      "file": "district-hanse-block-1.glb",
+      "triangles": 13786,
+      "bytes": 985628,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "district-hanse-block-2": {
+      "file": "district-hanse-block-2.glb",
+      "triangles": 13786,
+      "bytes": 985648,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "district-venice-block-0": {
+      "file": "district-venice-block-0.glb",
+      "triangles": 10884,
+      "bytes": 785604,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "district-venice-block-1": {
+      "file": "district-venice-block-1.glb",
+      "triangles": 10884,
+      "bytes": 785604,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "district-venice-block-2": {
+      "file": "district-venice-block-2.glb",
+      "triangles": 10884,
+      "bytes": 785616,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-rice-parcel-0": {
+      "file": "cozy-rice-parcel-0.glb",
+      "triangles": 13132,
+      "bytes": 1337292,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-rice-parcel-1": {
+      "file": "cozy-rice-parcel-1.glb",
+      "triangles": 12972,
+      "bytes": 1320976,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-rice-parcel-2": {
+      "file": "cozy-rice-parcel-2.glb",
+      "triangles": 13777,
+      "bytes": 1404036,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "street-court-garden": {
+      "file": "street-court-garden.glb",
+      "triangles": 3614,
+      "bytes": 337956,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "giza-court-finish-0": {
+      "file": "giza-court-finish-0.glb",
+      "triangles": 3612,
+      "bytes": 263436,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "giza-court-finish-1": {
+      "file": "giza-court-finish-1.glb",
+      "triangles": 3048,
+      "bytes": 224580,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-grove-tree-0": {
+      "file": "cozy-grove-tree-0.glb",
+      "triangles": 1176,
+      "bytes": 106796,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-grove-tree-1": {
+      "file": "cozy-grove-tree-1.glb",
+      "triangles": 1176,
+      "bytes": 106796,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-grove-tree-2": {
+      "file": "cozy-grove-tree-2.glb",
+      "triangles": 1176,
+      "bytes": 106792,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    },
+    "cozy-paving-sett": {
+      "file": "cozy-paving-sett.glb",
+      "triangles": 44,
+      "bytes": 4068,
+      "materialTreatment": "Original flat warm palette, full four-sided joinery and period work-yard geometry",
+      "palette": "Miyazaki 16"
+    }
+  },
+  "palette": {
+    "name": "Miyazaki 16",
+    "source": "https://lospec.com/palette-list/miyazaki-16",
+    "script": "art/supply/miyazaki.py"
+  }
+}

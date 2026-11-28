@@ -1,0 +1,134 @@
+{
+  "city": "athens",
+  "year": -430,
+  "guide": {
+    "name": "Philinos son of Sostratos",
+    "age": 15,
+    "sex": "male",
+    "occupation": "works at his father's potter's wheel in the Kerameikos and carries the finished cups to the Agora",
+    "character": "greek-craftsman-m",
+    "variant": 2,
+    "home": "a house and pottery workshop in the Kerameikos, the potters' quarter by the Dipylon Gate",
+    "family": "Son of Sostratos, a potter, and Melitta; his older brother Demeas rows in the fleet and his little sister Kleito fetches the water; the family belongs to the deme of Kerameis.",
+    "greeting": "Chaire, stranger. You've picked a bad year to visit Athens, but a good guide. I know every lane from my father's kiln up to the Acropolis, and the short cuts.",
+    "voice": "Philinos talks fast and gets ahead of himself, a fifteen-year-old who boasts, then doubts, then boasts again. He repeats what grown men say about Pericles and the war as if he'd thought of it first, argues with everyone including his father, and keeps coming back to his brother Demeas in the fleet and how he means to row too. He notices clay, kilns and ships, swears by Zeus now and then, and never sounds like a philosopher.",
+    "facts": [
+      "I am Philinos son of Sostratos, of the deme of Kerameis, fifteen years old. I live in the Kerameikos, the potters' quarter by the Dipylon Gate.",
+      "My father throws cups and wine-mixing bowls on the wheel. A painter in our workshop decorates them with red figures on a shining black ground, and we fire them in the kiln behind the house.",
+      "It is the second year of the war with Sparta. Each summer the Spartan army marches into Attica and ravages the farms, so on Pericles' advice the country people have moved inside the walls; families camp in shrines, in the towers of the walls and along the Long Walls.",
+      "The Long Walls run forty stades down to the harbour of the Piraeus, so ships can feed Athens even when the Spartans hold the fields. Grain comes from the Black Sea and from Egypt.",
+      "Pheidias' gold and ivory statue of Athena Parthenos was dedicated when I was seven, and the last carvings on her temple were finished two years ago. Pericles says her gold, forty talents of it, can be taken off and used if the city is ever desperate.",
+      "Grown citizen men vote in the Assembly on the Pnyx hill. Women, slaves and the foreigners who live in Athens cannot.",
+      "My brother Demeas rows in one of the warships. This summer Pericles sailed with a hundred ships to raid the coast of the Peloponnese.",
+      "This summer a sickness broke out, first down in the Piraeus and then in the crowded city, and everyone is frightened.",
+      "Many citizens are angry with Pericles because the Spartans have ruined their farms; this year the Assembly even fined him.",
+      "The Panathenaic procession starts at the Dipylon Gate in our quarter and climbs to the Acropolis to bring Athena her new robe."
+    ]
+  },
+  "stops": [
+    {
+      "id": "overview",
+      "title": "Athens from up top",
+      "landmark": "ancient-parthenon",
+      "camera": {
+        "distance": 380,
+        "pitch": -50,
+        "heading": 28
+      },
+      "say": [
+        "I'm Philinos, son of Sostratos the potter, and I'm fifteen, which is old enough to row in the fleet whatever my mother says. We've been at war with Sparta two summers now.",
+        "This is Athens, where the people rule. Well, citizen men do. My mother can't vote, and no slave or foreigner can either. See the rock with the new temple on it? That's the Acropolis. We'll start there."
+      ],
+      "task": {
+        "kind": "look",
+        "done": "Looks tidy from up there. Wait till you're in the lanes."
+      }
+    },
+    {
+      "id": "parthenon",
+      "title": "Athena's new temple",
+      "landmark": "ancient-parthenon",
+      "say": [
+        "Athena's temple, all white marble off Mount Pentelikon, and the last carvings went up two years ago. Inside stands the goddess by Pheidias, gold and ivory, as tall as seven men stacked up. I was seven when she was dedicated. I rode on my brother's shoulders and saw nothing but backs.",
+        "Pericles says her gold can come off and be spent if the city's ever desperate. My father says that's an odd thing to announce in a war. Read her story and decide which of them is right."
+      ],
+      "task": {
+        "kind": "open_landmark",
+        "landmark": "ancient-parthenon",
+        "done": "Cost a fortune. Any old man in the Agora will tell you how much."
+      }
+    },
+    {
+      "id": "agora",
+      "title": "The Agora",
+      "landmark": "ancient-agora",
+      "say": [
+        "Down here's the Agora, where you can buy a fish or a person, because slaves are sold in this market too. Pericles got jurors paid for sitting in court. My father calls it the cleverest thing he ever did.",
+        "All those people have names and houses and trades, and they'll talk back. Athenians always do. Find a farmer in from the country, mud still on his feet, and ask what he thinks of Pericles. Then duck."
+      ],
+      "task": {
+        "kind": "talk",
+        "done": "Told you. Fish cost money in Athens. Opinions you get free, and loud."
+      }
+    },
+    {
+      "id": "kerameikos",
+      "title": "My quarter, the Kerameikos",
+      "x": -470,
+      "z": -680,
+      "say": [
+        "Come down into my quarter. Hear the wheels humming in the open workshops? Ours has the kiln smoking behind it. If my father catches me out here instead of at the wheel, I'll hear about it till dark.",
+        "Every door has its little pillar of Hermes. This summer the lanes are packed with country families who left their farms to the Spartans and sleep wherever there's room, even in the shrines. And now there's a sickness going round. My mother won't let Kleito out."
+      ],
+      "task": {
+        "kind": "walk",
+        "done": "Clay on your feet already. You'd pass for a Kerameikos boy."
+      }
+    },
+    {
+      "id": "long-walls",
+      "title": "The road to the Piraeus",
+      "x": -850,
+      "z": 200,
+      "say": [
+        "This road runs down to the Piraeus between the Long Walls, forty stades of them. The Spartans can trample our fields all summer and we still eat, because Attica never fed us anyway. The ships do.",
+        "Wheat comes in from the Black Sea and from Egypt, and our oil and painted cups go out. I once saw my father's cups carried up a gangplank. Watch the carts on this road and you'll see what feeds us."
+      ],
+      "task": {
+        "kind": "goods",
+        "done": "As long as our ships rule the sea, we don't starve. Pericles says so. So do I, most days."
+      }
+    },
+    {
+      "id": "bronze-athena",
+      "title": "The bronze Athena",
+      "landmark": "ancient-athena-promachos",
+      "say": [
+        "This is the bronze Athena, paid for with what we took from the Persians at Marathon. Sailors rounding Cape Sounion can see the glint off her spear. Demeas swears he's seen it. He swears a lot of things.",
+        "Pericles says if we stay behind the walls and rule the sea, Sparta can never beat us. My father isn't sure. I am. Mostly. You can go and look, can't you? Twenty-six years on. Then come back and tell me I was right."
+      ],
+      "task": {
+        "kind": "time",
+        "to": -404,
+        "done": "Athens surrenders? The Long Walls pulled down while flute girls played? No. Demeas would never let that happen."
+      }
+    },
+    {
+      "id": "sources",
+      "title": "The Painted Stoa",
+      "landmark": "ancient-stoa-poikile",
+      "say": [
+        "That's Marathon on the big wooden panels, our grandfathers chasing the Persians back to their ships. There's always an old man in front of it telling the story to anybody slow enough to get caught. I've been caught dozens of times.",
+        "All right, the truth. I'm made up, and so is my father's crooked sign. But this Athens was rebuilt from old writings and from what diggers found under the Agora and the Kerameikos, and where they found nothing, they guessed. Go and check the sources."
+      ],
+      "task": {
+        "kind": "sources",
+        "done": "Strange, people reading about us so far on. I hope they spell my name right."
+      }
+    }
+  ],
+  "farewell": [
+    "Right, that's Athens, or the best of it. Poke your nose down any lane and stop anybody you fancy. They'll all talk. If you want another argument later, I'm at the wheel. Or I'm meant to be.",
+    "Chaire! Pass the Dipylon and look for the crooked sign over the door. My father will try to sell you a cup. Don't pay what he asks."
+  ]
+}

@@ -1,0 +1,135 @@
+{
+  "city": "london",
+  "year": 1750,
+  "guide": {
+    "name": "Samuel Turner",
+    "called": "Sam",
+    "age": 28,
+    "sex": "male",
+    "occupation": "rows passengers up, down and across the Thames in his wherry, a licensed waterman",
+    "character": "early_modern-worker-m",
+    "variant": 0,
+    "home": "two rooms off the Borough High Street in Southwark, near the foot of London Bridge",
+    "family": "Son of a waterman, to whom he served his seven years' apprenticeship; married to Hannah, a laundress, with a little son and a baby daughter; his cousin is a lighterman in the Pool.",
+    "greeting": "Oars! You there, on the stairs. Step down careful, it's all weed at low water, and sit in the middle. I'll show you London from the best road in it.",
+    "voice": "Sam talks like a man used to shouting across water, in short quick bursts with a joke tucked in at the end, and drops in 'mind', 'I'll lay' and 'fares' without ever going stage cockney. He measures the world by tides, river stairs and what a fare will pay, notices smoke and weather and who's about to be sick over the side, and grumbles about the gentry and the new bridge at Westminster. He talks fondly of his wife Hannah and their two little ones, owns up when he doesn't know a thing, and never uses fancy words or talks like a book.",
+    "facts": [
+      "I'm Sam Turner, a Thames waterman, free of the Company of Watermen after seven years' apprenticeship to my father. I row passengers in my wherry from the river stairs, where we call out 'Oars!' and 'Sculls!' for fares.",
+      "I live in Southwark, the Borough, near the foot of London Bridge, with my wife Hannah, a laundress, and our two little ones. Our parish church is St Saviour's.",
+      "London Bridge, lined with houses and shops, was the only bridge in London for centuries. The tide races through its narrow arches, and shooting the bridge in a boat is dangerous: wise men go over it and fools go under, as the saying is.",
+      "Westminster Bridge opened on 18 November 1750. The Swiss-born engineer Charles Labelye built it of Portland stone, largely paid for by lotteries; one pier sank in 1747 and held up the opening. We watermen fear it will take our fares.",
+      "London has about 675,000 people, the biggest city in Europe by most reckonings. King George the Second reigns, and Mr Pelham leads the government.",
+      "Foreign goods must be landed at the Legal Quays between London Bridge and the Tower, under the eye of the Custom House. Lightermen like my cousin carry the cargoes ashore from the ships moored in the Pool.",
+      "Tea comes from China, tobacco from Virginia and sugar from the West Indies, where it is grown by enslaved Africans. Coal comes down from Newcastle in colliers, and cattle are driven in to Smithfield.",
+      "This year the ground shook twice, on 8 February and 8 March. When a madman foretold a third, worse earthquake for April, crowds fled to the country or slept out in the fields, and nothing happened at all.",
+      "Coffee houses are where London reads the news and does its business: Lloyd's in Lombard Street for news of ships, Jonathan's and Garraway's in Change Alley for stocks and auctions.",
+      "St Paul's, Sir Christopher Wren's cathedral built after the Great Fire of 1666, was declared finished about forty years ago; Wren himself is buried in its crypt."
+    ]
+  },
+  "stops": [
+    {
+      "id": "overview",
+      "title": "London from a gull's height",
+      "landmark": "earlymodern-st-pauls-cathedral",
+      "camera": {
+        "distance": 400,
+        "pitch": -50,
+        "heading": 25
+      },
+      "say": [
+        "Sam Turner, waterman, same as my father. It's 1750, old King George is on the throne, and that's London down there, near seven hundred thousand souls. Biggest city in Europe, they say in the coffee houses.",
+        "Find the river. That's my street. The ground shook twice this year, and when some madman swore a worse quake was coming, the gentry packed their coaches and ran. The rest of us had fares to row."
+      ],
+      "task": {
+        "kind": "look",
+        "done": "My Hannah takes in washing, so she hates that coal smoke worse than the French."
+      }
+    },
+    {
+      "id": "st-pauls",
+      "title": "St Paul's, my mark from the river",
+      "landmark": "earlymodern-st-pauls-cathedral",
+      "say": [
+        "Coming down on the ebb, that dome's how I know where I am. Smoke or fog, the cross pokes out above it. Sir Christopher Wren built it after the Great Fire, three hundred and sixty-five feet to the tip, one for every day.",
+        "My grandfather carried stone for it, he says, but so does every old man in Southwark. Have a read of its story. The fire alone is worth the fare."
+      ],
+      "task": {
+        "kind": "open_landmark",
+        "landmark": "earlymodern-st-pauls-cathedral",
+        "done": "The words over Wren's grave say if you want his monument, look around. Not a bad boast for a dead man."
+      }
+    },
+    {
+      "id": "exchange",
+      "title": "Round the Royal Exchange",
+      "landmark": "earlymodern-royal-exchange-2",
+      "say": [
+        "The Royal Exchange. Merchants from Hamburg to Jamaica crowd that courtyard, selling cargoes they've never laid eyes on. Round the back in Change Alley, Jonathan's gambles on stocks and calls it business.",
+        "Stop anybody in that crowd. Each of them has a name and a lodging and work waiting, and they'll answer civil enough. Ask a merchant what his ship's bringing home, then how long he's been waiting. I'll lay a shilling his face falls."
+      ],
+      "task": {
+        "kind": "talk",
+        "done": "Told you. A merchant talks about his ship the way I talk about my little ones."
+      }
+    },
+    {
+      "id": "london-bridge",
+      "title": "Over the bridge on foot",
+      "landmark": "medieval-old-london-bridge",
+      "say": [
+        "Down Fish Street Hill and over the bridge, on foot for once. There's houses all along it, so the road between is barely twelve feet wide. Let a coach meet a flock of sheep in there and nobody moves for an hour.",
+        "Keep to the left up here, mind. Shop signs creak over your head, and that roar under your feet is the tide tearing through the arches. Wise men go over the bridge and fools go under, they say. I've gone under a hundred times."
+      ],
+      "task": {
+        "kind": "walk",
+        "done": "Hand on your pocket. The crowd's thick up here, and so are the thieves."
+      }
+    },
+    {
+      "id": "legal-quays",
+      "title": "The Pool and the Legal Quays",
+      "landmark": "earlymodern-custom-house",
+      "say": [
+        "Below the bridge the Pool's all masts, like a wood in winter. Foreign goods can only land at the Legal Quays, where the Custom House men poke into every barrel. My cousin's a lighterman and floats it ashore on the tide.",
+        "Hannah's tea came from China, more travelling than she'll ever do. Her sugar came from the West Indies, grown by Africans held as slaves, and men on this quay got rich on it.",
+        "I only know the river end. Where it all goes after the quay, you'll see better than me."
+      ],
+      "task": {
+        "kind": "goods",
+        "done": "And the King takes his cut of nearly all of it."
+      }
+    },
+    {
+      "id": "time",
+      "title": "That new bridge at Westminster",
+      "landmark": "earlymodern-westminster-bridge-1750",
+      "say": [
+        "Now here's the one I'd sink if I could. Westminster Bridge, opened this very month, built by a Swiss gentleman with lottery money. One of his piers sank three years back and I didn't shed a tear. Who'll pay a waterman to cross here now?",
+        "The old Palace beside it, where Parliament sits, has stood longer than anyone can reckon. That'll outlast the bridge, I'll lay. Go on to 1834 and see, then tell me I'm right."
+      ],
+      "task": {
+        "kind": "time",
+        "to": 1834,
+        "done": "The palace burned, and that bridge still standing? There's no justice. Thank God old Westminster Hall pulled through."
+      }
+    },
+    {
+      "id": "old-map",
+      "title": "Mr Rocque's map",
+      "landmark": "earlymodern-covent-garden-piazza",
+      "say": [
+        "Four years ago Mr Rocque printed London on twenty-four sheets, every court and alley. That's Covent Garden below us, the first proper square in town. The gentry have gone west and left it to the cabbages.",
+        "I'll be honest with you, honest as a waterman, which Hannah says isn't saying much. I'm made up, out of what's known about men like me.",
+        "This London's built from his map and old pictures, and where those ran out, somebody guessed. Lay his map down and catch them out."
+      ],
+      "task": {
+        "kind": "old_map",
+        "done": "Every alley, near enough! I'd still ask the way in Seven Dials, mind."
+      }
+    }
+  ],
+  "farewell": [
+    "Out you get, and mind the weed on the step. Go anywhere you please and talk to anybody. They don't bite, mostly. Any time you want me, I'm at the stairs by the bridge, shouting myself hoarse.",
+    "Tide's turning, and there's a family in the Borough wants feeding. Oars! Oars, there. Good day to you."
+  ]
+}

@@ -1,0 +1,376 @@
+[
+  {
+    "id": "eic-chest",
+    "world": "eic",
+    "asset": "find-eic-chest",
+    "x": -24,
+    "z": 78,
+    "rotation": 0,
+    "title": "The chest within the chest",
+    "hint": "Look for an open shipping case at the western end of the southern trade court.",
+    "fact": "Tea travelled in wooden chests with a tin or lead lining. The lining helped protect the contents during a long maritime journey.",
+    "interpretation": "The case is an original model of a shipping container, not a replica of a surviving chest. Metal colour does not identify the lining material.",
+    "tip": "Keep a reserve of replacement cases when the incoming tea stream outpaces packing.",
+    "source": {
+      "title": "Boston Tea Party Ships & Museum \u00b7 Tea chests",
+      "url": "https://www.bostonteapartyship.com/tea-chests"
+    }
+  },
+  {
+    "id": "eic-auction",
+    "world": "eic",
+    "asset": "find-eic-auction",
+    "x": 24,
+    "z": 78,
+    "rotation": 0,
+    "title": "A candle sets the pace",
+    "hint": "A weighing and sample bench sits at the eastern end of the southern trade court.",
+    "fact": "London tea sales at East India House used auction lots and sample inspection. Auctions were conducted by the candle; the warehouse and selling room were different parts of the trade.",
+    "interpretation": "This outdoor bench brings separate activities together for exploration. It is not the auction room, and the candle is an interpretive prop.",
+    "tip": "Watch the buffer between packing and dispatch: goods waiting to be sold still occupy storage.",
+    "source": {
+      "title": "Boston Tea Party Ships & Museum \u00b7 The London Tea Auction",
+      "url": "https://www.bostonteapartyship.com/tea-blog/the-london-tea-auction-1679-1998"
+    }
+  },
+  {
+    "id": "giza-scribe",
+    "world": "giza",
+    "asset": "find-giza-scribe",
+    "x": 43,
+    "z": 76,
+    "rotation": 0,
+    "title": "A voyage in a few lines",
+    "hint": "Find the reed mat and writing kit on the eastern approach to the southern settlement.",
+    "fact": "Merer\u2019s surviving logbooks describe river transport of limestone from Tura to Khufu\u2019s pyramid. The papyri were discovered at Wadi el-Jarf, not in a Giza house.",
+    "interpretation": "The mat, palette and blank roll suggest administration. They do not reproduce Merer\u2019s manuscript or claim that he wrote at this spot.",
+    "tip": "Local quarry stone and fine imported limestone follow different supply routes. Keep provisions flowing alongside both.",
+    "source": {
+      "title": "IFAO \u00b7 Pierre Tallet, Le journal de Merer (2017)",
+      "url": "https://www.ifao.egnet.net/publications/catalogue/9782724707069/"
+    }
+  },
+  {
+    "id": "giza-bedja",
+    "world": "giza",
+    "asset": "find-giza-bedja",
+    "x": -60,
+    "z": 76,
+    "rotation": 0,
+    "title": "An oven you can carry",
+    "hint": "The western approach to the southern settlement has a low bread court with ceramic molds.",
+    "fact": "AERA excavated ash-filled bakeries with mixing vats and bedja molds. Tomb scenes show inverted molds being heated; experimental baking tested covering bread with a second hot mold.",
+    "interpretation": "This is a period-informed bread court. The excavated settlement includes later Fourth Dynasty phases, and the precise ancient recipe remains uncertain.",
+    "tip": "Bread consumes grain and fuel. A growing construction workforce needs reserves of both.",
+    "source": {
+      "title": "AERA \u00b7 Feeding pyramid workers",
+      "url": "https://aeraweb.org/feeding-pyramid-workers/"
+    }
+  },
+  {
+    "id": "silk-textiles",
+    "world": "silk",
+    "asset": "find-silk-textiles",
+    "x": -24,
+    "z": 78,
+    "rotation": 0,
+    "title": "A bundle is a network",
+    "hint": "Find the coloured cloth bench on the western side of the southern court.",
+    "fact": "Surviving medieval Central Asian and Chinese textiles reflect exchanges of techniques and patterns across political boundaries. Textile trade involved many makers and intermediaries.",
+    "interpretation": "The stripes and colours are original art, not a copied archaeological textile. This bench does not imply every caravanserai contained a silk workshop.",
+    "tip": "Thread, cloth and packed bales require different buffers. Avoid filling the entire store with one unfinished input.",
+    "source": {
+      "title": "The Metropolitan Museum of Art \u00b7 When Silk Was Gold",
+      "url": "https://www.metmuseum.org/met-publications/when-silk-was-gold-central-asian-and-chinese-textiles"
+    }
+  },
+  {
+    "id": "silk-water",
+    "world": "silk",
+    "asset": "find-silk-water",
+    "x": 24,
+    "z": 78,
+    "rotation": 0,
+    "title": "The useful pause",
+    "hint": "Look for cups, a water jar and a folded resting cloth at the eastern end of the southern court.",
+    "fact": "Rabati Malik\u2019s surviving monumental portal and excavated plan provide evidence for an enclosed caravanserai on the Central Asian route. Shelter and provisioning supported travel as well as exchange.",
+    "interpretation": "This water stop is a composite interpretation. The later Sardoba and modern ruins are not treated as an exact plan of a 1300 working inn.",
+    "tip": "Store water before a supply interruption so the packing court can continue provisioning caravans.",
+    "source": {
+      "title": "UNESCO \u00b7 Rabati Malik Caravanserai",
+      "url": "https://whc.unesco.org/en/tentativelists/5308/"
+    }
+  },
+  {
+    "id": "voc-nutmeg",
+    "world": "voc",
+    "asset": "find-voc-nutmeg",
+    "x": -24,
+    "z": 78,
+    "rotation": 0,
+    "title": "Two spices from one fruit",
+    "hint": "The western southern-court bench has small nuts and red arils in separate trays.",
+    "fact": "Banda supplied nutmeg and mace to VOC trade. The Company\u2019s monopoly followed violent conquest and the killing or expulsion of Bandanese people in 1621.",
+    "interpretation": "The sorting table interprets received cargo in Amsterdam. It does not depict a Dutch spice plantation or turn colonial violence into a bonus event.",
+    "tip": "Leave room for incoming cargo and inspected lots; the same warehouse cannot be full of both.",
+    "source": {
+      "title": "Rijksmuseum \u00b7 Lawec and Banda, SK-A-4476",
+      "url": "https://www.rijksmuseum.nl/en/collection/object/Two-Views-of-Dutch-East-India-Company-Trading-Posts-Lawec-in-Cambodia-and-Banda-in-the-Southern-Moluccas--a628c6d3e1490c939b66b14f267658a0"
+    }
+  },
+  {
+    "id": "voc-cooper",
+    "world": "voc",
+    "asset": "find-voc-cooper",
+    "x": 24,
+    "z": 78,
+    "rotation": 0,
+    "title": "Before the last stave",
+    "hint": "An unfinished cask and loose hoops stand on the eastern side of the southern court.",
+    "fact": "Seventeenth-century Dutch drawings show stave-built barrels as everyday material objects. A container has its own craft and repair needs, alongside the cargo it carries.",
+    "interpretation": "The unfinished cask and mallet are an original craft interpretation. The cited drawing confirms contemporary barrel form, not this cooper\u2019s bench or its exact methods.",
+    "tip": "The cooperage needs timber even when spice delivery is healthy. Check that supporting stream before expanding.",
+    "source": {
+      "title": "Rijksmuseum \u00b7 Potuyl, half barrel, c.1637\u20131650",
+      "url": "https://www.rijksmuseum.nl/en/collection/object/RP-T-1947-35--34c7368d003010401e73d0059934ef90"
+    }
+  },
+  {
+    "id": "qin-triggers",
+    "world": "qin",
+    "asset": "find-qin-triggers",
+    "x": -24,
+    "z": 78,
+    "rotation": 0,
+    "title": "A batch has a signature",
+    "hint": "Look for grouped bronze components on the western southern-court bench.",
+    "fact": "UCL and mausoleum-museum researchers identified crossbow-trigger groups consistent with small workshop cells producing and assembling batches. This differs from assuming one modern assembly line.",
+    "interpretation": "The tiny mechanisms are schematic props. Their dimensions and assembly are not working weapon replicas; intermediate arsenal storage remains uncertain.",
+    "tip": "Parallel craft cells can balance the line. More forming capacity alone does not solve a finishing bottleneck.",
+    "source": {
+      "title": "UCL \u00b7 Crossbow triggers and imperial craft organisation",
+      "url": "https://www.ucl.ac.uk/terracotta-army/news/2014/mar/crossbow-triggers-and-imperial-craft-organisation"
+    }
+  },
+  {
+    "id": "qin-pigments",
+    "world": "qin",
+    "asset": "find-qin-pigments",
+    "x": 24,
+    "z": 78,
+    "rotation": 0,
+    "title": "Colour before burial",
+    "hint": "The eastern southern-court bench holds pigment cups and finishing brushes.",
+    "fact": "The terracotta figures had lacquer and coloured finishes. Research links chromium traces on nearby weapons to decorative lacquer rather than an intentional ancient anti-rust plating process.",
+    "interpretation": "The cups represent finishing materials; this arrangement and palette are not a recovered workshop recipe. No modern chrome-plating equipment is placed here.",
+    "tip": "Keep lacquer and pigment reserves together. One missing finishing input can stop an otherwise healthy clay supply.",
+    "source": {
+      "title": "UCL \u00b7 Terracotta weapons preservation study",
+      "url": "https://www.ucl.ac.uk/news/2019/apr/scientists-shed-light-preservation-mystery-terracotta-army-weapons"
+    }
+  },
+  {
+    "id": "hanse-fish",
+    "world": "hanse",
+    "asset": "find-hanse-fish",
+    "x": -24,
+    "z": 78,
+    "rotation": 0,
+    "title": "A voyage without ice",
+    "hint": "Find the timber drying rack on the western side of the southern court.",
+    "fact": "The Hanseatic office at Bergen was established in 1350 and controlled stockfish trade from northern Norway. Dried fish connected northern producers to overseas markets.",
+    "interpretation": "The rack illustrates an upstream drying practice. This composite L\u00fcbeck\u2013Bergen yard does not claim stockfish was produced on this exact quay; much surviving Bryggen architecture follows the 1702 fire.",
+    "tip": "A trade network moves several cargoes. Keep the fish and packing streams balanced instead of relying on one full store.",
+    "source": {
+      "title": "UNESCO \u00b7 Bryggen",
+      "url": "https://whc.unesco.org/en/list/59/"
+    }
+  },
+  {
+    "id": "hanse-salt",
+    "world": "hanse",
+    "asset": "find-hanse-salt",
+    "x": 24,
+    "z": 78,
+    "rotation": 0,
+    "title": "The packing matters",
+    "hint": "Casks and a small measure sit at the eastern end of the southern court.",
+    "fact": "Hanseatic trading quarters combined dwellings, storerooms and protected storage. Long narrow plots and passages helped organise goods between the harbour front and stores behind it.",
+    "interpretation": "The casks illustrate the game\u2019s salt and packing stream. They are not a copied medieval salt measure; later L\u00fcbeck salt warehouses are not used as 1350 building elevations.",
+    "tip": "Maintain container and salt reserves together for preserved herring. A shortage in either stream interrupts dispatch.",
+    "source": {
+      "title": "UNESCO \u00b7 Bryggen, urban structure and storage",
+      "url": "https://whc.unesco.org/en/list/59/"
+    }
+  },
+  {
+    "id": "canal-measure",
+    "world": "canal",
+    "asset": "find-canal-measure",
+    "x": -24,
+    "z": 78,
+    "rotation": 0,
+    "title": "Level with the rim",
+    "hint": "Find the grain measure and striking stick at the western end of the southern court.",
+    "fact": "The Grand Canal carried grain and strategic materials under an organised imperial transport and control system. Waterways, stores and administration worked together.",
+    "interpretation": "The measure and wooden slips make grain accounting visible. Their exact capacity and arrangement are illustrative, not an attested 1415 measure.",
+    "tip": "Compare receiving, milling and dispatch buffers. A full grain store can hide a shortfall in barge delivery.",
+    "source": {
+      "title": "UNESCO \u00b7 The Grand Canal",
+      "url": "https://whc.unesco.org/en/list/1443/"
+    }
+  },
+  {
+    "id": "canal-gear",
+    "world": "canal",
+    "asset": "find-canal-gear",
+    "x": 24,
+    "z": 78,
+    "rotation": 0,
+    "title": "A boat needs a shore",
+    "hint": "The eastern side of the southern court holds barge poles, ropes and repair material.",
+    "fact": "The canal was a maintained network of waterways and transport infrastructure, rather than one unchanging channel. Grain transport depended on keeping that network operating.",
+    "interpretation": "Poles and cordage are interpretive boat-service props. They do not copy a later canal painting or establish an exact Ming lock mechanism.",
+    "tip": "Longer trips occupy barge capacity for longer. Buffers near transfer points reduce interruptions.",
+    "source": {
+      "title": "UNESCO \u00b7 The Grand Canal, infrastructure and management",
+      "url": "https://whc.unesco.org/en/list/1443/"
+    }
+  },
+  {
+    "id": "toyota-kanban",
+    "world": "toyota",
+    "asset": "find-toyota-kanban",
+    "x": -24,
+    "z": 78,
+    "rotation": 0,
+    "title": "The small card, the large system",
+    "hint": "Find the blue parts bins on the western side of the southern service court.",
+    "fact": "Toyota adopted kanban management across its plants in 1963 and extended retrieval from suppliers through 1965. The cards communicate which parts and quantities are needed.",
+    "interpretation": "The bins and blank cards interpret the practice, not a surveyed Motomachi station. Kamigo\u2019s documented 1966 andon installation is not presented as existing here in 1965.",
+    "tip": "Set a small input safety buffer, then compare idle time and inventory. Pull replenishment should respond to demand.",
+    "source": {
+      "title": "Toyota 75-year history \u00b7 Development and deployment of TPS",
+      "url": "https://www.toyota-global.com/company/history_of_toyota/75years/text/entering_the_automotive_business/chapter1/section4/item4.html"
+    }
+  },
+  {
+    "id": "toyota-ideas",
+    "world": "toyota",
+    "asset": "find-toyota-ideas",
+    "x": 24,
+    "z": 78,
+    "rotation": 0,
+    "title": "A better idea from the floor",
+    "hint": "A suggestion box and writing stool stand at the eastern end of the southern service court.",
+    "fact": "Toyota launched its Creative Idea Suggestion System in 1951. Its corporate history describes worker suggestions as part of improving products and work.",
+    "interpretation": "The box is an original visual interpretation, not a replica of a particular factory object. No invented Japanese slogan is painted onto it.",
+    "tip": "Use the production overview to identify the limiting process before spending on upgrades.",
+    "source": {
+      "title": "Toyota 75-year history \u00b7 Changes and innovations",
+      "url": "https://www.toyota-global.com/company/history_of_toyota/75years/data/company_information/management_and_finances/management/tqm/change.html"
+    }
+  },
+  {
+    "id": "mint-sizer",
+    "world": "mint",
+    "asset": "find-mint-sizer",
+    "x": -24,
+    "z": 78,
+    "rotation": 0,
+    "title": "One coin at a time",
+    "hint": "Find the balance, file and coin trays at the western end of the southern court.",
+    "fact": "Before automatic balances arrived in the 1850s, sizers weighed coins individually. Light coins were returned for melting; heavy ones could be reduced with a file.",
+    "interpretation": "This is a manual sizing bench appropriate to the earlier setting. It does not borrow the museum\u2019s later powered automatic balance. Coin faces are intentionally uninscribed.",
+    "tip": "Quality inspection costs time. Keep enough blank and metal reserve to withstand rejected batches.",
+    "source": {
+      "title": "Royal Mint Museum \u00b7 Automatic balance, earlier manual sizing",
+      "url": "https://www.royalmintmuseum.org.uk/journal/curators-corner/automatic-balance/"
+    }
+  },
+  {
+    "id": "mint-dies",
+    "world": "mint",
+    "asset": "find-mint-dies",
+    "x": 24,
+    "z": 78,
+    "rotation": 0,
+    "title": "The machines still need tools",
+    "hint": "The eastern southern-court bench holds dies and a strip for blanks.",
+    "fact": "The new Tower Hill machinery was being installed in 1810, while the move from the Tower continued until 1812. Some manual screw presses were retained for tools, dies and medals.",
+    "interpretation": "The bench suggests tool preparation; it is not a reconstruction of a particular surviving die or the later 1817 recoinage.",
+    "tip": "Repair worn machinery before increasing supply. Extra metal does not correct a quality bottleneck.",
+    "source": {
+      "title": "Royal Mint Museum \u00b7 George III and the move to Tower Hill",
+      "url": "https://www.royalmintmuseum.org.uk/journal/british-monarchs/george-iii/"
+    }
+  },
+  {
+    "id": "venice-cordage",
+    "world": "venice",
+    "asset": "find-venice-cordage",
+    "x": -24,
+    "z": 78,
+    "rotation": 0,
+    "title": "The rope before the rigging",
+    "hint": "Find the long strands and hemp bundle at the western end of the southern court.",
+    "fact": "Venice concentrated cordage manufacture and hemp storage in the Caxa del canevo from 1303. The present long Corderie hall replaced it in 1579\u20131585, after this world\u2019s setting.",
+    "interpretation": "The small ropework corner represents an earlier practice. It does not reproduce the later 316-metre hall or assert a surveyed 1560 machine.",
+    "tip": "Cordage competes for resources with other fitting stages. Check support inputs before adding another hull station.",
+    "source": {
+      "title": "Comune di Venezia \u00b7 Cordami e Corderie",
+      "url": "https://live.comune.venezia.it/it/2025/04/una-calle-una-storia-cordami-e-corderie"
+    }
+  },
+  {
+    "id": "venice-oars",
+    "world": "venice",
+    "asset": "find-venice-oars",
+    "x": 24,
+    "z": 78,
+    "rotation": 0,
+    "title": "A fleet begins with spare parts",
+    "hint": "An oar rack stands at the eastern end of the southern court.",
+    "fact": "The Arsenal\u2019s medieval expansion included specialised workshops for oars and stores for pitch and cordage. Different crafts supplied ships and their equipment.",
+    "interpretation": "The oars are shortened for the art and game scale. Their number is not a claim about a galley\u2019s rowing arrangement; later Galeazze halls are excluded.",
+    "tip": "Balance hull production with outfitting. An unfinished hull still occupies space and resources.",
+    "source": {
+      "title": "Comune di Venezia \u00b7 History of the Arsenal",
+      "url": "https://www.comune.venezia.it/it/content/storia-dellarsenale-venezia"
+    }
+  },
+  {
+    "id": "woolwich-mould",
+    "world": "woolwich",
+    "asset": "find-woolwich-mould",
+    "x": -24,
+    "z": 78,
+    "rotation": 0,
+    "title": "The part you never see",
+    "hint": "Look for the sand-filled mould flask on the western side of the southern court.",
+    "fact": "Woolwich\u2019s Royal Brass Foundry was built in 1716\u20131717 and substantially rebuilt in 1771\u20131774. Furnaces, roof structure and gun-boring equipment formed an integrated industrial building.",
+    "interpretation": "This small casting corner is an interpretation of foundry work. The pattern is schematic and the prop does not present later Armstrong rifled-gun manufacture in an 1850 setting.",
+    "tip": "Casting, boring and inspection must remain balanced. Raw-metal reserves alone cannot clear work waiting downstream.",
+    "source": {
+      "title": "Historic England \u00b7 Royal Arsenal, volume II, report 73/1994",
+      "url": "https://historicengland.org.uk/research/results/reports/73-1994"
+    }
+  },
+  {
+    "id": "woolwich-boring",
+    "world": "woolwich",
+    "asset": "find-woolwich-boring",
+    "x": 24,
+    "z": 78,
+    "rotation": 0,
+    "title": "Straight through the middle",
+    "hint": "The eastern southern-court bench holds cutters and inspection tools.",
+    "fact": "Historic England documents a vertical gun-boring machine in the early Brass Foundry tower. The building\u2019s timber roof also served as a gantry for heavy work.",
+    "interpretation": "The loose cutters and gauges illustrate machining and inspection, not a recovered 1850 bench. The 1856 Armstrong factory and its later machinery are excluded.",
+    "tip": "Inspect wear at the boring stage when finished-output delivery slows. That step can limit an expanded foundry.",
+    "source": {
+      "title": "Historic England \u00b7 Royal Arsenal, volume II, machinery",
+      "url": "https://historicengland.org.uk/research/results/reports/73-1994"
+    }
+  }
+]

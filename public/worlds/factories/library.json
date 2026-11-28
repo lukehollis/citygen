@@ -1,0 +1,367 @@
+{
+  "empire-cart": {
+    "source": "SM_Prop_Cart_01",
+    "triangles": 2466,
+    "file": "empire-cart.glb"
+  },
+  "empire-sacks": {
+    "source": "SM_Prop_Sack_Stack_01",
+    "triangles": 792,
+    "file": "empire-sacks.glb"
+  },
+  "empire-sacks2": {
+    "source": "SM_Prop_Sack_Stack_02",
+    "triangles": 528,
+    "file": "empire-sacks2.glb"
+  },
+  "empire-loom": {
+    "source": "SM_Prop_Loom_01",
+    "triangles": 1698,
+    "file": "empire-loom.glb"
+  },
+  "empire-forge": {
+    "source": "SM_Prop_Forge_01",
+    "triangles": 453,
+    "file": "empire-forge.glb"
+  },
+  "empire-kiln": {
+    "source": "SM_Prop_Kiln_01",
+    "triangles": 1675,
+    "file": "empire-kiln.glb"
+  },
+  "empire-well": {
+    "source": "SM_Prop_Well_01",
+    "triangles": 2240,
+    "file": "empire-well.glb"
+  },
+  "empire-shelf": {
+    "source": "SM_Prop_Shelf_01",
+    "triangles": 3292,
+    "file": "empire-shelf.glb"
+  },
+  "empire-baskets": {
+    "source": "SM_Prop_Basket_Set_01",
+    "triangles": 1408,
+    "file": "empire-baskets.glb"
+  },
+  "empire-jars": {
+    "source": "SM_Prop_Jar_Pile_01",
+    "triangles": 1778,
+    "file": "empire-jars.glb"
+  },
+  "empire-vases": {
+    "source": "SM_Prop_Vase_Pile_01",
+    "triangles": 3614,
+    "file": "empire-vases.glb"
+  },
+  "empire-table": {
+    "source": "SM_Prop_Table_01",
+    "triangles": 494,
+    "file": "empire-table.glb"
+  },
+  "empire-anvil": {
+    "source": "SM_Prop_Anvil_01",
+    "triangles": 240,
+    "file": "empire-anvil.glb"
+  },
+  "empire-tools": {
+    "source": "SM_Prop_Tool_Hammer_01",
+    "triangles": 106,
+    "file": "empire-tools.glb"
+  },
+  "empire-chisel": {
+    "source": "SM_Prop_Tool_Chisel_01",
+    "triangles": 68,
+    "file": "empire-chisel.glb"
+  },
+  "empire-marble": {
+    "source": "SM_Prop_Marble_Stack_01",
+    "triangles": 516,
+    "file": "empire-marble.glb"
+  },
+  "empire-rubble": {
+    "source": "SM_Prop_Marble_Rubble_01",
+    "triangles": 454,
+    "file": "empire-rubble.glb"
+  },
+  "empire-ladder": {
+    "source": "SM_Prop_Ladder_01",
+    "triangles": 492,
+    "file": "empire-ladder.glb"
+  },
+  "empire-palm": {
+    "source": "SM_Env_Tree_Palm_01",
+    "triangles": 2044,
+    "file": "empire-palm.glb"
+  },
+  "empire-palm2": {
+    "source": "SM_Env_Tree_Palm_02",
+    "triangles": 2044,
+    "file": "empire-palm2.glb"
+  },
+  "empire-tree": {
+    "source": "SM_Env_Tree_Large_01",
+    "triangles": 2875,
+    "file": "empire-tree.glb"
+  },
+  "empire-tree2": {
+    "source": "SM_Env_Tree_01",
+    "triangles": 786,
+    "file": "empire-tree2.glb"
+  },
+  "empire-cypress": {
+    "source": "SM_Env_Tree_Thin_01",
+    "triangles": 104,
+    "file": "empire-cypress.glb"
+  },
+  "empire-bush": {
+    "source": "SM_Env_Bush_Cluster_01",
+    "triangles": 696,
+    "file": "empire-bush.glb"
+  },
+  "empire-bush2": {
+    "source": "SM_Env_Bush_Cluster_03",
+    "triangles": 1058,
+    "file": "empire-bush2.glb"
+  },
+  "empire-grass": {
+    "source": "SM_Env_Grass_01",
+    "triangles": 330,
+    "file": "empire-grass.glb"
+  },
+  "empire-grass2": {
+    "source": "SM_Env_Grass_02",
+    "triangles": 770,
+    "file": "empire-grass2.glb"
+  },
+  "empire-rock": {
+    "source": "SM_Env_Rock_Cliff_01",
+    "triangles": 2011,
+    "file": "empire-rock.glb"
+  },
+  "empire-rock2": {
+    "source": "SM_Env_Rock_Cliff_Layers_01",
+    "triangles": 1008,
+    "file": "empire-rock2.glb"
+  },
+  "empire-cobbles": {
+    "source": "SM_Env_Cobblestone_01",
+    "triangles": 654,
+    "file": "empire-cobbles.glb"
+  },
+  "empire-ivy": {
+    "source": "SM_Env_Ivy_Draped_01",
+    "triangles": 116,
+    "file": "empire-ivy.glb"
+  },
+  "empire-flowers": {
+    "source": "SM_Env_Ivy_Draped_Flowers_01",
+    "triangles": 154,
+    "file": "empire-flowers.glb"
+  },
+  "empire-fence": {
+    "source": "SM_Env_Fence_Wood_01",
+    "triangles": 216,
+    "file": "empire-fence.glb"
+  },
+  "empire-pergola": {
+    "source": "SM_Prop_Pergola_01",
+    "triangles": 3784,
+    "file": "empire-pergola.glb"
+  },
+  "empire-bench": {
+    "source": "SM_Prop_Seat_Bench_01",
+    "triangles": 578,
+    "file": "empire-bench.glb"
+  },
+  "empire-crop-rows": {
+    "source": "SM_Env_Crop_Rows_01",
+    "triangles": 104,
+    "file": "empire-crop-rows.glb"
+  },
+  "empire-crop-rows2": {
+    "source": "SM_Env_Crop_Rows_02",
+    "triangles": 176,
+    "file": "empire-crop-rows2.glb"
+  },
+  "empire-crop-rows3": {
+    "source": "SM_Env_Crop_Rows_03",
+    "triangles": 194,
+    "file": "empire-crop-rows3.glb"
+  },
+  "empire-straw-field": {
+    "source": "SM_Env_Straw_Field_01",
+    "triangles": 396,
+    "file": "empire-straw-field.glb"
+  },
+  "empire-straw-field2": {
+    "source": "SM_Env_Straw_Field_02",
+    "triangles": 254,
+    "file": "empire-straw-field2.glb"
+  },
+  "empire-ground-row": {
+    "source": "SM_Env_Ground_Row_01",
+    "triangles": 51,
+    "file": "empire-ground-row.glb"
+  },
+  "empire-garden-plants": {
+    "source": "SM_Env_Garden_Plants_01",
+    "triangles": 1483,
+    "file": "empire-garden-plants.glb"
+  },
+  "empire-garden-plants3": {
+    "source": "SM_Env_Garden_Plants_03",
+    "triangles": 502,
+    "file": "empire-garden-plants3.glb"
+  },
+  "empire-pebbles": {
+    "source": "SM_Env_Pebbles_01",
+    "triangles": 168,
+    "file": "empire-pebbles.glb"
+  },
+  "empire-pebbles2": {
+    "source": "SM_Env_Pebbles_02",
+    "triangles": 238,
+    "file": "empire-pebbles2.glb"
+  },
+  "empire-grass3": {
+    "source": "SM_Env_Grass_03",
+    "triangles": 330,
+    "file": "empire-grass3.glb"
+  },
+  "empire-bush3": {
+    "source": "SM_Env_Bush_Cluster_04",
+    "triangles": 348,
+    "file": "empire-bush3.glb"
+  },
+  "empire-tree-cluster": {
+    "source": "SM_Env_Tree_Cluster_01",
+    "triangles": 2466,
+    "file": "empire-tree-cluster.glb"
+  },
+  "empire-tree-cluster2": {
+    "source": "SM_Env_Tree_Cluster_02",
+    "triangles": 2206,
+    "file": "empire-tree-cluster2.glb"
+  },
+  "empire-palm-young": {
+    "source": "SM_Env_Tree_Bush_01",
+    "triangles": 1034,
+    "file": "empire-palm-young.glb"
+  },
+  "empire-palm-young2": {
+    "source": "SM_Env_Tree_Bush_02",
+    "triangles": 1034,
+    "file": "empire-palm-young2.glb"
+  },
+  "empire-tree3": {
+    "source": "SM_Env_Tree_02",
+    "triangles": 484,
+    "file": "empire-tree3.glb"
+  },
+  "empire-tree4": {
+    "source": "SM_Env_Tree_03",
+    "triangles": 280,
+    "file": "empire-tree4.glb"
+  },
+  "empire-palm3": {
+    "source": "SM_Env_Tree_Palm_03",
+    "triangles": 2044,
+    "file": "empire-palm3.glb"
+  },
+  "empire-straw-stack": {
+    "source": "SM_Prop_Straw_Stack_01",
+    "triangles": 1210,
+    "file": "empire-straw-stack.glb"
+  },
+  "empire-straw-stack2": {
+    "source": "SM_Prop_Straw_Stack_02",
+    "triangles": 1336,
+    "file": "empire-straw-stack2.glb"
+  },
+  "empire-haystack": {
+    "source": "SM_Prop_Straw_Stack_03",
+    "triangles": 1069,
+    "file": "empire-haystack.glb"
+  },
+  "empire-straw-bundle": {
+    "source": "SM_Prop_Straw_Bundle_01",
+    "triangles": 340,
+    "file": "empire-straw-bundle.glb"
+  },
+  "empire-cart2": {
+    "source": "SM_Prop_Cart_02",
+    "triangles": 691,
+    "file": "empire-cart2.glb"
+  },
+  "empire-sack": {
+    "source": "SM_Prop_Sack_01",
+    "triangles": 132,
+    "file": "empire-sack.glb"
+  },
+  "empire-sack-upright": {
+    "source": "SM_Prop_Sack_03",
+    "triangles": 218,
+    "file": "empire-sack-upright.glb"
+  },
+  "empire-basket-set2": {
+    "source": "SM_Prop_Basket_Set_02",
+    "triangles": 2886,
+    "file": "empire-basket-set2.glb"
+  },
+  "empire-basket-set4": {
+    "source": "SM_Prop_Basket_Set_04",
+    "triangles": 1628,
+    "file": "empire-basket-set4.glb"
+  },
+  "empire-basket": {
+    "source": "SM_Prop_Basket_03",
+    "triangles": 532,
+    "file": "empire-basket.glb"
+  },
+  "empire-bowl": {
+    "source": "SM_Prop_Bowl_01",
+    "triangles": 158,
+    "file": "empire-bowl.glb"
+  },
+  "empire-rug": {
+    "source": "SM_Prop_Rug_01",
+    "triangles": 228,
+    "file": "empire-rug.glb"
+  },
+  "empire-rug-stack": {
+    "source": "SM_Prop_Rug_Stack_01",
+    "triangles": 1452,
+    "file": "empire-rug-stack.glb"
+  },
+  "empire-rug-folded": {
+    "source": "SM_Prop_Rug_Folded_01",
+    "triangles": 242,
+    "file": "empire-rug-folded.glb"
+  },
+  "empire-plough": {
+    "source": "SM_Prop_Plough_01",
+    "triangles": 640,
+    "file": "empire-plough.glb"
+  },
+  "empire-grinding-wheel": {
+    "source": "SM_Prop_Grinding_Wheel_01",
+    "triangles": 568,
+    "file": "empire-grinding-wheel.glb"
+  },
+  "empire-stool": {
+    "source": "SM_Prop_Seat_Stool_01",
+    "triangles": 1372,
+    "file": "empire-stool.glb"
+  },
+  "empire-fence2": {
+    "source": "SM_Env_Fence_Wood_02",
+    "triangles": 216,
+    "file": "empire-fence2.glb"
+  },
+  "empire-fence-gate": {
+    "source": "SM_Env_Fence_Wood_Gate_01",
+    "triangles": 354,
+    "file": "empire-fence-gate.glb"
+  }
+}

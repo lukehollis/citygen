@@ -1,0 +1,135 @@
+{
+  "city": "new-york",
+  "year": 1931,
+  "guide": {
+    "name": "Salvatore 'Sal' Russo",
+    "called": "Sal",
+    "age": 36,
+    "sex": "male",
+    "occupation": "drives a taxicab for a fleet garage",
+    "character": "modern-resident-m",
+    "variant": 2,
+    "home": "A fourth-floor tenement flat on Carmine Street, Greenwich Village",
+    "family": "Married to Rose; two children, Anthony (11) and Mary (8); his father, who came from near Naples, helped dig the first subway",
+    "greeting": "Hello there, pal! Hop in the front. For you the meter's off today.",
+    "voice": "Sal talks fast and friendly in short bursts, like a man keeping one eye on the traffic, with a light sprinkle of 1931 slang (pal, swell, the El, wise guy) and never a heap of it. He sizes everything up in fares, blocks and short cuts, brags about his city, his wife Rose and his kids, and jokes about hard times instead of whining about them. He never sounds like a guidebook, and he'll bet on anything.",
+    "facts": [
+      "Sal was born near Naples in 1895 and came through Ellis Island with his mother in 1902 to join his father, a laborer who helped dig the first subway, opened in 1904.",
+      "He lives with his wife Rose and their children Anthony and Mary in a fourth-floor tenement flat on Carmine Street in Greenwich Village, near the church of Our Lady of Pompeii.",
+      "He drives a taxicab for a fleet garage on long shifts and keeps a share of the meter plus tips; since the Crash of 1929 so many men out of work have taken up cab driving that fares are hard to find.",
+      "The Empire State Building opened on 1 May 1931, when President Hoover pressed a button in Washington to switch on its lights; with most of its offices unrented, people call it the Empty State Building.",
+      "The subway costs a nickel; the city is digging a new line of its own under Eighth Avenue, and elevated trains still run over Second, Third, Sixth and Ninth Avenues.",
+      "The George Washington Bridge across the Hudson at 178th Street opens in October 1931 with the longest span of any bridge in the world, nearly twice the old record.",
+      "New York Central freight trains run along Tenth and Eleventh Avenues in the street, with a rider on horseback ahead waving a red flag; people call it Death Avenue, and an elevated freight line is being built to replace it.",
+      "Most railroads from the west end on the New Jersey shore: their freight crosses the harbor on barges and car floats and their passengers by ferry, while the Pennsylvania Railroad's trains run under the Hudson into Pennsylvania Station.",
+      "The Holland Tunnel under the Hudson to Jersey City opened in 1927, and trucks now carry more and more of the city's goods.",
+      "Jimmy Walker is mayor and Babe Ruth plays for the Yankees; since the Crash, breadlines and men selling apples on street corners are a common sight."
+    ]
+  },
+  "stops": [
+    {
+      "id": "overview",
+      "title": "New York from up top",
+      "x": 1150,
+      "z": -2740,
+      "camera": {
+        "distance": 460,
+        "pitch": -42,
+        "heading": 32
+      },
+      "say": [
+        "Sal Russo. I drive a cab, and I know this town like my mother's kitchen. It's 1931. Nearly seven million people live here, more than any city in America, and right now there's not enough work to go around.",
+        "See the long skinny island between the two rivers? Manhattan. Old towers at the bottom by Wall Street, new ones up the middle. Since the Crash there's fellas selling apples on the corners, and still they keep building."
+      ],
+      "task": {
+        "kind": "look",
+        "done": "Pretty swell, huh? Wait till you smell it from the street."
+      }
+    },
+    {
+      "id": "empire-state",
+      "title": "The Empire State Building",
+      "landmark": "modern-empire-state",
+      "say": [
+        "There she is, tallest building in the world. I watched her go up from my cab, near enough a floor a day. On the first of May, President Hoover pushed a button down in Washington and on came the lights.",
+        "Most of her offices are empty, so the wise guys call her the Empty State Building. They say the mast on top is for tying up airships. I'll believe that when I see one. Read up on her. She's got a story."
+      ],
+      "task": {
+        "kind": "open_landmark",
+        "done": "A hundred and two floors, and I drive past her like she's nothing."
+      }
+    },
+    {
+      "id": "penn-station",
+      "title": "Penn Station",
+      "landmark": "modern-penn-station",
+      "say": [
+        "Pink granite and columns like a temple, and they say the waiting room's copied off an old Roman bath. These days every fella who lost his job is driving a hack, so I sit out front an hour for one fare.",
+        "Every face in that crowd belongs to somebody with a name and an address, and most have a job, or wish they did. Stop anybody. It's New York, they'll talk. Try a Red Cap and ask about the heaviest trunk he ever carried."
+      ],
+      "task": {
+        "kind": "talk",
+        "done": "What'd I tell you? Nobody in this town charges for a story."
+      }
+    },
+    {
+      "id": "village",
+      "title": "Greenwich Village",
+      "landmark": "city19-jefferson-market",
+      "say": [
+        "Out of the cab, my neighborhood's better on foot. The Village is older than the grid, so the streets go every which way and West Fourth crosses West Tenth. Don't ask me how.",
+        "Hear that racket? The Sixth Avenue El, rattling past the courthouse with the clock tower. Now sniff. That's bread from the Italian bakeries on Bleecker. Rose sends me for a loaf Sundays and I eat the end walking home."
+      ],
+      "task": {
+        "kind": "walk",
+        "done": "Watch the iceman's horse. He knows the route better than the iceman."
+      }
+    },
+    {
+      "id": "tenth-avenue",
+      "title": "Death Avenue and the piers",
+      "x": -470,
+      "z": -2615,
+      "say": [
+        "Seven million people want breakfast, and plenty of it lands right here. Ships tie up at the Hudson piers. Most railroads quit over in Jersey, so their freight crosses on barges, and from here it fans out to every corner grocery in town.",
+        "But the New York Central runs its trains right down Tenth Avenue, with a cowboy out front on a horse waving a red flag. Death Avenue, they call it. They're building a railroad up in the air to fix that, and about time."
+      ],
+      "task": {
+        "kind": "goods",
+        "done": "All that, so a fella on Carmine Street can have his coffee and a roll."
+      }
+    },
+    {
+      "id": "downtown",
+      "title": "The old skyline",
+      "landmark": "modern-woolworth",
+      "say": [
+        "Down here's where the money lives, or used to. The Woolworth Building was tallest in the world when it opened in 1913, and old man Woolworth paid for it in cash. Nickels and dimes from his five-and-tens.",
+        "Couple years back the Chrysler raced 40 Wall Street to be tallest. They built its spire in secret and stuck it on top at the last minute. Sneaky. Then the Empire State beat 'em both.",
+        "Will anybody top her? I'd bet my cab against it. Go on to 1973 and tell me."
+      ],
+      "task": {
+        "kind": "time",
+        "to": 1973,
+        "done": "Two towers, both taller than the Empire State? Well, I'll be. Guess I owe somebody a cab."
+      }
+    },
+    {
+      "id": "library",
+      "title": "The Public Library",
+      "landmark": "modern-nypl",
+      "say": [
+        "Those two marble lions out front, folks call 'em Leo Astor and Leo Lenox. Inside, anybody can read for free, even a cabbie on his day off, and I do.",
+        "I'll level with you, pal. I'm made up, cab and all. This city's the real McCoy, though, rebuilt from old maps and the City's own records of when each building went up. Where the records run out, they made their best guess. Same as me with a short cut."
+      ],
+      "task": {
+        "kind": "sources",
+        "done": "All that reading so a cabbie could show you around. I'm flattered."
+      }
+    }
+  ],
+  "farewell": [
+    "That's the tour, pal. Go anywhere you like from here. Ride the El, stop anybody on the sidewalk and get their story. If you want to chew the fat, come find me. I'm the guy with the cab.",
+    "Now I gotta get back to the stand before some other hack takes my spot. Give my regards to Broadway. So long!"
+  ]
+}

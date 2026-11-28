@@ -1,0 +1,60 @@
+{
+  "name": "Rome",
+  "year": 100,
+  "era": "Rome under Trajan, 100 CE",
+  "culture": "roman",
+  "style": "lowpoly",
+  "center": [41.892, 12.485],
+  "radius_m": 1700,
+  "description": "A development fixture: the center of Rome around 100 CE, before Trajan's Forum and Baths were built.",
+  "water": [
+    { "id": "tiber", "name": "Tiber", "kind": "river", "width_m": 90, "points": [
+      [41.9200, 12.4700], [41.9110, 12.4715], [41.9065, 12.4708], [41.9028, 12.4664], [41.8999, 12.4652],
+      [41.8970, 12.4633], [41.8946, 12.4655], [41.8921, 12.4706], [41.8906, 12.4775], [41.8885, 12.4790],
+      [41.8840, 12.4775], [41.8794, 12.4743], [41.8735, 12.4715], [41.8650, 12.4700]
+    ] }
+  ],
+  "landmarks": [
+    { "id": "colosseum", "name": "Flavian Amphitheater", "type": "amphitheater", "at": [41.8902, 12.4922], "length_m": 188, "width_m": 156, "height_m": 48, "rotation_deg": 70 },
+    { "id": "circus", "name": "Circus Maximus", "type": "circus", "at": [41.8861, 12.4851], "length_m": 600, "width_m": 140, "height_m": 22, "rotation_deg": 120 },
+    { "id": "forum", "name": "Forum Romanum", "type": "forum", "at": [41.8925, 12.4855], "length_m": 160, "width_m": 60, "rotation_deg": 128 },
+    { "id": "jupiter", "name": "Temple of Jupiter Optimus Maximus", "type": "temple", "at": [41.8926, 12.4813], "length_m": 62, "width_m": 54, "height_m": 30, "rotation_deg": 0 },
+    { "id": "pantheon", "name": "Pantheon", "type": "temple", "at": [41.8986, 12.4769], "length_m": 84, "width_m": 58, "height_m": 30, "rotation_deg": 0 },
+    { "id": "marcellus", "name": "Theater of Marcellus", "type": "theater", "at": [41.8918, 12.4799], "length_m": 130, "width_m": 130, "height_m": 32, "rotation_deg": 100 },
+    { "id": "pompey", "name": "Theater of Pompey", "type": "theater", "at": [41.8953, 12.4730], "length_m": 150, "width_m": 150, "height_m": 34, "rotation_deg": 80 },
+    { "id": "augustus-mausoleum", "name": "Mausoleum of Augustus", "type": "mausoleum", "at": [41.9060, 12.4763], "length_m": 87, "width_m": 87, "height_m": 42 },
+    { "id": "titus-baths", "name": "Baths of Titus", "type": "baths", "at": [41.8925, 12.4942], "length_m": 120, "width_m": 110, "height_m": 24, "rotation_deg": 0 },
+    { "id": "forum-augustus", "name": "Forum of Augustus", "type": "forum", "at": [41.8941, 12.4866], "length_m": 125, "width_m": 90, "rotation_deg": 140 },
+    { "id": "palace", "name": "Domus Flavia", "type": "palace", "at": [41.8892, 12.4875], "length_m": 160, "width_m": 120, "height_m": 24, "rotation_deg": 110 },
+    { "id": "claudius", "name": "Temple of the Deified Claudius", "type": "temple", "at": [41.8873, 12.4930], "length_m": 40, "width_m": 24, "height_m": 20, "rotation_deg": 0 },
+    { "id": "domitian-stadium", "name": "Stadium of Domitian", "type": "stadium", "at": [41.8990, 12.4731], "length_m": 275, "width_m": 106, "height_m": 18, "rotation_deg": 0 },
+    { "id": "aemilian", "name": "Basilica Aemilia", "type": "basilica", "at": [41.8930, 12.4862], "length_m": 90, "width_m": 30, "height_m": 22, "rotation_deg": 128 },
+    { "id": "aqua-claudia", "name": "Arcus Neroniani (Aqua Claudia)", "type": "aqueduct", "points": [[41.8916, 12.5155], [41.8895, 12.5060], [41.8878, 12.4985], [41.8870, 12.4940]], "height_m": 18 },
+    { "id": "pons-aemilius", "name": "Pons Aemilius", "type": "bridge", "points": [[41.8890, 12.4800], [41.8886, 12.4778]], "width_m": 9 },
+    { "id": "column-trajan", "name": "Equestrian statue", "type": "statue", "at": [41.8927, 12.4850] },
+    { "id": "sun-obelisk", "name": "Obelisk of Montecitorio (sundial of Augustus)", "type": "obelisk", "at": [41.9010, 12.4780], "height_m": 30 }
+  ],
+  "streets": [
+    { "id": "via-lata", "name": "Via Lata", "kind": "avenue", "points": [[41.9108, 12.4763], [41.9030, 12.4795], [41.8956, 12.4824]] },
+    { "id": "via-sacra", "name": "Via Sacra", "kind": "street", "width_m": 8, "points": [[41.8929, 12.4840], [41.8918, 12.4870], [41.8908, 12.4900], [41.8902, 12.4912]] },
+    { "id": "vicus-patricius", "name": "Vicus Patricius", "kind": "street", "points": [[41.8945, 12.4880], [41.8990, 12.4950], [41.9040, 12.5010]] },
+    { "id": "via-labicana", "name": "Via Labicana", "kind": "road", "points": [[41.8903, 12.4940], [41.8895, 12.5030], [41.8888, 12.5120]] },
+    { "id": "via-appia", "name": "Via Appia", "kind": "road", "points": [[41.8838, 12.4904], [41.8790, 12.4950], [41.8740, 12.5000]] },
+    { "id": "vicus-tuscus", "name": "Vicus Tuscus", "kind": "street", "points": [[41.8920, 12.4845], [41.8895, 12.4830], [41.8880, 12.4815]] },
+    { "id": "via-recta", "name": "Via Recta", "kind": "street", "points": [[41.9010, 12.4700], [41.9015, 12.4800]] }
+  ],
+  "districts": [
+    { "id": "campus", "name": "Campus Martius", "use": "civic", "density": 0.55, "wealth": 0.6, "points": [[41.9100, 12.4740], [41.9100, 12.4800], [41.8960, 12.4810], [41.8940, 12.4720], [41.9000, 12.4680]] },
+    { "id": "subura", "name": "Subura", "use": "slum", "density": 0.97, "wealth": 0.2, "floors": 5, "points": [[41.8975, 12.4860], [41.8995, 12.4950], [41.8945, 12.4975], [41.8935, 12.4880]] },
+    { "id": "esquiline", "name": "Esquiline and Viminal", "use": "residential", "density": 0.85, "wealth": 0.5, "points": [[41.9050, 12.4850], [41.9050, 12.5050], [41.8945, 12.5050], [41.8995, 12.4950], [41.8975, 12.4860]] },
+    { "id": "aventine", "name": "Aventine", "use": "residential", "density": 0.8, "wealth": 0.6, "points": [[41.8840, 12.4770], [41.8860, 12.4830], [41.8800, 12.4880], [41.8775, 12.4800]] },
+    { "id": "trastevere", "name": "Transtiberim", "use": "residential", "density": 0.85, "wealth": 0.3, "points": [[41.8950, 12.4650], [41.8920, 12.4730], [41.8830, 12.4740], [41.8840, 12.4640]] },
+    { "id": "caelian", "name": "Caelian", "use": "residential", "density": 0.75, "wealth": 0.75, "floors": 2, "points": [[41.8890, 12.4910], [41.8890, 12.5000], [41.8820, 12.5000], [41.8830, 12.4910]] },
+    { "id": "palatine", "name": "Palatine", "use": "palace", "density": 0.4, "wealth": 0.95, "street_pattern": "none", "points": [[41.8905, 12.4855], [41.8895, 12.4900], [41.8870, 12.4890], [41.8880, 12.4845]] }
+  ],
+  "greenery": [
+    { "id": "sallust", "name": "Gardens of Sallust", "kind": "garden", "points": [[41.9090, 12.4930], [41.9090, 12.5010], [41.9050, 12.5010], [41.9050, 12.4930]] },
+    { "id": "maecenas", "name": "Gardens of Maecenas", "kind": "garden", "points": [[41.8975, 12.5000], [41.8975, 12.5060], [41.8945, 12.5060], [41.8945, 12.5000]] }
+  ],
+  "population": { "total": 1000000 }
+}

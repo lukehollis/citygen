@@ -1,0 +1,7068 @@
+{
+ "version": 1,
+ "name": "Athens",
+ "culture": "greek",
+ "style": "lowpoly",
+ "center": [
+  37.9715,
+  23.7257
+ ],
+ "radius_m": 4500,
+ "biome": "mediterranean",
+ "description": "Athens from the Mycenaean citadel on the Acropolis (c. 1300 BC) to the projected city of 2100: the Classical democracy, Roman, Byzantine, Frankish and Ottoman Athens, the neoclassical capital and the modern metropolis, researched from Travlos, Camp, the Agora excavations, Byzantine and Ottoman scholarship, the Greek censuses and OpenStreetMap.",
+ "osm_from": 1833,
+ "water": [
+  {
+   "id": "ancient-ilissos",
+   "name": "Ilissos",
+   "kind": "river",
+   "width_m": 12,
+   "points": [
+    [
+     37.979,
+     23.765
+    ],
+    [
+     37.974,
+     23.752
+    ],
+    [
+     37.97,
+     23.742
+    ],
+    [
+     37.969,
+     23.735
+    ],
+    [
+     37.967,
+     23.73
+    ],
+    [
+     37.962,
+     23.722
+    ],
+    [
+     37.954,
+     23.71
+    ],
+    [
+     37.945,
+     23.7
+    ]
+   ],
+   "to": 1960,
+   "dating": "approximate",
+   "dating_note": "the stream south of the city where Socrates and Phaedrus talked under a plane tree (Plato, Phaedrus 229a); covered over from 1939 to the 1960s under the avenues of Kalirrois and Michalakopoulou; course approximate"
+  },
+  {
+   "id": "ancient-eridanos",
+   "name": "Eridanos",
+   "kind": "canal",
+   "width_m": 5,
+   "points": [
+    [
+     37.9765,
+     23.7355
+    ],
+    [
+     37.9765,
+     23.73
+    ],
+    [
+     37.977,
+     23.725
+    ],
+    [
+     37.9774,
+     23.72
+    ],
+    [
+     37.97782,
+     23.71722
+    ],
+    [
+     37.98,
+     23.71
+    ]
+   ],
+   "to": 1850,
+   "dating": "conjectural",
+   "dating_note": "the little river from Lycabettus that ran under Ermou Street and out through the Sacred Gate, channelled and vaulted in the Roman period; visible in the Kerameikos and in the Monastiraki metro station; course approximate"
+  },
+  {
+   "id": "ancient-kifissos",
+   "name": "Kifissos",
+   "kind": "river",
+   "width_m": 20,
+   "points": [
+    [
+     38.018,
+     23.702
+    ],
+    [
+     38.0,
+     23.695
+    ],
+    [
+     37.982,
+     23.689
+    ],
+    [
+     37.965,
+     23.683
+    ],
+    [
+     37.948,
+     23.678
+    ]
+   ],
+   "dating": "approximate",
+   "dating_note": "the main river of the Athenian plain west of the city; channelled and partly covered by the Kifisou expressway from the 1990s; course approximate"
+  }
+ ],
+ "streets": [
+  {
+   "id": "ancient-panathenaic-way",
+   "name": "Panathenaic Way",
+   "kind": "street",
+   "width_m": 10,
+   "points": [
+    [
+     37.9785,
+     23.719
+    ],
+    [
+     37.9764,
+     23.722
+    ],
+    [
+     37.975,
+     23.724
+    ],
+    [
+     37.9733,
+     23.7249
+    ],
+    [
+     37.9723,
+     23.7243
+    ],
+    [
+     37.9718,
+     23.7246
+    ]
+   ],
+   "surface": "stone",
+   "paved": true,
+   "dating": "approximate",
+   "dating_note": "the processional road from the Dipylon diagonally across the Agora and up to the Acropolis gateway, along which the peplos was carried to Athena every four years",
+   "from": -600
+  },
+  {
+   "id": "ancient-tripods",
+   "name": "Street of the Tripods",
+   "kind": "street",
+   "width_m": 6,
+   "points": [
+    [
+     37.9752,
+     23.727
+    ],
+    [
+     37.973,
+     23.729
+    ],
+    [
+     37.97108,
+     23.72994
+    ],
+    [
+     37.97,
+     23.729
+    ]
+   ],
+   "surface": "stone",
+   "paved": true,
+   "dating": "approximate",
+   "dating_note": "the street round the east of the Acropolis lined with the prize tripods of victorious choregoi (Paus. 1.20.1)",
+   "from": -500
+  },
+  {
+   "id": "ancient-sacred-way",
+   "name": "Sacred Way (to Eleusis)",
+   "kind": "road",
+   "width_m": 8,
+   "points": [
+    [
+     37.97782,
+     23.71722
+    ],
+    [
+     37.981,
+     23.71
+    ],
+    [
+     37.985,
+     23.7
+    ],
+    [
+     37.99,
+     23.688
+    ]
+   ],
+   "surface": "stone",
+   "paved": true,
+   "dating": "approximate",
+   "dating_note": "the road of the procession of the Mysteries to Eleusis, lined with tombs beyond the Sacred Gate",
+   "from": -600
+  },
+  {
+   "id": "ancient-road-academy",
+   "name": "Road to the Academy (Dromos)",
+   "kind": "road",
+   "width_m": 30,
+   "points": [
+    [
+     37.9785,
+     23.719
+    ],
+    [
+     37.983,
+     23.716
+    ],
+    [
+     37.988,
+     23.713
+    ],
+    [
+     37.99192,
+     23.70977
+    ]
+   ],
+   "surface": "stone",
+   "paved": true,
+   "dating": "approximate",
+   "dating_note": "the broad road from the Dipylon to the Academy, lined with the public tombs of the war dead (Thuc. 2.34; Paus. 1.29)",
+   "from": -500
+  },
+  {
+   "id": "modern-ermou",
+   "name": "Ermou Street",
+   "kind": "street",
+   "width_m": 14,
+   "points": [
+    [
+     37.9755,
+     23.735
+    ],
+    [
+     37.9764,
+     23.73
+    ],
+    [
+     37.9768,
+     23.725
+    ],
+    [
+     37.9776,
+     23.72
+    ]
+   ],
+   "trees": false,
+   "surface": "asphalt",
+   "paved": true,
+   "dating": "approximate",
+   "dating_note": "the straight street from the palace to the Kerameikos in Kleanthis and Schaubert's plan of 1833, pedestrianised in 1997",
+   "from": 1836
+  },
+  {
+   "id": "modern-athinas",
+   "name": "Athinas Street",
+   "kind": "street",
+   "width_m": 16,
+   "points": [
+    [
+     37.9842,
+     23.7277
+    ],
+    [
+     37.98,
+     23.7272
+    ],
+    [
+     37.9762,
+     23.7265
+    ]
+   ],
+   "trees": false,
+   "surface": "asphalt",
+   "paved": true,
+   "dating": "approximate",
+   "dating_note": "the axis of the 1833 plan from the Acropolis to the planned palace at Omonoia",
+   "from": 1836
+  },
+  {
+   "id": "modern-stadiou",
+   "name": "Stadiou Street",
+   "kind": "street",
+   "width_m": 18,
+   "points": [
+    [
+     37.9838,
+     23.7287
+    ],
+    [
+     37.9805,
+     23.731
+    ],
+    [
+     37.977,
+     23.7342
+    ]
+   ],
+   "trees": false,
+   "surface": "asphalt",
+   "paved": true,
+   "dating": "approximate",
+   "dating_note": "the street from Omonoia to Syntagma",
+   "from": 1840
+  },
+  {
+   "id": "modern-panepistimiou",
+   "name": "Panepistimiou (Eleftheriou Venizelou) Street",
+   "kind": "street",
+   "width_m": 22,
+   "points": [
+    [
+     37.9838,
+     23.7295
+    ],
+    [
+     37.9805,
+     23.7325
+    ],
+    [
+     37.9765,
+     23.7356
+    ]
+   ],
+   "trees": true,
+   "surface": "asphalt",
+   "paved": true,
+   "dating": "approximate",
+   "dating_note": "the avenue of the university, the academy and the library",
+   "from": 1840
+  },
+  {
+   "id": "modern-patision",
+   "name": "Patision (28is Oktovriou) Street",
+   "kind": "street",
+   "width_m": 22,
+   "points": [
+    [
+     37.984,
+     23.7285
+    ],
+    [
+     37.991,
+     23.731
+    ],
+    [
+     38.002,
+     23.734
+    ],
+    [
+     38.012,
+     23.736
+    ]
+   ],
+   "trees": true,
+   "surface": "asphalt",
+   "paved": true,
+   "dating": "approximate",
+   "dating_note": "the avenue north from Omonoia past the Polytechnic and the National Museum",
+   "from": 1860
+  },
+  {
+   "id": "modern-vasilissis-sofias",
+   "name": "Vasilissis Sofias Avenue",
+   "kind": "avenue",
+   "width_m": 30,
+   "points": [
+    [
+     37.9755,
+     23.737
+    ],
+    [
+     37.9765,
+     23.745
+    ],
+    [
+     37.98,
+     23.755
+    ],
+    [
+     37.984,
+     23.763
+    ]
+   ],
+   "trees": true,
+   "surface": "asphalt",
+   "paved": true,
+   "dating": "approximate",
+   "dating_note": "the avenue of embassies and museums east from Syntagma",
+   "from": 1860
+  },
+  {
+   "id": "modern-amalias",
+   "name": "Vasilissis Amalias Avenue",
+   "kind": "avenue",
+   "width_m": 30,
+   "points": [
+    [
+     37.975,
+     23.7355
+    ],
+    [
+     37.972,
+     23.734
+    ],
+    [
+     37.9695,
+     23.7325
+    ]
+   ],
+   "trees": true,
+   "surface": "asphalt",
+   "paved": true,
+   "dating": "approximate",
+   "dating_note": "the avenue along the National Garden from Syntagma to Hadrian's Arch",
+   "from": 1840
+  },
+  {
+   "id": "modern-syngrou",
+   "name": "Syngrou Avenue",
+   "kind": "avenue",
+   "width_m": 40,
+   "points": [
+    [
+     37.969,
+     23.73
+    ],
+    [
+     37.96,
+     23.726
+    ],
+    [
+     37.95,
+     23.718
+    ],
+    [
+     37.94,
+     23.709
+    ]
+   ],
+   "trees": true,
+   "surface": "asphalt",
+   "paved": true,
+   "dating": "approximate",
+   "dating_note": "the avenue to the sea at Phaleron, opened in the 1870s with the money of the banker Andreas Syngros",
+   "from": 1876
+  },
+  {
+   "id": "modern-pireos",
+   "name": "Pireos Street",
+   "kind": "avenue",
+   "width_m": 25,
+   "points": [
+    [
+     37.9838,
+     23.7265
+    ],
+    [
+     37.98,
+     23.719
+    ],
+    [
+     37.973,
+     23.705
+    ],
+    [
+     37.965,
+     23.692
+    ]
+   ],
+   "trees": false,
+   "surface": "asphalt",
+   "paved": true,
+   "dating": "approximate",
+   "dating_note": "the road to the Piraeus, the line of the ancient Long Walls",
+   "from": 1835
+  },
+  {
+   "id": "modern-dionysiou-areopagitou",
+   "name": "Dionysiou Areopagitou (the archaeological promenade)",
+   "kind": "street",
+   "width_m": 20,
+   "points": [
+    [
+     37.9699,
+     23.7315
+    ],
+    [
+     37.97,
+     23.727
+    ],
+    [
+     37.9703,
+     23.724
+    ],
+    [
+     37.9715,
+     23.721
+    ]
+   ],
+   "trees": true,
+   "surface": "asphalt",
+   "paved": true,
+   "dating": "approximate",
+   "dating_note": "the street along the south of the Acropolis, closed to cars and paved as the 'unification of archaeological sites' promenade for the Olympics of 2004",
+   "from": 1890
+  }
+ ],
+ "walls": [
+  {
+   "id": "ancient-mycenaean-wall",
+   "name": "Mycenaean fortification of the Acropolis (the Pelargikon)",
+   "points": [
+    [
+     37.9723,
+     23.7243
+    ],
+    [
+     37.97262,
+     23.7256
+    ],
+    [
+     37.97245,
+     23.7272
+    ],
+    [
+     37.97195,
+     23.7286
+    ],
+    [
+     37.97135,
+     23.72875
+    ],
+    [
+     37.97088,
+     23.7276
+    ],
+    [
+     37.97085,
+     23.7257
+    ],
+    [
+     37.9711,
+     23.7243
+    ],
+    [
+     37.9717,
+     23.7239
+    ]
+   ],
+   "closed": true,
+   "height_m": 8,
+   "thickness_m": 5,
+   "material": "limestone",
+   "begun": -1260,
+   "ruin": -480,
+   "to": -460,
+   "dating": "approximate",
+   "dating_note": "Cyclopean walls of the late 13th century BC round the summit, with a lower enclosure to the west; burned by the Persians in 480 and replaced by the Classical walls; stretches survive beside the Propylaia",
+   "cite": [
+    "ancient-hurwit",
+    "ancient-travlos"
+   ],
+   "from": -1250
+  },
+  {
+   "id": "ancient-acropolis-wall",
+   "name": "Classical walls of the Acropolis",
+   "points": [
+    [
+     37.9723,
+     23.7243
+    ],
+    [
+     37.97262,
+     23.7256
+    ],
+    [
+     37.97245,
+     23.7272
+    ],
+    [
+     37.97195,
+     23.7286
+    ],
+    [
+     37.97135,
+     23.72875
+    ],
+    [
+     37.97088,
+     23.7276
+    ],
+    [
+     37.97085,
+     23.7257
+    ],
+    [
+     37.9711,
+     23.7243
+    ],
+    [
+     37.9717,
+     23.7239
+    ]
+   ],
+   "closed": true,
+   "height_m": 14,
+   "thickness_m": 4,
+   "material": "limestone",
+   "begun": -478,
+   "dating": "documented",
+   "dating_note": "the north wall built after the Persian retreat with drums of the unfinished older Parthenon built into it, the south wall by Kimon c. 465 BC (Plut. Kim. 13); repaired by Franks, Ottomans and Venetians",
+   "cite": [
+    "ancient-hurwit",
+    "ancient-plutarch"
+   ],
+   "from": -465
+  },
+  {
+   "id": "ancient-themistoclean-wall",
+   "name": "Themistoclean Wall",
+   "points": [
+    [
+     37.9785,
+     23.719
+    ],
+    [
+     37.9796,
+     23.7212
+    ],
+    [
+     37.9808,
+     23.7235
+    ],
+    [
+     37.9811,
+     23.727
+    ],
+    [
+     37.9807,
+     23.73
+    ],
+    [
+     37.9792,
+     23.7325
+    ],
+    [
+     37.977,
+     23.7347
+    ],
+    [
+     37.9745,
+     23.735
+    ],
+    [
+     37.9718,
+     23.7342
+    ],
+    [
+     37.9693,
+     23.733
+    ],
+    [
+     37.9676,
+     23.7305
+    ],
+    [
+     37.9665,
+     23.7275
+    ],
+    [
+     37.966,
+     23.724
+    ],
+    [
+     37.9664,
+     23.721
+    ],
+    [
+     37.9674,
+     23.7192
+    ],
+    [
+     37.969,
+     23.7183
+    ],
+    [
+     37.971,
+     23.7178
+    ],
+    [
+     37.973,
+     23.7172
+    ],
+    [
+     37.975,
+     23.7165
+    ],
+    [
+     37.9768,
+     23.7165
+    ],
+    [
+     37.97782,
+     23.71722
+    ],
+    [
+     37.9785,
+     23.719
+    ]
+   ],
+   "closed": true,
+   "height_m": 8,
+   "thickness_m": 3,
+   "towers_every_m": 60,
+   "material": "mudbrick",
+   "begun": -479,
+   "ruin": -86,
+   "to": 280,
+   "dating": "documented",
+   "dating_note": "built in haste in the winter of 479/478 BC from every stone at hand, gravestones included, while Themistocles delayed the Spartans (Thuc. 1.89-93); a stone socle with a mudbrick upper wall, about 6.5 km round; rebuilt by Conon in 394-391 BC, breached by Sulla in 86 BC and repaired as the Valerian wall c. 253-260; course after Travlos and the excavated stretches, approximate between them",
+   "gates": [
+    {
+     "name": "Dipylon",
+     "at": [
+      37.9785,
+      23.719
+     ],
+     "from": -478
+    },
+    {
+     "name": "Sacred Gate",
+     "at": [
+      37.97782,
+      23.71722
+     ],
+     "from": -478
+    },
+    {
+     "name": "Piraeus Gate",
+     "at": [
+      37.975,
+      23.7165
+     ],
+     "from": -478
+    },
+    {
+     "name": "Melitides Gate",
+     "at": [
+      37.971,
+      23.7178
+     ],
+     "from": -478
+    },
+    {
+     "name": "Itonian Gate",
+     "at": [
+      37.9676,
+      23.7305
+     ],
+     "from": -478
+    },
+    {
+     "name": "Diomeian Gate",
+     "at": [
+      37.9693,
+      23.733
+     ],
+     "from": -478
+    },
+    {
+     "name": "Diochares Gate",
+     "at": [
+      37.977,
+      23.7347
+     ],
+     "from": -478
+    },
+    {
+     "name": "Acharnian Gate",
+     "at": [
+      37.9811,
+      23.727
+     ],
+     "from": -478
+    },
+    {
+     "name": "Eriai Gate",
+     "at": [
+      37.9808,
+      23.7235
+     ],
+     "from": -478
+    }
+   ],
+   "cite": [
+    "ancient-map-ancient",
+    "ancient-thucydides",
+    "ancient-travlos"
+   ],
+   "from": -478
+  },
+  {
+   "id": "ancient-long-wall-north",
+   "name": "North Long Wall",
+   "points": [
+    [
+     37.9738,
+     23.7169
+    ],
+    [
+     37.963,
+     23.703
+    ],
+    [
+     37.952,
+     23.689
+    ],
+    [
+     37.943,
+     23.677
+    ]
+   ],
+   "closed": false,
+   "height_m": 8,
+   "thickness_m": 3,
+   "towers_every_m": 60,
+   "material": "limestone",
+   "begun": -461,
+   "ruin": -86,
+   "to": 200,
+   "dating": "documented",
+   "dating_note": "the walls joining Athens to its harbours, built c. 461-457 BC (Thuc. 1.107-108), the middle wall c. 445 BC on Pericles' advice; pulled down to the music of flutes at the surrender of 404 BC (Xen. Hell. 2.2.23), rebuilt by Conon in 394-391 BC, ruined after Sulla's siege; drawn to the edge of the city plan, their course approximate",
+   "cite": [
+    "ancient-thucydides",
+    "ancient-travlos"
+   ],
+   "from": -457
+  },
+  {
+   "id": "ancient-long-wall-south",
+   "name": "South (Middle) Long Wall",
+   "points": [
+    [
+     37.9674,
+     23.7192
+    ],
+    [
+     37.957,
+     23.705
+    ],
+    [
+     37.9465,
+     23.691
+    ],
+    [
+     37.938,
+     23.6795
+    ]
+   ],
+   "closed": false,
+   "height_m": 8,
+   "thickness_m": 3,
+   "towers_every_m": 60,
+   "material": "limestone",
+   "begun": -445,
+   "ruin": -86,
+   "to": 200,
+   "dating": "documented",
+   "dating_note": "the walls joining Athens to its harbours, built c. 461-457 BC (Thuc. 1.107-108), the middle wall c. 445 BC on Pericles' advice; pulled down to the music of flutes at the surrender of 404 BC (Xen. Hell. 2.2.23), rebuilt by Conon in 394-391 BC, ruined after Sulla's siege; drawn to the edge of the city plan, their course approximate",
+   "cite": [
+    "ancient-thucydides",
+    "ancient-travlos"
+   ],
+   "from": -443
+  },
+  {
+   "id": "ancient-phaleric-wall",
+   "name": "Phaleric Wall",
+   "points": [
+    [
+     37.9664,
+     23.721
+    ],
+    [
+     37.955,
+     23.715
+    ],
+    [
+     37.943,
+     23.708
+    ],
+    [
+     37.933,
+     23.702
+    ]
+   ],
+   "closed": false,
+   "height_m": 8,
+   "thickness_m": 3,
+   "towers_every_m": 60,
+   "material": "limestone",
+   "begun": -461,
+   "ruin": -86,
+   "to": 200,
+   "dating": "documented",
+   "dating_note": "the walls joining Athens to its harbours, built c. 461-457 BC (Thuc. 1.107-108), the middle wall c. 445 BC on Pericles' advice; pulled down to the music of flutes at the surrender of 404 BC (Xen. Hell. 2.2.23), rebuilt by Conon in 394-391 BC, ruined after Sulla's siege; drawn to the edge of the city plan, their course approximate",
+   "cite": [
+    "ancient-thucydides",
+    "ancient-travlos"
+   ],
+   "from": -457
+  },
+  {
+   "id": "ancient-post-herulian-wall",
+   "name": "Post-Herulian (Late Roman) wall",
+   "points": [
+    [
+     37.9724,
+     23.7243
+    ],
+    [
+     37.97445,
+     23.72405
+    ],
+    [
+     37.9764,
+     23.7242
+    ],
+    [
+     37.9765,
+     23.7256
+    ],
+    [
+     37.9762,
+     23.7274
+    ],
+    [
+     37.9748,
+     23.7276
+    ],
+    [
+     37.973,
+     23.728
+    ],
+    [
+     37.97245,
+     23.7272
+    ]
+   ],
+   "closed": true,
+   "height_m": 9,
+   "thickness_m": 3,
+   "material": "marble",
+   "begun": 270,
+   "ruin": 1200,
+   "to": 1850,
+   "dating": "approximate",
+   "dating_note": "the small circuit built of the ruins of the city after the Heruli sacked it in 267, running from the Acropolis along the back of the Stoa of Attalos and round the Library of Hadrian; stretches survive in the Agora and on Kyrrestou Street; course after Travlos",
+   "cite": [
+    "ancient-frantz",
+    "ancient-travlos"
+   ],
+   "from": 280
+  },
+  {
+   "id": "medieval-haseki-wall",
+   "name": "Wall of Haseki",
+   "points": [
+    [
+     37.978,
+     23.72
+    ],
+    [
+     37.9795,
+     23.7235
+    ],
+    [
+     37.98,
+     23.7275
+    ],
+    [
+     37.979,
+     23.731
+    ],
+    [
+     37.977,
+     23.7335
+    ],
+    [
+     37.974,
+     23.734
+    ],
+    [
+     37.971,
+     23.733
+    ],
+    [
+     37.969,
+     23.731
+    ],
+    [
+     37.9685,
+     23.727
+    ],
+    [
+     37.9692,
+     23.7225
+    ],
+    [
+     37.9715,
+     23.72
+    ],
+    [
+     37.9745,
+     23.719
+    ],
+    [
+     37.977,
+     23.719
+    ]
+   ],
+   "closed": true,
+   "height_m": 4,
+   "thickness_m": 1,
+   "material": "limestone",
+   "begun": 1778,
+   "ruin": 1833,
+   "to": 1840,
+   "dating": "documented",
+   "dating_note": "built in 108 days in 1778 by the voivode Hadji Ali Haseki, nominally against Albanian raiders, from ancient blocks, about 10 km round with seven gates; pulled down after independence; course conjectural, along the lines of the older walls it largely followed",
+   "gates": [
+    {
+     "name": "Gate of the Mesogeia",
+     "at": [
+      37.977,
+      23.7335
+     ],
+     "from": 1778,
+     "to": 1840
+    },
+    {
+     "name": "Gate of the Kastro (Bubunistra)",
+     "at": [
+      37.971,
+      23.733
+     ],
+     "from": 1778,
+     "to": 1840
+    },
+    {
+     "name": "Gate of Eleusis",
+     "at": [
+      37.978,
+      23.72
+     ],
+     "from": 1778,
+     "to": 1840
+    }
+   ],
+   "cite": [
+    "ancient-travlos",
+    "medieval-setton"
+   ],
+   "from": 1778
+  }
+ ],
+ "districts": [
+  {
+   "id": "ancient-mycenaean-village",
+   "name": "Mycenaean settlement on the slopes",
+   "points": [
+    [
+     37.9735,
+     23.723
+    ],
+    [
+     37.9738,
+     23.7295
+    ],
+    [
+     37.971,
+     23.7305
+    ],
+    [
+     37.9695,
+     23.7285
+    ],
+    [
+     37.9695,
+     23.724
+    ],
+    [
+     37.9715,
+     23.7225
+    ]
+   ],
+   "use": "residential",
+   "density": 0.1,
+   "floors": 1,
+   "wealth": 0.3,
+   "street_pattern": "organic",
+   "street_spacing_m": 22,
+   "trees": 0.3,
+   "culture": "prehistoric",
+   "to": -1100,
+   "dating": "conjectural",
+   "dating_note": "houses and chamber tombs of the Late Helladic period on the slopes and in the later Agora",
+   "from": -1300
+  },
+  {
+   "id": "ancient-acropolis-slopes-geometric",
+   "name": "Acropolis Slopes (geometric)",
+   "points": [
+    [
+     37.9735,
+     23.723
+    ],
+    [
+     37.9738,
+     23.7295
+    ],
+    [
+     37.971,
+     23.7305
+    ],
+    [
+     37.9695,
+     23.7285
+    ],
+    [
+     37.9695,
+     23.724
+    ],
+    [
+     37.9715,
+     23.7225
+    ]
+   ],
+   "use": "residential",
+   "density": 0.15,
+   "floors": 1,
+   "wealth": 0.3,
+   "street_pattern": "organic",
+   "street_spacing_m": 18,
+   "trees": 0.15,
+   "culture": "prehistoric",
+   "to": -700,
+   "dating": "approximate",
+   "dating_note": "houses and cemeteries on the slopes below the Mycenaean citadel, the core of the Dark Age and Geometric town",
+   "from": -1100
+  },
+  {
+   "id": "ancient-kerameikos-classical",
+   "name": "Kerameikos (classical)",
+   "points": [
+    [
+     37.9795,
+     23.7195
+    ],
+    [
+     37.9805,
+     23.7235
+    ],
+    [
+     37.978,
+     23.7235
+    ],
+    [
+     37.977,
+     23.72
+    ],
+    [
+     37.978,
+     23.718
+    ]
+   ],
+   "use": "industrial",
+   "density": 0.6,
+   "floors": 2,
+   "wealth": 0.3,
+   "street_pattern": "organic",
+   "street_spacing_m": 18,
+   "trees": 0.15,
+   "culture": "greek",
+   "to": 267,
+   "ruin": -86,
+   "begun": -500,
+   "dating": "approximate",
+   "dating_note": "the potters' quarter inside the Dipylon, where the black- and red-figure vases were made",
+   "from": -478
+  },
+  {
+   "id": "ancient-melite-classical",
+   "name": "Melite (classical)",
+   "points": [
+    [
+     37.977,
+     23.717
+    ],
+    [
+     37.977,
+     23.7215
+    ],
+    [
+     37.9745,
+     23.7215
+    ],
+    [
+     37.973,
+     23.719
+    ],
+    [
+     37.9735,
+     23.717
+    ]
+   ],
+   "use": "residential",
+   "density": 0.65,
+   "floors": 2,
+   "wealth": 0.6,
+   "street_pattern": "organic",
+   "street_spacing_m": 18,
+   "trees": 0.15,
+   "culture": "greek",
+   "to": 267,
+   "ruin": -86,
+   "begun": -500,
+   "dating": "approximate",
+   "dating_note": "the deme of Melite west of the Agora, where Themistocles lived and the bronze-workers had their shops",
+   "from": -478
+  },
+  {
+   "id": "ancient-koile-classical",
+   "name": "Koile (classical)",
+   "points": [
+    [
+     37.973,
+     23.7175
+    ],
+    [
+     37.9725,
+     23.7215
+    ],
+    [
+     37.969,
+     23.7225
+    ],
+    [
+     37.9675,
+     23.7195
+    ],
+    [
+     37.9695,
+     23.718
+    ]
+   ],
+   "use": "residential",
+   "density": 0.7,
+   "floors": 2,
+   "wealth": 0.25,
+   "street_pattern": "organic",
+   "street_spacing_m": 18,
+   "trees": 0.15,
+   "culture": "greek",
+   "to": 267,
+   "ruin": -86,
+   "begun": -500,
+   "dating": "approximate",
+   "dating_note": "the 'hollow' between the Pnyx and the Mouseion hill: dense houses cut into the rock",
+   "from": -478
+  },
+  {
+   "id": "ancient-kollytos-classical",
+   "name": "Kollytos (classical)",
+   "points": [
+    [
+     37.9695,
+     23.7225
+    ],
+    [
+     37.9695,
+     23.729
+    ],
+    [
+     37.967,
+     23.73
+    ],
+    [
+     37.9662,
+     23.724
+    ]
+   ],
+   "use": "residential",
+   "density": 0.6,
+   "floors": 2,
+   "wealth": 0.5,
+   "street_pattern": "organic",
+   "street_spacing_m": 18,
+   "trees": 0.15,
+   "culture": "greek",
+   "to": 267,
+   "ruin": -86,
+   "begun": -500,
+   "dating": "approximate",
+   "dating_note": "the deme south of the Acropolis, where Plato was born",
+   "from": -478
+  },
+  {
+   "id": "ancient-skambonidai-classical",
+   "name": "Skambonidai (classical)",
+   "points": [
+    [
+     37.9808,
+     23.7235
+    ],
+    [
+     37.981,
+     23.729
+    ],
+    [
+     37.9775,
+     23.73
+    ],
+    [
+     37.977,
+     23.725
+    ],
+    [
+     37.978,
+     23.7235
+    ]
+   ],
+   "use": "residential",
+   "density": 0.6,
+   "floors": 2,
+   "wealth": 0.45,
+   "street_pattern": "organic",
+   "street_spacing_m": 18,
+   "trees": 0.15,
+   "culture": "greek",
+   "to": 267,
+   "ruin": -86,
+   "begun": -500,
+   "dating": "approximate",
+   "dating_note": "the deme north of the Agora",
+   "from": -478
+  },
+  {
+   "id": "ancient-kydathenaion-classical",
+   "name": "Kydathenaion (classical)",
+   "points": [
+    [
+     37.9775,
+     23.727
+    ],
+    [
+     37.977,
+     23.734
+    ],
+    [
+     37.9735,
+     23.7345
+    ],
+    [
+     37.9725,
+     23.7295
+    ],
+    [
+     37.975,
+     23.728
+    ]
+   ],
+   "use": "residential",
+   "density": 0.65,
+   "floors": 2,
+   "wealth": 0.6,
+   "street_pattern": "organic",
+   "street_spacing_m": 18,
+   "trees": 0.15,
+   "culture": "greek",
+   "to": 267,
+   "ruin": -86,
+   "begun": -500,
+   "dating": "approximate",
+   "dating_note": "the 'glorious' deme north-east of the Acropolis, today's Plaka",
+   "from": -478
+  },
+  {
+   "id": "ancient-hadrianopolis-roman",
+   "name": "Hadrianopolis (roman)",
+   "points": [
+    [
+     37.973,
+     23.7335
+    ],
+    [
+     37.974,
+     23.739
+    ],
+    [
+     37.969,
+     23.74
+    ],
+    [
+     37.967,
+     23.733
+    ]
+   ],
+   "use": "residential",
+   "density": 0.45,
+   "floors": 2,
+   "wealth": 0.8,
+   "street_pattern": "organic",
+   "street_spacing_m": 18,
+   "trees": 0.15,
+   "culture": "greek",
+   "to": 267,
+   "begun": 120,
+   "dating": "approximate",
+   "dating_note": "Hadrian's new quarter of villas and baths east of the old city round the Olympieion",
+   "from": 125
+  },
+  {
+   "id": "ancient-late-roman-town-late",
+   "name": "Late Roman Town (late)",
+   "points": [
+    [
+     37.9766,
+     23.724
+    ],
+    [
+     37.9768,
+     23.73
+    ],
+    [
+     37.9735,
+     23.731
+    ],
+    [
+     37.9725,
+     23.7245
+    ]
+   ],
+   "use": "residential",
+   "density": 0.5,
+   "floors": 2,
+   "wealth": 0.4,
+   "street_pattern": "organic",
+   "street_spacing_m": 18,
+   "trees": 0.15,
+   "culture": "greek",
+   "to": 600,
+   "ruin": 580,
+   "dating": "approximate",
+   "dating_note": "the town that lived on inside and around the Post-Herulian wall, with the houses of the philosophers on the Areopagus slope, until the Slavic raids of the 580s",
+   "from": 280
+  },
+  {
+   "id": "ancient-archaic-town",
+   "name": "Archaic Athens",
+   "points": [
+    [
+     37.978,
+     23.72
+    ],
+    [
+     37.9785,
+     23.728
+    ],
+    [
+     37.974,
+     23.731
+    ],
+    [
+     37.9695,
+     23.729
+    ],
+    [
+     37.9685,
+     23.7225
+    ],
+    [
+     37.973,
+     23.719
+    ]
+   ],
+   "use": "residential",
+   "density": 0.45,
+   "floors": 1,
+   "wealth": 0.45,
+   "street_pattern": "organic",
+   "street_spacing_m": 18,
+   "trees": 0.2,
+   "culture": "greek",
+   "to": -480,
+   "begun": -750,
+   "dating": "approximate",
+   "dating_note": "the town of the archaic age round the Acropolis and the new Agora, burned by the Persians in 480 BC",
+   "from": -700
+  },
+  {
+   "id": "medieval-byzantine-town",
+   "name": "Byzantine Athens",
+   "points": [
+    [
+     37.978,
+     23.721
+    ],
+    [
+     37.979,
+     23.727
+    ],
+    [
+     37.977,
+     23.732
+    ],
+    [
+     37.9735,
+     23.7325
+    ],
+    [
+     37.9705,
+     23.731
+    ],
+    [
+     37.97,
+     23.727
+    ],
+    [
+     37.9725,
+     23.7225
+    ],
+    [
+     37.9755,
+     23.7205
+    ]
+   ],
+   "use": "residential",
+   "density": 0.45,
+   "floors": 2,
+   "wealth": 0.35,
+   "culture": "byzantine",
+   "street_pattern": "organic",
+   "street_spacing_m": 14,
+   "trees": 0.2,
+   "to": 1204,
+   "dating": "approximate",
+   "dating_note": "the town of the Middle Byzantine revival round the Acropolis and the old Agora, with its silk and dye workshops and its forty churches (Bouras)",
+   "from": 700
+  },
+  {
+   "id": "medieval-frankish-town",
+   "name": "Athens under the Frankish dukes",
+   "points": [
+    [
+     37.978,
+     23.721
+    ],
+    [
+     37.979,
+     23.727
+    ],
+    [
+     37.977,
+     23.732
+    ],
+    [
+     37.9735,
+     23.7325
+    ],
+    [
+     37.9705,
+     23.731
+    ],
+    [
+     37.97,
+     23.727
+    ],
+    [
+     37.9725,
+     23.7225
+    ],
+    [
+     37.9755,
+     23.7205
+    ]
+   ],
+   "use": "residential",
+   "density": 0.4,
+   "floors": 2,
+   "wealth": 0.35,
+   "culture": "medieval",
+   "street_pattern": "organic",
+   "street_spacing_m": 14,
+   "trees": 0.2,
+   "to": 1456,
+   "dating": "approximate",
+   "dating_note": "the small town under the Burgundian, Catalan and Florentine dukes, who ruled from the Acropolis",
+   "from": 1204
+  },
+  {
+   "id": "medieval-ottoman-town",
+   "name": "Ottoman Athens",
+   "points": [
+    [
+     37.978,
+     23.721
+    ],
+    [
+     37.979,
+     23.727
+    ],
+    [
+     37.977,
+     23.732
+    ],
+    [
+     37.9735,
+     23.7325
+    ],
+    [
+     37.9705,
+     23.731
+    ],
+    [
+     37.97,
+     23.727
+    ],
+    [
+     37.9725,
+     23.7225
+    ],
+    [
+     37.9755,
+     23.7205
+    ]
+   ],
+   "use": "residential",
+   "density": 0.55,
+   "floors": 2,
+   "wealth": 0.35,
+   "culture": "ottoman",
+   "street_pattern": "organic",
+   "street_spacing_m": 14,
+   "trees": 0.2,
+   "to": 1833,
+   "ruin": 1826,
+   "dating": "approximate",
+   "dating_note": "the Ottoman town of Greek, Turkish and Albanian quarters (mahalles) under the Acropolis, its bazaar in the Library of Hadrian; ruined in the sieges of 1821-1827",
+   "from": 1456
+  },
+  {
+   "id": "medieval-anafiotika",
+   "name": "Anafiotika",
+   "points": [
+    [
+     37.9725,
+     23.7272
+    ],
+    [
+     37.9725,
+     23.7286
+    ],
+    [
+     37.9718,
+     23.7288
+    ],
+    [
+     37.9718,
+     23.7274
+    ]
+   ],
+   "use": "residential",
+   "density": 0.8,
+   "floors": 1,
+   "wealth": 0.2,
+   "culture": "early_modern",
+   "street_pattern": "organic",
+   "street_spacing_m": 8,
+   "trees": 0.1,
+   "begun": 1838,
+   "dating": "documented",
+   "dating_note": "the little Cycladic village built against the Acropolis rock by builders from Anafi who came to work on the new royal palace in the 1840s",
+   "from": 1841
+  },
+  {
+   "id": "medieval-acropolis-garrison",
+   "name": "The Ottoman garrison village on the Acropolis",
+   "points": [
+    [
+     37.9723,
+     23.7248
+    ],
+    [
+     37.97245,
+     23.7276
+    ],
+    [
+     37.9713,
+     23.7283
+    ],
+    [
+     37.971,
+     23.725
+    ]
+   ],
+   "use": "military",
+   "density": 0.5,
+   "floors": 2,
+   "wealth": 0.3,
+   "culture": "ottoman",
+   "street_pattern": "organic",
+   "street_spacing_m": 10,
+   "trees": 0.05,
+   "to": 1835,
+   "dating": "approximate",
+   "dating_note": "the houses of the Ottoman garrison and their families crowded among the temples on the Acropolis, cleared away from 1835 when the rock became an archaeological site",
+   "from": 1460
+  },
+  {
+   "id": "modern-plaka",
+   "name": "Plaka",
+   "points": [
+    [
+     37.975,
+     23.728
+    ],
+    [
+     37.9745,
+     23.7335
+    ],
+    [
+     37.9715,
+     23.733
+    ],
+    [
+     37.9705,
+     23.7295
+    ],
+    [
+     37.9725,
+     23.728
+    ]
+   ],
+   "use": "residential",
+   "density": 0.8,
+   "floors": 2,
+   "wealth": 0.6,
+   "culture": "industrial",
+   "street_pattern": "grid",
+   "street_spacing_m": 70,
+   "trees": 0.15,
+   "begun": 1835,
+   "dating": "approximate",
+   "dating_note": "the old town under the Acropolis, rebuilt after 1834 as a quarter of small neoclassical houses",
+   "from": 1840
+  },
+  {
+   "id": "modern-commercial-triangle",
+   "name": "The commercial centre (Ermou, Athinas, Stadiou)",
+   "points": [
+    [
+     37.984,
+     23.727
+    ],
+    [
+     37.9775,
+     23.7355
+    ],
+    [
+     37.9755,
+     23.73
+    ],
+    [
+     37.9765,
+     23.725
+    ],
+    [
+     37.981,
+     23.724
+    ]
+   ],
+   "use": "residential",
+   "density": 0.95,
+   "floors": 5,
+   "wealth": 0.6,
+   "culture": "industrial",
+   "street_pattern": "grid",
+   "street_spacing_m": 70,
+   "trees": 0.15,
+   "begun": 1836,
+   "dating": "approximate",
+   "dating_note": "the grid of Kleanthis and Schaubert's plan of 1833 between Omonoia, Syntagma and Monastiraki, rebuilt with apartment blocks after 1950",
+   "from": 1860
+  },
+  {
+   "id": "modern-psyrri-monastiraki",
+   "name": "Psyrri and Monastiraki",
+   "points": [
+    [
+     37.98,
+     23.721
+    ],
+    [
+     37.979,
+     23.727
+    ],
+    [
+     37.976,
+     23.7255
+    ],
+    [
+     37.9765,
+     23.721
+    ]
+   ],
+   "use": "residential",
+   "density": 0.9,
+   "floors": 3,
+   "wealth": 0.35,
+   "culture": "industrial",
+   "street_pattern": "grid",
+   "street_spacing_m": 70,
+   "trees": 0.15,
+   "begun": 1835,
+   "dating": "approximate",
+   "dating_note": "craftsmen's quarters of the 19th century west of Athinas Street",
+   "from": 1850
+  },
+  {
+   "id": "modern-kolonaki",
+   "name": "Kolonaki",
+   "points": [
+    [
+     37.981,
+     23.737
+    ],
+    [
+     37.98,
+     23.745
+    ],
+    [
+     37.975,
+     23.7455
+    ],
+    [
+     37.975,
+     23.738
+    ]
+   ],
+   "use": "residential",
+   "density": 0.9,
+   "floors": 6,
+   "wealth": 0.95,
+   "culture": "industrial",
+   "street_pattern": "grid",
+   "street_spacing_m": 70,
+   "trees": 0.15,
+   "begun": 1870,
+   "dating": "approximate",
+   "dating_note": "the elegant quarter below Lycabettus, built up from the 1870s and rebuilt with smart apartment blocks after 1950",
+   "from": 1890
+  },
+  {
+   "id": "modern-neapoli-exarchia",
+   "name": "Neapoli and Exarchia",
+   "points": [
+    [
+     37.993,
+     23.733
+    ],
+    [
+     37.991,
+     23.744
+    ],
+    [
+     37.982,
+     23.743
+    ],
+    [
+     37.983,
+     23.733
+    ]
+   ],
+   "use": "residential",
+   "density": 0.95,
+   "floors": 6,
+   "wealth": 0.5,
+   "culture": "modern",
+   "street_pattern": "grid",
+   "street_spacing_m": 70,
+   "trees": 0.15,
+   "begun": 1875,
+   "dating": "approximate",
+   "dating_note": "quarters laid out north-east of Omonoia from the 1870s, densely rebuilt with apartment blocks in the 1950s-1970s",
+   "from": 1930
+  },
+  {
+   "id": "modern-metaxourgeio-kerameikos",
+   "name": "Metaxourgeio and Kerameikos",
+   "points": [
+    [
+     37.99,
+     23.715
+    ],
+    [
+     37.988,
+     23.726
+    ],
+    [
+     37.981,
+     23.724
+    ],
+    [
+     37.98,
+     23.715
+    ]
+   ],
+   "use": "residential",
+   "density": 0.85,
+   "floors": 4,
+   "wealth": 0.3,
+   "culture": "industrial",
+   "street_pattern": "grid",
+   "street_spacing_m": 70,
+   "trees": 0.15,
+   "begun": 1840,
+   "dating": "approximate",
+   "dating_note": "the quarter of the silk mill (metaxourgeio) of 1850s and of workshops north-west of the centre",
+   "from": 1900
+  },
+  {
+   "id": "modern-thiseio-petralona",
+   "name": "Thiseio and Petralona",
+   "points": [
+    [
+     37.979,
+     23.711
+    ],
+    [
+     37.977,
+     23.719
+    ],
+    [
+     37.97,
+     23.717
+    ],
+    [
+     37.972,
+     23.708
+    ]
+   ],
+   "use": "residential",
+   "density": 0.85,
+   "floors": 4,
+   "wealth": 0.4,
+   "culture": "modern",
+   "street_pattern": "grid",
+   "street_spacing_m": 70,
+   "trees": 0.15,
+   "begun": 1880,
+   "dating": "approximate",
+   "dating_note": "Thiseio of the 19th century and Petralona, settled by refugees from Asia Minor after 1922",
+   "from": 1925
+  },
+  {
+   "id": "modern-makrygianni-koukaki",
+   "name": "Makrygianni and Koukaki",
+   "points": [
+    [
+     37.9695,
+     23.723
+    ],
+    [
+     37.969,
+     23.734
+    ],
+    [
+     37.962,
+     23.732
+    ],
+    [
+     37.962,
+     23.722
+    ]
+   ],
+   "use": "residential",
+   "density": 0.9,
+   "floors": 6,
+   "wealth": 0.55,
+   "culture": "modern",
+   "street_pattern": "grid",
+   "street_spacing_m": 70,
+   "trees": 0.15,
+   "begun": 1880,
+   "dating": "approximate",
+   "dating_note": "quarters south of the Acropolis, built up between the wars and rebuilt with apartment blocks in the 1950s-1960s",
+   "from": 1955
+  },
+  {
+   "id": "modern-pangrati-mets",
+   "name": "Pangrati and Mets",
+   "points": [
+    [
+     37.973,
+     23.739
+    ],
+    [
+     37.974,
+     23.752
+    ],
+    [
+     37.964,
+     23.754
+    ],
+    [
+     37.964,
+     23.738
+    ]
+   ],
+   "use": "residential",
+   "density": 0.9,
+   "floors": 6,
+   "wealth": 0.6,
+   "culture": "modern",
+   "street_pattern": "grid",
+   "street_spacing_m": 70,
+   "trees": 0.15,
+   "begun": 1890,
+   "dating": "approximate",
+   "dating_note": "quarters east of the Ilissos, built up between the wars and densely after 1950",
+   "from": 1955
+  },
+  {
+   "id": "modern-ampelokipi-ilisia",
+   "name": "Ampelokipi and Ilisia",
+   "points": [
+    [
+     37.993,
+     23.748
+    ],
+    [
+     37.988,
+     23.768
+    ],
+    [
+     37.976,
+     23.765
+    ],
+    [
+     37.977,
+     23.748
+    ]
+   ],
+   "use": "residential",
+   "density": 0.9,
+   "floors": 7,
+   "wealth": 0.6,
+   "culture": "modern",
+   "street_pattern": "grid",
+   "street_spacing_m": 70,
+   "trees": 0.15,
+   "begun": 1930,
+   "dating": "approximate",
+   "dating_note": "the quarters along Vasilissis Sofias and Alexandras avenues, built up in the 1950s-1970s",
+   "from": 1965
+  },
+  {
+   "id": "modern-kypseli-patisia",
+   "name": "Kypseli and Patisia",
+   "points": [
+    [
+     38.008,
+     23.726
+    ],
+    [
+     38.006,
+     23.748
+    ],
+    [
+     37.993,
+     23.748
+    ],
+    [
+     37.993,
+     23.726
+    ]
+   ],
+   "use": "residential",
+   "density": 0.95,
+   "floors": 6,
+   "wealth": 0.5,
+   "culture": "modern",
+   "street_pattern": "grid",
+   "street_spacing_m": 70,
+   "trees": 0.15,
+   "begun": 1925,
+   "dating": "approximate",
+   "dating_note": "dense apartment-block quarters north of the centre, built mostly between 1930 and 1975",
+   "from": 1960
+  },
+  {
+   "id": "modern-gazi-rouf",
+   "name": "Gazi and Rouf",
+   "points": [
+    [
+     37.98,
+     23.705
+    ],
+    [
+     37.979,
+     23.715
+    ],
+    [
+     37.972,
+     23.712
+    ],
+    [
+     37.973,
+     23.703
+    ]
+   ],
+   "use": "industrial",
+   "density": 0.75,
+   "floors": 3,
+   "wealth": 0.3,
+   "culture": "modern",
+   "street_pattern": "grid",
+   "street_spacing_m": 70,
+   "trees": 0.15,
+   "begun": 1860,
+   "dating": "approximate",
+   "dating_note": "the industrial quarter round the gasworks, rebuilt as a night-life district after 2000",
+   "from": 1930
+  },
+  {
+   "id": "modern-neos-kosmos",
+   "name": "Neos Kosmos",
+   "points": [
+    [
+     37.962,
+     23.72
+    ],
+    [
+     37.962,
+     23.736
+    ],
+    [
+     37.952,
+     23.736
+    ],
+    [
+     37.952,
+     23.72
+    ]
+   ],
+   "use": "residential",
+   "density": 0.9,
+   "floors": 6,
+   "wealth": 0.4,
+   "culture": "modern",
+   "street_pattern": "grid",
+   "street_spacing_m": 70,
+   "trees": 0.15,
+   "begun": 1925,
+   "dating": "approximate",
+   "dating_note": "the 'new world' south of the Acropolis, settled by refugees from 1922 and rebuilt with apartment blocks",
+   "from": 1960
+  },
+  {
+   "id": "modern-kaisariani-vyronas",
+   "name": "Kaisariani and Vyronas",
+   "points": [
+    [
+     37.968,
+     23.755
+    ],
+    [
+     37.967,
+     23.775
+    ],
+    [
+     37.952,
+     23.77
+    ],
+    [
+     37.953,
+     23.753
+    ]
+   ],
+   "use": "residential",
+   "density": 0.85,
+   "floors": 5,
+   "wealth": 0.35,
+   "culture": "modern",
+   "street_pattern": "grid",
+   "street_spacing_m": 70,
+   "trees": 0.15,
+   "begun": 1923,
+   "dating": "approximate",
+   "dating_note": "the refugee settlements of 1923-1930 on the slopes of Hymettus, rebuilt with apartment blocks after 1960",
+   "from": 1960
+  }
+ ],
+ "landmarks": [
+  {
+   "id": "ancient-archaios-naos",
+   "name": "Old Temple of Athena Polias (Archaios Naos)",
+   "type": "temple",
+   "at": [
+    37.97195,
+    23.7265
+   ],
+   "length_m": 43.4,
+   "width_m": 21.3,
+   "height_m": 12,
+   "rotation_deg": 82,
+   "order": "doric",
+   "material": "limestone",
+   "columns": 6,
+   "roof": "gable",
+   "to": -480,
+   "dating": "approximate",
+   "dating_note": "the Peisistratid temple of Athena Polias between the Parthenon and the Erechtheion, c. 525 BC, burned by the Persians in 480; its foundations found by Dörpfeld in 1885",
+   "description": "The archaic temple of Athena of the city, which held her olive-wood statue, burned when Xerxes' army took the Acropolis in 480 BC. The Athenians swore to leave the ruins as a memorial.",
+   "cite": [
+    "ancient-hurwit",
+    "ancient-travlos"
+   ],
+   "from": -525
+  },
+  {
+   "id": "ancient-parthenon",
+   "name": "Parthenon",
+   "type": "temple",
+   "at": [
+    37.971503,
+    23.726618
+   ],
+   "length_m": 72.6,
+   "width_m": 33.8,
+   "rotation_deg": 77,
+   "wikidata": "Q10288",
+   "height_m": 18,
+   "order": "doric",
+   "material": "marble",
+   "columns": 8,
+   "roof": "gable",
+   "begun": -447,
+   "ruin": 1687,
+   "dating": "documented",
+   "dating_note": "built under Pericles by Iktinos and Kallikrates with Pheidias in charge of the sculpture, begun 447, the gold and ivory Athena dedicated 438, the pediments finished 432 (building accounts, IG I3 436-451); a church of the Theotokos from the late 6th century, a mosque from the 1460s; blown up by a Venetian shell on 26 September 1687",
+   "description": "The temple of Athena Parthenos, the most perfect of Doric temples, built of Pentelic marble in fifteen years with a frieze of the Panathenaic procession and a gold and ivory statue of the goddess 12 metres high. It was a church for a thousand years and then a mosque, until a Venetian shell set off the Ottoman gunpowder stored in it in 1687.",
+   "cite": [
+    "ancient-camp",
+    "ancient-hurwit",
+    "ancient-osm",
+    "ancient-plutarch",
+    "ancient-travlos"
+   ],
+   "from": -438
+  },
+  {
+   "id": "ancient-propylaia",
+   "name": "Propylaia",
+   "type": "gate",
+   "at": [
+    37.971753,
+    23.725118
+   ],
+   "length_m": 46.6,
+   "width_m": 31.5,
+   "rotation_deg": 257,
+   "wikidata": "Q3407649",
+   "height_m": 16,
+   "order": "doric",
+   "material": "marble",
+   "columns": 6,
+   "begun": -437,
+   "ruin": 1656,
+   "dating": "documented",
+   "dating_note": "the gateway of Mnesikles, 437-432 BC, left unfinished at the outbreak of war (Plut. Per. 13); the palace of the Florentine dukes in the 15th century; its roof and central hall shattered when Ottoman powder stored in it was struck by lightning in 1656",
+   "description": "The monumental marble gateway of the Acropolis, with the picture gallery (Pinakotheke) in its north wing. The Florentine dukes of Athens made it their palace; a lightning strike on Ottoman gunpowder wrecked it in 1656.",
+   "cite": [
+    "ancient-camp",
+    "ancient-hurwit",
+    "ancient-osm",
+    "ancient-plutarch",
+    "ancient-travlos"
+   ],
+   "from": -432
+  },
+  {
+   "id": "ancient-athena-nike",
+   "name": "Temple of Athena Nike",
+   "type": "temple",
+   "at": [
+    37.971529,
+    23.724888
+   ],
+   "length_m": 8.2,
+   "width_m": 5.4,
+   "rotation_deg": 95,
+   "wikidata": "Q384813",
+   "height_m": 7,
+   "order": "ionic",
+   "material": "marble",
+   "columns": 4,
+   "roof": "gable",
+   "begun": -427,
+   "dating": "documented",
+   "dating_note": "Kallikrates' little Ionic temple on the bastion by the Propylaia, c. 427-424 BC; taken down by the Ottomans in 1686 to build a gun battery and rebuilt from its blocks in 1835-1836, again in 1936-1940 and 2000-2010",
+   "description": "The small Ionic temple of Athena of Victory on the bastion beside the gateway, with its parapet of Victories fastening their sandals. The Ottomans took it apart for a gun emplacement in 1686; it was rebuilt from its own blocks after independence.",
+   "cite": [
+    "ancient-camp",
+    "ancient-hurwit",
+    "ancient-osm",
+    "ancient-travlos"
+   ],
+   "from": -424
+  },
+  {
+   "id": "ancient-erechtheion",
+   "name": "Erechtheion",
+   "type": "temple",
+   "at": [
+    37.972103,
+    23.726458
+   ],
+   "length_m": 27.7,
+   "width_m": 24.0,
+   "rotation_deg": 86,
+   "wikidata": "Q242741",
+   "height_m": 11,
+   "order": "ionic",
+   "material": "marble",
+   "columns": 6,
+   "roof": "gable",
+   "begun": -421,
+   "ruin": 1827,
+   "dating": "documented",
+   "dating_note": "the temple of Athena Polias and Erechtheus, built 421-406 BC with the porch of the Caryatids (building accounts, IG I3 474-479); a church, then the palace of the Frankish dukes and the harem of the Ottoman garrison commander; damaged in the siege of 1827 and restored 1979-1987",
+   "description": "The complex Ionic temple on the north of the Acropolis holding Athena's olive-wood statue and the sacred olive tree, with its porch held up by six maidens, the Caryatids. It sheltered the holiest relics of the city.",
+   "cite": [
+    "ancient-camp",
+    "ancient-hurwit",
+    "ancient-osm",
+    "ancient-travlos"
+   ],
+   "from": -406
+  },
+  {
+   "id": "ancient-athena-promachos",
+   "name": "Athena Promachos",
+   "type": "statue",
+   "at": [
+    37.97188,
+    23.7256
+   ],
+   "length_m": 5,
+   "width_m": 5,
+   "height_m": 11,
+   "material": "marble",
+   "to": 465,
+   "dating": "approximate",
+   "dating_note": "Pheidias' colossal bronze Athena 'who fights in the front line', paid for from the spoils of Marathon, c. 456 BC (Paus. 1.28.2); taken to Constantinople in the 5th century and destroyed by a mob there in 1203",
+   "description": "A bronze Athena about nine metres tall standing in the open behind the gateway; sailors rounding Cape Sounion could see the glint of her spear tip.",
+   "cite": [
+    "ancient-hurwit",
+    "ancient-pausanias"
+   ],
+   "from": -456
+  },
+  {
+   "id": "ancient-monument-agrippa",
+   "name": "Monument of Agrippa",
+   "type": "monument",
+   "at": [
+    37.9718,
+    23.725
+   ],
+   "length_m": 4,
+   "width_m": 4,
+   "height_m": 13,
+   "material": "marble",
+   "dating": "documented",
+   "dating_note": "a pedestal 8.9 m high put up for a chariot group of Eumenes II c. 178 BC and rededicated to Agrippa c. 27 BC",
+   "description": "A tall pedestal before the gateway that carried a bronze four-horse chariot, first for a king of Pergamon and then for Augustus' general Agrippa.",
+   "cite": [
+    "ancient-hurwit",
+    "ancient-travlos"
+   ],
+   "from": -27
+  },
+  {
+   "id": "ancient-roma-augustus",
+   "name": "Temple of Roma and Augustus",
+   "type": "round_temple",
+   "at": [
+    37.97163,
+    23.7276
+   ],
+   "length_m": 8.6,
+   "width_m": 8.6,
+   "height_m": 8,
+   "order": "ionic",
+   "material": "marble",
+   "columns": 9,
+   "roof": "dome",
+   "ruin": 400,
+   "to": 600,
+   "dating": "approximate",
+   "dating_note": "a small round Ionic monopteros east of the Parthenon, dedicated to the goddess Roma and Augustus after 27 BC (IG II2 3173)",
+   "description": "A small round temple to Rome and the emperor Augustus, set in front of the Parthenon to show who now ruled Greece.",
+   "cite": [
+    "ancient-hurwit",
+    "ancient-travlos"
+   ],
+   "from": -19
+  },
+  {
+   "id": "ancient-beule-gate",
+   "name": "Beulé Gate",
+   "type": "gate",
+   "at": [
+    37.97168,
+    23.72462
+   ],
+   "length_m": 12,
+   "width_m": 4,
+   "height_m": 8,
+   "rotation_deg": 270,
+   "material": "marble",
+   "dating": "approximate",
+   "dating_note": "the gate of the Late Roman fortification of the Acropolis after the Herulian sack of 267, built of reused blocks; found by Ernest Beulé in 1852",
+   "description": "A Late Roman gate built of reused marble after the barbarian sack of 267, when the Acropolis became a fortress again.",
+   "cite": [
+    "ancient-hurwit",
+    "ancient-travlos"
+   ],
+   "from": 280
+  },
+  {
+   "id": "ancient-mycenaean-palace",
+   "name": "Mycenaean palace on the Acropolis",
+   "type": "palace",
+   "at": [
+    37.9719,
+    23.7264
+   ],
+   "length_m": 40,
+   "width_m": 25,
+   "height_m": 8,
+   "rotation_deg": 180,
+   "levels": 1,
+   "material": "limestone",
+   "culture": "prehistoric",
+   "begun": -1300,
+   "to": -1100,
+   "dating": "conjectural",
+   "dating_note": "a Late Helladic palace on the summit is inferred from terraces, column bases and the Cyclopean walls; its exact plan is lost under the Classical buildings",
+   "description": "The palace of a Mycenaean ruler on the summit of the rock, protected by walls of huge stones that later Greeks thought only giants could have built.",
+   "cite": [
+    "ancient-hurwit"
+   ],
+   "from": -1250
+  },
+  {
+   "id": "ancient-mycenaean-fountain",
+   "name": "Mycenaean fountain in the north cleft",
+   "type": "well",
+   "at": [
+    37.972307,
+    23.725865
+   ],
+   "wikidata": "Q24204699",
+   "length_m": 4,
+   "width_m": 4,
+   "height_m": 2,
+   "material": "limestone",
+   "culture": "prehistoric",
+   "to": -1200,
+   "dating": "documented",
+   "dating_note": "a stair of eight flights down a cleft in the north face of the rock to a water source, built c. 1225 BC and used for only a generation (Broneer's excavations)",
+   "description": "A secret stairway down a crack in the rock to a spring, built so the citadel could hold out in a siege.",
+   "cite": [
+    "ancient-hurwit",
+    "ancient-wikidata"
+   ],
+   "from": -1225
+  },
+  {
+   "id": "ancient-se-fountain-house",
+   "name": "South-East Fountain House",
+   "type": "fountain",
+   "at": [
+    37.9742,
+    23.7238
+   ],
+   "length_m": 18,
+   "width_m": 7,
+   "height_m": 5,
+   "rotation_deg": 330,
+   "material": "limestone",
+   "ruin": -86,
+   "dating": "approximate",
+   "dating_note": "a public fountain house of c. 520 BC at the south-east corner of the Agora, perhaps the Enneakrounos of the Peisistratids (Paus. 1.14.1)",
+   "description": "The public fountain the Peisistratid tyrants built in the Agora, where women came with jars to fetch water.",
+   "cite": [
+    "ancient-agora-guide",
+    "ancient-pausanias"
+   ],
+   "from": -520
+  },
+  {
+   "id": "ancient-theatre-dionysus",
+   "name": "Theatre of Dionysus",
+   "type": "theater",
+   "length_m": 107.8,
+   "width_m": 103.6,
+   "footprint": [
+    [
+     37.970362,
+     23.728362
+    ],
+    [
+     37.970353,
+     23.728194
+    ],
+    [
+     37.970347,
+     23.72809
+    ],
+    [
+     37.970328,
+     23.728098
+    ],
+    [
+     37.970316,
+     23.728103
+    ],
+    [
+     37.970306,
+     23.728105
+    ],
+    [
+     37.970229,
+     23.728134
+    ],
+    [
+     37.970094,
+     23.727631
+    ],
+    [
+     37.970171,
+     23.7276
+    ],
+    [
+     37.970208,
+     23.727584
+    ],
+    [
+     37.970145,
+     23.727392
+    ],
+    [
+     37.970252,
+     23.727329
+    ],
+    [
+     37.970382,
+     23.727181
+    ],
+    [
+     37.97052,
+     23.727079
+    ],
+    [
+     37.970628,
+     23.727068
+    ],
+    [
+     37.970783,
+     23.727092
+    ],
+    [
+     37.97086,
+     23.727129
+    ],
+    [
+     37.970936,
+     23.727204
+    ],
+    [
+     37.971001,
+     23.727339
+    ],
+    [
+     37.971032,
+     23.727449
+    ],
+    [
+     37.971053,
+     23.727523
+    ],
+    [
+     37.971081,
+     23.727724
+    ],
+    [
+     37.97108,
+     23.727856
+    ],
+    [
+     37.97106,
+     23.727967
+    ],
+    [
+     37.971001,
+     23.728083
+    ],
+    [
+     37.970898,
+     23.728165
+    ],
+    [
+     37.970714,
+     23.728294
+    ],
+    [
+     37.970638,
+     23.728148
+    ],
+    [
+     37.970544,
+     23.728215
+    ],
+    [
+     37.970438,
+     23.72831
+    ]
+   ],
+   "wikidata": "Q1227044",
+   "rotation_deg": 165,
+   "height_m": 14,
+   "levels": 2,
+   "material": "limestone",
+   "begun": -340,
+   "ruin": 400,
+   "dating": "documented",
+   "dating_note": "performances in the sanctuary of Dionysus from the 6th century BC on wooden stands; rebuilt in stone for some 17,000 spectators by Lycurgus c. 338-330 BC; the stage rebuilt under Nero (AD 61); excavated from 1838",
+   "description": "The theatre where the tragedies of Aeschylus, Sophocles and Euripides and the comedies of Aristophanes were first staged, in the sanctuary of Dionysus on the south slope of the Acropolis. Its marble seats of honour for the priests are still in place.",
+   "cite": [
+    "ancient-camp",
+    "ancient-osm",
+    "ancient-travlos"
+   ],
+   "from": -330
+  },
+  {
+   "id": "ancient-odeon-pericles",
+   "name": "Odeon of Pericles",
+   "type": "odeon",
+   "at": [
+    37.9708,
+    23.7288
+   ],
+   "length_m": 68.6,
+   "width_m": 62.4,
+   "height_m": 14,
+   "rotation_deg": 180,
+   "material": "limestone",
+   "roof": "hip",
+   "begun": -445,
+   "ruin": -86,
+   "to": -50,
+   "dating": "approximate",
+   "dating_note": "a square hall with a forest of columns and a pointed roof said to imitate the tent of Xerxes (Plut. Per. 13), c. 435 BC; burned in Sulla's siege of 86 BC and rebuilt by King Ariobarzanes II of Cappadocia",
+   "description": "A great roofed music hall beside the theatre, a forest of columns under a tent-like roof built, Plutarch says, on the model of Xerxes' captured tent.",
+   "cite": [
+    "ancient-plutarch",
+    "ancient-travlos"
+   ],
+   "from": -435
+  },
+  {
+   "id": "ancient-stoa-eumenes",
+   "name": "Stoa of Eumenes",
+   "type": "stoa",
+   "at": [
+    37.970533,
+    23.725994
+   ],
+   "length_m": 155.7,
+   "width_m": 16.8,
+   "rotation_deg": 187,
+   "wikidata": "Q1905296",
+   "height_m": 10,
+   "order": "doric",
+   "material": "marble",
+   "ruin": 267,
+   "dating": "documented",
+   "dating_note": "a two-storeyed stoa 163 m long given by Eumenes II of Pergamon (197-159 BC) as a shelter for theatre-goers (Vitr. 5.9.1); its arches later carried the Odeon of Herodes' terrace",
+   "description": "A long two-storey colonnade given by the king of Pergamon so that the audience of the theatre had shelter from sun and rain.",
+   "cite": [
+    "ancient-camp",
+    "ancient-osm",
+    "ancient-travlos"
+   ],
+   "from": -160
+  },
+  {
+   "id": "ancient-asklepieion",
+   "name": "Asklepieion",
+   "type": "temple",
+   "at": [
+    37.970811,
+    23.726385
+   ],
+   "length_m": 132.7,
+   "width_m": 41.3,
+   "rotation_deg": 94,
+   "wikidata": "Q2278514",
+   "height_m": 8,
+   "order": "doric",
+   "material": "marble",
+   "columns": 4,
+   "roof": "gable",
+   "ruin": 480,
+   "dating": "documented",
+   "dating_note": "founded by Telemachos in 420-419 BC (the Telemachos monument, IG II2 4960), when Sophocles received the god in his house; a church of the healing saints Kosmas and Damian was built over it in the 5th century",
+   "description": "The sanctuary of the healing god Asclepius on the south slope, where the sick slept in a long portico waiting for a cure in a dream.",
+   "cite": [
+    "ancient-camp",
+    "ancient-osm",
+    "ancient-travlos"
+   ],
+   "from": -419
+  },
+  {
+   "id": "ancient-odeon-herodes",
+   "name": "Odeon of Herodes Atticus",
+   "type": "theater",
+   "length_m": 80.9,
+   "width_m": 55.4,
+   "footprint": [
+    [
+     37.970761,
+     23.724088
+    ],
+    [
+     37.970776,
+     23.72409
+    ],
+    [
+     37.970792,
+     23.724093
+    ],
+    [
+     37.970823,
+     23.724102
+    ],
+    [
+     37.970852,
+     23.724115
+    ],
+    [
+     37.970881,
+     23.72413
+    ],
+    [
+     37.970909,
+     23.724149
+    ],
+    [
+     37.970935,
+     23.72417
+    ],
+    [
+     37.97096,
+     23.724194
+    ],
+    [
+     37.970983,
+     23.724221
+    ],
+    [
+     37.971004,
+     23.724251
+    ],
+    [
+     37.971023,
+     23.724282
+    ],
+    [
+     37.97104,
+     23.724316
+    ],
+    [
+     37.971054,
+     23.724351
+    ],
+    [
+     37.971066,
+     23.724387
+    ],
+    [
+     37.971076,
+     23.724425
+    ],
+    [
+     37.971083,
+     23.724464
+    ],
+    [
+     37.971087,
+     23.724503
+    ],
+    [
+     37.971089,
+     23.724543
+    ],
+    [
+     37.971088,
+     23.724583
+    ],
+    [
+     37.971084,
+     23.724622
+    ],
+    [
+     37.971077,
+     23.724661
+    ],
+    [
+     37.971068,
+     23.724699
+    ],
+    [
+     37.971057,
+     23.724736
+    ],
+    [
+     37.971043,
+     23.724771
+    ],
+    [
+     37.971026,
+     23.724805
+    ],
+    [
+     37.971008,
+     23.724837
+    ],
+    [
+     37.970987,
+     23.724867
+    ],
+    [
+     37.970964,
+     23.724894
+    ],
+    [
+     37.97094,
+     23.724919
+    ],
+    [
+     37.970914,
+     23.724941
+    ],
+    [
+     37.970886,
+     23.72496
+    ],
+    [
+     37.970858,
+     23.724976
+    ],
+    [
+     37.970828,
+     23.724989
+    ],
+    [
+     37.970798,
+     23.724999
+    ],
+    [
+     37.970767,
+     23.725005
+    ],
+    [
+     37.970736,
+     23.725008
+    ],
+    [
+     37.970705,
+     23.725007
+    ],
+    [
+     37.970673,
+     23.725003
+    ],
+    [
+     37.97063,
+     23.724996
+    ],
+    [
+     37.970632,
+     23.724978
+    ],
+    [
+     37.970587,
+     23.724971
+    ],
+    [
+     37.970546,
+     23.724965
+    ],
+    [
+     37.970565,
+     23.724774
+    ],
+    [
+     37.970612,
+     23.724278
+    ],
+    [
+     37.970631,
+     23.724086
+    ],
+    [
+     37.970668,
+     23.724092
+    ],
+    [
+     37.970716,
+     23.7241
+    ],
+    [
+     37.970718,
+     23.724081
+    ]
+   ],
+   "wikidata": "Q1328165",
+   "rotation_deg": 180,
+   "height_m": 28,
+   "levels": 3,
+   "material": "limestone",
+   "roof": "none",
+   "begun": 160,
+   "ruin": 267,
+   "dating": "documented",
+   "dating_note": "built by the millionaire Herodes Atticus in memory of his wife Regilla, c. 161 (Paus. 7.20.6), with a cedar roof for 5,000; burned by the Heruli in 267; restored in 1950-1961 and used for the Athens Festival",
+   "description": "A theatre with a cedar roof that Herodes Atticus built in memory of his wife; its tall arched stage front still stands, and concerts are held in it every summer.",
+   "cite": [
+    "ancient-camp",
+    "ancient-osm",
+    "ancient-pausanias",
+    "ancient-travlos"
+   ],
+   "from": 161
+  },
+  {
+   "id": "ancient-thrasyllos",
+   "name": "Choragic Monument of Thrasyllos",
+   "type": "monument",
+   "at": [
+    37.971118,
+    23.727632
+   ],
+   "wikidata": "Q2290491",
+   "length_m": 7,
+   "width_m": 3,
+   "height_m": 7,
+   "rotation_deg": 165,
+   "material": "marble",
+   "dating": "documented",
+   "dating_note": "a facade built across a cave above the theatre by Thrasyllos for his victory as choregos in 320/319 BC; the chapel of the Panagia Spiliotissa; its facade destroyed in the siege of 1827",
+   "description": "A marble front built across a cave above the theatre to show off a prize won for staging a chorus; the cave became the chapel of Our Lady of the Cave.",
+   "cite": [
+    "ancient-camp",
+    "ancient-osm",
+    "ancient-travlos"
+   ],
+   "from": -319
+  },
+  {
+   "id": "ancient-lysicrates",
+   "name": "Choragic Monument of Lysicrates",
+   "type": "round_temple",
+   "at": [
+    37.97108,
+    23.729938
+   ],
+   "length_m": 4,
+   "width_m": 4,
+   "wikidata": "Q1160691",
+   "height_m": 12,
+   "order": "corinthian",
+   "material": "marble",
+   "columns": 6,
+   "roof": "dome",
+   "dating": "documented",
+   "dating_note": "put up by Lysicrates to hold the bronze tripod his boys' chorus won in 335/334 BC (IG II2 3042); built into the Capuchin monastery in 1669, where Byron stayed in 1810-1811",
+   "description": "A little round monument on the Street of Tripods built to display a prize tripod, the first Corinthian building of Athens; it was known as the 'Lantern of Demosthenes'.",
+   "cite": [
+    "ancient-camp",
+    "ancient-osm",
+    "ancient-travlos"
+   ],
+   "from": -334
+  },
+  {
+   "id": "ancient-agora",
+   "name": "Agora of Athens (the square)",
+   "type": "agora",
+   "at": [
+    37.9754,
+    23.7227
+   ],
+   "length_m": 200,
+   "width_m": 160,
+   "rotation_deg": 180,
+   "material": "limestone",
+   "ruin": 267,
+   "dating": "approximate",
+   "dating_note": "the public square laid out in the 6th century BC; wrecked by the Heruli in 267 and left outside the Late Roman wall; covered by the Vrysaki quarter, excavated by the American School from 1931",
+   "description": "The heart of the democracy: market place, law courts, council house and record office round an open square crossed by the Panathenaic Way, where Socrates questioned passers-by and Paul preached.",
+   "cite": [
+    "ancient-agora-guide",
+    "ancient-ascsa-agora",
+    "ancient-camp"
+   ],
+   "wikidata": "Q395367",
+   "from": -600
+  },
+  {
+   "id": "ancient-hephaisteion",
+   "name": "Temple of Hephaestus (Hephaisteion)",
+   "type": "temple",
+   "at": [
+    37.975604,
+    23.721412
+   ],
+   "length_m": 31.8,
+   "width_m": 13.7,
+   "rotation_deg": 101,
+   "wikidata": "Q756824",
+   "height_m": 11,
+   "order": "doric",
+   "material": "marble",
+   "columns": 6,
+   "roof": "gable",
+   "begun": -449,
+   "dating": "documented",
+   "dating_note": "the temple of Hephaestus and Athena Ergane on the Kolonos Agoraios, begun 449 BC and finished c. 415 (Paus. 1.14.6); the church of St George Akamates from the 7th century to 1834; the best preserved Doric temple in Greece",
+   "description": "The temple of the smith god above the Agora, among the bronze-workers' shops: the best preserved Greek temple anywhere, because it was a church for 1,200 years.",
+   "cite": [
+    "ancient-agora-guide",
+    "ancient-camp",
+    "ancient-osm",
+    "ancient-pausanias",
+    "ancient-travlos"
+   ],
+   "from": -415
+  },
+  {
+   "id": "ancient-stoa-attalos",
+   "name": "Stoa of Attalos",
+   "type": "stoa",
+   "at": [
+    37.975171,
+    23.724218
+   ],
+   "length_m": 114.4,
+   "width_m": 20.4,
+   "rotation_deg": 269,
+   "wikidata": "Q1263335",
+   "height_m": 13,
+   "levels": 2,
+   "order": "doric",
+   "material": "marble",
+   "ruin": 267,
+   "to": 1953,
+   "dating": "documented",
+   "dating_note": "given by King Attalos II of Pergamon (159-138 BC), as its dedication says; burned by the Heruli in 267 and built into the Late Roman wall",
+   "description": "A two-storey colonnade of 42 shops given by a king of Pergamon who had studied in Athens.",
+   "cite": [
+    "ancient-agora-guide",
+    "ancient-camp",
+    "ancient-osm",
+    "ancient-travlos"
+   ],
+   "from": -140
+  },
+  {
+   "id": "ancient-stoa-attalos-rebuilt",
+   "name": "Stoa of Attalos (reconstructed: the Agora Museum)",
+   "type": "stoa",
+   "at": [
+    37.975171,
+    23.724218
+   ],
+   "length_m": 114.4,
+   "width_m": 20.4,
+   "rotation_deg": 269,
+   "wikidata": "Q1263335",
+   "height_m": 13,
+   "levels": 2,
+   "order": "doric",
+   "material": "marble",
+   "begun": 1953,
+   "dating": "documented",
+   "dating_note": "rebuilt on its foundations by the American School with Rockefeller funds, 1953-1956, as the museum of the Agora excavations",
+   "description": "The Stoa rebuilt as it was in the 2nd century BC, the only fully reconstructed ancient building in Athens; it houses the Agora Museum.",
+   "cite": [
+    "ancient-agora-guide",
+    "ancient-osm"
+   ],
+   "from": 1956
+  },
+  {
+   "id": "ancient-stoa-poikile",
+   "name": "Stoa Poikile (the Painted Stoa)",
+   "type": "stoa",
+   "at": [
+    37.976414,
+    23.722617
+   ],
+   "wikidata": "Q936234",
+   "length_m": 40,
+   "width_m": 12.5,
+   "height_m": 9,
+   "rotation_deg": 180,
+   "order": "doric",
+   "material": "limestone",
+   "ruin": 400,
+   "dating": "documented",
+   "dating_note": "built c. 460 BC by Peisianax with paintings by Polygnotos and Mikon of Marathon and Troy (Paus. 1.15); Zeno taught here, giving the Stoics their name; its west end excavated from 1981",
+   "description": "The Painted Stoa on the north side of the Agora, hung with pictures of the battle of Marathon, where Zeno taught his followers, the Stoics.",
+   "cite": [
+    "ancient-agora-guide",
+    "ancient-pausanias"
+   ],
+   "from": -460
+  },
+  {
+   "id": "ancient-stoa-zeus",
+   "name": "Stoa of Zeus Eleutherios",
+   "type": "stoa",
+   "at": [
+    37.97585,
+    23.7221
+   ],
+   "length_m": 45.0,
+   "width_m": 33.7,
+   "rotation_deg": 101,
+   "wikidata": "Q331355",
+   "height_m": 10,
+   "order": "doric",
+   "material": "marble",
+   "ruin": 267,
+   "dating": "documented",
+   "dating_note": "a Doric stoa with projecting wings to Zeus of Freedom, c. 430-425 BC; Socrates is said to have talked with friends in it",
+   "description": "A colonnade to Zeus the Liberator, a favourite place of Socrates for conversation.",
+   "cite": [
+    "ancient-agora-guide",
+    "ancient-osm"
+   ],
+   "from": -425
+  },
+  {
+   "id": "ancient-royal-stoa",
+   "name": "Royal Stoa (Stoa Basileios)",
+   "type": "stoa",
+   "at": [
+    37.976117,
+    23.722346
+   ],
+   "length_m": 17.6,
+   "width_m": 10.1,
+   "rotation_deg": 112,
+   "wikidata": "Q1670679",
+   "height_m": 7,
+   "order": "doric",
+   "material": "limestone",
+   "ruin": 267,
+   "dating": "approximate",
+   "dating_note": "the office of the archon basileus, c. 500 BC, where the laws of Solon and Draco were displayed; Socrates was charged here in 399 BC",
+   "description": "The small office of the king archon, where the laws were displayed and where Socrates was charged with impiety.",
+   "cite": [
+    "ancient-agora-guide",
+    "ancient-osm"
+   ],
+   "from": -500
+  },
+  {
+   "id": "ancient-apollo-patroos",
+   "name": "Temple of Apollo Patroos",
+   "type": "temple",
+   "at": [
+    37.975557,
+    23.722124
+   ],
+   "length_m": 17.5,
+   "width_m": 15.4,
+   "rotation_deg": 100,
+   "wikidata": "Q3142437",
+   "height_m": 9,
+   "order": "ionic",
+   "material": "marble",
+   "columns": 4,
+   "roof": "gable",
+   "ruin": 267,
+   "dating": "approximate",
+   "dating_note": "the temple of Apollo the Father of the Athenians, c. 330 BC, with Euphranor's cult statue",
+   "description": "The temple of Apollo as ancestor of the Athenians, on the west side of the Agora.",
+   "cite": [
+    "ancient-agora-guide",
+    "ancient-osm"
+   ],
+   "from": -330
+  },
+  {
+   "id": "ancient-metroon",
+   "name": "Metroon and Bouleuterion",
+   "type": "building",
+   "at": [
+    37.975214,
+    23.722059
+   ],
+   "length_m": 40.3,
+   "width_m": 30.6,
+   "rotation_deg": 10,
+   "wikidata": "Q739798",
+   "height_m": 9,
+   "material": "marble",
+   "roof": "gable",
+   "ruin": 267,
+   "dating": "approximate",
+   "dating_note": "the state archive and shrine of the Mother of the Gods, rebuilt c. 140 BC over the Old Bouleuterion, with the New Bouleuterion (c. 410 BC) behind it where the council of 500 met",
+   "description": "The record office and shrine of the Mother of the Gods, with the council house of the 500 behind it: the working centre of the democracy.",
+   "cite": [
+    "ancient-agora-guide",
+    "ancient-osm"
+   ],
+   "from": -140
+  },
+  {
+   "id": "ancient-tholos",
+   "name": "Tholos",
+   "type": "round_temple",
+   "at": [
+    37.97488,
+    23.72197
+   ],
+   "length_m": 18.3,
+   "width_m": 18.3,
+   "height_m": 8,
+   "order": "none",
+   "columns": 0,
+   "material": "limestone",
+   "roof": "dome",
+   "ruin": 267,
+   "dating": "documented",
+   "dating_note": "the round dining hall of the prytaneis, the councillors on duty, c. 470 BC; some always slept here",
+   "description": "The round building where the fifty councillors on duty ate and some slept, so that the city always had a government awake.",
+   "cite": [
+    "ancient-agora-guide"
+   ],
+   "from": -470
+  },
+  {
+   "id": "ancient-middle-stoa",
+   "name": "Middle Stoa",
+   "type": "stoa",
+   "at": [
+    37.9747,
+    23.7228
+   ],
+   "length_m": 147,
+   "width_m": 17.5,
+   "height_m": 8,
+   "rotation_deg": 0,
+   "order": "doric",
+   "material": "limestone",
+   "ruin": 267,
+   "dating": "approximate",
+   "dating_note": "a long double-faced stoa across the Agora, c. 180 BC, which divided off the South Square",
+   "description": "A long colonnade built across the Agora in the 2nd century BC, perhaps given by a king of Pontus.",
+   "cite": [
+    "ancient-agora-guide"
+   ],
+   "from": -180
+  },
+  {
+   "id": "ancient-odeon-agrippa",
+   "name": "Odeon of Agrippa",
+   "type": "odeon",
+   "at": [
+    37.975079,
+    23.723147
+   ],
+   "length_m": 77.8,
+   "width_m": 44.6,
+   "rotation_deg": 177,
+   "wikidata": "Q745797",
+   "height_m": 18,
+   "material": "marble",
+   "roof": "hip",
+   "ruin": 267,
+   "dating": "documented",
+   "dating_note": "the roofed concert hall for 1,000 built by Agrippa in the middle of the Agora c. 15 BC (Paus. 1.8.6); its roof fell c. 150 and it was rebuilt smaller; burned in 267",
+   "description": "The great roofed concert hall Agrippa built in the middle of the Agora, a sign that it was no longer a place of politics.",
+   "cite": [
+    "ancient-agora-guide",
+    "ancient-osm",
+    "ancient-pausanias"
+   ],
+   "from": -15
+  },
+  {
+   "id": "ancient-palace-giants",
+   "name": "Palace of the Giants (Gymnasium of the Giants)",
+   "type": "palace",
+   "at": [
+    37.975079,
+    23.723147
+   ],
+   "length_m": 77.8,
+   "width_m": 44.6,
+   "rotation_deg": 87,
+   "wikidata": "Q745797",
+   "height_m": 10,
+   "material": "marble",
+   "ruin": 580,
+   "dating": "approximate",
+   "dating_note": "a large building of c. 400 over the ruins of the Odeon, its entrance guarded by the old Odeon's statues of Giants and Tritons; perhaps a palace or a school; abandoned in the late 6th century",
+   "description": "A late Roman complex built over the Odeon, whose gate kept the Odeon's statues of Giants and Tritons, still standing in the Agora.",
+   "cite": [
+    "ancient-agora-guide",
+    "ancient-frantz"
+   ],
+   "from": 400
+  },
+  {
+   "id": "ancient-temple-ares",
+   "name": "Temple of Ares",
+   "type": "temple",
+   "at": [
+    37.9757,
+    23.72305
+   ],
+   "length_m": 34,
+   "width_m": 16,
+   "height_m": 11,
+   "rotation_deg": 90,
+   "order": "doric",
+   "material": "marble",
+   "columns": 6,
+   "roof": "gable",
+   "ruin": 267,
+   "dating": "approximate",
+   "dating_note": "a 5th-century BC temple taken down stone by stone from a village of Attica and rebuilt in the Agora under Augustus",
+   "description": "An older temple moved from the countryside and rebuilt in the Agora under Augustus, perhaps to honour his grandson Gaius as a new Ares.",
+   "cite": [
+    "ancient-agora-guide",
+    "ancient-pausanias"
+   ],
+   "from": -15
+  },
+  {
+   "id": "ancient-altar-twelve-gods",
+   "name": "Altar of the Twelve Gods",
+   "type": "altar",
+   "at": [
+    37.97625,
+    23.7229
+   ],
+   "length_m": 9,
+   "width_m": 9,
+   "height_m": 2,
+   "material": "marble",
+   "ruin": 267,
+   "dating": "documented",
+   "dating_note": "dedicated by Peisistratos the Younger, archon in 522/521 BC (Thuc. 6.54.6); the point from which distances from Athens were measured",
+   "description": "The altar from which every road distance from Athens was measured, and a sanctuary where refugees could claim protection.",
+   "cite": [
+    "ancient-agora-guide",
+    "ancient-thucydides"
+   ],
+   "from": -522
+  },
+  {
+   "id": "ancient-eleusinion",
+   "name": "City Eleusinion",
+   "type": "temple",
+   "at": [
+    37.973332,
+    23.724934
+   ],
+   "length_m": 20,
+   "width_m": 11,
+   "rotation_deg": 174,
+   "wikidata": "Q1349784",
+   "height_m": 8,
+   "order": "ionic",
+   "material": "marble",
+   "columns": 4,
+   "roof": "gable",
+   "ruin": 400,
+   "dating": "approximate",
+   "dating_note": "the city sanctuary of Demeter and Kore on the slope of the Panathenaic Way, its temple of the early 5th century BC",
+   "description": "The city's sanctuary of Demeter and Persephone, from which the procession of the Mysteries set out for Eleusis.",
+   "cite": [
+    "ancient-agora-guide",
+    "ancient-osm"
+   ],
+   "from": -490
+  },
+  {
+   "id": "ancient-library-pantainos",
+   "name": "Library of Pantainos",
+   "type": "library",
+   "at": [
+    37.9744,
+    23.724
+   ],
+   "length_m": 30,
+   "width_m": 20,
+   "height_m": 8,
+   "rotation_deg": 90,
+   "material": "marble",
+   "ruin": 267,
+   "dating": "documented",
+   "dating_note": "given by T. Flavius Pantainos c. AD 100; its rules ('no book shall be taken out... open from the first hour to the sixth') survive in an inscription",
+   "description": "A library with shops along its portico; its inscription forbids readers to take books out.",
+   "cite": [
+    "ancient-agora-guide"
+   ],
+   "from": 100
+  },
+  {
+   "id": "ancient-roman-agora",
+   "name": "Roman Agora (Market of Caesar and Augustus)",
+   "type": "market",
+   "at": [
+    37.97423,
+    23.7266
+   ],
+   "length_m": 111,
+   "width_m": 98,
+   "height_m": 9,
+   "rotation_deg": 270,
+   "material": "marble",
+   "ruin": 267,
+   "dating": "documented",
+   "dating_note": "a closed market paid for by Caesar and Augustus and dedicated c. 11-10 BC (IG II2 3175); the Fethiye mosque was built in it under the Ottomans; cleared from 1890",
+   "description": "A colonnaded market square paid for by Julius Caesar and Augustus, where oil was sold, its west gate dedicated to Athena the Leader.",
+   "cite": [
+    "ancient-camp",
+    "ancient-osm",
+    "ancient-travlos"
+   ],
+   "wikidata": "Q1435551",
+   "from": -10
+  },
+  {
+   "id": "ancient-archegetis-gate",
+   "name": "Gate of Athena Archegetis",
+   "type": "gate",
+   "at": [
+    37.974523,
+    23.725574
+   ],
+   "length_m": 10.9,
+   "width_m": 9.1,
+   "rotation_deg": 285,
+   "wikidata": "Q5527012",
+   "height_m": 12,
+   "order": "doric",
+   "material": "marble",
+   "dating": "documented",
+   "dating_note": "the west gate of the Roman market, dedicated to Athena Archegetis in 11/10 BC (IG II2 3175); Hadrian's decree on the sale of oil is cut on its door jamb",
+   "description": "The Doric gateway of the Roman market, where Hadrian's law on the oil trade is still cut into the stone.",
+   "cite": [
+    "ancient-camp",
+    "ancient-osm",
+    "ancient-travlos"
+   ],
+   "from": -10
+  },
+  {
+   "id": "ancient-tower-winds",
+   "name": "Tower of the Winds (Horologion of Andronikos)",
+   "type": "tower",
+   "at": [
+    37.974207,
+    23.727029
+   ],
+   "length_m": 8,
+   "width_m": 8,
+   "wikidata": "Q372717",
+   "height_m": 12,
+   "material": "marble",
+   "roof": "dome",
+   "dating": "documented",
+   "dating_note": "an eight-sided water clock, sundials and weather vane by Andronikos of Kyrrhos, mid-1st century BC (Varro RR 3.5.17; Vitr. 1.6.4); a bell tower and baptistery, and in the 18th century a dervish tekke",
+   "description": "An eight-sided marble tower with sundials on every face, a water clock inside and a bronze Triton weather vane, each side carved with one of the eight winds. Dervishes danced in it under the Ottomans.",
+   "cite": [
+    "ancient-camp",
+    "ancient-osm",
+    "ancient-travlos"
+   ],
+   "from": -50
+  },
+  {
+   "id": "ancient-hadrians-library",
+   "name": "Library of Hadrian",
+   "type": "library",
+   "at": [
+    37.975407,
+    23.726552
+   ],
+   "length_m": 123.3,
+   "width_m": 87.5,
+   "rotation_deg": 284,
+   "wikidata": "Q1455447",
+   "height_m": 14,
+   "order": "corinthian",
+   "material": "marble",
+   "begun": 131,
+   "ruin": 267,
+   "dating": "documented",
+   "dating_note": "built by Hadrian in 132 (Paus. 1.18.9) with 100 columns of Phrygian marble round a garden court; burned by the Heruli in 267 and built into the Late Roman wall; a tetraconch church c. 410, then the Megali Panagia and the Ottoman bazaar",
+   "description": "Hadrian's great library and cultural forum, a walled garden with a pool surrounded by a hundred columns; its marble west front still stands on Areos Street.",
+   "cite": [
+    "ancient-camp",
+    "ancient-osm",
+    "ancient-pausanias",
+    "ancient-travlos"
+   ],
+   "from": 132
+  },
+  {
+   "id": "ancient-olympieion",
+   "name": "Temple of Olympian Zeus (Olympieion)",
+   "type": "temple",
+   "at": [
+    37.969369,
+    23.733094
+   ],
+   "length_m": 111.0,
+   "width_m": 43.3,
+   "rotation_deg": 90,
+   "wikidata": "Q1123019",
+   "height_m": 27,
+   "order": "corinthian",
+   "material": "marble",
+   "columns": 8,
+   "roof": "gable",
+   "begun": -515,
+   "ruin": 500,
+   "dating": "documented",
+   "dating_note": "begun by the Peisistratids c. 515 BC and abandoned at their fall; resumed for Antiochus IV by the Roman architect Cossutius in 174 BC; finished by Hadrian and dedicated in 131/132 (Paus. 1.18.6); 104 columns 17 m high; quarried in the Middle Ages, fifteen columns stand and a sixteenth lies where a storm threw it down in 1852",
+   "description": "The largest temple in Greece, begun by tyrants in the 6th century BC and finished by Hadrian 650 years later, with 104 Corinthian columns 17 metres high. Only fifteen still stand.",
+   "cite": [
+    "ancient-camp",
+    "ancient-osm",
+    "ancient-pausanias",
+    "ancient-travlos"
+   ],
+   "from": 132
+  },
+  {
+   "id": "ancient-arch-hadrian",
+   "name": "Arch of Hadrian",
+   "type": "triumphal_arch",
+   "at": [
+    37.970187,
+    23.732013
+   ],
+   "length_m": 13.5,
+   "width_m": 2.3,
+   "rotation_deg": 302,
+   "wikidata": "Q1567576",
+   "height_m": 18,
+   "order": "corinthian",
+   "material": "marble",
+   "dating": "documented",
+   "dating_note": "put up by the Athenians for Hadrian c. 131/132; its two inscriptions read 'This is Athens, the old city of Theseus' and 'This is the city of Hadrian, not of Theseus'",
+   "description": "The gateway between the old city and Hadrian's new quarter, inscribed on one side 'This is Athens, the ancient city of Theseus' and on the other 'This is the city of Hadrian, and not of Theseus'.",
+   "cite": [
+    "ancient-camp",
+    "ancient-osm",
+    "ancient-travlos"
+   ],
+   "from": 132
+  },
+  {
+   "id": "ancient-panathenaic-ancient",
+   "name": "Panathenaic Stadium (ancient)",
+   "type": "stadium",
+   "at": [
+    37.968944,
+    23.73971
+   ],
+   "wikidata": "Q208811",
+   "length_m": 204,
+   "width_m": 83,
+   "height_m": 15,
+   "rotation_deg": 320,
+   "levels": 1,
+   "material": "marble",
+   "ruin": 400,
+   "to": 1869,
+   "dating": "documented",
+   "dating_note": "laid out by Lycurgus c. 330 BC for the Panathenaic games in the valley by the Ilissos; given marble seats for 50,000 by Herodes Atticus in AD 139-144 (Paus. 1.19.6); quarried for lime in the Middle Ages and excavated in 1869-1870",
+   "description": "The stadium of the Panathenaic games in a hollow beside the Ilissos, rebuilt in marble by Herodes Atticus; medieval Athenians burned its seats for lime.",
+   "cite": [
+    "ancient-camp",
+    "ancient-osm",
+    "ancient-pausanias",
+    "ancient-travlos"
+   ],
+   "from": -330
+  },
+  {
+   "id": "ancient-philopappos",
+   "name": "Monument of Philopappos",
+   "type": "tomb",
+   "at": [
+    37.967363,
+    23.721368
+   ],
+   "length_m": 9.8,
+   "width_m": 3,
+   "rotation_deg": 38,
+   "wikidata": "Q1760491",
+   "height_m": 12,
+   "material": "marble",
+   "begun": 114,
+   "dating": "documented",
+   "dating_note": "the tomb of C. Julius Antiochus Epiphanes Philopappos, prince of Commagene and Roman consul, built on the Mouseion hill in AD 114-116 (Paus. 1.25.8)",
+   "description": "The marble tomb of an exiled prince of Commagene who became a Roman consul and a benefactor of Athens, on the hill facing the Acropolis.",
+   "cite": [
+    "ancient-camp",
+    "ancient-osm",
+    "ancient-pausanias",
+    "ancient-travlos"
+   ],
+   "from": 116
+  },
+  {
+   "id": "ancient-pnyx",
+   "name": "Pnyx (the assembly place)",
+   "type": "theater",
+   "length_m": 154.5,
+   "width_m": 102.4,
+   "footprint": [
+    [
+     37.97088,
+     23.719169
+    ],
+    [
+     37.971069,
+     23.71904
+    ],
+    [
+     37.971326,
+     23.71898
+    ],
+    [
+     37.971462,
+     23.718928
+    ],
+    [
+     37.971624,
+     23.718722
+    ],
+    [
+     37.971793,
+     23.71874
+    ],
+    [
+     37.971895,
+     23.718843
+    ],
+    [
+     37.971977,
+     23.718975
+    ],
+    [
+     37.971996,
+     23.719006
+    ],
+    [
+     37.972061,
+     23.719126
+    ],
+    [
+     37.972073,
+     23.719157
+    ],
+    [
+     37.972084,
+     23.719184
+    ],
+    [
+     37.97208,
+     23.719327
+    ],
+    [
+     37.97206,
+     23.719495
+    ],
+    [
+     37.972047,
+     23.719606
+    ],
+    [
+     37.972023,
+     23.719744
+    ],
+    [
+     37.971956,
+     23.719812
+    ],
+    [
+     37.971845,
+     23.719842
+    ],
+    [
+     37.971665,
+     23.71989
+    ],
+    [
+     37.971353,
+     23.72001
+    ],
+    [
+     37.971069,
+     23.720181
+    ],
+    [
+     37.970907,
+     23.720181
+    ],
+    [
+     37.970853,
+     23.720087
+    ],
+    [
+     37.970846,
+     23.719915
+    ],
+    [
+     37.970873,
+     23.719641
+    ],
+    [
+     37.97088,
+     23.719383
+    ]
+   ],
+   "wikidata": "Q1125096",
+   "rotation_deg": 225,
+   "height_m": 4,
+   "material": "limestone",
+   "begun": -500,
+   "ruin": -100,
+   "dating": "approximate",
+   "dating_note": "the meeting place of the assembly from c. 500 BC; its auditorium turned round c. 400 BC and enlarged under Lycurgus c. 330 BC with the rock-cut speakers' platform (bema); the assembly moved to the Theatre of Dionysus in the Hellenistic age",
+   "description": "The hillside where the assembly of the Athenian people met: up to 6,000 citizens sat on the slope while Pericles and Demosthenes spoke from the stone platform cut into the rock.",
+   "cite": [
+    "ancient-camp",
+    "ancient-osm",
+    "ancient-travlos"
+   ],
+   "from": -330
+  },
+  {
+   "id": "ancient-dipylon",
+   "name": "Dipylon Gate",
+   "type": "gate",
+   "at": [
+    37.978536,
+    23.718983
+   ],
+   "wikidata": "Q3708916",
+   "length_m": 40,
+   "width_m": 20,
+   "height_m": 12,
+   "rotation_deg": 300,
+   "material": "limestone",
+   "ruin": 267,
+   "dating": "documented",
+   "dating_note": "the double gate of the Themistoclean wall where the Panathenaic Way and the road to the Academy left the city, 478 BC, rebuilt in the 4th century BC; Pericles' funeral oration was given before it (Thuc. 2.34)",
+   "description": "The great double gate of the city wall in the potters' quarter, the largest gate in Greece, where the Panathenaic procession began.",
+   "cite": [
+    "ancient-camp",
+    "ancient-osm",
+    "ancient-thucydides",
+    "ancient-travlos"
+   ],
+   "from": -478
+  },
+  {
+   "id": "ancient-sacred-gate",
+   "name": "Sacred Gate",
+   "type": "gate",
+   "at": [
+    37.97782,
+    23.71722
+   ],
+   "length_m": 20,
+   "width_m": 10,
+   "height_m": 10,
+   "rotation_deg": 290,
+   "material": "limestone",
+   "ruin": 267,
+   "dating": "documented",
+   "dating_note": "the gate of the Sacred Way to Eleusis, through which the Eridanos also flowed in a vaulted channel, 478 BC",
+   "description": "The gate of the Sacred Way to Eleusis, through which the little river Eridanos flowed out of the city.",
+   "cite": [
+    "ancient-camp",
+    "ancient-travlos"
+   ],
+   "from": -478
+  },
+  {
+   "id": "ancient-pompeion",
+   "name": "Pompeion",
+   "type": "building",
+   "at": [
+    37.978182,
+    23.718935
+   ],
+   "length_m": 75.8,
+   "width_m": 30.9,
+   "rotation_deg": 121,
+   "wikidata": "Q2372311",
+   "height_m": 8,
+   "material": "limestone",
+   "roof": "gable",
+   "ruin": -86,
+   "to": 600,
+   "dating": "documented",
+   "dating_note": "the building between the two gates where the Panathenaic procession was marshalled, c. 400 BC; destroyed by Sulla in 86 BC and replaced by a hall of columns in the 2nd century AD",
+   "description": "A colonnaded courtyard between the city gates where the Panathenaic procession gathered, with dining rooms for the sacred banquet.",
+   "cite": [
+    "ancient-osm",
+    "ancient-travlos"
+   ],
+   "from": -400
+  },
+  {
+   "id": "ancient-academy",
+   "name": "Academy of Plato (the gymnasium of Akademos)",
+   "type": "gymnasium",
+   "at": [
+    37.991917,
+    23.709771
+   ],
+   "wikidata": "Q415066",
+   "length_m": 150,
+   "width_m": 120,
+   "height_m": 6,
+   "rotation_deg": 0,
+   "material": "limestone",
+   "ruin": -86,
+   "to": 600,
+   "dating": "documented",
+   "dating_note": "the grove and gymnasium of the hero Akademos 1.5 km outside the Dipylon, where Plato founded his school c. 387 BC; its trees felled by Sulla in 86 BC (Plut. Sulla 12); the Neoplatonist school closed in 529",
+   "description": "The shady gymnasium outside the walls where Plato taught for forty years; the word 'academy' comes from it.",
+   "cite": [
+    "ancient-plutarch",
+    "ancient-travlos",
+    "ancient-wikidata"
+   ],
+   "from": -387
+  },
+  {
+   "id": "ancient-lyceum",
+   "name": "Lyceum (the gymnasium of Apollo Lykeios)",
+   "type": "gymnasium",
+   "at": [
+    37.974035,
+    23.74336
+   ],
+   "length_m": 109.8,
+   "width_m": 106.6,
+   "wikidata": "Q1160664",
+   "height_m": 6,
+   "rotation_deg": 0,
+   "material": "limestone",
+   "ruin": -86,
+   "to": 500,
+   "dating": "approximate",
+   "dating_note": "the gymnasium east of the city where Aristotle taught from 335 BC, walking as he talked (the Peripatetics); its palaestra found in 1996",
+   "description": "The gymnasium where Aristotle taught his followers, the Peripatetics, as they walked.",
+   "cite": [
+    "ancient-camp",
+    "ancient-osm"
+   ],
+   "from": -335
+  },
+  {
+   "id": "medieval-holy-apostles",
+   "name": "Holy Apostles of Solaki",
+   "type": "church",
+   "at": [
+    37.974093,
+    23.723927
+   ],
+   "length_m": 14.9,
+   "width_m": 13.7,
+   "rotation_deg": 271,
+   "wikidata": "Q2615369",
+   "height_m": 12,
+   "dating": "approximate",
+   "dating_note": "the earliest of the Middle Byzantine churches of Athens, c. 1000, with a four-apsed plan, in the Agora; restored to its Byzantine form by the American School in 1954-1957",
+   "description": "The oldest surviving Byzantine church of Athens, built about the year 1000 in the old Agora, with apses on all four sides.",
+   "cite": [
+    "ancient-osm",
+    "medieval-bouras"
+   ],
+   "material": "brick",
+   "roof": "dome",
+   "culture": "byzantine",
+   "style": "byzantine cross-in-square",
+   "from": 1000
+  },
+  {
+   "id": "medieval-kapnikarea",
+   "name": "Panagia Kapnikarea",
+   "type": "church",
+   "at": [
+    37.976387,
+    23.728618
+   ],
+   "length_m": 17.7,
+   "width_m": 15.2,
+   "rotation_deg": 279,
+   "wikidata": "Q1728667",
+   "height_m": 12,
+   "dating": "approximate",
+   "dating_note": "a cross-in-square church of c. 1050 on Ermou Street, saved from demolition in 1834 by King Ludwig of Bavaria's intervention; owned by the University of Athens",
+   "description": "A little Byzantine church in the middle of Ermou, the shopping street, which King Ludwig of Bavaria saved when the new city's planners wanted it gone.",
+   "cite": [
+    "ancient-osm",
+    "medieval-bouras"
+   ],
+   "material": "brick",
+   "roof": "dome",
+   "culture": "byzantine",
+   "style": "byzantine cross-in-square",
+   "from": 1050
+  },
+  {
+   "id": "medieval-little-metropolis",
+   "name": "Panagia Gorgoepikoos and Agios Eleftherios (the Little Metropolis)",
+   "type": "church",
+   "at": [
+    37.975061,
+    23.730017
+   ],
+   "length_m": 12.9,
+   "width_m": 7.4,
+   "rotation_deg": 271,
+   "wikidata": "Q2790568",
+   "height_m": 11,
+   "dating": "approximate",
+   "dating_note": "a small cross-in-square church of the later 12th century built entirely of reused ancient and Byzantine carved slabs; the bishops' church beside the new cathedral",
+   "description": "A tiny church whose walls are a museum of reused ancient and Byzantine carvings, beside the great 19th-century cathedral.",
+   "cite": [
+    "ancient-osm",
+    "medieval-bouras"
+   ],
+   "material": "brick",
+   "roof": "dome",
+   "culture": "byzantine",
+   "style": "byzantine cross-in-square",
+   "from": 1170
+  },
+  {
+   "id": "medieval-agioi-theodoroi",
+   "name": "Agioi Theodoroi",
+   "type": "church",
+   "rotation_deg": 270,
+   "at": [
+    37.97955,
+    23.73095
+   ],
+   "length_m": 15,
+   "width_m": 10,
+   "height_m": 11,
+   "dating": "approximate",
+   "dating_note": "a cross-in-square church dated by its inscription to c. 1065-1070 (Nikolaos Kalomalos), on Klafthmonos square",
+   "description": "A Byzantine church of the 1060s on Klafthmonos square, with brick patterns in its walls.",
+   "cite": [
+    "ancient-osm",
+    "medieval-bouras"
+   ],
+   "material": "brick",
+   "roof": "dome",
+   "culture": "byzantine",
+   "style": "byzantine cross-in-square",
+   "from": 1065
+  },
+  {
+   "id": "medieval-sotira-lykodimou",
+   "name": "Sotira Lykodimou (the Russian Church)",
+   "type": "church",
+   "rotation_deg": 270,
+   "at": [
+    37.97335,
+    23.73425
+   ],
+   "length_m": 22,
+   "width_m": 18,
+   "height_m": 15,
+   "dating": "approximate",
+   "dating_note": "the octagonal-domed katholikon of a monastery, c. 1030, the largest medieval church of Athens; damaged in 1827, bought by the Russian government and restored in 1847-1855",
+   "description": "The largest Byzantine church in Athens, an 11th-century monastery church with a great dome, the church of the Russian community since 1847.",
+   "cite": [
+    "ancient-osm",
+    "medieval-bouras"
+   ],
+   "material": "brick",
+   "roof": "dome",
+   "culture": "byzantine",
+   "style": "byzantine cross-in-square",
+   "from": 1030
+  },
+  {
+   "id": "medieval-pantanassa",
+   "name": "Panagia Pantanassa (Monastiraki)",
+   "type": "church",
+   "at": [
+    37.976488,
+    23.726142
+   ],
+   "length_m": 17.9,
+   "width_m": 15.6,
+   "rotation_deg": 288,
+   "wikidata": "Q7131645",
+   "height_m": 10,
+   "dating": "approximate",
+   "dating_note": "the katholikon of the 'little monastery' that gave Monastiraki its name, 10th century, a basilica rebuilt in the 17th; restored 1911",
+   "description": "The church of the little monastery that gave the Monastiraki square its name.",
+   "cite": [
+    "ancient-osm",
+    "medieval-bouras"
+   ],
+   "material": "brick",
+   "roof": "dome",
+   "culture": "byzantine",
+   "style": "byzantine cross-in-square",
+   "from": 950
+  },
+  {
+   "id": "medieval-agioi-asomatoi",
+   "name": "Agioi Asomatoi (Thiseio)",
+   "type": "church",
+   "at": [
+    37.977676,
+    23.721127
+   ],
+   "length_m": 9.7,
+   "width_m": 8.2,
+   "rotation_deg": 236,
+   "wikidata": "Q23794646",
+   "height_m": 9,
+   "dating": "approximate",
+   "dating_note": "a cross-in-square church of the 11th century on Ermou near the Kerameikos, restored to its Byzantine form in 1959",
+   "description": "A Byzantine church of the Bodiless Angels at the end of Ermou.",
+   "cite": [
+    "ancient-osm",
+    "medieval-bouras"
+   ],
+   "material": "brick",
+   "roof": "dome",
+   "culture": "byzantine",
+   "style": "byzantine cross-in-square",
+   "from": 1050
+  },
+  {
+   "id": "medieval-agia-ekaterini",
+   "name": "Agia Aikaterini (Plaka)",
+   "type": "church",
+   "at": [
+    37.971094,
+    23.730989
+   ],
+   "length_m": 19.2,
+   "width_m": 17.8,
+   "rotation_deg": 330,
+   "wikidata": "Q27981490",
+   "height_m": 10,
+   "dating": "approximate",
+   "dating_note": "a church of the 11th-12th century in Plaka built over a Roman bath, given to the monastery of Sinai in 1767",
+   "description": "A Byzantine church in Plaka that belonged to the monastery of St Catherine on Mount Sinai.",
+   "cite": [
+    "ancient-osm",
+    "medieval-bouras"
+   ],
+   "material": "brick",
+   "roof": "dome",
+   "culture": "byzantine",
+   "style": "byzantine cross-in-square",
+   "from": 1100
+  },
+  {
+   "id": "medieval-sotira-kottaki",
+   "name": "Metamorfosis Sotira (Sotira tou Kottaki)",
+   "type": "church",
+   "at": [
+    37.972695,
+    23.732358
+   ],
+   "length_m": 28.3,
+   "width_m": 19.4,
+   "rotation_deg": 248,
+   "wikidata": "Q27981494",
+   "height_m": 10,
+   "dating": "approximate",
+   "dating_note": "an 11th-century cross-in-square church in Plaka on Kydathineon Street",
+   "description": "An 11th-century church in the middle of Plaka.",
+   "cite": [
+    "ancient-osm",
+    "medieval-bouras"
+   ],
+   "material": "brick",
+   "roof": "dome",
+   "culture": "byzantine",
+   "style": "byzantine cross-in-square",
+   "from": 1050
+  },
+  {
+   "id": "medieval-agios-nikolaos-rangavas",
+   "name": "Agios Nikolaos Rangavas",
+   "type": "church",
+   "rotation_deg": 270,
+   "at": [
+    37.97245,
+    23.72925
+   ],
+   "length_m": 14,
+   "width_m": 10,
+   "height_m": 9,
+   "dating": "approximate",
+   "dating_note": "an 11th-century church of the Rangavas family in upper Plaka; its bell was the first to ring in Athens after the Ottomans left in 1833",
+   "description": "An 11th-century church in Plaka whose bell rang first when the Ottoman garrison left the Acropolis in 1833.",
+   "cite": [
+    "ancient-osm",
+    "medieval-bouras"
+   ],
+   "material": "brick",
+   "roof": "dome",
+   "culture": "byzantine",
+   "style": "byzantine cross-in-square",
+   "from": 1050
+  },
+  {
+   "id": "medieval-agios-ioannis-theologos",
+   "name": "Agios Ioannis Theologos (Plaka)",
+   "type": "church",
+   "rotation_deg": 270,
+   "at": [
+    37.973,
+    23.7286
+   ],
+   "length_m": 12,
+   "width_m": 8,
+   "height_m": 8,
+   "dating": "approximate",
+   "dating_note": "a small cross-in-square church of the 12th century in Plaka",
+   "description": "A small 12th-century church on the slope of the Acropolis in Plaka.",
+   "cite": [
+    "ancient-osm",
+    "medieval-bouras"
+   ],
+   "material": "brick",
+   "roof": "dome",
+   "culture": "byzantine",
+   "style": "byzantine cross-in-square",
+   "from": 1100
+  },
+  {
+   "id": "medieval-petraki",
+   "name": "Moni Petraki (Asomaton Petraki monastery)",
+   "type": "church",
+   "at": [
+    37.978811,
+    23.749196
+   ],
+   "length_m": 20,
+   "width_m": 14,
+   "rotation_deg": 253,
+   "wikidata": "Q12881194",
+   "height_m": 12,
+   "dating": "approximate",
+   "dating_note": "a monastery on the slope of Lycabettus with a 10th-century church, restored by the Petrakis family in the 17th century; seat of the Holy Synod's school",
+   "description": "A monastery on the lower slopes of Lycabettus founded in the 10th century.",
+   "cite": [
+    "ancient-osm",
+    "medieval-bouras"
+   ],
+   "material": "brick",
+   "roof": "dome",
+   "culture": "byzantine",
+   "style": "byzantine cross-in-square",
+   "from": 950
+  },
+  {
+   "id": "medieval-megali-panagia",
+   "name": "Megali Panagia (in the Library of Hadrian)",
+   "type": "church",
+   "rotation_deg": 90,
+   "at": [
+    37.9753,
+    23.7266
+   ],
+   "length_m": 30,
+   "width_m": 20,
+   "height_m": 14,
+   "to": 1885,
+   "dating": "approximate",
+   "dating_note": "a large church built in the court of the Library of Hadrian in the 11th century over a 5th-century tetraconch; burned in the bazaar fire of 1884 and cleared away in 1885",
+   "description": "The great church in the courtyard of Hadrian's Library, the last of three churches on the site, burned in the bazaar fire of 1884.",
+   "cite": [
+    "ancient-osm",
+    "medieval-bouras"
+   ],
+   "material": "brick",
+   "roof": "dome",
+   "culture": "byzantine",
+   "style": "byzantine cross-in-square",
+   "from": 1050
+  },
+  {
+   "id": "medieval-loumbardiaris",
+   "name": "Agios Dimitrios Loumbardiaris",
+   "type": "church",
+   "at": [
+    37.970088,
+    23.720349
+   ],
+   "length_m": 15.8,
+   "width_m": 12.6,
+   "rotation_deg": 261,
+   "wikidata": "Q104473775",
+   "height_m": 8,
+   "material": "brick",
+   "roof": "gable",
+   "culture": "byzantine",
+   "dating": "approximate",
+   "dating_note": "a post-Byzantine church on the Philopappos hill, named after the legend that a lightning bolt struck the Ottoman commander's cannon (lumbarda) as he was about to fire on it in 1656; rebuilt by Dimitris Pikionis in 1955",
+   "description": "A little church on the path to the Acropolis, named after the Ottoman cannon that lightning destroyed in 1656; Pikionis rebuilt it in the 1950s.",
+   "cite": [
+    "ancient-osm",
+    "medieval-wiki"
+   ],
+   "from": 1460
+  },
+  {
+   "id": "medieval-frankish-tower",
+   "name": "Frankish Tower on the Acropolis",
+   "type": "tower",
+   "at": [
+    37.9717,
+    23.72498
+   ],
+   "length_m": 8,
+   "width_m": 8,
+   "height_m": 26,
+   "material": "limestone",
+   "culture": "medieval",
+   "to": 1874,
+   "dating": "approximate",
+   "dating_note": "a tall tower built against the south wing of the Propylaia under the Florentine Acciaiuoli dukes (or earlier under the Franks), demolished in 1874 with money from Heinrich Schliemann to 'purify' the Acropolis",
+   "description": "A medieval watchtower beside the Propylaia, the landmark of the Acropolis for five centuries, pulled down in 1874 because it was not ancient.",
+   "cite": [
+    "ancient-hurwit",
+    "medieval-setton"
+   ],
+   "from": 1388
+  },
+  {
+   "id": "medieval-acciaiuoli-palace",
+   "name": "Palace of the Acciaiuoli dukes (in the Propylaia)",
+   "type": "palace",
+   "at": [
+    37.97175,
+    23.72515
+   ],
+   "length_m": 40,
+   "width_m": 25,
+   "height_m": 14,
+   "rotation_deg": 270,
+   "material": "limestone",
+   "culture": "medieval",
+   "ruin": 1656,
+   "to": 1836,
+   "dating": "approximate",
+   "dating_note": "the Florentine dukes of Athens (1388-1456) made the Propylaia their palace with an upper storey; the Ottoman commander's residence; wrecked by the powder explosion of 1656 and cleared in the 1830s",
+   "description": "The palace the Florentine Acciaiuoli dukes made in the ancient gateway of the Acropolis.",
+   "cite": [
+    "ancient-hurwit",
+    "medieval-setton"
+   ],
+   "from": 1388
+  },
+  {
+   "id": "medieval-fethiye",
+   "name": "Fethiye Mosque",
+   "type": "mosque",
+   "at": [
+    37.974499,
+    23.726572
+   ],
+   "length_m": 18.4,
+   "width_m": 15.9,
+   "rotation_deg": 128,
+   "wikidata": "Q5445954",
+   "height_m": 14,
+   "towers": 0,
+   "dating": "approximate",
+   "dating_note": "the 'Mosque of the Conquest' in the Roman Agora, built for Mehmed II's visit in 1458 and rebuilt in its present form in 1668; a bakery and storehouse after independence",
+   "description": "The mosque of the Conquest in the Roman market, built for Sultan Mehmed II's visit to Athens and rebuilt in 1668.",
+   "cite": [
+    "ancient-osm",
+    "medieval-kiel"
+   ],
+   "culture": "ottoman",
+   "material": "plaster",
+   "from": 1668
+  },
+  {
+   "id": "medieval-tzistarakis",
+   "name": "Tzistarakis Mosque",
+   "type": "mosque",
+   "at": [
+    37.975971,
+    23.726021
+   ],
+   "length_m": 16.8,
+   "width_m": 13.1,
+   "rotation_deg": 126,
+   "wikidata": "Q15958739",
+   "height_m": 13,
+   "towers": 1,
+   "dating": "documented",
+   "dating_note": "built in 1759 by the voivode Mustafa Agha Tzistarakis, who burned a column of the Olympieion for its lime, a sacrilege the Athenians blamed for a plague that followed; its minaret removed after 1821; a museum of folk ceramics",
+   "description": "The mosque on Monastiraki square built in 1759 by a governor who burned one of the Olympieion's columns for lime.",
+   "cite": [
+    "ancient-osm",
+    "medieval-kiel"
+   ],
+   "culture": "ottoman",
+   "material": "plaster",
+   "from": 1759
+  },
+  {
+   "id": "medieval-medrese",
+   "name": "Medrese of Athens",
+   "type": "school",
+   "at": [
+    37.974595,
+    23.727331
+   ],
+   "length_m": 32.2,
+   "width_m": 32.1,
+   "rotation_deg": 22,
+   "wikidata": "Q12880880",
+   "height_m": 8,
+   "to": 1915,
+   "dating": "documented",
+   "dating_note": "the Islamic college founded by Mehmed Fakri in 1721, used as a prison after independence and demolished in 1915 except its gateway",
+   "description": "The Ottoman college of Athens, later a notorious prison; only its gate survives.",
+   "cite": [
+    "ancient-osm",
+    "medieval-kiel"
+   ],
+   "culture": "ottoman",
+   "material": "plaster",
+   "from": 1721
+  },
+  {
+   "id": "medieval-bath-winds",
+   "name": "Bath House of the Winds (Hamam of Abid Efendi)",
+   "type": "baths",
+   "at": [
+    37.973912,
+    23.727752
+   ],
+   "length_m": 25.0,
+   "width_m": 7.5,
+   "rotation_deg": 291,
+   "wikidata": "Q38284122",
+   "height_m": 7,
+   "dating": "approximate",
+   "dating_note": "a public bath of the 17th century near the Tower of the Winds, the only Ottoman hamam of Athens to survive; in use until 1965",
+   "description": "The only surviving Ottoman public bath of Athens, in use until 1965.",
+   "cite": [
+    "ancient-osm",
+    "medieval-kiel"
+   ],
+   "culture": "ottoman",
+   "material": "plaster",
+   "from": 1650
+  },
+  {
+   "id": "medieval-parthenon-mosque",
+   "name": "Mosque in the Parthenon",
+   "type": "mosque",
+   "at": [
+    37.9715,
+    23.7266
+   ],
+   "length_m": 15,
+   "width_m": 15,
+   "height_m": 10,
+   "rotation_deg": 135,
+   "towers": 1,
+   "to": 1843,
+   "dating": "approximate",
+   "dating_note": "a small domed mosque built inside the ruined Parthenon after the explosion of 1687 (the earlier mosque was the Parthenon itself), demolished in 1843",
+   "description": "A small mosque built among the ruins of the Parthenon after the Venetian explosion of 1687, cleared away in 1843.",
+   "cite": [
+    "ancient-hurwit"
+   ],
+   "culture": "ottoman",
+   "material": "plaster",
+   "from": 1715
+  },
+  {
+   "id": "medieval-capuchin-monastery",
+   "name": "Capuchin monastery (the Lantern of Demosthenes)",
+   "type": "monastery",
+   "at": [
+    37.97108,
+    23.72994
+   ],
+   "length_m": 30,
+   "width_m": 20,
+   "height_m": 8,
+   "rotation_deg": 0,
+   "material": "plaster",
+   "culture": "ottoman",
+   "to": 1821,
+   "dating": "documented",
+   "dating_note": "the French Capuchins bought the Monument of Lysicrates in 1669 and built their monastery round it; Byron stayed here in 1810-1811; burned in 1821",
+   "description": "The French Capuchin friars' monastery built round the ancient Monument of Lysicrates, where Lord Byron stayed and wrote.",
+   "cite": [
+    "medieval-spon",
+    "medieval-wiki"
+   ],
+   "from": 1669
+  },
+  {
+   "id": "modern-parliament",
+   "name": "Old Royal Palace (Hellenic Parliament)",
+   "type": "palace",
+   "at": [
+    37.975261,
+    23.736993
+   ],
+   "length_m": 95.7,
+   "width_m": 85.6,
+   "rotation_deg": 279,
+   "wikidata": "Q7084890",
+   "height_m": 20,
+   "begun": 1836,
+   "dating": "documented",
+   "dating_note": "Friedrich von Gärtner's palace for King Otto, 1836-1843; the Parliament since 1935, after the royal family moved to the Crown Prince's palace",
+   "description": "The palace built for Greece's first king, Otto of Bavaria, on the hill above Syntagma; the Greek Parliament since 1935.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "plaster",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "from": 1843
+  },
+  {
+   "id": "modern-unknown-soldier",
+   "name": "Tomb of the Unknown Soldier",
+   "type": "monument",
+   "rotation_deg": 270,
+   "at": [
+    37.9753,
+    23.7363
+   ],
+   "height_m": 5,
+   "begun": 1930,
+   "dating": "documented",
+   "dating_note": "a relief of a dying hoplite on the terrace before the Parliament, by Emmanouil Lazaridis, 1930-1932; the evzones guard it",
+   "description": "The memorial to Greece's war dead before the Parliament, guarded day and night by the evzones in their kilts.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "marble",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "length_m": 30,
+   "width_m": 6,
+   "from": 1932
+  },
+  {
+   "id": "modern-syntagma",
+   "name": "Syntagma Square",
+   "type": "plaza",
+   "at": [
+    37.975536,
+    23.734827
+   ],
+   "length_m": 124.5,
+   "width_m": 117.7,
+   "rotation_deg": 279,
+   "wikidata": "Q1137997",
+   "dating": "documented",
+   "dating_note": "the palace square, named Constitution Square after the revolt of 3 September 1843 that forced King Otto to grant a constitution",
+   "description": "The square of the Constitution in front of the Parliament, where Athenians have gathered to protest and celebrate since 1843.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "marble",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "from": 1843
+  },
+  {
+   "id": "modern-university",
+   "name": "University of Athens (the Propylaea)",
+   "type": "university",
+   "rotation_deg": 225,
+   "at": [
+    37.9803,
+    23.7333
+   ],
+   "height_m": 16,
+   "begun": 1839,
+   "dating": "documented",
+   "dating_note": "Christian Hansen's main building of the university founded in 1837, built 1839-1864, its portico painted by Carl Rahl's design",
+   "description": "The main building of the University of Athens, the centre of the Athenian 'trilogy' of neoclassical buildings on Panepistimiou Street.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "marble",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "length_m": 90,
+   "width_m": 60,
+   "from": 1864
+  },
+  {
+   "id": "modern-academy",
+   "name": "Academy of Athens",
+   "type": "museum",
+   "at": [
+    37.980119,
+    23.734151
+   ],
+   "length_m": 62.8,
+   "width_m": 48.3,
+   "rotation_deg": 236,
+   "wikidata": "Q12884476",
+   "height_m": 18,
+   "begun": 1859,
+   "dating": "documented",
+   "dating_note": "designed by Theophil Hansen on the model of the Erechtheion and built 1859-1885 with money from Simon Sinas; statues of Athena and Apollo on tall columns",
+   "description": "Theophil Hansen's marble academy modelled on the Erechtheion, with Athena and Apollo on columns before it.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "marble",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "order": "ionic",
+   "columns": 6,
+   "from": 1885
+  },
+  {
+   "id": "modern-national-library",
+   "name": "National Library (Vallianeio)",
+   "type": "library",
+   "rotation_deg": 225,
+   "at": [
+    37.98095,
+    23.73215
+   ],
+   "height_m": 16,
+   "begun": 1887,
+   "dating": "documented",
+   "dating_note": "Theophil Hansen's library with a Doric portico, 1887-1902, paid for by the Vallianos brothers; the collections moved to the Stavros Niarchos centre in 2018",
+   "description": "The third of the Athenian 'trilogy', a library with a Doric temple front and curving stairs.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "marble",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "length_m": 60,
+   "width_m": 40,
+   "order": "doric",
+   "columns": 6,
+   "from": 1902
+  },
+  {
+   "id": "modern-cathedral",
+   "name": "Metropolitan Cathedral of the Annunciation",
+   "type": "cathedral",
+   "at": [
+    37.97529,
+    23.730094
+   ],
+   "length_m": 44.0,
+   "width_m": 30.1,
+   "rotation_deg": 287,
+   "wikidata": "Q981372",
+   "height_m": 24,
+   "begun": 1842,
+   "dating": "documented",
+   "dating_note": "begun in 1842 by Theophil Hansen and finished by Dimitris Zezos and François Boulanger in 1862, with marble from 72 demolished churches",
+   "description": "The cathedral of Athens, built from the stones of seventy demolished churches beside the tiny Little Metropolis.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "marble",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "towers": 2,
+   "roof": "dome",
+   "from": 1862
+  },
+  {
+   "id": "modern-national-museum",
+   "name": "National Archaeological Museum",
+   "type": "museum",
+   "at": [
+    37.989006,
+    23.732637
+   ],
+   "length_m": 126.4,
+   "width_m": 115.8,
+   "rotation_deg": 191,
+   "wikidata": "Q637187",
+   "height_m": 16,
+   "begun": 1866,
+   "dating": "documented",
+   "dating_note": "built 1866-1889 by Ludwig Lange, Panagis Kalkos, Armodios Vlachos and Ernst Ziller, the largest museum of ancient Greek art",
+   "description": "The greatest museum of ancient Greek art, home of the mask of Agamemnon and the Antikythera mechanism.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "marble",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "from": 1889
+  },
+  {
+   "id": "modern-polytechnic",
+   "name": "Athens Polytechnic (Patision building)",
+   "type": "university",
+   "rotation_deg": 270,
+   "at": [
+    37.9879,
+    23.7312
+   ],
+   "height_m": 16,
+   "begun": 1862,
+   "dating": "documented",
+   "dating_note": "Lysandros Kaftantzoglou's buildings for the National Technical University, 1862-1878; the students' uprising against the junta was crushed here on 17 November 1973",
+   "description": "The Polytechnic, whose students rose against the military dictatorship in November 1973; a tank broke down its gate.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "marble",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "length_m": 110,
+   "width_m": 80,
+   "from": 1878
+  },
+  {
+   "id": "modern-zappeion",
+   "name": "Zappeion",
+   "type": "museum",
+   "at": [
+    37.971593,
+    23.736769
+   ],
+   "length_m": 110.8,
+   "width_m": 99.8,
+   "rotation_deg": 27,
+   "wikidata": "Q147478",
+   "height_m": 16,
+   "begun": 1874,
+   "dating": "documented",
+   "dating_note": "built 1874-1888 by Theophil Hansen with the bequest of Evangelos Zappas for the revived Olympic games; the fencing hall of 1896",
+   "description": "The exhibition hall built for the revival of the Olympic Games, in the gardens beside the National Garden.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "marble",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "order": "corinthian",
+   "columns": 6,
+   "from": 1888
+  },
+  {
+   "id": "modern-panathenaic-modern",
+   "name": "Panathenaic Stadium (Kallimarmaro)",
+   "type": "stadium",
+   "at": [
+    37.968944,
+    23.73971
+   ],
+   "wikidata": "Q208811",
+   "rotation_deg": 315,
+   "height_m": 15,
+   "begun": 1895,
+   "dating": "documented",
+   "dating_note": "rebuilt in Pentelic marble by Anastasios Metaxas for the first modern Olympic Games of 1896, with the money of Georgios Averoff; the finish of the 2004 marathon",
+   "description": "The ancient stadium rebuilt in white marble for the first modern Olympic Games in 1896, the only stadium in the world built entirely of marble.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "marble",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "length_m": 204,
+   "width_m": 83,
+   "from": 1896
+  },
+  {
+   "id": "modern-iliou-melathron",
+   "name": "Iliou Melathron (Schliemann's house)",
+   "type": "palace",
+   "at": [
+    37.977864,
+    23.735456
+   ],
+   "length_m": 25.1,
+   "width_m": 24.6,
+   "rotation_deg": 236,
+   "wikidata": "Q1658537",
+   "height_m": 14,
+   "begun": 1878,
+   "dating": "documented",
+   "dating_note": "Ernst Ziller's house for Heinrich Schliemann, the excavator of Troy, 1878-1880; the Numismatic Museum",
+   "description": "The palace of Heinrich Schliemann, the excavator of Troy, decorated with Homeric quotations.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "marble",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "from": 1880
+  },
+  {
+   "id": "modern-observatory",
+   "name": "National Observatory",
+   "type": "building",
+   "at": [
+    37.972319,
+    23.718125
+   ],
+   "length_m": 20,
+   "width_m": 20,
+   "rotation_deg": 134,
+   "wikidata": "Q1816405",
+   "height_m": 10,
+   "begun": 1842,
+   "dating": "documented",
+   "dating_note": "Theophil Hansen's first building in Athens, on the Hill of the Nymphs, 1842-1846, paid for by Georgios Sinas",
+   "description": "The observatory on the Hill of the Nymphs, Theophil Hansen's first building in Athens.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "marble",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "from": 1846
+  },
+  {
+   "id": "modern-grande-bretagne",
+   "name": "Hotel Grande Bretagne",
+   "type": "building",
+   "at": [
+    37.976603,
+    23.735223
+   ],
+   "length_m": 89.9,
+   "width_m": 75.9,
+   "rotation_deg": 190,
+   "wikidata": "Q1630906",
+   "height_m": 30,
+   "begun": 1842,
+   "dating": "documented",
+   "dating_note": "built as a mansion in 1842 by Theophil Hansen and a hotel from 1874; Churchill survived a bomb plot there on Christmas 1944",
+   "description": "The grand hotel on Syntagma, headquarters of every occupier and government; Churchill stayed there in the fighting of December 1944.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "plaster",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "from": 1874
+  },
+  {
+   "id": "modern-city-hall",
+   "name": "Athens City Hall",
+   "type": "town_hall",
+   "at": [
+    37.981916,
+    23.727161
+   ],
+   "length_m": 41.5,
+   "width_m": 36.2,
+   "rotation_deg": 281,
+   "wikidata": "Q755347",
+   "height_m": 16,
+   "begun": 1872,
+   "dating": "documented",
+   "dating_note": "Panagis Kalkos' town hall on Kotzia square, 1872-1874",
+   "description": "The town hall of Athens on Kotzia Square.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "plaster",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "from": 1874
+  },
+  {
+   "id": "modern-varvakeios",
+   "name": "Varvakeios Agora (Central Market)",
+   "type": "market",
+   "at": [
+    37.980376,
+    23.727625
+   ],
+   "length_m": 70.8,
+   "width_m": 44.5,
+   "rotation_deg": 191,
+   "wikidata": "Q755345",
+   "height_m": 10,
+   "begun": 1878,
+   "dating": "documented",
+   "dating_note": "the covered meat and fish market of Athens on Athinas Street, 1878-1886",
+   "description": "The central market of Athens, an iron hall full of butchers' and fishmongers' stalls.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "steel",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "from": 1886
+  },
+  {
+   "id": "modern-technopolis",
+   "name": "Gazi gasworks (Technopolis)",
+   "type": "factory",
+   "at": [
+    37.977882,
+    23.713875
+   ],
+   "length_m": 268.2,
+   "width_m": 153.6,
+   "rotation_deg": 276,
+   "wikidata": "Q174552",
+   "height_m": 25,
+   "begun": 1857,
+   "dating": "documented",
+   "dating_note": "the gasworks that lit Athens from 1857 to 1984, now the city's cultural centre",
+   "description": "The gasworks that lit the city from 1857 to 1984, now an arts centre.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "brick",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "from": 1862
+  },
+  {
+   "id": "modern-byzantine-museum",
+   "name": "Villa Ilissia (Byzantine and Christian Museum)",
+   "type": "villa",
+   "at": [
+    37.975029,
+    23.744668
+   ],
+   "length_m": 94.7,
+   "width_m": 92.5,
+   "rotation_deg": 258,
+   "wikidata": "Q1018775",
+   "height_m": 12,
+   "begun": 1840,
+   "dating": "documented",
+   "dating_note": "Stamatios Kleanthis' villa for the Duchess of Plaisance, 1840-1848; the Byzantine Museum since 1930",
+   "description": "The villa of the eccentric Duchess of Plaisance, now the Byzantine and Christian Museum.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "plaster",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "from": 1848
+  },
+  {
+   "id": "modern-benaki",
+   "name": "Benaki Museum",
+   "type": "museum",
+   "rotation_deg": 225,
+   "at": [
+    37.9758,
+    23.7399
+   ],
+   "height_m": 14,
+   "begun": 1867,
+   "dating": "documented",
+   "dating_note": "the Benakis family mansion of 1867-1868, opened as a museum by Antonis Benakis in 1930",
+   "description": "The museum Antonis Benakis made of his family house and collections.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "plaster",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "length_m": 40,
+   "width_m": 30,
+   "from": 1930
+  },
+  {
+   "id": "modern-evangelismos",
+   "name": "Evangelismos Hospital",
+   "type": "hospital",
+   "at": [
+    37.97776,
+    23.747779
+   ],
+   "length_m": 203.3,
+   "width_m": 117.1,
+   "rotation_deg": 164,
+   "wikidata": "Q14536091",
+   "height_m": 30,
+   "begun": 1881,
+   "dating": "documented",
+   "dating_note": "founded by Queen Olga in 1884; rebuilt and enlarged after 1950",
+   "description": "The great hospital founded by Queen Olga in 1884.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "concrete",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "from": 1884
+  },
+  {
+   "id": "modern-larissis",
+   "name": "Larissis station",
+   "type": "station",
+   "rotation_deg": 90,
+   "at": [
+    37.99228,
+    23.72072
+   ],
+   "height_m": 10,
+   "begun": 1903,
+   "dating": "documented",
+   "dating_note": "the station of the line to Thessaloniki and Larissa, 1904",
+   "description": "The main railway station of Athens for the north.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "plaster",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "length_m": 80,
+   "width_m": 20,
+   "from": 1904
+  },
+  {
+   "id": "modern-peloponnisos",
+   "name": "Peloponnisos station",
+   "type": "station",
+   "at": [
+    37.989658,
+    23.719163
+   ],
+   "length_m": 85.4,
+   "width_m": 20.1,
+   "rotation_deg": 102,
+   "wikidata": "Q20747227",
+   "height_m": 10,
+   "begun": 1912,
+   "dating": "documented",
+   "dating_note": "Ernst Ziller's Art Nouveau station of the line to the Peloponnese, 1912, closed in 2005",
+   "description": "Ziller's station of the Peloponnese railway, closed in 2005.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "plaster",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "from": 1912
+  },
+  {
+   "id": "modern-athens-tower",
+   "name": "Athens Tower",
+   "type": "skyscraper",
+   "at": [
+    37.984623,
+    23.760804
+   ],
+   "length_m": 57.5,
+   "width_m": 29.1,
+   "rotation_deg": 335,
+   "wikidata": "Q2614287",
+   "height_m": 103,
+   "begun": 1968,
+   "dating": "documented",
+   "dating_note": "the tallest building of Athens, 103 m, finished in 1971",
+   "description": "The tallest building in Greece, a glass tower of the 1970s at Ampelokipi.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "glass",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "levels": 28,
+   "from": 1971
+  },
+  {
+   "id": "modern-megaron",
+   "name": "Megaron, the Athens Concert Hall",
+   "type": "building",
+   "at": [
+    37.981081,
+    23.754126
+   ],
+   "length_m": 75.8,
+   "width_m": 75.2,
+   "rotation_deg": 128,
+   "wikidata": "Q582203",
+   "height_m": 20,
+   "begun": 1981,
+   "dating": "documented",
+   "dating_note": "opened in 1991",
+   "description": "The concert hall of Athens, opened in 1991.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "marble",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "from": 1991
+  },
+  {
+   "id": "modern-acropolis-museum",
+   "name": "Acropolis Museum",
+   "type": "museum",
+   "at": [
+    37.968494,
+    23.728593
+   ],
+   "length_m": 110.1,
+   "width_m": 82.9,
+   "rotation_deg": 15,
+   "wikidata": "Q421084",
+   "height_m": 25,
+   "begun": 2003,
+   "dating": "documented",
+   "dating_note": "Bernard Tschumi's museum below the Acropolis, opened 20 June 2009, built on stilts over an excavated Byzantine quarter, its top floor turned to line up with the Parthenon",
+   "description": "The museum of the Acropolis sculptures, whose glass top floor is turned to match the Parthenon, with space left for the marbles still in London.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "glass",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "from": 2009
+  },
+  {
+   "id": "modern-pikionis-paths",
+   "name": "Pikionis' paths round the Acropolis",
+   "type": "plaza",
+   "rotation_deg": 0,
+   "at": [
+    37.97,
+    23.7215
+   ],
+   "begun": 1954,
+   "dating": "documented",
+   "dating_note": "Dimitris Pikionis' paving of the approaches to the Acropolis and Philopappos, 1954-1957, laid with fragments of demolished neoclassical houses",
+   "description": "The stone paths Dimitris Pikionis laid round the Acropolis, a masterpiece of landscape made from broken marble.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "marble",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "length_m": 300,
+   "width_m": 30,
+   "from": 1957
+  },
+  {
+   "id": "modern-lycabettus-chapel",
+   "name": "Chapel of Agios Georgios on Lycabettus",
+   "type": "church",
+   "rotation_deg": 270,
+   "at": [
+    37.9819,
+    23.7432
+   ],
+   "height_m": 8,
+   "begun": 1870,
+   "dating": "documented",
+   "dating_note": "a whitewashed chapel on the summit of Lycabettus, 277 m, rebuilt in the 19th century on an older chapel; the funicular of 1965",
+   "description": "The white chapel on the top of Lycabettus, the highest point of the city.",
+   "cite": [
+    "modern-bastea",
+    "modern-osm",
+    "modern-wiki"
+   ],
+   "material": "plaster",
+   "culture": "industrial",
+   "style": "neoclassical",
+   "length_m": 12,
+   "width_m": 8,
+   "from": 1885
+  }
+ ],
+ "greenery": [
+  {
+   "id": "ancient-kerameikos-cemetery",
+   "name": "Kerameikos cemetery",
+   "kind": "cemetery",
+   "points": [
+    [
+     37.9795,
+     23.715
+    ],
+    [
+     37.979,
+     23.719
+    ],
+    [
+     37.977,
+     23.7185
+    ],
+    [
+     37.9765,
+     23.7155
+    ]
+   ],
+   "trees": [
+    "cypress",
+    "olive"
+   ],
+   "dating": "approximate",
+   "dating_note": "the great cemetery outside the Dipylon and Sacred Gate, used from the 11th century BC; its Street of Tombs excavated from 1863",
+   "from": -1100
+  },
+  {
+   "id": "ancient-academy-grove",
+   "name": "Grove of the Academy",
+   "kind": "grove",
+   "points": [
+    [
+     37.9935,
+     23.708
+    ],
+    [
+     37.993,
+     23.7115
+    ],
+    [
+     37.9905,
+     23.7115
+    ],
+    [
+     37.991,
+     23.708
+    ]
+   ],
+   "trees": [
+    "olive",
+    "plane"
+   ],
+   "to": -86,
+   "dating": "approximate",
+   "dating_note": "the sacred olive grove of Athena and the plane trees of the Academy, felled by Sulla for his siege engines in 86 BC",
+   "from": -600
+  },
+  {
+   "id": "ancient-olive-plain",
+   "name": "Olive groves of the Athenian plain",
+   "kind": "orchard",
+   "points": [
+    [
+     38.005,
+     23.695
+    ],
+    [
+     38.0,
+     23.71
+    ],
+    [
+     37.985,
+     23.705
+    ],
+    [
+     37.988,
+     23.69
+    ]
+   ],
+   "trees": [
+    "olive"
+   ],
+   "to": 1900,
+   "dating": "approximate",
+   "dating_note": "the olive forest that filled the plain of the Kifissos toward the Academy until the 20th century",
+   "from": -1000
+  },
+  {
+   "id": "modern-national-garden",
+   "name": "National Garden",
+   "kind": "park",
+   "points": [
+    [
+     37.9765,
+     23.7365
+    ],
+    [
+     37.9755,
+     23.7405
+    ],
+    [
+     37.9705,
+     23.7395
+    ],
+    [
+     37.972,
+     23.735
+    ]
+   ],
+   "trees": [
+    "date_palm",
+    "stone_pine",
+    "cypress",
+    "plane",
+    "citrus"
+   ],
+   "dating": "documented",
+   "dating_note": "the Royal Garden laid out by Queen Amalia from 1838-1840 with 15,000 plants brought from abroad; public since 1923",
+   "from": 1840
+  },
+  {
+   "id": "modern-zappeion-gardens",
+   "name": "Zappeion gardens",
+   "kind": "park",
+   "points": [
+    [
+     37.972,
+     23.735
+    ],
+    [
+     37.9705,
+     23.7395
+    ],
+    [
+     37.9695,
+     23.7375
+    ],
+    [
+     37.97,
+     23.734
+    ]
+   ],
+   "trees": [
+    "stone_pine",
+    "cypress",
+    "date_palm"
+   ],
+   "dating": "documented",
+   "dating_note": "the gardens round the Zappeion",
+   "from": 1888
+  },
+  {
+   "id": "modern-lycabettus-forest",
+   "name": "Lycabettus hill forest",
+   "kind": "forest",
+   "points": [
+    [
+     37.985,
+     23.741
+    ],
+    [
+     37.984,
+     23.747
+    ],
+    [
+     37.979,
+     23.746
+    ],
+    [
+     37.98,
+     23.74
+    ]
+   ],
+   "trees": [
+    "stone_pine",
+    "cypress"
+   ],
+   "dating": "documented",
+   "dating_note": "the bare rock of Lycabettus planted with pines from the 1880s",
+   "from": 1885
+  },
+  {
+   "id": "modern-philopappos-hills",
+   "name": "Philopappos, Pnyx and Nymphs hills",
+   "kind": "park",
+   "points": [
+    [
+     37.975,
+     23.714
+    ],
+    [
+     37.973,
+     23.722
+    ],
+    [
+     37.965,
+     23.723
+    ],
+    [
+     37.966,
+     23.715
+    ]
+   ],
+   "trees": [
+    "stone_pine",
+    "olive",
+    "cypress"
+   ],
+   "dating": "documented",
+   "dating_note": "the hills west of the Acropolis, planted and given Pikionis' paths in the 1950s",
+   "from": 1957
+  },
+  {
+   "id": "modern-pedion-areos",
+   "name": "Pedion tou Areos",
+   "kind": "park",
+   "points": [
+    [
+     37.997,
+     23.735
+    ],
+    [
+     37.995,
+     23.746
+    ],
+    [
+     37.99,
+     23.745
+    ],
+    [
+     37.991,
+     23.734
+    ]
+   ],
+   "trees": [
+    "stone_pine",
+    "cypress",
+    "plane"
+   ],
+   "dating": "documented",
+   "dating_note": "the Field of Mars, a parade ground turned into a park with the statues of the heroes of 1821",
+   "from": 1934
+  }
+ ],
+ "timeline": {
+  "start": -1300,
+  "end": 2100,
+  "default": -430,
+  "present": 2026,
+  "eras": [
+   {
+    "id": "ancient-era-mycenaean",
+    "name": "Mycenaean Athens",
+    "from": -1300,
+    "to": -1100,
+    "culture": "prehistoric",
+    "summary": "a fortified palace on the Acropolis, surrounded by Cyclopean walls, with houses and tombs on its slopes",
+    "countryside": {
+     "field": 0.25,
+     "olive": 0.3,
+     "vineyard": 0.1,
+     "pasture": 0.15,
+     "scrub": 0.2
+    },
+    "trees": [
+     "olive",
+     "cypress",
+     "plane",
+     "fig",
+     "stone_pine",
+     "shrub"
+    ],
+    "palette": {
+     "walls": [
+      "#e9e0cc",
+      "#ddd0b4",
+      "#cdbb98",
+      "#efe6d2"
+     ],
+     "roofs": [
+      "#b36a42",
+      "#a85f3a",
+      "#c47a4c"
+     ]
+    }
+   },
+   {
+    "id": "ancient-era-geometric",
+    "name": "Dark Age and Geometric Athens",
+    "from": -1100,
+    "to": -700,
+    "culture": "prehistoric",
+    "summary": "villages round the abandoned citadel; the potters of the Kerameikos invent the Geometric style",
+    "countryside": {
+     "field": 0.25,
+     "olive": 0.3,
+     "vineyard": 0.1,
+     "pasture": 0.15,
+     "scrub": 0.2
+    },
+    "trees": [
+     "olive",
+     "cypress",
+     "plane",
+     "fig",
+     "stone_pine",
+     "shrub"
+    ],
+    "palette": {
+     "walls": [
+      "#e9e0cc",
+      "#ddd0b4",
+      "#cdbb98",
+      "#efe6d2"
+     ],
+     "roofs": [
+      "#b36a42",
+      "#a85f3a",
+      "#c47a4c"
+     ]
+    }
+   },
+   {
+    "id": "ancient-era-archaic",
+    "name": "Archaic Athens",
+    "from": -700,
+    "to": -480,
+    "culture": "greek",
+    "summary": "the city of Solon, the Peisistratid tyrants and Kleisthenes' democracy; the Agora laid out and the first stone temples on the Acropolis, all burned by the Persians in 480",
+    "countryside": {
+     "field": 0.25,
+     "olive": 0.3,
+     "vineyard": 0.1,
+     "pasture": 0.15,
+     "scrub": 0.2
+    },
+    "trees": [
+     "olive",
+     "cypress",
+     "plane",
+     "fig",
+     "stone_pine",
+     "shrub"
+    ],
+    "palette": {
+     "walls": [
+      "#e9e0cc",
+      "#ddd0b4",
+      "#cdbb98",
+      "#efe6d2"
+     ],
+     "roofs": [
+      "#b36a42",
+      "#a85f3a",
+      "#c47a4c"
+     ]
+    }
+   },
+   {
+    "id": "ancient-era-classical",
+    "name": "Classical Athens",
+    "from": -480,
+    "to": -323,
+    "culture": "greek",
+    "summary": "the walled democracy of Themistocles and Pericles, the Parthenon and the theatre, Socrates, Plato and Aristotle; the Long Walls to the Piraeus",
+    "countryside": {
+     "field": 0.25,
+     "olive": 0.3,
+     "vineyard": 0.1,
+     "pasture": 0.15,
+     "scrub": 0.2
+    },
+    "trees": [
+     "olive",
+     "cypress",
+     "plane",
+     "fig",
+     "stone_pine",
+     "shrub"
+    ],
+    "palette": {
+     "walls": [
+      "#e9e0cc",
+      "#ddd0b4",
+      "#cdbb98",
+      "#efe6d2"
+     ],
+     "roofs": [
+      "#b36a42",
+      "#a85f3a",
+      "#c47a4c"
+     ]
+    }
+   },
+   {
+    "id": "ancient-era-hellenistic",
+    "name": "Hellenistic Athens",
+    "from": -323,
+    "to": -86,
+    "culture": "greek",
+    "summary": "a university city courted by the kings of Pergamon and Egypt with stoas and gifts; sacked by Sulla in 86 BC",
+    "countryside": {
+     "field": 0.25,
+     "olive": 0.3,
+     "vineyard": 0.1,
+     "pasture": 0.15,
+     "scrub": 0.2
+    },
+    "trees": [
+     "olive",
+     "cypress",
+     "plane",
+     "fig",
+     "stone_pine",
+     "shrub"
+    ],
+    "palette": {
+     "walls": [
+      "#e9e0cc",
+      "#ddd0b4",
+      "#cdbb98",
+      "#efe6d2"
+     ],
+     "roofs": [
+      "#b36a42",
+      "#a85f3a",
+      "#c47a4c"
+     ]
+    }
+   },
+   {
+    "id": "ancient-era-roman",
+    "name": "Roman Athens",
+    "from": -86,
+    "to": 267,
+    "culture": "greek",
+    "summary": "a provincial city of philosophers and tourists, rebuilt by Augustus, Hadrian and Herodes Atticus",
+    "countryside": {
+     "field": 0.25,
+     "olive": 0.3,
+     "vineyard": 0.1,
+     "pasture": 0.15,
+     "scrub": 0.2
+    },
+    "trees": [
+     "olive",
+     "cypress",
+     "plane",
+     "fig",
+     "stone_pine",
+     "shrub"
+    ],
+    "palette": {
+     "walls": [
+      "#e9e0cc",
+      "#ddd0b4",
+      "#cdbb98",
+      "#efe6d2"
+     ],
+     "roofs": [
+      "#b36a42",
+      "#a85f3a",
+      "#c47a4c"
+     ]
+    }
+   },
+   {
+    "id": "ancient-era-late-antique",
+    "name": "Late antique Athens",
+    "from": 267,
+    "to": 580,
+    "culture": "greek",
+    "summary": "after the Herulian sack of 267 the city shrank behind a new wall; the schools of philosophy flourished until Justinian closed them in 529",
+    "countryside": {
+     "field": 0.25,
+     "olive": 0.3,
+     "vineyard": 0.1,
+     "pasture": 0.15,
+     "scrub": 0.2
+    },
+    "trees": [
+     "olive",
+     "cypress",
+     "plane",
+     "fig",
+     "stone_pine",
+     "shrub"
+    ],
+    "palette": {
+     "walls": [
+      "#e9e0cc",
+      "#ddd0b4",
+      "#cdbb98",
+      "#efe6d2"
+     ],
+     "roofs": [
+      "#b36a42",
+      "#a85f3a",
+      "#c47a4c"
+     ]
+    }
+   },
+   {
+    "id": "medieval-era-dark",
+    "name": "Byzantine Athens in the dark centuries",
+    "from": 580,
+    "to": 870,
+    "culture": "byzantine",
+    "summary": "a provincial town of a few thousand people huddled near the Acropolis after the Slavic raids; the Parthenon is a church of the Virgin",
+    "countryside": {
+     "field": 0.25,
+     "olive": 0.35,
+     "vineyard": 0.08,
+     "pasture": 0.15,
+     "scrub": 0.2
+    },
+    "trees": [
+     "olive",
+     "cypress",
+     "plane",
+     "fig",
+     "stone_pine",
+     "shrub"
+    ],
+    "palette": {
+     "walls": [
+      "#e6dcc7",
+      "#d8c9a8",
+      "#cbb994",
+      "#eee5d2"
+     ],
+     "roofs": [
+      "#a95e3a",
+      "#b86b43",
+      "#9c5634"
+     ]
+    }
+   },
+   {
+    "id": "medieval-era-middle-byzantine",
+    "name": "Middle Byzantine Athens",
+    "from": 870,
+    "to": 1204,
+    "culture": "byzantine",
+    "summary": "the revival of the 10th-12th centuries: forty churches, silk and soap workshops; Basil II gives thanks in the Parthenon in 1018",
+    "countryside": {
+     "field": 0.25,
+     "olive": 0.35,
+     "vineyard": 0.08,
+     "pasture": 0.15,
+     "scrub": 0.2
+    },
+    "trees": [
+     "olive",
+     "cypress",
+     "plane",
+     "fig",
+     "stone_pine",
+     "shrub"
+    ],
+    "palette": {
+     "walls": [
+      "#e6dcc7",
+      "#d8c9a8",
+      "#cbb994",
+      "#eee5d2"
+     ],
+     "roofs": [
+      "#a95e3a",
+      "#b86b43",
+      "#9c5634"
+     ]
+    }
+   },
+   {
+    "id": "medieval-era-frankish",
+    "name": "Frankish Athens",
+    "from": 1204,
+    "to": 1456,
+    "culture": "medieval",
+    "summary": "after the Fourth Crusade Athens is a duchy of Burgundian, Catalan and Florentine lords who live on the Acropolis",
+    "countryside": {
+     "field": 0.25,
+     "olive": 0.35,
+     "vineyard": 0.08,
+     "pasture": 0.15,
+     "scrub": 0.2
+    },
+    "trees": [
+     "olive",
+     "cypress",
+     "plane",
+     "fig",
+     "stone_pine",
+     "shrub"
+    ],
+    "palette": {
+     "walls": [
+      "#e6dcc7",
+      "#d8c9a8",
+      "#cbb994",
+      "#eee5d2"
+     ],
+     "roofs": [
+      "#a95e3a",
+      "#b86b43",
+      "#9c5634"
+     ]
+    }
+   },
+   {
+    "id": "medieval-era-ottoman",
+    "name": "Ottoman Athens",
+    "from": 1456,
+    "to": 1833,
+    "culture": "ottoman",
+    "summary": "a small provincial town of the Ottoman empire, its Parthenon a mosque until the Venetian shell of 1687; ruined in the War of Independence",
+    "countryside": {
+     "field": 0.25,
+     "olive": 0.35,
+     "vineyard": 0.08,
+     "pasture": 0.15,
+     "scrub": 0.2
+    },
+    "trees": [
+     "olive",
+     "cypress",
+     "plane",
+     "fig",
+     "stone_pine",
+     "shrub"
+    ],
+    "palette": {
+     "walls": [
+      "#e6dcc7",
+      "#d8c9a8",
+      "#cbb994",
+      "#eee5d2"
+     ],
+     "roofs": [
+      "#a95e3a",
+      "#b86b43",
+      "#9c5634"
+     ]
+    }
+   },
+   {
+    "id": "modern-era-capital",
+    "name": "The neoclassical capital",
+    "from": 1833,
+    "to": 1922,
+    "culture": "industrial",
+    "summary": "Athens chosen as capital of the new Greek kingdom (1834): King Otto's palace, Kleanthis and Schaubert's street plan, the neoclassical 'trilogy' of the university, academy and library, the first modern Olympics (1896)",
+    "countryside": {
+     "field": 0.2,
+     "olive": 0.25,
+     "vineyard": 0.05,
+     "pasture": 0.1,
+     "scrub": 0.2,
+     "suburb": 0.08
+    },
+    "trees": [
+     "stone_pine",
+     "olive",
+     "cypress",
+     "date_palm",
+     "plane",
+     "citrus",
+     "shrub"
+    ],
+    "palette": {
+     "walls": [
+      "#efe3cf",
+      "#e8cfa8",
+      "#dfb98f",
+      "#f2ead8",
+      "#d9a98a"
+     ],
+     "roofs": [
+      "#b36a42",
+      "#a85f3a",
+      "#c47a4c"
+     ]
+    }
+   },
+   {
+    "id": "modern-era-interwar",
+    "name": "Refugee Athens between the wars",
+    "from": 1922,
+    "to": 1944,
+    "culture": "modern",
+    "summary": "after the Asia Minor catastrophe of 1922 hundreds of thousands of refugees settle in new quarters round the city; the occupation and the famine of 1941-1942",
+    "countryside": {
+     "field": 0.2,
+     "olive": 0.25,
+     "vineyard": 0.05,
+     "pasture": 0.1,
+     "scrub": 0.2,
+     "suburb": 0.2
+    },
+    "trees": [
+     "stone_pine",
+     "olive",
+     "cypress",
+     "date_palm",
+     "plane",
+     "citrus",
+     "shrub"
+    ],
+    "palette": {
+     "walls": [
+      "#f1ede4",
+      "#e6e0d3",
+      "#d9d2c4",
+      "#efe8da",
+      "#cfc6b6"
+     ],
+     "roofs": [
+      "#d8d2c6",
+      "#cfc9bd",
+      "#b8b1a5"
+     ]
+    }
+   },
+   {
+    "id": "modern-era-polykatoikia",
+    "name": "The city of apartment blocks",
+    "from": 1944,
+    "to": 1974,
+    "culture": "modern",
+    "summary": "the post-war boom: under the 'antiparochi' system the neoclassical houses are replaced by six- and seven-storey apartment blocks (polykatoikies); the junta of 1967-1974",
+    "countryside": {
+     "field": 0.2,
+     "olive": 0.25,
+     "vineyard": 0.05,
+     "pasture": 0.1,
+     "scrub": 0.2,
+     "suburb": 0.4
+    },
+    "trees": [
+     "stone_pine",
+     "olive",
+     "cypress",
+     "date_palm",
+     "plane",
+     "citrus",
+     "shrub"
+    ],
+    "palette": {
+     "walls": [
+      "#f1ede4",
+      "#e6e0d3",
+      "#d9d2c4",
+      "#efe8da",
+      "#cfc6b6"
+     ],
+     "roofs": [
+      "#d8d2c6",
+      "#cfc9bd",
+      "#b8b1a5"
+     ]
+    }
+   },
+   {
+    "id": "modern-era-metropolis",
+    "name": "The European metropolis",
+    "from": 1974,
+    "to": 2004,
+    "culture": "modern",
+    "summary": "democracy restored; Greece joins the European Community (1981); the metro opens (2000) and the city prepares for the Olympics",
+    "countryside": {
+     "field": 0.2,
+     "olive": 0.25,
+     "vineyard": 0.05,
+     "pasture": 0.1,
+     "scrub": 0.2,
+     "suburb": 0.5
+    },
+    "trees": [
+     "stone_pine",
+     "olive",
+     "cypress",
+     "date_palm",
+     "plane",
+     "citrus",
+     "shrub"
+    ],
+    "palette": {
+     "walls": [
+      "#f1ede4",
+      "#e6e0d3",
+      "#d9d2c4",
+      "#efe8da",
+      "#cfc6b6"
+     ],
+     "roofs": [
+      "#d8d2c6",
+      "#cfc9bd",
+      "#b8b1a5"
+     ]
+    }
+   },
+   {
+    "id": "modern-era-contemporary",
+    "name": "Contemporary Athens",
+    "from": 2004,
+    "to": 2027,
+    "culture": "modern",
+    "summary": "the Olympic Games of 2004, the Acropolis Museum (2009), the debt crisis of 2010-2018, the revival of tourism",
+    "countryside": {
+     "field": 0.2,
+     "olive": 0.25,
+     "vineyard": 0.05,
+     "pasture": 0.1,
+     "scrub": 0.2,
+     "suburb": 0.55
+    },
+    "trees": [
+     "stone_pine",
+     "olive",
+     "cypress",
+     "date_palm",
+     "plane",
+     "citrus",
+     "shrub"
+    ],
+    "palette": {
+     "walls": [
+      "#f1ede4",
+      "#e6e0d3",
+      "#d9d2c4",
+      "#efe8da",
+      "#cfc6b6"
+     ],
+     "roofs": [
+      "#d8d2c6",
+      "#cfc9bd",
+      "#b8b1a5"
+     ]
+    }
+   },
+   {
+    "id": "modern-era-future",
+    "name": "Athens in the future (a projection)",
+    "from": 2027,
+    "to": 2100,
+    "culture": "modern",
+    "summary": "a projection: a slowly shrinking population (UN) and a hotter, drier Attica with more drought and fire weather (IPCC); nothing else is invented",
+    "countryside": {
+     "field": 0.2,
+     "olive": 0.25,
+     "vineyard": 0.05,
+     "pasture": 0.1,
+     "scrub": 0.2,
+     "suburb": 0.55
+    },
+    "trees": [
+     "stone_pine",
+     "olive",
+     "cypress",
+     "date_palm",
+     "plane",
+     "citrus",
+     "shrub"
+    ],
+    "palette": {
+     "walls": [
+      "#f1ede4",
+      "#e6e0d3",
+      "#d9d2c4",
+      "#efe8da",
+      "#cfc6b6"
+     ],
+     "roofs": [
+      "#d8d2c6",
+      "#cfc9bd",
+      "#b8b1a5"
+     ]
+    }
+   }
+  ],
+  "population": [
+   {
+    "year": -1250,
+    "value": 2000,
+    "low": 1000,
+    "high": 5000,
+    "source": "ancient-hansen",
+    "note": "Approximate: a Mycenaean palace centre (order of magnitude)"
+   },
+   {
+    "year": -700,
+    "value": 5000,
+    "low": 3000,
+    "high": 10000,
+    "source": "ancient-hansen",
+    "note": "Approximate: the Geometric and early archaic town"
+   },
+   {
+    "year": -480,
+    "value": 25000,
+    "low": 15000,
+    "high": 35000,
+    "source": "ancient-hansen",
+    "note": "Approximate: on the eve of the Persian sack"
+   },
+   {
+    "year": -431,
+    "value": 40000,
+    "low": 30000,
+    "high": 60000,
+    "source": "ancient-hansen",
+    "note": "Approximate: the town within the walls at the outbreak of the Peloponnesian War, crowded with refugees from the countryside (Thuc. 2.17); Attica as a whole had perhaps 250,000-300,000"
+   },
+   {
+    "year": -323,
+    "value": 35000,
+    "low": 25000,
+    "high": 50000,
+    "source": "ancient-hansen",
+    "note": "Approximate: the 4th-century town"
+   },
+   {
+    "year": -86,
+    "value": 20000,
+    "low": 10000,
+    "high": 30000,
+    "source": "ancient-hansen",
+    "note": "Approximate: before Sulla's sack"
+   },
+   {
+    "year": 150,
+    "value": 30000,
+    "low": 20000,
+    "high": 40000,
+    "source": "ancient-hansen",
+    "note": "Approximate: Hadrianic and Antonine Athens"
+   },
+   {
+    "year": 267,
+    "value": 10000,
+    "low": 5000,
+    "high": 20000,
+    "source": "ancient-hansen",
+    "note": "Approximate: after the Herulian sack"
+   },
+   {
+    "year": 450,
+    "value": 15000,
+    "low": 8000,
+    "high": 25000,
+    "source": "ancient-hansen",
+    "note": "Approximate: the late antique university town"
+   },
+   {
+    "year": 580,
+    "value": 5000,
+    "low": 2000,
+    "high": 10000,
+    "source": "ancient-hansen",
+    "note": "Approximate: after the Slavic raids"
+   },
+   {
+    "year": 700,
+    "value": 5000,
+    "low": 2000,
+    "high": 10000,
+    "source": "medieval-kazanaki",
+    "note": "Approximate: the dark-age town (order of magnitude)"
+   },
+   {
+    "year": 1100,
+    "value": 10000,
+    "low": 7000,
+    "high": 15000,
+    "source": "medieval-kazanaki",
+    "note": "Approximate: the Middle Byzantine town (Kazanaki-Lappa)"
+   },
+   {
+    "year": 1300,
+    "value": 8000,
+    "low": 5000,
+    "high": 12000,
+    "source": "medieval-kazanaki",
+    "note": "Approximate: under the Frankish dukes"
+   },
+   {
+    "year": 1500,
+    "value": 10000,
+    "low": 7000,
+    "high": 15000,
+    "source": "medieval-setton",
+    "note": "Approximate: the early Ottoman town"
+   },
+   {
+    "year": 1675,
+    "value": 10000,
+    "low": 8000,
+    "high": 12000,
+    "source": "medieval-setton",
+    "note": "Approximate: Spon and Wheler's Athens, before the Venetian siege"
+   },
+   {
+    "year": 1690,
+    "value": 5000,
+    "low": 2000,
+    "high": 8000,
+    "source": "medieval-setton",
+    "note": "Approximate: after the Venetian siege and the flight of the people"
+   },
+   {
+    "year": 1800,
+    "value": 10000,
+    "low": 8000,
+    "high": 12000,
+    "source": "medieval-setton",
+    "note": "Approximate: the town before the War of Independence"
+   },
+   {
+    "year": 1833,
+    "value": 4000,
+    "low": 3000,
+    "high": 6000,
+    "source": "medieval-wiki",
+    "note": "Approximate: a ruined town of about 4,000 when the Ottoman garrison left (as summarised in Wikipedia's article on Athens)"
+   },
+   {
+    "year": 1900,
+    "value": 175500,
+    "source": "modern-bournova",
+    "note": "about 175,500 around 1900 (Bournova)"
+   },
+   {
+    "year": 1928,
+    "value": 459211,
+    "source": "modern-bournova",
+    "note": "census of 1928"
+   },
+   {
+    "year": 1951,
+    "value": 555500,
+    "source": "modern-bournova",
+    "note": "about 555,500 (Bournova)"
+   },
+   {
+    "year": 1961,
+    "value": 627564,
+    "source": "modern-bournova",
+    "note": "census of 1961"
+   },
+   {
+    "year": 1981,
+    "value": 885700,
+    "source": "modern-bournova",
+    "note": "the peak of the municipality (Bournova)"
+   },
+   {
+    "year": 2021,
+    "value": 643452,
+    "source": "modern-elstat",
+    "note": "census of 2021, Municipality of Athens"
+   },
+   {
+    "year": 2030,
+    "value": 645000.0,
+    "projection": true,
+    "source": "modern-un-wup-2025",
+    "note": "projection: the 2021 census scaled by the UN urban-area trajectory (0.3% from 2025 to 2030)"
+   },
+   {
+    "year": 2050,
+    "value": 611000.0,
+    "projection": true,
+    "source": "modern-un-wup-2025",
+    "note": "projection: the 2021 census scaled by the UN urban-area trajectory (-5.0% from 2025 to 2050)"
+   }
+  ],
+  "events": [
+   {
+    "year": -1250,
+    "title": "The Mycenaean citadel",
+    "kind": "construction",
+    "summary": "A palace and Cyclopean walls are built on the Acropolis.",
+    "cite": [
+     "ancient-hurwit"
+    ],
+    "features": [
+     "ancient-mycenaean-wall"
+    ]
+   },
+   {
+    "year": -594,
+    "title": "Solon's reforms",
+    "kind": "political",
+    "summary": "Solon cancels debts, frees Athenians enslaved for debt and writes new laws.",
+    "cite": [
+     "ancient-camp"
+    ]
+   },
+   {
+    "year": -566,
+    "title": "The Great Panathenaia",
+    "kind": "religious",
+    "summary": "The festival of Athena is reorganised with athletic contests and the procession along the Panathenaic Way.",
+    "cite": [
+     "ancient-camp"
+    ],
+    "features": [
+     "ancient-panathenaic-way"
+    ]
+   },
+   {
+    "year": -508,
+    "title": "Kleisthenes founds the democracy",
+    "kind": "political",
+    "summary": "Kleisthenes reorganises the citizens into ten tribes and gives power to the assembly and the council of 500.",
+    "cite": [
+     "ancient-camp"
+    ],
+    "features": [
+     "ancient-pnyx"
+    ]
+   },
+   {
+    "year": -480,
+    "title": "The Persian sack",
+    "kind": "sack",
+    "summary": "Xerxes' army takes the city and the Acropolis, burning the temples, after the Athenians have fled to Salamis.",
+    "cite": [
+     "ancient-hurwit",
+     "ancient-thucydides"
+    ],
+    "features": [
+     "ancient-archaios-naos",
+     "ancient-archaic-town"
+    ]
+   },
+   {
+    "year": -478,
+    "title": "The walls of Themistocles",
+    "kind": "construction",
+    "summary": "The Athenians rebuild their walls in weeks, using even gravestones, while Themistocles stalls the Spartans.",
+    "cite": [
+     "ancient-thucydides"
+    ],
+    "features": [
+     "ancient-themistoclean-wall"
+    ]
+   },
+   {
+    "year": -457,
+    "title": "The Long Walls",
+    "kind": "construction",
+    "summary": "Walls are built from the city to the Piraeus and Phaleron, making Athens an island fed by the sea.",
+    "cite": [
+     "ancient-thucydides"
+    ],
+    "features": [
+     "ancient-long-wall-north",
+     "ancient-phaleric-wall"
+    ]
+   },
+   {
+    "year": -447,
+    "title": "The Parthenon is begun",
+    "kind": "construction",
+    "summary": "Pericles' building programme begins on the Acropolis with the temple of Athena Parthenos.",
+    "cite": [
+     "ancient-hurwit",
+     "ancient-plutarch"
+    ],
+    "features": [
+     "ancient-parthenon"
+    ]
+   },
+   {
+    "year": -430,
+    "title": "The plague of Athens",
+    "kind": "plague",
+    "summary": "A plague kills perhaps a quarter of the people crowded inside the walls, among them Pericles (429).",
+    "cite": [
+     "ancient-thucydides"
+    ]
+   },
+   {
+    "year": -404,
+    "title": "The surrender of Athens",
+    "kind": "war",
+    "summary": "Athens surrenders to Sparta; the Long Walls are pulled down to the music of flutes.",
+    "cite": [
+     "ancient-thucydides"
+    ],
+    "features": [
+     "ancient-long-wall-north",
+     "ancient-long-wall-south"
+    ]
+   },
+   {
+    "year": -399,
+    "title": "The trial of Socrates",
+    "kind": "political",
+    "summary": "Socrates is tried and condemned to death for impiety and corrupting the young.",
+    "cite": [
+     "ancient-camp"
+    ],
+    "features": [
+     "ancient-royal-stoa"
+    ]
+   },
+   {
+    "year": -387,
+    "title": "Plato founds the Academy",
+    "kind": "cultural",
+    "summary": "Plato begins teaching in the gymnasium of the Academy.",
+    "cite": [
+     "ancient-camp"
+    ],
+    "features": [
+     "ancient-academy"
+    ]
+   },
+   {
+    "year": -335,
+    "title": "Aristotle's Lyceum",
+    "kind": "cultural",
+    "summary": "Aristotle returns to Athens and teaches in the Lyceum.",
+    "cite": [
+     "ancient-camp"
+    ],
+    "features": [
+     "ancient-lyceum"
+    ]
+   },
+   {
+    "year": -86,
+    "title": "Sulla sacks Athens",
+    "kind": "sack",
+    "summary": "After a long siege Sulla's army storms the city on 1 March 86 BC and fells the groves of the Academy.",
+    "cite": [
+     "ancient-plutarch"
+    ],
+    "features": [
+     "ancient-academy-grove",
+     "ancient-odeon-pericles"
+    ]
+   },
+   {
+    "year": 132,
+    "title": "Hadrian dedicates the Olympieion",
+    "kind": "construction",
+    "summary": "Hadrian finishes the temple of Olympian Zeus, founds the Panhellenion and builds his library and new quarter.",
+    "cite": [
+     "ancient-pausanias"
+    ],
+    "features": [
+     "ancient-olympieion",
+     "ancient-hadrians-library",
+     "ancient-arch-hadrian"
+    ]
+   },
+   {
+    "year": 161,
+    "title": "The Odeon of Herodes Atticus",
+    "kind": "construction",
+    "summary": "Herodes Atticus builds his roofed theatre in memory of his wife Regilla.",
+    "cite": [
+     "ancient-pausanias"
+    ],
+    "features": [
+     "ancient-odeon-herodes"
+    ]
+   },
+   {
+    "year": 267,
+    "title": "The Heruli sack Athens",
+    "kind": "sack",
+    "summary": "Gothic Heruli raiders burn the city; the Agora is abandoned and a small new wall is built from its ruins.",
+    "cite": [
+     "ancient-frantz"
+    ],
+    "features": [
+     "ancient-agora",
+     "ancient-post-herulian-wall"
+    ]
+   },
+   {
+    "year": 529,
+    "title": "The schools of philosophy are closed",
+    "kind": "religious",
+    "summary": "Justinian forbids pagans to teach; the Neoplatonist school of Athens ends after nine centuries of philosophy.",
+    "cite": [
+     "ancient-frantz"
+    ]
+   },
+   {
+    "year": 582,
+    "title": "The Slavic raids",
+    "kind": "war",
+    "summary": "Slavic and Avar raiders reach Athens; the lower city is burned and the people take refuge on the Acropolis.",
+    "cite": [
+     "ancient-frantz"
+    ],
+    "features": [
+     "ancient-late-roman-town-late"
+    ]
+   },
+   {
+    "year": 662,
+    "title": "Constans II winters in Athens",
+    "kind": "political",
+    "summary": "The emperor Constans II spends the winter of 662-663 in Athens on his way west.",
+    "cite": [
+     "medieval-setton"
+    ]
+   },
+   {
+    "year": 1018,
+    "title": "Basil II gives thanks in the Parthenon",
+    "kind": "religious",
+    "summary": "After destroying the Bulgarian empire, Basil II comes to Athens to give thanks to the Virgin in the Parthenon church.",
+    "cite": [
+     "medieval-setton"
+    ]
+   },
+   {
+    "year": 1182,
+    "title": "Michael Choniates, archbishop of Athens",
+    "kind": "cultural",
+    "summary": "The learned archbishop laments that Athens has become a village of barbarians, a description historians now think exaggerated.",
+    "cite": [
+     "medieval-kazanaki",
+     "medieval-setton"
+    ]
+   },
+   {
+    "year": 1204,
+    "title": "The Frankish duchy",
+    "kind": "war",
+    "summary": "After the Fourth Crusade Athens falls to Otho de la Roche, who becomes 'Lord of Athens'.",
+    "cite": [
+     "medieval-setton"
+    ],
+    "features": [
+     "medieval-frankish-town"
+    ]
+   },
+   {
+    "year": 1311,
+    "title": "The Catalan Company",
+    "kind": "war",
+    "summary": "The Catalan mercenaries defeat the Duke of Athens at Halmyros and rule the duchy for seventy years.",
+    "cite": [
+     "medieval-setton"
+    ]
+   },
+   {
+    "year": 1388,
+    "title": "The Florentine Acciaiuoli",
+    "kind": "political",
+    "summary": "Nerio Acciaiuoli takes Athens; his family rules from the palace in the Propylaia.",
+    "cite": [
+     "medieval-setton"
+    ],
+    "features": [
+     "medieval-acciaiuoli-palace"
+    ]
+   },
+   {
+    "year": 1456,
+    "title": "The Ottoman conquest",
+    "kind": "war",
+    "summary": "Ömer Pasha takes Athens for Mehmed II; the Acropolis surrenders in 1458 and the sultan visits the city.",
+    "cite": [
+     "medieval-setton"
+    ],
+    "features": [
+     "medieval-ottoman-town",
+     "medieval-fethiye"
+    ]
+   },
+   {
+    "year": 1656,
+    "title": "The Propylaia explode",
+    "kind": "destruction",
+    "summary": "Lightning strikes the gunpowder the Ottomans store in the Propylaia, wrecking the gateway.",
+    "cite": [
+     "ancient-hurwit"
+    ],
+    "features": [
+     "medieval-acciaiuoli-palace"
+    ]
+   },
+   {
+    "year": 1687,
+    "title": "The Venetian siege and the Parthenon explosion",
+    "kind": "war",
+    "summary": "On 26 September Morosini's Venetian artillery hits the gunpowder in the Parthenon, blowing out its middle; the Venetians take the city but abandon it the next spring, and many Athenians flee.",
+    "cite": [
+     "ancient-hurwit",
+     "medieval-spon"
+    ]
+   },
+   {
+    "year": 1778,
+    "title": "Haseki's wall",
+    "kind": "construction",
+    "summary": "The voivode Haseki surrounds the town with a wall built in 108 days.",
+    "cite": [
+     "medieval-setton"
+    ],
+    "features": [
+     "medieval-haseki-wall"
+    ]
+   },
+   {
+    "year": 1801,
+    "title": "Elgin removes the marbles",
+    "kind": "destruction",
+    "summary": "Lord Elgin's agents begin removing sculpture from the Parthenon and the Erechtheion, shipped to London by 1812.",
+    "cite": [
+     "ancient-hurwit"
+    ]
+   },
+   {
+    "year": 1821,
+    "title": "The War of Independence reaches Athens",
+    "kind": "war",
+    "summary": "The Greeks of Athens rise in April 1821 and besiege the Ottoman garrison on the Acropolis, which surrenders in 1822.",
+    "cite": [
+     "medieval-setton"
+    ]
+   },
+   {
+    "year": 1826,
+    "title": "The Ottoman siege of the Acropolis",
+    "kind": "siege",
+    "summary": "Reşid Mehmed Pasha retakes the town and besieges the Greek garrison on the Acropolis, which surrenders in June 1827; the town is largely destroyed.",
+    "cite": [
+     "medieval-setton"
+    ],
+    "features": [
+     "medieval-ottoman-town"
+    ]
+   },
+   {
+    "year": 1833,
+    "title": "The Ottoman garrison leaves",
+    "kind": "political",
+    "summary": "On 12 April 1833 the last Ottoman garrison hands the Acropolis to the Greeks.",
+    "cite": [
+     "medieval-setton"
+    ]
+   },
+   {
+    "year": 1834,
+    "title": "Athens becomes the capital",
+    "kind": "political",
+    "summary": "The capital of the Greek kingdom moves from Nafplio to Athens, then a ruined town of about 4,000.",
+    "cite": [
+     "modern-bastea"
+    ]
+   },
+   {
+    "year": 1843,
+    "title": "The revolution of 3 September",
+    "kind": "political",
+    "summary": "Soldiers and citizens surround the palace and force King Otto to grant a constitution; the square is named Syntagma.",
+    "cite": [
+     "modern-bastea"
+    ],
+    "features": [
+     "modern-syntagma",
+     "modern-parliament"
+    ]
+   },
+   {
+    "year": 1869,
+    "title": "The railway to the Piraeus",
+    "kind": "construction",
+    "summary": "The first railway of Greece links Athens to the Piraeus along the line of the ancient Long Walls.",
+    "cite": [
+     "modern-wiki"
+    ]
+   },
+   {
+    "year": 1896,
+    "title": "The first modern Olympic Games",
+    "kind": "cultural",
+    "summary": "The Games of the first Olympiad open in the rebuilt Panathenaic Stadium on 6 April 1896.",
+    "cite": [
+     "modern-wiki"
+    ],
+    "features": [
+     "modern-panathenaic-modern"
+    ]
+   },
+   {
+    "year": 1922,
+    "title": "The refugees of the Asia Minor catastrophe",
+    "kind": "migration",
+    "summary": "After the Greek defeat in Anatolia, hundreds of thousands of refugees reach Athens and Piraeus; new quarters rise round the city.",
+    "cite": [
+     "modern-bournova"
+    ],
+    "features": [
+     "modern-kaisariani-vyronas",
+     "modern-neos-kosmos"
+    ]
+   },
+   {
+    "year": 1941,
+    "title": "Occupation and famine",
+    "kind": "famine",
+    "summary": "German troops enter Athens on 27 April 1941; in the famine of the winter of 1941-1942 tens of thousands die in the city.",
+    "cite": [
+     "modern-bournova"
+    ]
+   },
+   {
+    "year": 1944,
+    "title": "Liberation and the Dekemvriana",
+    "kind": "war",
+    "summary": "The Germans leave on 12 October 1944; in December fighting breaks out in the streets between the left-wing resistance and the government and British troops.",
+    "cite": [
+     "modern-wiki"
+    ]
+   },
+   {
+    "year": 1955,
+    "title": "The antiparochi and the apartment blocks",
+    "kind": "construction",
+    "summary": "Builders exchange new flats for old houses and land: the neoclassical city is largely replaced by apartment blocks in two decades.",
+    "cite": [
+     "modern-bastea"
+    ]
+   },
+   {
+    "year": 1973,
+    "title": "The Polytechnic uprising",
+    "kind": "political",
+    "summary": "On 17 November 1973 the junta sends a tank through the gate of the occupied Polytechnic.",
+    "cite": [
+     "modern-wiki"
+    ],
+    "features": [
+     "modern-polytechnic"
+    ]
+   },
+   {
+    "year": 1999,
+    "title": "The Athens earthquake",
+    "kind": "earthquake",
+    "summary": "A magnitude 6.0 earthquake on 7 September 1999 kills 143 people in the northern suburbs.",
+    "cite": [
+     "modern-wiki"
+    ]
+   },
+   {
+    "year": 2004,
+    "title": "The Olympic Games",
+    "kind": "cultural",
+    "summary": "Athens hosts the Games of the XXVIII Olympiad, with a new metro, tram and the archaeological promenade.",
+    "cite": [
+     "modern-wiki"
+    ],
+    "features": [
+     "modern-dionysiou-areopagitou"
+    ]
+   },
+   {
+    "year": 2009,
+    "title": "The Acropolis Museum opens",
+    "kind": "cultural",
+    "summary": "The new museum of the Acropolis opens below the rock.",
+    "cite": [
+     "modern-wiki"
+    ],
+    "features": [
+     "modern-acropolis-museum"
+    ]
+   },
+   {
+    "year": 2010,
+    "title": "The debt crisis",
+    "kind": "political",
+    "summary": "Greece's debt crisis brings austerity, protests in Syntagma and the closing of shops across the centre.",
+    "cite": [
+     "modern-wiki"
+    ]
+   },
+   {
+    "year": 2050,
+    "title": "A hotter, drier Attica",
+    "kind": "projection",
+    "summary": "A projection: the IPCC expects more drought, aridity and fire weather in the Mediterranean at 2 °C of warming; the UN expects the urban population to have fallen by about 5% from 2025.",
+    "cite": [
+     "modern-ipcc-ar6-europe",
+     "modern-un-wup-2025"
+    ]
+   }
+  ]
+ },
+ "sources": [
+  {
+   "id": "ancient-travlos",
+   "title": "Pictorial Dictionary of Ancient Athens",
+   "kind": "reference",
+   "author": "John Travlos",
+   "year": 1971,
+   "note": "The standard topographical dictionary, with plans of every monument and the course of the walls.",
+   "background": true
+  },
+  {
+   "id": "ancient-camp",
+   "title": "The Archaeology of Athens",
+   "kind": "scholarship",
+   "author": "John M. Camp II",
+   "year": 2001,
+   "background": true
+  },
+  {
+   "id": "ancient-hurwit",
+   "title": "The Athenian Acropolis: History, Mythology, and Archaeology from the Neolithic Era to the Present",
+   "kind": "scholarship",
+   "author": "Jeffrey M. Hurwit",
+   "year": 1999,
+   "background": true
+  },
+  {
+   "id": "ancient-agora-guide",
+   "title": "The Athenian Agora: Site Guide (5th ed.)",
+   "kind": "excavation",
+   "author": "John McK. Camp II",
+   "year": 2010,
+   "note": "American School of Classical Studies at Athens, Agora Excavations.",
+   "background": true
+  },
+  {
+   "id": "ancient-ascsa-agora",
+   "title": "Agora Excavations (American School of Classical Studies at Athens)",
+   "kind": "excavation",
+   "author": "ASCSA",
+   "year": 2026,
+   "url": "https://agora.ascsa.net",
+   "note": "The excavation archive and its monument records.",
+   "background": true
+  },
+  {
+   "id": "ancient-pausanias",
+   "title": "Description of Greece, Book 1 (Attica)",
+   "kind": "ancient_text",
+   "author": "Pausanias",
+   "year": 160,
+   "url": "https://www.perseus.tufts.edu/hopper/text?doc=Paus.+1.1",
+   "note": "Read for the monuments he saw c. AD 150; passages cited by book and chapter.",
+   "background": true
+  },
+  {
+   "id": "ancient-thucydides",
+   "title": "History of the Peloponnesian War",
+   "kind": "ancient_text",
+   "author": "Thucydides",
+   "year": -400,
+   "note": "1.89-93 (the walls of Themistocles), 1.107-108 (the Long Walls), 2.13-17 (Athens in 431), 2.47-54 (the plague).",
+   "background": true
+  },
+  {
+   "id": "ancient-plutarch",
+   "title": "Parallel Lives (Pericles, Themistocles, Sulla)",
+   "kind": "ancient_text",
+   "author": "Plutarch",
+   "year": 100,
+   "background": true
+  },
+  {
+   "id": "ancient-hansen",
+   "title": "Three Studies in Athenian Demography",
+   "kind": "scholarship",
+   "author": "Mogens Herman Hansen",
+   "year": 1988,
+   "background": true
+  },
+  {
+   "id": "ancient-frantz",
+   "title": "The Athenian Agora XXIV: Late Antiquity, A.D. 267-700",
+   "kind": "excavation",
+   "author": "Alison Frantz",
+   "year": 1988,
+   "background": true
+  },
+  {
+   "id": "ancient-osm",
+   "title": "OpenStreetMap (outlines of the monuments, via the Overpass API)",
+   "kind": "dataset",
+   "author": "OpenStreetMap contributors",
+   "year": 2026,
+   "url": "https://www.openstreetmap.org",
+   "note": "Outlines measured for centre, length, width and bearing.",
+   "consulted": true
+  },
+  {
+   "id": "ancient-wikidata",
+   "title": "Wikidata (coordinates and dates of the places of Athens)",
+   "kind": "dataset",
+   "author": "Wikidata contributors",
+   "year": 2026,
+   "url": "https://query.wikidata.org",
+   "consulted": true
+  },
+  {
+   "id": "ancient-map-ancient",
+   "title": "Ancient Athens (plan), georeferenced on Map Warper (map 82121)",
+   "kind": "map",
+   "author": "Map Warper contributors",
+   "year": 2026,
+   "url": "https://mapwarper.net/maps/82121",
+   "note": "Rendered with a lat/lng grid to check the course of the city wall.",
+   "consulted": true
+  },
+  {
+   "id": "ancient-bmcr-ancient",
+   "title": "Encyclopaedia and finding aid: Wikipedia articles on the monuments of ancient Athens",
+   "kind": "reference",
+   "author": "Wikipedia contributors",
+   "year": 2026,
+   "url": "https://en.wikipedia.org",
+   "note": "Used to find dates and literature; dates checked against Travlos and Camp where they cover the monument.",
+   "consulted": true
+  },
+  {
+   "id": "medieval-setton",
+   "title": "Athens in the Middle Ages",
+   "kind": "scholarship",
+   "author": "Kenneth M. Setton",
+   "year": 1975,
+   "background": true
+  },
+  {
+   "id": "medieval-kazanaki",
+   "title": "Medieval Athens, in The Economic History of Byzantium (ed. A. E. Laiou)",
+   "kind": "scholarship",
+   "author": "Maria Kazanaki-Lappa",
+   "year": 2002,
+   "background": true
+  },
+  {
+   "id": "medieval-bouras",
+   "title": "Byzantine Athens, 10th-12th Centuries",
+   "kind": "scholarship",
+   "author": "Charalambos Bouras",
+   "year": 2017,
+   "background": true
+  },
+  {
+   "id": "medieval-kiel",
+   "title": "Ottoman Architecture in Albania and Greece (articles on the mosques of Athens)",
+   "kind": "scholarship",
+   "author": "Machiel Kiel",
+   "year": 1990,
+   "background": true
+  },
+  {
+   "id": "medieval-spon",
+   "title": "Voyage d'Italie, de Dalmatie, de Grèce et du Levant (1675-1676)",
+   "kind": "archive",
+   "author": "Jacob Spon and George Wheler",
+   "year": 1678,
+   "note": "The travellers' description of Ottoman Athens and the Parthenon before 1687.",
+   "background": true
+  },
+  {
+   "id": "medieval-wiki",
+   "title": "Encyclopaedia and finding aid: Wikipedia articles on the Byzantine churches and Ottoman monuments of Athens",
+   "kind": "reference",
+   "author": "Wikipedia contributors",
+   "year": 2026,
+   "url": "https://en.wikipedia.org",
+   "note": "Used to find dates and literature; dates follow Bouras and Kiel where they cover the building.",
+   "consulted": true
+  },
+  {
+   "id": "modern-bastea",
+   "title": "The Creation of Modern Athens: Planning the Myth",
+   "kind": "scholarship",
+   "author": "Eleni Bastéa",
+   "year": 2000,
+   "background": true
+  },
+  {
+   "id": "modern-bournova",
+   "title": "Οι κάτοικοι των Αθηνών, 1900-1960: Δημογραφία (The inhabitants of Athens, 1900-1960: Demography)",
+   "kind": "scholarship",
+   "author": "Eugenia Bournova",
+   "year": 2016,
+   "url": "https://ebooks.epublishing.ekt.gr/index.php/econ/catalog/book/4",
+   "note": "Ch. 2: the Municipality of Athens grew from about 175,500 people around 1900 to about 555,500 in 1951; 459,211 at the census of 1928, 627,564 in 1961, a peak of 885,700 in 1981.",
+   "consulted": true
+  },
+  {
+   "id": "modern-elstat",
+   "title": "Population and Housing Census 2011 and 2021 (Municipality of Athens)",
+   "kind": "dataset",
+   "author": "Hellenic Statistical Authority (ELSTAT)",
+   "year": 2021,
+   "note": "2021: 643,452 (as reported in Wikipedia's article on Athens, read).",
+   "background": true
+  },
+  {
+   "id": "modern-un-wup-2025",
+   "title": "World Urbanization Prospects: The 2025 Revision (Athens urban area: 3,101,979 in 2025, 3,110,484 in 2030, 2,946,874 in 2050)",
+   "kind": "dataset",
+   "author": "United Nations, Department of Economic and Social Affairs, Population Division",
+   "year": 2025,
+   "url": "https://www.worldometers.info/population/largest-cities-in-greece/",
+   "note": "Read through Worldometers' table, which cites the UN source; the urban area is far larger than the municipality.",
+   "consulted": true
+  },
+  {
+   "id": "modern-ipcc-ar6-europe",
+   "title": "IPCC AR6 WGI Regional Fact Sheet: Europe",
+   "kind": "scholarship",
+   "author": "IPCC",
+   "year": 2021,
+   "url": "https://www.ipcc.ch/report/ar6/wg1/downloads/factsheets/IPCC_AR6_WGI_Regional_Fact_Sheet_Europe.pdf",
+   "note": "Mediterranean: projected increase in aridity, drought and fire weather at 2 °C and above.",
+   "consulted": true
+  },
+  {
+   "id": "modern-osm",
+   "title": "OpenStreetMap (outlines of the buildings, via the Overpass API)",
+   "kind": "dataset",
+   "author": "OpenStreetMap contributors",
+   "year": 2026,
+   "url": "https://www.openstreetmap.org",
+   "consulted": true
+  },
+  {
+   "id": "modern-wiki",
+   "title": "Encyclopaedia and finding aid: Wikipedia articles on the buildings and history of modern Athens",
+   "kind": "reference",
+   "author": "Wikipedia contributors",
+   "year": 2026,
+   "url": "https://en.wikipedia.org",
+   "consulted": true
+  }
+ ]
+}

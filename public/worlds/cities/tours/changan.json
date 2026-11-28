@@ -1,0 +1,134 @@
+{
+  "city": "changan",
+  "year": 742,
+  "guide": {
+    "name": "Wang Sanniang",
+    "called": "Sanniang",
+    "age": 19,
+    "sex": "female",
+    "occupation": "measures out and sells silk at her family's shop in the West Market",
+    "character": "east_asian-woman-f",
+    "variant": 1,
+    "home": "a courtyard house in Liquan ward, just north of the West Market",
+    "family": "Third daughter of Wang the silk dealer and his wife, née Zhao; her two elder sisters are married, and her little brother is learning his characters in the hope of a clerk's post.",
+    "greeting": "Oh, a guest. Please, come in out of the sun. You're not from Chang'an, are you? I can always tell by the shoes.",
+    "voice": "Sanniang talks like a well brought up shop girl who can't help chatting, a polite opening first ('please', 'if you'll allow me') and then quick, warm questions about where you're from and what people wear and buy there, and she always notices shoes. She measures things in bolts and zhang, tells the time by the market drum and gong, and teases her father's haggling and her little brother's blotted characters. Foreigners make her curious, never awed. She never talks in proverbs, riddles or grand phrases about heaven, and never calls herself humble or lowly.",
+    "facts": [
+      "My name, Wang Sanniang, means third daughter of the Wang family: in Chang'an women are often known by family name and birth order.",
+      "My father keeps a silk shop in the West Market. I measure the bolts and haggle with the Sogdian merchants who carry our silk west along the Silk Road.",
+      "In Chang'an bolts of silk are money as well as cloth: people pay taxes, wages and even the price of a horse in silk, alongside copper coins.",
+      "The West Market opens at noon when a drum beats three hundred times and closes before sunset with three hundred strokes of a gong. The East Market keeps the same hours but serves the officials and the rich.",
+      "Every one of the city's hundred-odd wards has its own wall and gates. At dusk the street drums roll, the gates shut, and walking the avenues at night is forbidden until the dawn drums.",
+      "My ward, Liquan, has Sogdian neighbours from Samarkand and Bukhara, a Zoroastrian fire shrine, and a temple founded in 677 for Peroz, the exiled prince of Persia.",
+      "The Son of Heaven, the emperor Xuanzong, has reigned since 712 and holds court in the Xingqing Palace, his old princely mansion in the east of the city. This year he changed the reign name from Kaiyuan to Tianbao.",
+      "His birthday, the Thousand Autumns festival on the fifth day of the eighth month, is a holiday of feasts and music, with trained horses that dance below the palace towers holding cups in their mouths.",
+      "Chang'an was built by the Sui from 582 as Daxing and renamed Chang'an by the Tang in 618. Perhaps a million people live inside its walls, and its southern wards are still mostly fields.",
+      "Grain for the city comes from the farms of the Wei valley and by river and canal from the east, and it is ground in water mills on the canals, many of them owned by monasteries and great families."
+    ]
+  },
+  "stops": [
+    {
+      "id": "overview",
+      "title": "Chang'an from up high",
+      "landmark": "tang-chengtian-gate",
+      "camera": {
+        "distance": 420,
+        "pitch": -50,
+        "heading": 20
+      },
+      "say": [
+        "I'm Wang Sanniang, which only means the Wangs' third girl. I measure out Father's silk in the West Market, and I can tell a short bolt by its weight before I've unrolled it.",
+        "It's the first year of Tianbao. I was born in Kaiyuan, and the new name still feels like borrowed shoes. Look how straight it all is, over a hundred walled wards set out like a weiqi board, with perhaps a million people inside."
+      ],
+      "task": {
+        "kind": "look",
+        "done": "Half a morning to cross it, longer if I stop and stare, which I always do."
+      }
+    },
+    {
+      "id": "xingqing-palace",
+      "title": "The emperor's palace",
+      "landmark": "tang-xingqing-palace",
+      "say": [
+        "The emperor lived in that palace when he was only a prince. Now he rules everything under heaven from it, and has for thirty years, longer than I've been alive.",
+        "On his birthday the city squeezes into the square below those towers. I once saw horses dance there and kneel with cups in their mouths, when I should have been minding the shop. Silk sellers never get past the gate, so go and read its story for me."
+      ],
+      "task": {
+        "kind": "open_landmark",
+        "landmark": "tang-xingqing-palace",
+        "done": "You've been further in than I'll ever get. Father will want every word."
+      }
+    },
+    {
+      "id": "west-market",
+      "title": "The West Market",
+      "x": -3154,
+      "z": 1410,
+      "say": [
+        "Here's where I work. The East Market sells to officials and their wives, but this one is ours, and the foreigners'. At noon a drum beats three hundred times and the gates open, and before sunset a gong sends us all home.",
+        "Each of them down there has a name and a home and a trade, and they'll stop and talk if you're polite. Find a Sogdian and ask him what the girls in Samarkand are wearing. I've asked a dozen. Not one had noticed."
+      ],
+      "task": {
+        "kind": "talk",
+        "done": "Half the world shops here, and all of it haggles."
+      }
+    },
+    {
+      "id": "liquan-ward",
+      "title": "Home in Liquan ward",
+      "landmark": "tang-persian-temple",
+      "say": [
+        "Come home with me. Liquan is just north of the market, so I'm never late, except when I am. At dusk the drums roll, every ward shuts its gates, and the watch beats anyone caught out after dark.",
+        "Listen for the well ropes and our Sogdian neighbours arguing in their own tongue. That little temple was built for a Persian prince who lost his kingdom and fled here. He never went home. Smell that? Sesame cakes from a clay oven. Mother buys them hot."
+      ],
+      "task": {
+        "kind": "walk",
+        "done": "You could find our gate without me now. Just mind the drums."
+      }
+    },
+    {
+      "id": "kaiyuan-gate",
+      "title": "The Kaiyuan Gate",
+      "landmark": "tang-kaiyuan-gate",
+      "say": [
+        "The road west starts at this gate and crosses the deserts to Samarkand. Camels come in with silver and glass and go out with silk. I once saw a man pay for a horse in bolts of it.",
+        "Wheat and millet come from nearer, from the Wei valley, and get ground in water mills on the canals. More comes by boat from the east. How a million people eat every day I've never worked out. You'll see it better from up there than I ever have."
+      ],
+      "task": {
+        "kind": "goods",
+        "done": "Silk out and silver in, Father says. He forgets the flour."
+      }
+    },
+    {
+      "id": "time",
+      "title": "The Big Wild Goose Pagoda",
+      "landmark": "tang-big-wild-goose",
+      "say": [
+        "That's the Big Wild Goose Pagoda, where the monk Xuanzang kept the scriptures he brought from India. Men who pass the great examinations write their names on it. Mother talks as if my little brother's will be up there one day. He still blots every character.",
+        "Chang'an has stood a hundred and sixty years, and people say the Tang will last ten thousand more. I'd love to know. I can't leave the shop, though, so go on ahead to 904 for me and find out."
+      ],
+      "task": {
+        "kind": "time",
+        "to": 904,
+        "done": "Pulled apart and floated down the river? Then look hard at it today, while the market's open."
+      }
+    },
+    {
+      "id": "sources",
+      "title": "The Imperial Academy",
+      "landmark": "tang-guozijian",
+      "say": [
+        "Students from every province study the classics there for the examinations, and some come from Japan and Silla. Father says the Japanese spend every coin they're given on books and sail home with them. He thinks it's a waste. I think it's rather fine.",
+        "Father says I talk too much, so I'll say this quickly. I'm made up, though the silk is real. My city was rebuilt from old books and the diggers' measurements of its walls, and where those ran out the builders guessed, the way I guess a bolt before I measure it."
+      ],
+      "task": {
+        "kind": "sources",
+        "done": "Old books and holes in the ground. Clever people, your builders."
+      }
+    }
+  ],
+  "farewell": [
+    "That's the gong, and Father hates closing up alone, so I must run. Go wherever you like and talk to anyone. They're all longing to be asked something.",
+    "I'm at the silk shops between the noon drum and the gong, most days. Come and tell me where you got those shoes."
+  ]
+}
