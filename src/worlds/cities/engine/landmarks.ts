@@ -7,12 +7,13 @@
 //
 // Local frame: u along the landmark's length, v across it. Deep buildings (temples, churches, theaters)
 // face +u; wide-front buildings (arches, gates, stoas, palaces) face +v.
+import { tinyGladeArtDB } from '@/art-db/registry'
 import type { V2 } from './geo'
 import { rotate } from './geo'
 import type { Palette } from './palette'
 import { makeRng, type Rng } from './rng'
 import { MASONRY, PAVING, ROOF, shade, SURF, type Solid, type Surface } from './solids'
-import type { Landmark, LandmarkType, Material, Order } from './types'
+import type { Culture, Landmark, LandmarkType, Material, Order } from './types'
 
 export interface Placed {
   c: V2
@@ -205,6 +206,8 @@ export function footprintOf(p: Placed, margin = 0): V2[] {
 }
 
 export function generateLandmark(type: LandmarkType, p: Placed, pal: Palette, culture: string, lm?: Landmark): Solid[] {
+  const custom = tinyGladeArtDB.buildLandmark(type, p, pal, culture as Culture, lm)
+  if (custom && custom.length > 0) return custom
   const k = new Kit(p)
   const rng = makeRng(Math.round(p.c[0] * 13 + p.c[1] * 7 + p.L))
   const mat = lm?.material ? MATERIAL_COLOR[lm.material] : undefined
@@ -2276,6 +2279,8 @@ function stairs(t: Look): Solid[] {
 
 /** Landmarks that follow a line: aqueducts on arcades, bridges on arches, long stoas */
 export function generateLinear(type: 'aqueduct' | 'bridge' | 'mole' | 'stoa', pts: { p: V2; dir: V2; y: number }[], W: number, H: number, pal: Palette, color?: string, lm?: Landmark): Solid[] {
+  const customLinear = tinyGladeArtDB.buildLinear(type, pts, W, H, pal, lm)
+  if (customLinear && customLinear.length > 0) return customLinear
   const st = (lm?.style ?? '').toLowerCase()
   if (type === 'bridge' && (st.includes('suspension') || st.includes('truss'))) return longBridge(pts, W, H, color, lm!, st)
   const out: Solid[] = []

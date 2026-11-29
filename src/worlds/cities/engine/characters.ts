@@ -4,7 +4,7 @@
 // picks its animation, phase, speed and palette variant, so a crowd of thousands is a few draw calls.
 import {
   AnimationMixer, BufferGeometry, DataTexture, FloatType, InstancedBufferAttribute, InstancedMesh, Matrix4,
-  MeshLambertMaterial, NearestFilter, Object3D, RGBAFormat, SkinnedMesh, SRGBColorSpace, Texture, TextureLoader,
+  MeshStandardMaterial, NearestFilter, Object3D, RGBAFormat, SkinnedMesh, SRGBColorSpace, Texture, TextureLoader,
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
@@ -132,11 +132,14 @@ function bake(info: CharacterInfo, scene: Object3D, clips: import('three').Anima
   return { ...info, geometry, bones: tex, boneCount: B, clips: layout }
 }
 
-/** A Lambert material that skins each instance from the baked bone texture */
-export function crowdMaterial(asset: CharacterAsset): MeshLambertMaterial {
-  // vertices are shared between faces (smaller files, a third of the skinning work), so the faceted look
-  // comes from flat shading: normals from screen-space derivatives of the skinned position
-  const mat = new MeshLambertMaterial({ map: characterAtlas(), flatShading: true })
+/** Tiny Glade matte gouache crowd material (`roughness = 0.89`, mineral-dye harmony & plum sandal AO) */
+export function crowdMaterial(asset: CharacterAsset): MeshStandardMaterial {
+  const mat = new MeshStandardMaterial({
+    map: characterAtlas(),
+    flatShading: true,
+    roughness: 0.89,
+    metalness: 0.0,
+  })
   mat.onBeforeCompile = shader => {
     shader.uniforms['uBones'] = { value: asset.bones }
     shader.uniforms['uTime'] = crowdTime
@@ -148,6 +151,7 @@ export function crowdMaterial(asset: CharacterAsset): MeshLambertMaterial {
         attribute vec2 aUvOffset; // palette variant: which quadrant of the atlas
         uniform sampler2D uBones;
         uniform float uTime;
+        varying float vCrowdH;
         mat4 boneAt(int row, float i) {
           int x = int(i) * 4;
           return mat4(texelFetch(uBones, ivec2(x, row), 0), texelFetch(uBones, ivec2(x + 1, row), 0),
@@ -162,13 +166,27 @@ export function crowdMaterial(asset: CharacterAsset): MeshLambertMaterial {
         #ifdef USE_TANGENT
           vec3 objectTangent = vec3(tangent.xyz);
         #endif`)
-      .replace('#include <begin_vertex>', `vec3 transformed = (skinM * vec4(position, 1.0)).xyz;`)
+      .replace('#include <begin_vertex>', `vec3 transformed = (skinM * vec4(position, 1.0)).xyz;
+        vCrowdH = clamp(transformed.y / 1.75, 0.0, 1.0);`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>
         #ifdef USE_MAP
           vMapUv += aUvOffset;
         #endif`)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying float vCrowdH;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          // Harmonize crowd swatches into warm Tiny Glade linen/wool mineral gouache + hem earth patina
+          float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, 0.84) * vec3(1.04, 1.00, 0.95);
+          float hemAO = smoothstep(0.0, 0.28, vCrowdH);
+          diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.68, 0.62, 0.66), diffuseColor.rgb, hemAO);
+        }`)
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        gl_FragColor.a = 0.85;`)
   }
-  mat.customProgramCacheKey = () => `crowd-${asset.id}`
+  mat.customProgramCacheKey = () => `tg-crowd-${asset.id}`
   return mat
 }
 

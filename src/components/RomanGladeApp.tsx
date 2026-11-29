@@ -14,6 +14,7 @@ import { createRomanFarmAnimals } from "@/scene/romanFarmAnimals";
 import { createRomanVillagers } from "@/scene/romanVillagers";
 import { createVolumetricLight } from "@/scene/volumetricLight";
 import { createTinyGladePostPipeline } from "@/scene/postprocessing";
+import WorldNavPill from "@/components/WorldNavPill";
 
 interface CameraPreset {
   id: string;
@@ -529,10 +530,12 @@ export default function RomanGladeApp() {
       )}
 
       {/* Subtle corner title badge */}
-      <header className="glade-badge">
+      <div className="glade-badge">
         <h1>Villa Rustica in Silva</h1>
         <p>Blender 5.0 Kit × Three.js Tiny Glade Shader Engine</p>
-      </header>
+      </div>
+
+      <WorldNavPill currentPath="/" />
 
       {/* Screen-reader live region outside toolbar per modern-web-guidance `toolbar` */}
       <p role="status" className="sr-only">

@@ -2,6 +2,7 @@
 // is built one era at a time: everything that stands at any moment of the era is generated once, with
 // its lifetime in its vertices, so the shader shows the city of any year in the era without rebuilding.
 // Pure data in, typed arrays out, so it runs in a worker.
+import { tinyGladeArtDB } from '@/art-db/registry'
 import type { V2 } from './geo'
 import { centroid, circle, dist, distToSegment, makeFrame, orientedBox, pointInPolygon, polygonArea, polylineLength, pushAll, resample, toLocal } from './geo'
 import { Ground } from './ground'
@@ -395,12 +396,15 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
         else ground.flatten(poly, y)
         p.y = y
         groundY = y
-        parts = (poly.length >= 3 && lm.type === 'building' && lm.footprint)
-          ? [{ t: 'ext', pts: poly, y, h: p.H, c: lm.color ?? pal.stone, surf: { k: SURF.facade, s: 4, a: pal.floorHeight, b: 3.4, base: y, stoneBase: true } } as Solid]
-          // a tower on its own footprint (New York's), by its style
-          : (poly.length >= 3 && lm.type === 'skyscraper' && lm.footprint)
-            ? towerOnFootprint(poly, y, p.H, lm, culture)
-            : generateLandmark(lm.type, p, pal, culture, lm)
+        const customHero = tinyGladeArtDB.buildLandmark(lm.type, p, pal, culture, lm)
+        parts = customHero && customHero.length > 0
+          ? customHero
+          : (poly.length >= 3 && lm.type === 'building' && lm.footprint)
+            ? [{ t: 'ext', pts: poly, y, h: p.H, c: lm.color ?? pal.stone, surf: { k: SURF.facade, s: 4, a: pal.floorHeight, b: 3.4, base: y, stoneBase: true } } as Solid]
+            // a tower on its own footprint (New York's), by its style
+            : (poly.length >= 3 && lm.type === 'skyscraper' && lm.footprint)
+              ? towerOnFootprint(poly, y, p.H, lm, culture)
+              : generateLandmark(lm.type, p, pal, culture, lm)
         labels.push({ id: lm.id, name: lm.name, type: lm.type, x: p.c[0], y: y + p.H + 8, z: p.c[1], from: life.begun, to: lm.to ?? ALWAYS })
         poiSites.push({ type: lm.type, name: lm.name, c: p.c, r: Math.min(p.L, p.W) / 2, life: { ...life, to: lm.to ?? ALWAYS } })
         sites.push({ id: lm.id, name: lm.name, type: lm.type, x: p.c[0], z: p.c[1], rot: p.rot, L: p.L, W: p.W, H: p.H, from: life.begun, built: life.from, to: lm.to ?? ALWAYS, ruin: lm.ruin, culture, description: lm.description, dating: lm.dating_note, cite: lm.cite })

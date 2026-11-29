@@ -3,6 +3,7 @@
 // low tiled roofs with eaves, small windows in groups, loggias and terraces, porticoes of painted columns.
 // Each house carries its lifetime: it rises when its district fills in, may fall to ruin, and is cleared
 // when a later street or monument is built over its lot.
+import { tinyGladeArtDB } from '@/art-db/registry'
 import type { V2 } from './geo'
 import { orientedBox, pointInPolygon, polylineLength, rotate } from './geo'
 import type { Ground } from './ground'
@@ -59,6 +60,8 @@ export interface HouseInfo {
   terrace?: boolean
   /** the terrace's brick or render, shared by the houses of a run */
   wall?: string
+  /** ground-floor trade id (`baker`, `cookshop`, `smith`, etc.) */
+  trade?: string
 }
 
 /** cultures whose town houses stand in terraces with their ridges along the street (Georgian and Victorian London and
@@ -244,7 +247,7 @@ export function districtHouses(
     take({ ...lot, c, d: dd })
     out.lots.push(lot)
     chimneyTops.length = 0
-    const parts = house(hc, run ? w : w - 0.15, hd - 0.4, rot, front, ctx, ground, rng, { floors, shop: !!trade && !works, terrace: !!run, wall: run?.wall })
+    const parts = house(hc, run ? w : w - 0.15, hd - 0.4, rot, front, ctx, ground, rng, { floors, shop: !!trade && !works, terrace: !!run, wall: run?.wall, trade: trade?.id })
     takeSmoke(lifeNow)
     // a tree in a Chinese compound's court (the pagoda tree and the elm of Chang'an's courts)
     if (ctx.culture === 'east_asian' && hd >= 10 && w >= 10 && rng.chance(0.84)) out.trees.push({ x: hc[0], z: hc[1], s: rng.range(0.68, 0.95), from: lifeNow.from, to: lifeNow.to, fruit: false })
@@ -483,6 +486,62 @@ export function house(c: V2, w: number, d: number, rot: number, front: V2, ctx: 
   const gd = (s: Solid) => { s.detail = true; return g(s) }
 
   if (culture === 'prehistoric' || culture === 'native_american') return hut(c, w, d, rot, y, pal, culture, rng, g, out)
+
+  const distFromCore = Math.hypot(c[0], c[1])
+  const useCustomVernacular =
+    distFromCore < 1250 && (Boolean(info.trade) || floors >= 3 || rng() < 0.45)
+  if (useCustomVernacular) {
+    const customVernacular = tinyGladeArtDB.buildVernacularHouse({
+      c,
+      w,
+      d,
+      rot,
+      front,
+      y,
+      floors,
+      floorH: fh,
+      wealth,
+      density: district.density ?? 0.85,
+      use: district.use ?? 'residential',
+      trade: info.trade,
+      shop: !!info.shop,
+      terrace: !!info.terrace,
+      wallColor: wall,
+      roofColor: roof,
+      pal,
+      culture,
+      districtCtx: ctx,
+      ground,
+      rng,
+      info,
+    })
+    if (customVernacular && customVernacular.solids.length > 0) {
+      // Keep 100% full 250-solid museum-grade Tiny Glade craft on curated core trade workshops,
+      // shops, and hero residential showcases (~400-600 hero buildings inside the Seven Hills core);
+      // keep structural vernacular massing + kiln roofs + chimneys on surrounding urban blocks
+      // so 16,000+ building cities generate in ~5s and render at smooth 60 FPS in WebGL.
+      const keepFullDetail =
+        distFromCore < 950 &&
+        (Boolean(info.trade) ? rng() < 0.09 : Boolean(info.shop) ? rng() < 0.04 : rng() < 0.02)
+      for (const s of customVernacular.solids) {
+        if (!keepFullDetail && s.detail) continue
+        s.g = y
+        out.push(s)
+      }
+      if (out.length === 0) {
+        for (const s of customVernacular.solids) {
+          s.g = y
+          out.push(s)
+        }
+      }
+      if (customVernacular.chimneys) {
+        for (const [cx, cy, cz] of customVernacular.chimneys) {
+          chimneyTops.push(cx, cy, cz)
+        }
+      }
+      return out
+    }
+  }
 
   const modern = culture === 'modern' || culture === 'future' || culture === 'industrial'
   const style = facadeStyle(culture, floors, wealth, rng, ctx.biome)

@@ -2,6 +2,7 @@
 // few branches, under canopies of irregular faceted blobs; conifers as stacked or spindle cones; palms
 // with fronds. One geometry per species, drawn instanced for every tree of that kind.
 import { BufferAttribute, BufferGeometry, type Camera, Color, Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Sphere, Vector3 } from 'three'
+import { tinyGladeArtDB } from '@/art-db/registry'
 import { setInstanceLife, treeDepthMaterial, treeMaterial } from './materials'
 import { makeRng, type Rng } from './rng'
 import type { TreeKind } from './types'
@@ -164,7 +165,13 @@ function cone(g: Geo, base: Vector3, r: number, h: number, sides: number, colors
   }
 }
 
+export function clearTreeGeometryCache() {
+  geoCache.clear()
+}
+
 export function treeGeometry(kind: TreeKind, variant = 0, lod = 0): BufferGeometry {
+  const customFlora = tinyGladeArtDB.getFloraBlueprint(kind)
+  if (customFlora) return customFlora.buildGeometry(variant, lod)
   SUBDIVIDE = lod === 0
   const s = TREE_SPECS[kind]
   const rng = makeRng(1000 + variant * 97 + kind.length * 13 + kind.charCodeAt(0))

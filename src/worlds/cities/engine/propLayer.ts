@@ -3,6 +3,7 @@
 // view distance are drawn (a ship is seen from far off, a crate only close by)
 import { BufferAttribute, BufferGeometry, type Camera, Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Quaternion, Sphere, Vector3, type Material, type MeshStandardMaterial } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { tinyGladeArtDB } from '@/art-db/registry'
 import { propDepthMaterial, propMaterial } from './materials'
 import { PROP_KINDS } from './props'
 
@@ -10,10 +11,30 @@ const BASE = '/worlds/cities'
 const loader = new GLTFLoader()
 const geometries = new Map<string, Promise<BufferGeometry | null>>()
 
+/** Reset cached prop geometries when new Tiny Glade Art DB prop blueprints register */
+export function clearPropGeometryCache() {
+  geometries.clear()
+}
+
 /** a prop's model as one non-indexed geometry with flat normals, colours from its materials and a glow for lamps */
 function propGeometry(kind: string): Promise<BufferGeometry | null> {
   let g = geometries.get(kind)
   if (g) return g
+  const customBp = tinyGladeArtDB.getPropBlueprint(kind)
+  if (customBp) {
+    const built = customBp.buildGeometry(0)
+    if (!built.getAttribute('aGlow')) {
+      built.setAttribute('aGlow', new BufferAttribute(new Float32Array(built.getAttribute('position').count), 1))
+    }
+    if (!built.getAttribute('aPropUv')) {
+      const uvs = new Float32Array(built.getAttribute('position').count * 2).fill(-100)
+      built.setAttribute('aPropUv', new BufferAttribute(uvs, 2))
+    }
+    if (!built.getAttribute('normal')) built.computeVertexNormals()
+    g = Promise.resolve(built)
+    geometries.set(kind, g)
+    return g
+  }
   const k = PROP_KINDS[kind]
   g = !k ? Promise.resolve(null) : loader.loadAsync(`${BASE}/props/${k.file}`).then(gltf => {
     const pos: number[] = [], col: number[] = [], glow: number[] = [], uvs: number[] = []

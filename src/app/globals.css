@@ -385,4 +385,246 @@ input[type="range"]:focus-visible {
     background: Highlight;
     color: HighlightText;
   }
+  .glade-world-link[aria-current="page"] {
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+/* Primary semantic world navigation pill (`<nav aria-label="Primary">` per modern-web-guidance `navbar`) */
+.glade-world-header {
+  position: fixed;
+  top: 1rem;
+  right: 1.15rem;
+  z-index: 16;
+}
+
+.glade-world-list {
+  margin: 0;
+  padding: 0.28rem;
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 999px;
+  background: var(--hud-bg);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--hud-border);
+}
+
+.glade-world-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2rem;
+  padding: 0.24rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  color: var(--hud-muted);
+  font-size: 0.74rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .glade-world-link:hover {
+    background: rgba(255, 236, 214, 0.1);
+    color: #fff5ea;
+  }
+}
+
+/* Current page indicated with >= 3:1 contrast fill + solid border (not color alone) */
+.glade-world-link[aria-current="page"] {
+  background: #e59650;
+  color: #1f1410;
+  border-color: #ffd3a6;
+}
+
+.glade-world-link:focus-visible {
+  outline: 2px solid #ffc285;
+  outline-offset: 3px;
+}
+
+/* Rome selection card, era pills & guided tour copy */
+.glade-inspect-card {
+  position: fixed;
+  top: 4.8rem;
+  left: 1.15rem;
+  z-index: 14;
+  width: min(22rem, calc(100dvw - 2.3rem));
+  padding: 0.85rem 1rem;
+  border-radius: 1rem;
+  background: rgba(31, 24, 28, 0.88);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--hud-border);
+}
+
+.glade-inspect-body {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #ebd9ca;
+}
+
+.glade-era-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-bottom: 0.65rem;
+}
+
+.glade-tour-copy {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.79rem;
+  line-height: 1.5;
+  color: #efe0d2;
+}
+
+.glade-tour-copy p {
+  margin: 0;
+}
+
+/* Central Tiny Glade Art Database (`/art-db`) 2-pane responsive studio */
+.glade-artdb-shell {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(20rem, 27rem) 1fr;
+  background: #231d24;
+  overflow: hidden;
+}
+
+@media (max-width: 900px) {
+  .glade-artdb-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: 46dvh 54dvh;
+  }
+}
+
+.glade-artdb-sidebar {
+  display: flex;
+  flex-direction: column;
+  border-inline-end: 1px solid var(--hud-border);
+  background: rgba(29, 23, 27, 0.96);
+  overflow: hidden;
+}
+
+.glade-artdb-header {
+  padding: 1rem 1.1rem 0.6rem;
+  border-block-end: 1px solid var(--hud-border);
+}
+
+.glade-artdb-header h1 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #fbead7;
+}
+
+.glade-artdb-header p {
+  margin: 0.2rem 0 0.65rem;
+  font-size: 0.73rem;
+  color: var(--hud-muted);
+}
+
+.glade-artdb-search {
+  inline-size: 100%;
+  padding: 0.45rem 0.75rem;
+  margin-block-end: 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--hud-border);
+  background: rgba(18, 13, 17, 0.65);
+  color: var(--hud-text);
+  font-size: 0.78rem;
+}
+
+.glade-artdb-grid {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.75rem 1rem 1.25rem;
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+}
+
+/* Card root `<article>` with container-type: inline-size & layout-stable 2px border per modern-web-guidance `card` */
+.glade-asset-card {
+  container-type: inline-size;
+  display: grid;
+  gap: 0.38rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.9rem;
+  border: 2px solid transparent;
+  background: rgba(45, 36, 42, 0.72);
+}
+
+.glade-asset-card[data-selected="true"] {
+  border-color: var(--brand-color);
+  background: rgba(62, 47, 52, 0.88);
+}
+
+.glade-asset-card > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.glade-asset-card > header h2 {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #fdebd8;
+}
+
+.glade-asset-card > header span {
+  font-size: 0.68rem;
+  color: var(--brand-color);
+  white-space: nowrap;
+}
+
+.glade-asset-card > p {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.4;
+  color: var(--hud-muted);
+}
+
+.glade-artdb-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.glade-artdb-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.glade-artdb-dossier {
+  position: absolute;
+  bottom: 1rem;
+  left: 1rem;
+  right: 1rem;
+  max-width: 44rem;
+  padding: 0.85rem 1.1rem;
+  border-radius: 1rem;
+  background: rgba(29, 22, 26, 0.86);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--hud-border);
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: #eeddd0;
+}
+
+.glade-artdb-dossier h2 {
+  margin: 0 0 0.35rem;
+  font-size: 0.9rem;
+  color: #fdebd8;
+}
+
+.glade-artdb-dossier p {
+  margin: 0.2rem 0;
 }
