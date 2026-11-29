@@ -3,14 +3,15 @@
 // low tiled roofs with eaves, small windows in groups, loggias and terraces, porticoes of painted columns.
 // Each house carries its lifetime: it rises when its district fills in, may fall to ruin, and is cleared
 // when a later street or monument is built over its lot.
+import { assertRomanVernacularQuality } from '@/art-db/quality/romanVernacularQuality'
 import { tinyGladeArtDB } from '@/art-db/registry'
 import type { V2 } from './geo'
 import { orientedBox, pointInPolygon, polylineLength, rotate } from './geo'
 import type { Ground } from './ground'
 import { footprintOf } from './landmarks'
-import { clearSpan, rectSamples, type Obstacles } from './obstacles'
+import { clearSpan, Obstacles, rectSamples } from './obstacles'
 import type { Palette } from './palette'
-import { cellNoise, type Rng } from './rng'
+import type { Rng } from './rng'
 import { ruinify } from './ruins'
 import { FACADE, MASONRY, PAVING, ROOF, shade, stamp, SURF, type Solid, type Surface } from './solids'
 import { pickTrade, streetTrade, tradesFor, type Trade } from './society'
@@ -105,6 +106,8 @@ export interface HouseOutput {
   spots: PropSpot[]
   /** chimneys that smoke: x, y, z, from, to each */
   smoke: number[]
+  /** Streets with at least one occupied frontage. */
+  streetIds: Set<string>
 }
 
 export interface YardTree { x: number; z: number; s: number; from: number; to: number; fruit: boolean }
@@ -119,10 +122,10 @@ const INWARD: Culture[] = ['roman', 'greek', 'egyptian', 'mesopotamian', 'levant
  */
 export function districtHouses(
   ctx: DistrictCtx, streets: StreetLine[], obstacles: Obstacles, ground: Ground, rng: Rng,
-  owns: (p: V2) => boolean, budget: number, handover?: number, keep = 1, mapped?: (p: V2) => number | null, later?: DistrictCtx,
-  keepRadius = 3000, coreR?: number, renew?: { from: number; to: number; ctx: DistrictCtx }, coreFloor = 0.2,
+  owns: (p: V2) => boolean, budget: number, handover?: number, mapped?: (p: V2) => number | null, later?: DistrictCtx,
+  renew?: { from: number; to: number; ctx: DistrictCtx }, frontageBudget = budget,
 ): HouseOutput {
-  const out: HouseOutput = { solids: [], lots: [], count: 0, trees: [], spots: [], smoke: [] }
+  const out: HouseOutput = { solids: [], lots: [], count: 0, trees: [], spots: [], smoke: [], streetIds: new Set() }
   const takeSmoke = (life: Life) => { for (let i = 0; i + 2 < chimneyTops.length; i += 3) out.smoke.push(chimneyTops[i], chimneyTops[i + 1], chimneyTops[i + 2], life.from, life.to); chimneyTops.length = 0 }
   const { d, pal } = ctx
   if (['garden', 'farmland'].includes(d.use ?? '')) return out
@@ -149,6 +152,20 @@ export function districtHouses(
     if (list) list.push(l)
     else taken.set(k, [l])
   }
+  const occupiedNear = (c: V2, radius: number) => {
+    let count = 0
+    const reach = Math.ceil(radius / CELL)
+    for (let dx = -reach; dx <= reach; dx++) for (let dz = -reach; dz <= reach; dz++) {
+      for (const l of taken.get(key(c[0] + dx * CELL, c[1] + dz * CELL)) ?? []) {
+        if (Math.hypot(l.c[0] - c[0], l.c[1] - c[1]) <= radius + Math.hypot(l.w, l.d) / 2) count++
+      }
+    }
+    return count
+  }
+  // Generated streets are not in the plan's obstacle index. Index them here so no interior infill or perpendicular
+  // frontage can cover a crossing, while a lot may still front its own street.
+  const autoStreets = new Obstacles()
+  for (const s of streets) if (s.auto) autoStreets.add({ life: s.life, line: s.pts, width: s.width + 0.8, kind: 'street', id: s.id })
 
   // 'ok' once a house stands; 'blocked' when the lot runs into another house, a street or a monument (a shallower lot
   // may fit); 'no' otherwise
@@ -156,13 +173,7 @@ export function districtHouses(
     if (out.count >= budget) return 'no'
     if (!pointInPolygon(c, ctx.poly) || !owns(c)) return 'no'
     if (overlapsTaken(c, w, dd, rot)) return 'blocked'
-    // a city bigger than the scene can hold keeps its share of houses block by block (see `keep` in generate.ts):
-    // whole blocks stay built or lie open as gardens, densest toward the centre, since thinning house by house
-    // scatters the city like a village
-    if (keep < 1) {
-      const share = coreR !== undefined ? keepAtRadius(Math.hypot(c[0], c[1]) / Math.max(500, keepRadius), coreR, coreFloor) : keepShare(keep, c, keepRadius)
-      if (cellNoise(Math.floor(c[0] / 70), Math.floor(c[1] / 70), 17) > share) return 'no'
-    }
+    // The district's frontage and interior quotas bound generation without rejecting isolated cells or favouring the core.
     const lives = houseLife(ctx, rng)
     const life = lives.life
     let ruin = lives.ruin
@@ -208,9 +219,12 @@ export function districtHouses(
     // a lot along a street exists while the street does
     if (street && (street.life.begun > life.from || street.life.to <= life.from)) return 'no'
     // it goes up once whatever stood on the lot has gone, and gives way to whatever is built there later
-    const free = clearSpan(obstacles, rectSamples(c, w, dd, rot), { ...life, to: rebuild ? rebuild.to : ruin ? ruin.to : life.to },
-      o => o.kind === 'street' && o.id === street?.id)
-    if (free === null) return 'blocked'
+    const samples = rectSamples(c, w, dd, rot)
+    const span = { ...life, to: rebuild ? rebuild.to : ruin ? ruin.to : life.to }
+    const freeSpan = clearSpan(obstacles, samples, span, o => o.kind === 'street' && o.id === street?.id)
+    const laneSpan = clearSpan(autoStreets, samples, span, o => o.id === street?.id)
+    if (freeSpan === null || laneSpan === null) return 'blocked'
+    const free = { begun: Math.max(freeSpan.begun, laneSpan.begun), to: Math.min(freeSpan.to, laneSpan.to) }
     if (free.begun > life.begun) {
       const build = life.from - life.begun
       life.begun = free.begun
@@ -281,19 +295,52 @@ export function districtHouses(
         out.count++
       }
     }
+    if (street) out.streetIds.add(street.id)
     return 'ok'
   }
 
-  // along the streets
-  const ordered = [...streets].sort((a, b) => Number(a.auto) - Number(b.auto))
-  for (const s of ordered) {
-    if (out.count >= budget) break
+  // Give every suitable street a proportional run instead of stopping after a handful of runs in a large quarter.
+  // Both sides receive their own allowance, so a run becomes a block edge rather than a one-sided row of houses.
+  const meanFront = (pal.frontage[0] + pal.frontage[1]) / 2
+  const frontages = streets.map(s => {
     const total = polylineLength(s.pts)
+    const samples = Math.max(1, Math.ceil(total / 40))
+    const inside: number[] = []
+    for (let i = 0; i < samples; i++) {
+      const at = (i + 0.5) * total / samples
+      const p = pointAlong(s.pts, at).p
+      if (pointInPolygon(p, ctx.poly) && owns(p)) inside.push(at)
+    }
+    const weight = total * inside.length / samples
+    const romanWide = (ctx.culture === 'roman' || ctx.culture === 'byzantine') && density >= 0.75 && d.use !== 'palace' ? 1.6 : 1
+    return { s, total, inside, weight, capacity: Math.max(1, weight * 2 * Math.max(0.2, density) / (meanFront * romanWide)) }
+  }).filter(f => f.total > 0 && f.weight > 0)
+  for (let i = frontages.length - 1; i > 0; i--) {
+    const j = rng.int(0, i), swap = frontages[i]
+    frontages[i] = frontages[j]
+    frontages[j] = swap
+  }
+  const frontageAllowance = Math.min(budget, frontageBudget)
+  const totalCapacity = frontages.reduce((sum, f) => sum + f.capacity, 0)
+  let frontageLeft = frontageAllowance
+  let runsLeft = frontages.length
+  for (const { s, total, inside, weight, capacity } of frontages) {
+    if (frontageLeft <= 0 || out.count >= budget || runsLeft <= 0) break
+    const proportional = Math.ceil(capacity * Math.min(1, frontageAllowance / totalCapacity))
+    const allowance = Math.min(frontageLeft, runsLeft === 1 ? frontageLeft : proportional)
+    frontageLeft -= allowance
+    runsLeft--
+    const runLength = Math.min(total, Math.max(Math.min(total, meanFront * 2), weight * Math.min(1, allowance / capacity)))
+    const anchor = rng.pick(inside)
+    const start = runLength >= total ? 0 : Math.max(0, Math.min(total - runLength, anchor - runLength / 2))
+    const end = start + runLength
     for (const side of [1, -1]) {
-      let along = rng.range(0, 4)
+      const sideAllowance = side === 1 ? Math.ceil(allowance / 2) : Math.floor(allowance / 2)
+      const streetLimit = out.count + sideAllowance
+      let along = start + rng.range(0, 4)
       // a terrace is built a run of houses at a time, alike in height and brick
       let run: { floors: number; wall: string } | undefined, runLeft = 0
-      while (along < total && out.count < budget) {
+      while (along < end && out.count < streetLimit) {
         const front = rng.range(pal.frontage[0], pal.frontage[1]) * (d.wealth && d.wealth > 0.7 ? 1.25 : 1)
           * ((ctx.culture === 'roman' || ctx.culture === 'byzantine') && density >= 0.75 && d.use !== 'palace' ? 1.6 : 1)
         // an urban quarter's houses stand wall to wall along the street (excavated towns, from Olynthus to
@@ -325,22 +372,38 @@ export function districtHouses(
       }
     }
   }
-  // the insides of the blocks
-  // (a civic quarter's blocks hold its public buildings; in a Chinese capital they are walled compounds of offices)
+  // The insides of blocks are contiguous infill, not an independent scatter of buildings. Candidates are spread
+  // deterministically over the whole quarter (including its outskirts), but only ground adjoining occupied frontages
+  // or other infill is taken. The taken rectangles keep their party walls and leave crossings and small courts open.
+  // (A civic quarter's blocks hold its public buildings; in a Chinese capital they are walled compounds of offices.)
   if (d.use !== 'civic' || ctx.culture === 'east_asian') {
     const box = orientedBox(ctx.poly)
     const eastWard = ctx.culture === 'east_asian'
     const step = (pal.frontage[0] + pal.frontage[1]) / 2 + (eastWard ? 1.2 : 2)
-    for (let u = -box.L / 2; u < box.L / 2 && out.count < budget; u += step) {
-      for (let v = -box.W / 2; v < box.W / 2 && out.count < budget; v += step) {
-        // (a Chinese ward is packed with compounds down its lanes; elsewhere the block's inside is fuller near its streets)
-        if (rng() > density * (eastWard ? 0.98 : 0.7)) continue
-        const j = eastWard ? 0.6 : 2
+    const candidates: { c: V2; w: number; d: number }[] = []
+    for (let u = -box.L / 2; u < box.L / 2; u += step) {
+      for (let v = -box.W / 2; v < box.W / 2; v += step) {
+        const j = eastWard ? 0.6 : 1.2
         const q = rotate([u + rng.range(-j, j), v + rng.range(-j, j)], box.rot)
         const c: V2 = [box.c[0] + q[0], box.c[1] + q[1]]
-        const w = step * rng.range(eastWard ? 0.84 : 0.6, eastWard ? 0.96 : 0.85)
-        const dd = step * rng.range(eastWard ? 0.84 : 0.6, eastWard ? 0.96 : 0.85)
-        place(c, w, dd, ctx.angle, [-Math.sin(ctx.angle), Math.cos(ctx.angle)])
+        if (!pointInPolygon(c, ctx.poly) || !owns(c)) continue
+        const w = step * rng.range(eastWard ? 0.84 : 0.76, eastWard ? 0.96 : 0.94)
+        const dd = step * rng.range(eastWard ? 0.84 : 0.76, eastWard ? 0.96 : 0.94)
+        candidates.push({ c, w, d: dd })
+      }
+    }
+    for (let i = candidates.length - 1; i > 0; i--) {
+      const j = rng.int(0, i), swap = candidates[i]
+      candidates[i] = candidates[j]
+      candidates[j] = swap
+    }
+    for (const pass of [0, 1, 2, 3]) {
+      const scale = pass === 0 ? 1 : pass === 1 ? 0.84 : pass === 2 ? 0.68 : 0.54
+      for (const { c, w, d: dd } of candidates) {
+        if (out.count >= budget) break
+        if (pass === 0 && rng() > density * (eastWard ? 0.98 : 0.94)) continue
+        if (out.count > 0 && occupiedNear(c, step * (1.5 + pass * 0.25)) < (pass === 0 ? 2 : 1)) continue
+        place(c, w * scale, dd * scale, ctx.angle, [-Math.sin(ctx.angle), Math.cos(ctx.angle)])
       }
     }
   }
@@ -367,22 +430,51 @@ function yard(out: HouseOutput, c: V2, w: number, d: number, rot: number, front:
   const along: V2 = [Math.cos(rot), Math.sin(rot)]
   const at = (u: number, v: number): V2 => [c[0] + along[0] * u - front[0] * v, c[1] + along[1] * u - front[1] * v]
   if (court) {
-    // a court of setts or beaten earth, a pump or a water butt, a woodpile against the back wall
-    g.push({ t: 'box', x: c[0], y, z: c[1], w: w - 0.2, d: d - 0.2, h: 0.36, rot, c: rng.pick(['#b3a68c', '#a99c84', '#9f9580']), top: { k: SURF.paving, s: 2, a: 0.3 } })
+    // Beaten earth is the default; setts belong to the busiest courts. The clipped, uneven perimeter
+    // lets the district soil and planting feather into the yard instead of leaving a rectangular pad.
+    const hw = (w - 0.2) / 2, hd = (d - 0.2) / 2, cut = Math.min(hw, hd) * rng.range(0.12, 0.24)
+    const outline: V2[] = [
+      at(-hw + cut, -hd), at(hw - cut * 0.8, -hd + rng.range(-0.08, 0.08)),
+      at(hw, -hd + cut), at(hw + rng.range(-0.08, 0.08), hd - cut * 0.9),
+      at(hw - cut, hd), at(-hw + cut * 0.75, hd + rng.range(-0.08, 0.08)),
+      at(-hw, hd - cut), at(-hw + rng.range(-0.08, 0.08), -hd + cut * 0.85),
+    ]
+    const trafficked = ctx.d.use === 'market' || rng.chance(0.46)
+    g.push({ t: 'ext', pts: outline, y, h: 0.36, c: rng.pick(['#b3a081', '#aa9677', '#9f8d70']), top: trafficked ? { k: SURF.paving, s: 2, a: 0.3 } : { k: SURF.ground } })
     if (rng.chance(0.4)) { const p = at(rng.range(-w / 3, w / 3), d / 2 - 0.6); g.push({ t: 'box', x: p[0], y: y + 0.3, z: p[1], w: Math.min(2.2, w * 0.4), d: 0.7, h: 0.9, rot, c: '#7a5a3e', detail: true }) }
     if (rng.chance(0.3)) { const p = at(rng.range(-w / 3, w / 3), rng.range(-d / 4, d / 4)); g.push({ t: 'cyl', x: p[0], y: y + 0.3, z: p[1], r: 0.35, h: 0.9, seg: 8, c: '#6b5a44', detail: true }) }
+    if (rng.chance(0.72)) {
+      const clusters = rng.int(1, 3)
+      for (let k = 0; k < clusters; k++) {
+        const u = rng.range(-hw * 0.82, hw * 0.82)
+        for (let j = 0; j < rng.int(3, 6); j++) {
+          const p = at(u + rng.range(-0.32, 0.32), hd - rng.range(0.28, 0.75))
+          const r = rng.range(0.12, 0.28)
+          g.push({ t: 'cyl', x: p[0], y: y + 0.35, z: p[1], r, r2: r * 0.45, h: rng.range(0.18, 0.48), seg: 5, c: rng.pick(['#697846', '#7f874c', '#8e8d55', '#5d7042']), surf: { k: SURF.foliage }, detail: true })
+        }
+      }
+    }
   } else {
-    // grass with kitchen beds (rows of tilled earth and green), the rich man's lawn and gravel path
+    // Grass with a loose cluster of rounded kitchen plots and low herbs, rather than alternating brown/green strips.
     const lawn = shade(grass, rng.range(0.93, 1.07))
     g.push({ t: 'box', x: c[0], y, z: c[1], w: w - 0.2, d: d - 0.2, h: 0.36, rot, c: lawn })
     const beds = d > 4 && rng.chance(NORTH_YARD.includes(ctx.culture) && ctx.culture !== 'modern' ? 0.7 : 0.25)
     if (beds) {
-      const n = Math.max(2, Math.min(6, Math.floor((w - 1) / 1.1)))
-      const bl = Math.min(d * 0.55, 6)
+      const n = Math.max(2, Math.min(4, Math.floor((w - 1) / 2.1)))
+      const bl = Math.min(d * 0.48, 5)
       for (let i = 0; i < n; i++) {
-        const u = -w / 2 + 0.7 + (i + 0.5) * ((w - 1.4) / n)
-        const p = at(u, -d / 2 + 0.5 + bl / 2)
-        g.push({ t: 'box', x: p[0], y: y + 0.3, z: p[1], w: (w - 1.4) / n * 0.62, d: bl, h: 0.18, rot, c: i % 2 ? '#7d6447' : shade(rng.pick(['#6f9244', '#829c4c', '#9aa85a']), 1), detail: true })
+        const u = -w / 2 + 0.7 + (i + 0.5) * ((w - 1.4) / n) + rng.range(-0.18, 0.18)
+        const v = -d / 2 + 0.6 + bl / 2 + rng.range(-0.2, 0.2)
+        const bw = (w - 1.4) / n * rng.range(0.58, 0.76), bd = bl * rng.range(0.68, 0.94)
+        const outline: V2[] = [[-0.5, -0.3], [-0.3, -0.5], [0.22, -0.46], [0.5, -0.2], [0.46, 0.28], [0.18, 0.5], [-0.28, 0.44], [-0.5, 0.18]]
+          .map(([du, dv]) => at(u + du * bw, v + dv * bd))
+        g.push({ t: 'ext', pts: outline, y: y + 0.3, h: 0.14, c: shade('#80654a', rng.range(0.94, 1.05)), detail: true })
+        const tufts = Math.max(2, Math.min(4, Math.round(bd / 1.25)))
+        for (let j = 0; j < tufts; j++) {
+          const p = at(u + rng.range(-bw * 0.28, bw * 0.28), v + rng.range(-bd * 0.32, bd * 0.32))
+          const r = rng.range(0.2, 0.36)
+          g.push({ t: 'cyl', x: p[0], y: y + 0.42, z: p[1], r, r2: r * 0.65, h: rng.range(0.22, 0.44), seg: 6, c: rng.pick(['#6f8746', '#82934f', '#8c9b59', '#647d43']), surf: { k: SURF.foliage }, detail: true })
+        }
       }
     }
   }
@@ -488,8 +580,8 @@ export function house(c: V2, w: number, d: number, rot: number, front: V2, ctx: 
   if (culture === 'prehistoric' || culture === 'native_american') return hut(c, w, d, rot, y, pal, culture, rng, g, out)
 
   const distFromCore = Math.hypot(c[0], c[1])
-  const useCustomVernacular =
-    distFromCore < 1250 && (Boolean(info.trade) || floors >= 3 || rng() < 0.45)
+  const useCustomVernacular = culture === 'roman' || culture === 'byzantine' ||
+    (distFromCore < 1250 && (Boolean(info.trade) || floors >= 3 || rng() < 0.45))
   if (useCustomVernacular) {
     const customVernacular = tinyGladeArtDB.buildVernacularHouse({
       c,
@@ -516,23 +608,14 @@ export function house(c: V2, w: number, d: number, rot: number, front: V2, ctx: 
       info,
     })
     if (customVernacular && customVernacular.solids.length > 0) {
-      // Keep 100% full 250-solid museum-grade Tiny Glade craft on curated core trade workshops,
-      // shops, and hero residential showcases (~400-600 hero buildings inside the Seven Hills core);
-      // keep structural vernacular massing + kiln roofs + chimneys on surrounding urban blocks
-      // so 16,000+ building cities generate in ~5s and render at smooth 60 FPS in WebGL.
-      const keepFullDetail =
-        distFromCore < 950 &&
-        (Boolean(info.trade) ? rng() < 0.09 : Boolean(info.shop) ? rng() < 0.04 : rng() < 0.02)
+      // Keep every solid from a matched blueprint. Detail flags remain intact for the near/far chunk pipeline
+      // to simplify distant geometry without degrading the complete near-camera model.
+      if (culture === 'roman' || culture === 'byzantine') {
+        assertRomanVernacularQuality(customVernacular.solids, { culture, floors, w, d, y, c, districtId: district.id, blueprintId: customVernacular.blueprintId })
+      }
       for (const s of customVernacular.solids) {
-        if (!keepFullDetail && s.detail) continue
         s.g = y
         out.push(s)
-      }
-      if (out.length === 0) {
-        for (const s of customVernacular.solids) {
-          s.g = y
-          out.push(s)
-        }
       }
       if (customVernacular.chimneys) {
         for (const [cx, cy, cz] of customVernacular.chimneys) {
@@ -972,16 +1055,4 @@ function doorway(g: Emit, c: V2, w: number, d: number, rot: number, front: V2, y
     const p = by(0.3, 0.35)
     g({ t: 'box', x: p[0], y: on(p), z: p[1], w: 0.6, d: 0.5, h: 0.45, rot, c: '#8b6744', surf: { k: SURF.wood } })
   }
-}
-
-/** the share of blocks kept at a distance r (a fraction of the city's radius) when the core out to r0 keeps them all:
- * thinning over the next third of the radius to a floor of a fifth */
-export function keepAtRadius(r: number, r0: number, floor = 0.2): number {
-  return r <= r0 ? 1 : Math.max(floor, 1 - (r - r0) / 0.35)
-}
-
-/** the share of blocks kept at a point when the city keeps `keep` of its houses overall: more near the centre */
-export function keepShare(keep: number, c: V2, radius: number): number {
-  const r = Math.min(1, Math.hypot(c[0], c[1]) / Math.max(500, radius))
-  return Math.min(1, keep * Math.max(0.25, 2.5 - 2.4 * r))
 }

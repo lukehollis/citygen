@@ -28,11 +28,14 @@ import { buildFlows, type Flow } from './economy'
 import { flowMesh, pickFlow } from './flowmap'
 import { generateCity, type GenerateOptions, type GeneratedCity, type GroundMesh, type MeshData } from './generate'
 import { makeFrame, toLocal, type Frame } from './geo'
+import type { Ground } from './ground'
+import { groundReliefForChunk, meshGroundRelief, type GroundReliefQuad, type GroundReliefSurface } from './groundRelief'
 import { cityMaterial, cityUniforms, farMaterial, groundMaterial, lifeDepthMaterial, lifeTexture, waterMaterial } from './materials'
 import { paletteFor } from './palette'
 import { Places, type LotInfo } from './places'
+import { MeshBuilder, meshSolid, type Solid } from './solids'
 import { PropLayer } from './propLayer'
-import { AtmosphereLayer, horizonColor, makeClouds, makeSkyDome, updateClouds, updateSky, type SkyState } from './sky'
+import { AtmosphereLayer, disposeDistantHills, horizonColor, makeClouds, makeDistantHills, makeSkyDome, updateClouds, updateDistantHills, updateSky, type SkyState } from './sky'
 import { SmokeLayer } from './smoke'
 import { personFor, regionOf, type Person, type Region } from './society'
 import { eraAt, hasTimeline, populationAt, timelineOf } from './time'
@@ -87,6 +90,7 @@ export interface MusedCitySceneController {
   readonly horizonColor: Color
   readonly skyDome: Mesh | null
   readonly clouds: Group | null
+  readonly distantHills: Group | null
   readonly atmosphere: AtmosphereLayer | null
   readonly sunLight: DirectionalLight | null
   readonly hemiLight: HemisphereLight | null
@@ -157,12 +161,41 @@ export function meshDataToGeometry(m: MeshData): BufferGeometry {
   return g
 }
 
+interface DetailReliefBuild {
+  quads: readonly GroundReliefQuad[]
+  chunkX: number
+  chunkZ: number
+  chunkSize: number
+  ground: Pick<Ground, 'height' | 'wet'>
+  surface: GroundReliefSurface
+}
+
+function detailChunkGeometry(solids: Solid[], center: [number, number], radius: number): BufferGeometry {
+  const builder = new MeshBuilder()
+  for (const solid of solids) {
+    const p = solid.t === 'ext' ? solid.pts[0] : [solid.x, solid.z]
+    if (Math.hypot(p[0] - center[0], p[1] - center[1]) > radius) continue
+    meshSolid(builder, solid)
+  }
+  return meshDataToGeometry(builder.build())
+}
+
+function reliefChunkGeometry(relief: DetailReliefBuild): BufferGeometry {
+  const builder = new MeshBuilder()
+  const stones = groundReliefForChunk(relief.quads, relief.chunkX, relief.chunkZ, relief.chunkSize, relief.ground, relief.surface)
+  for (const solid of stones) meshGroundRelief(builder, solid)
+  return meshDataToGeometry(builder.build())
+}
+
 export function groundMeshToGeometry(m: GroundMesh): BufferGeometry {
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(m.positions, 3))
   g.setAttribute('cBase', new BufferAttribute(m.base, 3, true))
   g.setAttribute('c1', new BufferAttribute(m.c1, 3, true))
   g.setAttribute('c2', new BufferAttribute(m.c2, 3, true))
+  g.setAttribute('sBase', new BufferAttribute(m.sBase, 1))
+  g.setAttribute('s1', new BufferAttribute(m.s1, 1))
+  g.setAttribute('s2', new BufferAttribute(m.s2, 1))
   g.setAttribute('l1', new BufferAttribute(m.l1, 2))
   g.setAttribute('l2', new BufferAttribute(m.l2, 2))
   g.setIndex(new BufferAttribute(m.indices, 1))
@@ -212,6 +245,8 @@ interface EraRuntime {
   heightAt: (x: number, z: number) => number
   flowOverlay: Mesh | null
   flowsRouted: number
+  detailMeshesBuilt: number
+  detailGeometries: BufferGeometry[]
   dispose: () => void
 }
 
@@ -305,10 +340,14 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     eraGroup.add(farMesh, groundMeshObj, waterMeshObj)
 
     const chunksGroup = new Group()
+    const detailGeometries: BufferGeometry[] = []
     const chunkGeometries = city.chunks.map(c => ({
       key: c.key,
       near: meshDataToGeometry(c.mesh),
       far: c.far === c.mesh ? null : meshDataToGeometry(c.far),
+      detailSolids: c.detailSolids,
+      groundRelief: c.groundRelief,
+      groundSurfaceRelief: c.groundSurfaceRelief,
     }))
     for (const c of chunkGeometries) {
       const [i, j] = c.key.split(',').map(Number)
@@ -319,6 +358,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       near.frustumCulled = false
       near.customDepthMaterial = depthMat
       near.userData.center = center
+      near.userData.sourceChunk = c
       chunksGroup.add(near)
       if (c.far) {
         const far = new Mesh(c.far, cityMat)
@@ -387,11 +427,14 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       heightAt: createGroundHeightSampler(city.ground),
       flowOverlay: null,
       flowsRouted: 0,
+      detailMeshesBuilt: 0,
+      detailGeometries,
       dispose: () => {
         for (const cg of chunkGeometries) {
           cg.near.dispose()
           cg.far?.dispose()
         }
+        for (const geometry of detailGeometries) geometry.dispose()
         groundGeo.dispose()
         farGeo.dispose()
         waterGeo.dispose()
@@ -432,6 +475,10 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
 
   let runtime = buildEraRuntime(currentYear)
   root.add(runtime.eraGroup)
+  const distantHills = includeSky
+    ? makeDistantHills(Math.max(9000, runtime.city.extent * 1.65))
+    : null
+  if (distantHills) root.add(distantHills)
 
   if (includeSky) {
     clouds = makeClouds(Math.max(9000, runtime.city.extent * 2.4))
@@ -440,15 +487,21 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
   }
   fog.far = Math.min(6000, runtime.city.extent * 2.2)
 
-  const syncChunks = (camera: Camera) => {
+  const syncChunks = (camera: Camera, focusTarget?: Vector3) => {
+    const focusDistance = focusTarget ? camera.position.distanceTo(focusTarget) : 0
+    const groundRadius = Math.min(64, 24 + focusDistance * 0.18)
+    const groundCenter: [number, number] = [focusTarget?.x ?? camera.position.x, focusTarget?.z ?? camera.position.z]
+    const groundKey = `${Math.round(groundCenter[0] / 24)},${Math.round(groundCenter[1] / 24)},${Math.round(groundRadius / 8)}`
     const size = runtime.city.chunkSize
     projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(projScreen)
     const camY = Math.max(0, camera.position.y)
     const nearCut = NEAR_CHUNK + camY * 0.35
-    const farCut = FAR_CHUNK + camY * 0.75
+    const farCut = Math.max(FAR_CHUNK + camY * 0.75, focusDistance * 4.0)
+    const detailCut = Math.min(nearCut, 110 + focusDistance * 0.22)
     const shadowCut = SHADOW_CHUNK + camY * 0.25
     chunkSphere.radius = size * 0.85
+    let builtArchitecture = false, builtGround = false
 
     for (const child of runtime.chunksGroup.children) {
       const m = child as Mesh
@@ -473,6 +526,67 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       m.visible = near
       m.castShadow = near && d < shadowCut
       if (twin) twin.visible = !near
+
+      const wantsDetail = near && d < detailCut
+      const source = m.userData.sourceChunk as { detailSolids?: Solid[]; groundRelief?: GroundReliefQuad[]; groundSurfaceRelief?: boolean }
+      if (!builtArchitecture && wantsDetail && m.userData.detailKey !== groundKey && source.detailSolids?.length) {
+        const previous = m.userData.detailMesh as Mesh | undefined
+        if (previous) {
+          m.remove(previous)
+          previous.geometry.dispose()
+          runtime.detailGeometries = runtime.detailGeometries.filter(g => g !== previous.geometry)
+        }
+        const geometry = detailChunkGeometry(source.detailSolids, groundCenter, Math.min(110, 36 + focusDistance * 0.25))
+        const detail = new Mesh(geometry, runtime.cityMat)
+        detail.customDepthMaterial = runtime.depthMat
+        detail.receiveShadow = true
+        detail.frustumCulled = false
+        detail.name = 'Streamed_TinyGlade_Detail'
+        m.add(detail)
+        m.userData.detailMesh = detail
+        m.userData.detailKey = groundKey
+        runtime.detailGeometries.push(geometry)
+        runtime.detailMeshesBuilt++
+        builtArchitecture = true
+      }
+      const wantsGroundDetail = near && d < groundRadius + 30
+      if (!builtGround && wantsGroundDetail && m.userData.groundKey !== groundKey && (source.groundRelief?.length || source.groundSurfaceRelief)) {
+        const previous = m.userData.groundDetail as Mesh | undefined
+        if (previous) {
+          m.remove(previous)
+          previous.geometry.dispose()
+          runtime.detailGeometries = runtime.detailGeometries.filter(g => g !== previous.geometry)
+        }
+        const geometry = reliefChunkGeometry({
+          quads: source.groundRelief ?? [],
+          chunkX: Math.floor(c.x / size),
+          chunkZ: Math.floor(c.z / size),
+          chunkSize: size,
+          ground: { height: runtime.heightAt, wet: (x, z) => runtime.city.wetAt([x, z]) },
+          surface: { mesh: runtime.city.ground, year: currentYear, center: groundCenter, radius: groundRadius },
+        })
+        const detail = new Mesh(geometry, runtime.cityMat)
+        detail.customDepthMaterial = runtime.depthMat
+        detail.receiveShadow = true
+        detail.frustumCulled = false
+        detail.name = 'Streamed_TinyGlade_Ground'
+        m.add(detail)
+        m.userData.groundDetail = detail
+        m.userData.groundKey = groundKey
+        runtime.detailGeometries.push(geometry)
+        runtime.detailMeshesBuilt++
+        builtGround = true
+      }
+      const detail = m.userData.detailMesh as Mesh | undefined
+      if (detail) {
+        detail.visible = wantsDetail
+        detail.castShadow = wantsDetail && d < shadowCut
+      }
+      const groundDetail = m.userData.groundDetail as Mesh | undefined
+      if (groundDetail) {
+        groundDetail.visible = wantsGroundDetail
+        groundDetail.castShadow = wantsGroundDetail && d < shadowCut
+      }
     }
   }
 
@@ -488,6 +602,21 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       ;(runtime.flowOverlay.material as Material).dispose()
       runtime.flowOverlay = null
     }
+  }
+
+  const clearGroundDetails = () => {
+    const stale = new Set<BufferGeometry>()
+    for (const child of runtime.chunksGroup.children) {
+      const m = child as Mesh
+      const detail = m.userData.groundDetail as Mesh | undefined
+      if (!detail) continue
+      m.remove(detail)
+      stale.add(detail.geometry)
+      detail.geometry.dispose()
+      delete m.userData.groundDetail
+      delete m.userData.groundKey
+    }
+    runtime.detailGeometries = runtime.detailGeometries.filter(g => !stale.has(g))
   }
 
   const setYear = (year: number) => {
@@ -507,8 +636,9 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
         atmosphere = new AtmosphereLayer(plan.name, runtime.city.era.culture)
         root.add(atmosphere.group)
       }
-    } else if (Math.abs(currentYear - prevYear) >= 15) {
-      rebuildFlowsForYear(currentYear)
+    } else {
+      clearGroundDetails()
+      if (Math.abs(currentYear - prevYear) >= 15) rebuildFlowsForYear(currentYear)
     }
     cityUniforms.uYear.value = currentYear
     cityUniforms.uLifeTex.value = runtime.lifeTex
@@ -540,8 +670,9 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     cityUniforms.uTime.value += clampedDt
     crowdTime.value += clampedDt
 
-    syncChunks(camera)
-    runtime.trees.update(camera.position, camera)
+    const focusDistance = focusTarget ? camera.position.distanceTo(focusTarget) : 0
+    syncChunks(camera, focusTarget)
+    runtime.trees.update(camera.position, camera, focusDistance)
     runtime.props?.update(camera.position, camera)
     runtime.smoke.update(camera.position, camera)
 
@@ -583,14 +714,19 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
 
     const target = focusTarget ?? defaultFocus.set(0, runtime.heightAt(0, 0), 0)
     if (skyDome) updateSky(skyDome, skyState)
-    if (clouds) updateClouds(clouds, skyState, clampedDt)
+    if (clouds) {
+      clouds.visible = camera.position.y < 2200
+      updateClouds(clouds, skyState, clampedDt)
+    }
+    if (distantHills) updateDistantHills(distantHills, skyState, target)
     if (atmosphere) atmosphere.update(target, skyState, cityUniforms.uTime.value)
     horizonColor(skyState, horizon)
     fog.color.copy(horizon)
 
     const lookDist = camera.position.distanceTo(target)
-    const nearFog = Math.min(runtime.city.extent * 0.65, 190 + lookDist * 0.95)
-    const farFog = Math.min(runtime.city.extent * 2.5, 9000, Math.max(nearFog * 2.3, 680 + lookDist * 2.6))
+    const nearFog = Math.max(240, lookDist * 1.25)
+    const fogLimit = Math.min(64000, Math.max(16000, runtime.city.extent * 5.0))
+    const farFog = Math.min(fogLimit, nearFog + Math.max(10000, lookDist * 2.2))
     fog.near += (nearFog - fog.near) * Math.min(1, clampedDt * 3)
     fog.far += (farFog - fog.far) * Math.min(1, clampedDt * 3)
 
@@ -599,7 +735,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       sunLight.target.position.copy(target)
       sunLight.target.updateMatrixWorld()
       const high = Math.max(0, Math.min(1, sunDir.y * 2.2))
-      sunLight.intensity = day > 0.02 ? 0.2 + day * 3.5 : 0.35
+      sunLight.intensity = day > 0.02 ? 0.2 + day * (2.4 + Math.max(0, 1 - day) * 1.2) : 0.35
       if (day > 0.02) sunLight.color.copy(SUN_LOW).lerp(SUN_HIGH, high)
       else sunLight.color.setRGB(0.55, 0.62, 0.85)
 
@@ -767,6 +903,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       seenGeo.forEach(g => g.dispose())
       seenMat.forEach(m => m.dispose())
     }
+    if (distantHills) disposeDistantHills(distantHills)
     atmosphere?.dispose()
     root.clear()
   }
@@ -781,6 +918,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     horizonColor: horizon,
     skyDome,
     clouds,
+    distantHills,
     atmosphere,
     sunLight,
     hemiLight,

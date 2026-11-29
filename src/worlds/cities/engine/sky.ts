@@ -2,7 +2,7 @@
 // horizon with a warm glow toward a low sun, stars at night, and a ring of flat-bottomed faceted
 // cumulus drifting round the horizon. The fog takes the horizon's color, so distant land melts into it.
 import {
-  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, MeshLambertMaterial, ShaderMaterial, SphereGeometry, Vector3,
+  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CustomBlending, DoubleSide, Group, Mesh, MeshLambertMaterial, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SphereGeometry, SrcAlphaFactor, Vector3, ZeroFactor,
 } from 'three'
 import { makeRng } from './rng'
 
@@ -83,6 +83,112 @@ export function updateSky(dome: Mesh, s: SkyState) {
   const u = (dome.material as ShaderMaterial).uniforms
   u['uDay'].value = s.day
   ;(u['uSun'].value as Vector3).copy(s.sun)
+}
+
+// --- distant hills ------------------------------------------------------------------------------------
+
+const HILL_DAY = ['#6f8f91', '#8da7a5', '#acbfba'].map((c) => new Color(c))
+const HILL_NIGHT = ['#172536', '#223247', '#304158'].map((c) => new Color(c))
+
+function hillGeometry(radius: number, height: number, seed: number, layer: number): BufferGeometry {
+  const rng = makeRng(seed + layer * 101)
+  const phases = Array.from({ length: 7 }, () => rng() * Math.PI * 2)
+  const frequencies = [2, 3, 5, 8, 13, 21, 34]
+  const amplitudes = [0.34, 0.25, 0.18, 0.11, 0.07, 0.035, 0.015]
+  const segments = 320
+  const positions = new Float32Array((segments + 1) * 2 * 3)
+  const uvs = new Float32Array((segments + 1) * 2 * 2)
+  const indices: number[] = []
+  const bottom = -height * 2.5
+
+  for (let i = 0; i <= segments; i++) {
+    const a = (i / segments) * Math.PI * 2
+    let ridge = 0.58
+    for (let k = 0; k < frequencies.length; k++) {
+      ridge += Math.sin(a * frequencies[k] + phases[k]) * amplitudes[k]
+    }
+    const x = Math.cos(a) * radius, z = Math.sin(a) * radius
+    const top = height * ridge + height * 0.12 * layer
+    positions.set([x, bottom, z, x, top, z], i * 6)
+    uvs.set([i / segments, 0, i / segments, 1], i * 4)
+    if (i < segments) {
+      const v = i * 2
+      indices.push(v, v + 1, v + 3, v, v + 3, v + 2)
+    }
+  }
+
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new BufferAttribute(positions, 3))
+  geometry.setAttribute('uv', new BufferAttribute(uvs, 2))
+  geometry.setIndex(indices)
+  geometry.computeBoundingSphere()
+  return geometry
+}
+
+/**
+ * Three seamless 2.5D gouache ridgelines. `radius` is the outer ring distance; all dimensions scale with it.
+ * Add the returned group beside the sky dome and call `updateDistantHills` with the same sky state and focus.
+ */
+export function makeDistantHills(radius = 6000, seed = 43): Group {
+  const group = new Group()
+  group.name = 'TinyGlade_Distant_Hills'
+  const distances = [0.64, 0.81, 1]
+  for (let layer = 0; layer < 3; layer++) {
+    const material = new ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: true, side: DoubleSide, fog: false,
+      blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor,
+      blendSrcAlpha: OneFactor, blendDstAlpha: ZeroFactor,
+      uniforms: {
+        uColor: { value: HILL_DAY[layer].clone() },
+        uOpacity: { value: 0.25 },
+      },
+      vertexShader: /* glsl */`
+        varying float vElevation;
+        void main() {
+          vElevation = uv.y;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: /* glsl */`
+        uniform vec3 uColor;
+        uniform float uOpacity;
+        varying float vElevation;
+        void main() {
+          vec3 color = uColor * mix(0.94, 1.035, smoothstep(0.0, 1.0, vElevation));
+          gl_FragColor = vec4(color, uOpacity);
+        }`,
+    })
+    const mesh = new Mesh(hillGeometry(radius * distances[layer], radius * (0.036 + layer * 0.007), seed, layer), material)
+    mesh.name = `Distant_Hills_${layer + 1}`
+    mesh.renderOrder = -4 + (2 - layer) * 0.01
+    group.add(mesh)
+  }
+  return group
+}
+
+export function updateDistantHills(group: Group, s: SkyState, focus?: Vector3) {
+  if (focus) {
+    group.position.x = focus.x
+    group.position.z = focus.z
+  }
+  const horizon = horizonColor(s)
+  const warmth = Math.max(0, 1 - Math.abs(s.sun.y) * 3.5) * Math.min(1, s.day * 2)
+  for (let i = 0; i < group.children.length; i++) {
+    const mesh = group.children[i] as Mesh
+    const material = mesh.material as ShaderMaterial
+    if (!material.uniforms?.['uColor']) continue
+    const color = material.uniforms['uColor'].value as Color
+    color.copy(HILL_NIGHT[i]).lerp(HILL_DAY[i], s.day)
+    color.lerp(horizon, 0.16 + i * 0.055).lerp(GLOW, warmth * 0.055)
+  }
+}
+
+export function disposeDistantHills(group: Group) {
+  for (const child of group.children) {
+    const mesh = child as Mesh
+    mesh.geometry.dispose()
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+    for (const material of materials) material.dispose()
+  }
 }
 
 // --- clouds -------------------------------------------------------------------------------------------
@@ -293,8 +399,9 @@ export class AtmosphereLayer {
     this.profile = weatherProfile(cityName, culture)
     const rng = makeRng(seed)
 
-    // 1. Volumetric sun-shaft curtains (26 cylindrically-billboarded ribbons aligned with uSun)
-    const beamCount = 26
+    // Sparse accent cards support the shadow-marched post shafts without adding a second full-strength wash.
+    const beamCount = 12
+    const nearBeamCount = 7
     const bPos = new Float32Array(beamCount * 4 * 3)
     const bUv = new Float32Array(beamCount * 4 * 2)
     const bAnchor = new Float32Array(beamCount * 4 * 3)
@@ -302,13 +409,13 @@ export class AtmosphereLayer {
     const bSeed = new Float32Array(beamCount * 4)
     const bIdx: number[] = []
     for (let i = 0; i < beamCount; i++) {
-      const ring = i < 16 ? rng.range(10, 145) : rng.range(135, 250)
+      const ring = i < nearBeamCount ? rng.range(10, 145) : rng.range(135, 250)
       const ang = (i / beamCount) * Math.PI * 2 + rng.range(-0.2, 0.2)
       const ax = Math.cos(ang) * ring
       const az = Math.sin(ang) * ring
       const ay = rng.range(-2, 12)
-      const w = i < 16 ? rng.range(28, 52) : rng.range(54, 88)
-      const h = i < 16 ? rng.range(165, 240) : rng.range(220, 310)
+      const w = i < nearBeamCount ? rng.range(22, 42) : rng.range(46, 72)
+      const h = i < nearBeamCount ? rng.range(165, 240) : rng.range(220, 310)
       const sd = rng()
       const uvs = [[0, 0], [1, 0], [1, 1], [0, 1]]
       for (let k = 0; k < 4; k++) {
@@ -381,8 +488,8 @@ export class AtmosphereLayer {
           float pool = smoothstep(0.24, 0.04, vUv.y) * smoothstep(0.0, 0.04, vUv.y) * 0.28;
           float nearFade = smoothstep(22.0, 75.0, vCamDist) * (1.0 - smoothstep(680.0, 1150.0, vCamDist));
           float dayVis = smoothstep(0.15, 0.55, uDay);
-          float alpha = (edge * vert * rays + edge * pool) * pulse * nearFade * dayVis * uStrength * 0.19;
-          gl_FragColor = vec4(uColor * 1.65, clamp(alpha, 0.0, 0.34));
+          float alpha = (edge * vert * rays + edge * pool * 0.45) * pulse * nearFade * dayVis * uStrength * 0.085;
+          gl_FragColor = vec4(uColor * 1.08, clamp(alpha, 0.0, 0.13));
         }`,
     })
     const beamMesh = new Mesh(beamGeo, this.beamMat)
@@ -423,7 +530,7 @@ export class AtmosphereLayer {
     mistGeo.setAttribute('aSeed', new BufferAttribute(mSeed, 1))
     mistGeo.setIndex(mIdx)
     this.mistMat = new ShaderMaterial({
-      transparent: true, depthWrite: false, depthTest: true, side: DoubleSide, blending: AdditiveBlending, fog: false,
+      transparent: true, depthWrite: false, depthTest: true, side: DoubleSide, fog: false,
       uniforms: {
         uTime: { value: 0 },
         uDay: { value: 1 },
@@ -463,8 +570,8 @@ export class AtmosphereLayer {
           if (r2 > 1.0) discard;
           float rad = pow(1.0 - r2, 2.5);
           float wisp = 0.65 + 0.35 * sin(vUv.x * 6.28 + uTime * 0.25 + vSeed * 6.0);
-          float alpha = rad * wisp * uStrength * smoothstep(0.15, 0.55, uDay) * 0.065;
-          gl_FragColor = vec4(uColor, clamp(alpha, 0.0, 0.12));
+          float alpha = rad * wisp * uStrength * smoothstep(0.15, 0.55, uDay) * 0.05;
+          gl_FragColor = vec4(uColor, clamp(alpha, 0.0, 0.075));
         }`,
     })
     const mistMesh = new Mesh(mistGeo, this.mistMat)
@@ -473,7 +580,7 @@ export class AtmosphereLayer {
     this.group.add(mistMesh)
 
     // 3. Sunlit dust motes / pollen / blossom petals drifting in the air around the camera focus
-    const moteCount = 180
+    const moteCount = 56
     const pPos = new Float32Array(moteCount * 4 * 3)
     const pUv = new Float32Array(moteCount * 4 * 2)
     const pSeed = new Float32Array(moteCount * 4 * 3)
@@ -514,6 +621,7 @@ export class AtmosphereLayer {
         varying vec2 vUv;
         varying float vPhase;
         varying float vTwinkle;
+        varying float vDistanceFade;
         void main() {
           vUv = uv;
           vPhase = aPhase;
@@ -528,12 +636,14 @@ export class AtmosphereLayer {
           center.y = max(uFocus.y + 3.0, center.y);
           vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
           vec3 camUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-          float sz = (uBlossom > 0.5 ? 0.68 : 0.52) * (0.7 + 0.6 * fract(aPhase));
+          float sz = (uBlossom > 0.5 ? 0.34 : 0.26) * (0.7 + 0.6 * fract(aPhase));
           float rot = uTime * 1.8 + aPhase;
           vec2 q = (uv - 0.5) * sz;
           vec2 rq = vec2(q.x * cos(rot) - q.y * sin(rot), q.x * sin(rot) + q.y * cos(rot));
           vec3 worldPos = center + camRight * rq.x + camUp * rq.y;
           vTwinkle = 0.55 + 0.45 * sin(uTime * 3.1 + aPhase * 5.0);
+          float camDist = distance(center, cameraPosition);
+          vDistanceFade = smoothstep(8.0, 24.0, camDist) * (1.0 - smoothstep(90.0, 160.0, camDist));
           gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
         }`,
       fragmentShader: /* glsl */`
@@ -543,13 +653,14 @@ export class AtmosphereLayer {
         varying vec2 vUv;
         varying float vPhase;
         varying float vTwinkle;
+        varying float vDistanceFade;
         void main() {
           vec2 d = (vUv - 0.5) * 2.0;
           float r2 = dot(d, d);
           if (r2 > 1.0) discard;
-          float glow = pow(1.0 - r2, 1.8);
+          float glow = pow(1.0 - r2, 2.3);
           vec3 col = uBlossom > 0.5 && fract(vPhase * 1.7) < 0.65 ? vec3(1.0, 0.76, 0.83) : uColor;
-          float alpha = glow * vTwinkle * smoothstep(0.1, 0.5, uDay) * 0.72;
+          float alpha = glow * vTwinkle * vDistanceFade * smoothstep(0.1, 0.5, uDay) * 0.22;
           gl_FragColor = vec4(col, alpha);
         }`,
     })
@@ -559,19 +670,19 @@ export class AtmosphereLayer {
     this.group.add(moteMesh)
 
     // 4. Wheeling flocks of low-poly birds gliding above the city
-    const birdCount = 18
+    const birdCount = 14
     const brdPos = new Float32Array(birdCount * 6 * 3)
     const brdWing = new Float32Array(birdCount * 6)
     const brdMeta = new Float32Array(birdCount * 6 * 4)
     const brdIdx: number[] = []
     // 6 vertices per bird: 0 nose, 1 tail, 2 left inner, 3 left tip, 4 right inner, 5 right tip
     const baseVerts: [number, number, number, number][] = [
-      [0, 0, 0.65, 0],     // 0: beak
-      [0, 0, -0.65, 0],    // 1: tail
-      [-0.55, 0.08, 0.05, -0.5], // 2: left mid-wing
-      [-1.35, 0.0, -0.15, -1.0], // 3: left wingtip
-      [0.55, 0.08, 0.05, 0.5],   // 4: right mid-wing
-      [1.35, 0.0, -0.15, 1.0],   // 5: right wingtip
+      [0, 0, 0.34, 0],     // 0: beak
+      [0, 0, -0.34, 0],    // 1: tail
+      [-0.34, 0.045, 0.01, -0.5], // 2: left mid-wing
+      [-0.95, 0.0, -0.05, -1.0],  // 3: left wingtip
+      [0.34, 0.045, 0.01, 0.5],   // 4: right mid-wing
+      [0.95, 0.0, -0.05, 1.0],    // 5: right wingtip
     ]
     for (let i = 0; i < birdCount; i++) {
       const orbitR = rng.range(45, 165)
@@ -620,8 +731,8 @@ export class AtmosphereLayer {
           vec2 vel = vec2(-sin(ang) * spd * r, cos(ang) * spd * r * 0.82);
           vec2 fwd = normalize(vel);
           vec2 right = vec2(fwd.y, -fwd.x);
-          float flap = sin(uTime * 6.8 + ph * 11.0) * 0.42 * vWing;
-          vec3 p = position * 0.82;
+          float flap = sin(uTime * 6.8 + ph * 11.0) * 0.30 * vWing;
+          vec3 p = position * 0.68;
           p.y += flap;
           // slight banking into the turn
           float bank = clamp(spd * 0.85, -0.35, 0.35);
@@ -636,7 +747,7 @@ export class AtmosphereLayer {
         varying float vWing;
         void main() {
           vec3 tip = vec3(0.22, 0.25, 0.30);
-          vec3 c = mix(uColor, tip, smoothstep(0.72, 1.0, vWing)) * (0.25 + 0.75 * uDay);
+          vec3 c = mix(uColor, tip, 0.22 + 0.62 * smoothstep(0.58, 1.0, vWing)) * (0.25 + 0.75 * uDay);
           gl_FragColor = vec4(c, 1.0);
         }`,
     })

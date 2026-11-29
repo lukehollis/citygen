@@ -1,6 +1,6 @@
 // Tiny Glade Roman Urban Vernacular Shard v14 — Archaic & Republican Anio Tufa House
 // Squared peperino (lapis Albanus) & Anio tufa (lapis Anienis) opus quadratum ashlar base,
-// cream limewash mudbrick (lateres crudi) upper walls with oak seismic tie-beams & corner quoins,
+// warm cream/ochre limewash mudbrick (lateres crudi) upper walls with oak seismic tie-beams & corner quoins,
 // deep overhanging Etrusco-Italic mutuli wooden eaves with terracotta antefixes & painted revetments,
 // and an intimate walled rear kitchen-herb court (hortus) with peperino cistern wellhead & raised beds.
 
@@ -137,14 +137,23 @@ function buildLimewashSuperstructure(k: TgCityKit, L: HouseLayout, ctx: Vernacul
     const winY = beltY + Math.min(0.95, postH * 0.34);
     const winH = Math.min(1.05, postH * 0.44);
     const winW = 0.72;
-    const shutterC = ctx.rng.chance(0.5) ? "#596e4b" : TG_ROMAN_PALETTE.agedOak;
+    const shutterC = ctx.rng.pick([TG_ROMAN_PALETTE.agedOak, TG_ROMAN_PALETTE.darkTimber, "#596e4b", "#6b5840"]);
     for (let i = 0; i < nWin; i++) {
       const wu = -houseW / 2 + 1.15 + ((houseW - 2.3) * i) / Math.max(1, nWin - 1);
       k.box(wu, vFrontWall + fv * 0.07, winY - 0.1, winW + 0.28, 0.16, 0.1, shade(anioTufaC, 1.04), undefined, undefined, 0, true);
       k.box(wu, vFrontWall + fv * 0.06, winY + winH, winW + 0.3, 0.14, 0.12, TG_ROMAN_PALETTE.darkTimber, TG_SURF.timberGrain, undefined, 0, true);
       k.box(wu, vFrontWall + fv * 0.02, winY, winW, 0.06, winH, "#36333f", undefined, undefined, 0, true);
-      for (const sgn of [-1, 1]) {
-        k.box(wu + sgn * (winW / 2 + 0.18), vFrontWall + fv * 0.05, winY + 0.02, 0.32, 0.07, winH - 0.04, shutterC, TG_SURF.timberGrain, undefined, 0, true);
+      const shutterMode = ctx.rng.int(0, 2);
+      if (shutterMode === 2) {
+        for (const sgn of [-1, 1]) {
+          k.box(wu + sgn * winW * 0.25, vFrontWall + fv * 0.06, winY + 0.02, winW * 0.48, 0.07, winH - 0.04, shutterC, TG_SURF.timberGrain, undefined, 0, true);
+        }
+      } else {
+        const openSide = ctx.rng.chance(0.5) ? -1 : 1;
+        for (const sgn of [-1, 1]) {
+          if (shutterMode === 1 && sgn !== openSide) continue;
+          k.box(wu + sgn * (winW / 2 + 0.18), vFrontWall + fv * 0.05, winY + 0.02, 0.32, 0.07, winH - 0.04, shade(shutterC, sgn > 0 ? 1.03 : 0.96), TG_SURF.timberGrain, undefined, 0, true);
+        }
       }
     }
 
@@ -165,6 +174,11 @@ function buildLimewashSuperstructure(k: TgCityKit, L: HouseLayout, ctx: Vernacul
       k.box(wu, vFrontWall + fv * 0.06, winY - 0.08, 0.84, 0.14, 0.09, anioTufaC, undefined, undefined, 0, true);
       k.box(wu, vFrontWall + fv * 0.02, winY, 0.62, 0.06, winH, "#36333f", undefined, undefined, 0, true);
       k.box(wu, vFrontWall + fv * 0.06, winY + winH, 0.88, 0.14, 0.11, TG_ROMAN_PALETTE.darkTimber, TG_SURF.timberGrain, undefined, 0, true);
+      if (ctx.rng.chance(0.68)) {
+        const shutterC = ctx.rng.chance(0.5) ? TG_ROMAN_PALETTE.agedOak : "#596e4b";
+        const openSide = ctx.rng.chance(0.5) ? -1 : 1;
+        k.box(wu + openSide * 0.46, vFrontWall + fv * 0.05, winY + 0.02, 0.22, 0.07, winH - 0.04, shutterC, TG_SURF.timberGrain, undefined, 0, true);
+      }
     }
   }
 }
@@ -250,10 +264,10 @@ function buildStreetEntrance(k: TgCityKit, L: HouseLayout, ctx: VernacularBuildC
 
 function buildEtruscoItalicRoof(k: TgCityKit, L: HouseLayout, emitMainChimney: boolean): [number, number, number] | null {
   const { houseW, houseD, houseV, vFrontWall, vRearWall, eaveOut, eavesY, fv, limewashC, roofBaseC, anioTufaC } = L;
-  const roofH = Math.max(1.18, Math.min(2.3, houseD * 0.235));
+  const roofH = Math.max(1.12, Math.min(2.4, houseD * k.rng.range(0.2, 0.28)));
   const totalW = houseW + eaveOut * 2;
   const segs = houseW > 9.0 ? 3 : 2;
-  const sag = Math.min(0.2, roofH * 0.11);
+  const sag = Math.min(0.22, roofH * k.rng.range(0.075, 0.125));
 
   // Painted Etrusco-Italic terracotta frieze revetment plaques (lastre) along wall-plate
   k.box(0, houseV, eavesY - 0.34, houseW + 0.14, houseD + 0.14, 0.2, TG_ROMAN_PALETTE.pompeianRed, undefined, undefined, 0, true);
@@ -370,16 +384,16 @@ function buildWalledHerbCourt(k: TgCityKit, L: HouseLayout, ctx: VernacularBuild
   let wingChimney: [number, number, number] | null = null;
 
   if (hasWing) {
-    const wingW = Math.min(3.3, Math.max(2.15, innerW * 0.3));
-    const wingD = Math.min(2.6, Math.max(1.85, (courtSpanD - 0.5) * 0.42));
+    const wingW = Math.min(3.45, Math.max(2.15, innerW * ctx.rng.range(0.26, 0.34)));
+    const wingD = Math.min(2.75, Math.max(1.85, (courtSpanD - 0.5) * ctx.rng.range(0.38, 0.47)));
     const wingU = wingSide * (courtW / 2 - wallTh - wingW / 2 + 0.04);
     const wingV = vRearWall - fv * (wingD / 2 - 0.04);
-    const wingH = Math.min(2.75, Math.max(2.25, L.fh * 0.8));
+    const wingH = Math.min(2.85, Math.max(2.2, L.fh * ctx.rng.range(0.72, 0.88)));
     wingEndV = vRearWall - fv * wingD;
 
     k.box(wingU, wingV, y, wingW, wingD, 0.88, shade(peperinoC, 0.94), ANIO_OPUS_QUADRATUM);
     k.box(wingU, wingV, y + 0.88, wingW - 0.04, wingD - 0.04, wingH - 0.88, limewashC, makeFacadeSurf(FACADE.domus, 2.5, y + 0.88, 2.4, false));
-    k.gable(wingU, wingV, y + wingH, wingW + 0.12, wingD + 0.24, 0.72, k.pickKilnTile(), TG_SURF.terracottaRoof, limewashC, 0);
+    k.gable(wingU, wingV, y + wingH, wingW + 0.12, wingD + 0.24, ctx.rng.range(0.58, 0.86), mix(k.pickKilnTile(), roofBaseC, 0.32), TG_SURF.terracottaRoof, limewashC, 0);
 
     const chimU = wingU - wingSide * (wingW * 0.24);
     const chimV = vRearWall - fv * Math.min(wingD - 0.42, eaveOut + 0.46);
@@ -450,8 +464,8 @@ function buildWalledHerbCourt(k: TgCityKit, L: HouseLayout, ctx: VernacularBuild
   const doliaOuter = Math.min(houseW * 0.36, 2.35);
   const doliaV = vRearWall - fv * Math.min(0.42, eaveOut * 0.62);
   for (let i = 0; i < 2; i++) {
-    const du = bedSide * Math.max(0.84, doliaOuter - i * 0.48);
-    k.cyl(du, doliaV, y + 0.1, 0.21 - i * 0.03, 0.62 - i * 0.08, TG_ROMAN_PALETTE.kilnTiles[i + 1], 8, 0.13, undefined, undefined, true);
+    const du = bedSide * Math.max(0.84, doliaOuter - i * ctx.rng.range(0.42, 0.54));
+    k.cyl(du, doliaV, y + 0.1, (0.21 - i * 0.03) * ctx.rng.range(0.92, 1.08), (0.62 - i * 0.08) * ctx.rng.range(0.9, 1.12), ctx.rng.pick(TG_ROMAN_PALETTE.kilnTiles), 8, 0.13, undefined, undefined, true);
   }
 
   // Shaded grapevine timber pergola (pergula) & stone bench in wing-side rear corner
@@ -469,7 +483,8 @@ function buildWalledHerbCourt(k: TgCityKit, L: HouseLayout, ctx: VernacularBuild
     }
     k.box(pergU, pergV, y + 0.1 + pergH, pergW + 0.18, pergD + 0.18, 0.1, TG_ROMAN_PALETTE.darkTimber, TG_SURF.timberGrain, undefined, 0, true);
     for (let i = 0; i < 3; i++) {
-      k.dome(pergU + (i - 1) * (pergW * 0.28), pergV, y + 0.18 + pergH, Math.min(0.66, pergD * 0.42), 0.38, shade(TG_ROMAN_PALETTE.ivyLeaf, 0.94 + i * 0.08), 8, TG_SURF.ivyFoliage, true);
+      const leafR = Math.min(0.66, pergD * 0.42) * ctx.rng.range(0.88, 1.06);
+      k.dome(pergU + (i - 1) * (pergW * 0.28), pergV + ctx.rng.range(-0.08, 0.08), y + 0.18 + pergH, leafR, leafR * ctx.rng.range(0.5, 0.64), shade(TG_ROMAN_PALETTE.ivyLeaf, 0.94 + i * 0.08), 8, TG_SURF.ivyFoliage, true);
     }
     k.box(pergU, pergV, y + 0.12, Math.min(1.48, pergW * 0.6), 0.42, 0.44, anioTufaC, PEPERINO_COURSES, undefined, 0, true);
   }
@@ -509,7 +524,7 @@ export const VERNACULAR_SHARD_V14: VernacularBlueprint[] = [
       ],
       tinyGladeDetails: [
         "Squared peperino & Anio tufa ashlar base with alternating orthostate quoins and water-table drip cap",
-        "Cream limewash mudbrick superstructure with painted Republican ochre/Pompeian dado & timber bond beams",
+        "Warm cream/ochre limewash mudbrick superstructure with painted Republican dado & timber bond beams",
         "Deep overhanging Etrusco-Italic wooden eaves with exposed mutuli rafter tails, painted terracotta fascia & sculpted palmette antefixes",
         "Sagging 6-swatch kiln terracotta gable roof with gable-end purlin tails, palmette acroteria & clay fumarium chimney",
         "Walled rear herb court (hortus) with terracotta-coped tufa walls, asymmetric culina wing, peperino puteal wellhead, raised culinary herb beds, vine pergola, spindle cypress, ivy & moss",
@@ -554,11 +569,11 @@ export const VERNACULAR_SHARD_V14: VernacularBlueprint[] = [
       const fv =
         -Math.sin(ctx.rot) * ctx.front[0] + Math.cos(ctx.rot) * ctx.front[1] >= 0 ? 1 : -1;
 
-      const eaveOut = Math.min(0.7, Math.max(0.42, Math.min(w, d) * 0.065));
+      const eaveOut = Math.min(0.7, Math.max(0.42, Math.min(w, d) * k.rng.range(0.055, 0.072)));
       const frontSetback = eaveOut + 0.14;
-      const houseW = Math.max(3.4, w - 2 * (eaveOut + 0.16));
+      const houseW = Math.max(3.4, (w - 2 * (eaveOut + 0.16)) * k.rng.range(0.9, 1));
       const availD = Math.max(3.6, d - frontSetback - 0.18);
-      const houseD = Math.min(9.0, Math.max(2.6, availD * 0.56));
+      const houseD = Math.min(9.0, Math.max(2.6, availD * k.rng.range(0.5, 0.64)));
       const vFrontWall = fv * (d / 2 - frontSetback);
       const houseV = vFrontWall - fv * (houseD / 2);
       const vRearWall = vFrontWall - fv * houseD;
@@ -567,8 +582,10 @@ export const VERNACULAR_SHARD_V14: VernacularBlueprint[] = [
       const courtSpanD = Math.max(1.8, Math.abs(vRearWall - vCourtBack));
       const courtMidV = (vRearWall + vCourtBack) / 2;
 
-      const socleH = floors >= 2 ? 1.52 : 1.24;
-      const wallH = floors >= 2 ? Math.max(fh * 1.84, socleH + 1.58 + 2.45) : fh * 1.06;
+      const socleH = (floors >= 2 ? 1.52 : 1.24) * k.rng.range(0.94, 1.05);
+      const wallH = floors >= 2
+        ? Math.max(fh * k.rng.range(1.78, 1.92), socleH + 1.58 + 2.45)
+        : fh * k.rng.range(1.0, 1.12);
       const eavesY = y + wallH;
 
       const layout: HouseLayout = {
@@ -590,10 +607,14 @@ export const VERNACULAR_SHARD_V14: VernacularBlueprint[] = [
         socleH,
         wallH,
         eavesY,
-        peperinoC: TG_ROMAN_PALETTE.peperino,
-        anioTufaC: TG_ROMAN_PALETTE.anisTufa,
-        limewashC: mix(TG_ROMAN_PALETTE.limewashCream, ctx.wallColor, 0.25),
-        roofBaseC: mix(k.pickKilnTile(), ctx.roofColor, 0.35),
+        peperinoC: mix(TG_ROMAN_PALETTE.peperino, TG_ROMAN_PALETTE.travertineWarm, k.rng.range(0.0, 0.18)),
+        anioTufaC: mix(TG_ROMAN_PALETTE.anisTufa, TG_ROMAN_PALETTE.limewashOchre, k.rng.range(0.0, 0.22)),
+        limewashC: mix(
+          k.rng.pick([TG_ROMAN_PALETTE.limewashCream, TG_ROMAN_PALETTE.limewashOchre, TG_ROMAN_PALETTE.limewashApricot]),
+          ctx.wallColor,
+          k.rng.range(0.16, 0.3)
+        ),
+        roofBaseC: mix(k.pickKilnTile(), ctx.roofColor, k.rng.range(0.22, 0.42)),
       };
 
       buildTufaAshlarBase(k, layout);

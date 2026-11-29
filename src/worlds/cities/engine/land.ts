@@ -5,8 +5,9 @@ import type { V2 } from './geo'
 import { pointInPolygon } from './geo'
 import type { Ground } from './ground'
 import type { Obstacles } from './obstacles'
+import { romanCampagnaHeight } from './romanTerrain'
 import { cellNoise, type Rng } from './rng'
-import { mix, rgb, shade, type MeshData, type Solid } from './solids'
+import { MASONRY, mix, rgb, shade, SURF, type MeshData, type Solid } from './solids'
 import { ALWAYS, type Life } from './time'
 import type { Biome, CountrysideKind, Era, TreeKind } from './types'
 
@@ -84,16 +85,45 @@ function parcelColors(kind: CountrysideKind, b: BiomeLook): string[] {
   }
 }
 
+function parcelSurface(kind: CountrysideKind): GroundSurface {
+  switch (kind) {
+    case 'field': case 'vineyard': case 'paddy': return GroundSurface.Field
+    case 'forest': return GroundSurface.Forest
+    case 'orchard': return GroundSurface.Garden
+    case 'desert': return GroundSurface.Sand
+    case 'suburb': return GroundSurface.Earth
+    default: return GroundSurface.Meadow
+  }
+}
+
 // --- ground cover through time ----------------------------------------------------------------------
+
+/** Stable GPU surface IDs; colors remain independent so every culture keeps its own palette. */
+export enum GroundSurface {
+  Meadow = 0,
+  Forest = 1,
+  Garden = 2,
+  Field = 3,
+  Earth = 4,
+  Gravel = 5,
+  Basalt = 6,
+  Cobbles = 7,
+  Flagstones = 8,
+  Sand = 9,
+  Asphalt = 10,
+}
 
 /**
  * What covers each ground vertex: the era's countryside, and up to two later or earlier coverings
- * (built-up ground, a garden, a street) each with its years. The shader picks the one that applies.
+ * (built-up ground, a garden, a street) each with its years and surface. The shader picks the one that applies.
  */
 export class GroundCover {
   readonly base: Uint8Array
   readonly c1: Uint8Array
   readonly c2: Uint8Array
+  readonly sBase: Uint8Array
+  readonly s1: Uint8Array
+  readonly s2: Uint8Array
   readonly l1: Float32Array
   readonly l2: Float32Array
   private p1: Int8Array
@@ -104,46 +134,51 @@ export class GroundCover {
     this.base = new Uint8Array(n * 3)
     this.c1 = new Uint8Array(n * 3)
     this.c2 = new Uint8Array(n * 3)
+    this.sBase = new Uint8Array(n)
+    this.s1 = new Uint8Array(n)
+    this.s2 = new Uint8Array(n)
     this.l1 = new Float32Array(n * 2).fill(ALWAYS)
     this.l2 = new Float32Array(n * 2).fill(ALWAYS)
     this.p1 = new Int8Array(n).fill(-1)
     this.p2 = new Int8Array(n).fill(-1)
   }
 
-  setBase(k: number, hex: string) {
+  setBase(k: number, hex: string, surface = GroundSurface.Meadow) {
     const [r, g, b] = rgb(hex)
     this.base[k * 3] = r; this.base[k * 3 + 1] = g; this.base[k * 3 + 2] = b
+    this.sBase[k] = surface
   }
 
   private overlap(from: number, to: number) {
     return Math.max(0, Math.min(to, this.w1) - Math.max(from, this.w0))
   }
 
-  /** cover one vertex with a color for some years; higher priority wins where two coverings compete */
-  cover(k: number, hex: string, life: Life, priority: number) {
+  /** cover one vertex with a color and surface for some years; higher priority wins where two coverings compete */
+  cover(k: number, hex: string, life: Life, priority: number, surface = GroundSurface.Earth) {
     const from = life.from, to = life.to
     if (this.overlap(from, to) <= 0) return
     const [r, g, b] = rgb(hex)
-    const put = (c: Uint8Array, l: Float32Array, p: Int8Array) => {
+    const put = (c: Uint8Array, s: Uint8Array, l: Float32Array, p: Int8Array) => {
       c[k * 3] = r; c[k * 3 + 1] = g; c[k * 3 + 2] = b
+      s[k] = surface
       l[k * 2] = from; l[k * 2 + 1] = to
       p[k] = priority
     }
     const same1 = this.l1[k * 2] === from && this.l1[k * 2 + 1] === to
     const same2 = this.l2[k * 2] === from && this.l2[k * 2 + 1] === to
-    if (this.p1[k] < 0 || (same1 && priority >= this.p1[k])) return put(this.c1, this.l1, this.p1)
+    if (this.p1[k] < 0 || (same1 && priority >= this.p1[k])) return put(this.c1, this.s1, this.l1, this.p1)
     if (same1) return
-    if (this.p2[k] < 0 || (same2 && priority >= this.p2[k])) return put(this.c2, this.l2, this.p2)
+    if (this.p2[k] < 0 || (same2 && priority >= this.p2[k])) return put(this.c2, this.s2, this.l2, this.p2)
     if (same2) return
     // both slots taken: replace the weaker of the two, if this one is stronger
     const s1 = this.p1[k] * 1e6 + this.overlap(this.l1[k * 2], this.l1[k * 2 + 1])
     const s2 = this.p2[k] * 1e6 + this.overlap(this.l2[k * 2], this.l2[k * 2 + 1])
     const mine = priority * 1e6 + this.overlap(from, to)
-    if (s1 <= s2 && mine > s1) put(this.c1, this.l1, this.p1)
-    else if (s2 < s1 && mine > s2) put(this.c2, this.l2, this.p2)
+    if (s1 <= s2 && mine > s1) put(this.c1, this.s1, this.l1, this.p1)
+    else if (s2 < s1 && mine > s2) put(this.c2, this.s2, this.l2, this.p2)
   }
 
-  coverPoly(poly: V2[], hex: string, life: Life, priority: number, vary = 0) {
+  coverPoly(poly: V2[], hex: string, life: Life, priority: number, vary = 0, surface = GroundSurface.Earth) {
     const g = this.ground
     let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity
     for (const [x, z] of poly) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z) }
@@ -154,12 +189,21 @@ export class GroundCover {
       for (let i = i0; i <= i1; i++) {
         const x = -half + i * g.cell, z = -half + j * g.cell
         if (!pointInPolygon([x, z], poly)) continue
-        this.cover(j * g.n + i, vary ? shade(hex, 1 + (cellNoise(i, j, 7) - 0.5) * vary) : hex, life, priority)
+        this.cover(j * g.n + i, vary ? shade(hex, 1 + (cellNoise(i, j, 7) - 0.5) * vary) : hex, life, priority, surface)
       }
     }
   }
 
-  coverLine(pts: V2[], width: number, hex: string, life: Life, priority: number) {
+  coverLine(pts: V2[], width: number, hex: string, life: Life, priority: number, surface = GroundSurface.Earth) {
+    this.paintLine(pts, width, (k, shadeHex) => this.cover(k, shadeHex, life, priority, surface), hex)
+  }
+
+  /** Riverbanks and shores belong to the permanent land, not to either timed urban overlay. */
+  baseLine(pts: V2[], width: number, hex: string, surface = GroundSurface.Sand) {
+    this.paintLine(pts, width, (k, shadeHex) => this.setBase(k, shadeHex, surface), hex)
+  }
+
+  private paintLine(pts: V2[], width: number, paint: (k: number, hex: string) => void, hex: string) {
     const g = this.ground
     const half = g.size / 2
     for (let s = 1; s < pts.length; s++) {
@@ -174,7 +218,7 @@ export class GroundCover {
           const i = ci + di, j = cj + dj
           if (i < 0 || j < 0 || i >= g.n || j >= g.n) continue
           const vx = -half + i * g.cell, vz = -half + j * g.cell
-          if (Math.hypot(vx - x, vz - z) <= width / 2 + g.cell * 0.3) this.cover(j * g.n + i, hex, life, priority)
+          if (Math.hypot(vx - x, vz - z) <= width / 2 + g.cell * 0.3) paint(j * g.n + i, hex)
         }
       }
     }
@@ -230,16 +274,25 @@ export function countryside(inp: CountrysideInput): Countryside {
       const slope = ground.slope(x, z)
       const n = cellNoise(Math.floor(x / 90), Math.floor(z / 90), 3)
       let c = mix(biome.grass, biome.dry, Math.min(1, slope * 1.6 + n * 0.25))
-      if (slope > 0.55) c = mix(c, biome.rock, Math.min(1, (slope - 0.55) * 2))
+      let surface = GroundSurface.Meadow
+      if (slope > 0.55) {
+        c = mix(c, biome.rock, Math.min(1, (slope - 0.55) * 2))
+        surface = GroundSurface.Earth
+      }
       // sand along the shore and under the shallows
       const sea = ground.seaLevel()
-      if (sea !== null && ground.h[j * ground.n + i] < sea + 1.5) c = biome.sand
-      cover.setBase(j * ground.n + i, shade(c, 0.97 + cellNoise(i, j, 11) * 0.06))
+      if (sea !== null && ground.h[j * ground.n + i] < sea + 1.5) {
+        c = biome.sand
+        surface = GroundSurface.Sand
+      }
+      cover.setBase(j * ground.n + i, shade(c, 0.97 + cellNoise(i, j, 11) * 0.06), surface)
     }
   }
+  for (const river of inp.rivers) cover.baseLine(river.pts, river.width + 14, mix(biome.sand, biome.soil, 0.22))
 
   // parcels on a jittered grid, turned to the lie of the land
-  const size = era.culture === 'modern' || era.culture === 'industrial' || era.culture === 'future' ? 150 : 95
+  const roman = romanCampagnaHeight(ground, 0, 0) !== null
+  const size = era.culture === 'modern' || era.culture === 'industrial' || era.culture === 'future' ? 150 : roman ? 86 : 95
   const regionAngle = rng() * Math.PI
   const cs = Math.cos(regionAngle), sn = Math.sin(regionAngle)
   const lim = extent * 1.42
@@ -260,24 +313,31 @@ export function countryside(inp: CountrysideInput): Countryside {
   }
   const nearRiver = (p: V2, d: number) => (riverCells.get((Math.floor(p[0] / RC) + 32768) * 65536 + (Math.floor(p[1] / RC) + 32768)) ?? [])
     .some(([a, b, width]) => segDist(p, a, b) < width / 2 + d)
-  for (let u = -lim; u < lim; u += size) {
-    for (let v = -lim; v < lim; v += size * rng.range(0.55, 0.85)) {
-      const w = size * rng.range(0.75, 1.05), d = size * rng.range(0.45, 0.8)
-      const cu = u + rng.range(-8, 8), cv = v + rng.range(-8, 8)
-      const c: V2 = [cu * cs - cv * sn, cu * sn + cv * cs]
+  for (let u = -lim; u < lim;) {
+    const column = size * (roman ? rng.range(0.68, 1.32) : 1)
+    for (let v = -lim; v < lim;) {
+      const row = size * rng.range(0.42, 1.12)
+      const w = (roman ? column : size) * rng.range(0.68, 1.12)
+      const d = roman ? row * rng.range(0.82, 1.10) : size * rng.range(0.45, 0.8)
+      const cu = u + rng.range(-14, 14), cv = v + rng.range(-14, 14)
+      const warpU = roman ? (smoothNoise(u / 380, v / 380, 167) - 0.5) * 36 : 0
+      const warpV = roman ? (smoothNoise(u / 410, v / 410, 173) - 0.5) * 36 : 0
+      const c: V2 = [(cu + warpU) * cs - (cv + warpV) * sn, (cu + warpU) * sn + (cv + warpV) * cs]
+      v += row
       if (Math.abs(c[0]) > half - 10 || Math.abs(c[1]) > half - 10) continue
       if (ground.wet(c[0], c[1])) continue
       const slope = ground.slope(c[0], c[1])
       const wet = nearRiver(c, 120)
-      // suitability: ploughland on gentle ground, woods and scrub on steep, marsh by slow water
+      // Suitability acts inside coherent ecological regions, not as independent noise per holding.
+      const woodland = smoothNoise(cu / 310, cv / 310, 191), worked = smoothNoise(cu / 370, cv / 370, 197)
       const weight = (k: CountrysideKind) => {
         const s = shares[k] ?? 0
         if (!s) return 0
         switch (k) {
-          case 'field': case 'paddy': return s * (slope < 0.18 ? 1.4 : slope < 0.3 ? 0.6 : 0.1)
-          case 'vineyard': case 'olive': case 'orchard': return s * (slope < 0.4 ? 1 : 0.3)
-          case 'forest': return s * (0.5 + slope * 3)
-          case 'scrub': return s * (0.4 + slope * 2)
+          case 'field': case 'paddy': return s * (slope < 0.18 ? 1.4 : slope < 0.3 ? 0.6 : 0.1) * (0.45 + (1 - woodland) * 1.5)
+          case 'vineyard': case 'olive': case 'orchard': return s * (slope < 0.4 ? 1 : 0.3) * (0.45 + worked * 1.55)
+          case 'forest': return s * (0.5 + slope * 3) * (0.25 + woodland * 3.2)
+          case 'scrub': return s * (0.4 + slope * 2) * (0.45 + woodland * 1.8)
           case 'marsh': return s * (wet && slope < 0.08 ? 6 : 0.05)
           case 'desert': return s * (wet ? 0.1 : 1.2)
           default: return s
@@ -288,19 +348,28 @@ export function countryside(inp: CountrysideInput): Countryside {
       if (total <= 0) continue
       let pick = rng() * total, kind: CountrysideKind = kinds[0]
       for (const k of kinds) { if ((pick -= weight(k)) <= 0) { kind = k; break } }
-      const poly = rectPoly(c, w, d, regionAngle)
+      const rot = regionAngle + (roman ? (smoothNoise(cu / 540, cv / 540, 163) - 0.5) * 0.55 : 0)
+      const poly = roman ? fieldPoly(c, w, d, rot, rng) : rectPoly(c, w, d, rot)
       // countryside is the base; built-up areas paint over it in their years
       // a calm patchwork, after Townscaper's limited palette: each parcel's color drawn part way toward the
       // natural ground, so from above the fields read as gentle variation rather than speckle
-      const col = mix(rng.pick(parcelColors(kind, biome)), biome.grass, kind === 'field' || kind === 'vineyard' || kind === 'olive' ? 0.3 : 0.15)
-      paintBase(cover, poly, col)
-      plantParcel(trees, inp, kind, poly, c, w, d, regionAngle, eraTrees)
+      const col = mix(rng.pick(parcelColors(kind, biome)), biome.grass, kind === 'field' || kind === 'vineyard' || kind === 'olive' ? 0.78 : 0.62)
+      paintBase(cover, poly, col, parcelSurface(kind))
+      plantParcel(trees, inp, kind, poly, c, w, d, rot, eraTrees)
       // rows of crops drawn where they can be seen from the city (beyond, the parcels' colours carry them)
-      const seen = Math.hypot(c[0], c[1]) < extent * 0.95
-      if (seen && (kind === 'vineyard' || (kind === 'field' && rng.chance(0.65)) || kind === 'paddy')) rows(solids, inp, kind, c, w, d, regionAngle)
+      const seen = Math.hypot(c[0], c[1]) < extent * (roman ? 0.9 : 0.95)
+      if (seen && (kind === 'vineyard' || (kind === 'field' && rng.chance(roman ? 0.86 : 0.65)) || kind === 'paddy')) rows(solids, inp, kind, poly, c, rot)
       const life = rowLife(inp, c)
-      if (life) parcels.push({ kind, c, w, d, rot: regionAngle, life })
+      if (!life) continue
+      // These two crops get irregular masonry/hedge enclosures here; other parcels keep the prop system's fences.
+      const enclosed = roman && Math.hypot(c[0], c[1]) < extent * 0.72 && (kind === 'vineyard' || kind === 'olive')
+        && cellNoise(Math.floor(c[0] / 80), Math.floor(c[1] / 80), 179) < 0.52
+      if (enclosed) fieldBoundaries(solids, inp, kind, poly, life)
+      if (roman && seen && (kind === 'field' || kind === 'pasture' || enclosed) && rng.chance(0.2)) ruralTrack(solids, inp, poly, life)
+      if (roman && seen && (kind === 'field' || kind === 'pasture' || kind === 'vineyard')) fieldEdgeTrees(trees, inp, poly, eraTrees)
+      if (!enclosed) parcels.push({ kind, c, w, d, rot, life })
     }
+    u += column
   }
 
   // trees along the rivers and the edges of fields
@@ -322,21 +391,138 @@ export function countryside(inp: CountrysideInput): Countryside {
   return { trees, solids, parcels, lifeAt: p => rowLife(inp, p) }
 }
 
-/** vines on their trellises, or a standing crop, in rows across a parcel */
-function rows(solids: Solid[], inp: CountrysideInput, kind: CountrysideKind, c: V2, w: number, d: number, rot: number) {
+const MAX_COUNTRYSIDE_SOLIDS = 240000
+
+/** Vines, emmer/wheat, barley, or paddy rice in short rows which follow the ground. */
+function rows(solids: Solid[], inp: CountrysideInput, kind: CountrysideKind, poly: V2[], c: V2, rot: number) {
   const { rng, ground } = inp
-  const gap = kind === 'vineyard' ? 3.2 : 2.4
+  if (solids.length >= MAX_COUNTRYSIDE_SOLIDS) return
+  const roman = romanCampagnaHeight(ground, 0, 0) !== null
+  const gap = kind === 'vineyard' ? 3.8 : roman ? 3 : 2.4
   const cs = Math.cos(rot), sn = Math.sin(rot)
-  const color = kind === 'vineyard' ? '#6f8a3e' : kind === 'paddy' ? '#8fb070' : rng.pick(['#c9b062', '#d4bf74', '#a7b25a'])
-  const h = kind === 'vineyard' ? 1.3 : kind === 'paddy' ? 0.35 : 0.8
-  for (let v = -d / 2 + gap; v < d / 2 - gap / 2; v += gap) {
-    const x = c[0] - v * sn, z = c[1] + v * cs
-    const len = w - 4
-    // a row stands until something is built over its middle
-    const life = rowLife(inp, [x, z])
-    if (!life) continue
-    const y = Math.min(ground.height(x + cs * len / 2, z + sn * len / 2), ground.height(x - cs * len / 2, z - sn * len / 2), ground.height(x, z))
-    solids.push({ t: 'box', x, y: y - 0.1, z, w: len, d: kind === 'vineyard' ? 0.9 : 1.4, h, rot, c: shade(color, rng.range(0.92, 1.06)), surf: { k: 8 }, life, g: y, detail: kind !== 'vineyard' })
+  const local = poly.map(p => [(p[0] - c[0]) * cs + (p[1] - c[1]) * sn, -(p[0] - c[0]) * sn + (p[1] - c[1]) * cs] as V2)
+  const minV = Math.min(...local.map(p => p[1])), maxV = Math.max(...local.map(p => p[1]))
+  const color = kind === 'vineyard' ? '#6f8a3e' : kind === 'paddy' ? '#8fb070' : rng.pick(['#c9b062', '#d4bf74', '#b99a50', '#a7b25a'])
+  const h = kind === 'vineyard' ? 1.3 : kind === 'paddy' ? 0.35 : 0.9
+  const distance = Math.hypot(c[0], c[1]) / Math.max(1, inp.extent)
+  const coarse = roman && distance > 0.55
+  let ri = 0
+  for (let v = minV + gap; v < maxV - gap / 2; v += gap, ri++) {
+    if (coarse && ri % 2) continue
+    const span = rowSpan(local, v)
+    if (!span) continue
+    const from = span[0] + 2, to = span[1] - 2
+    if (to - from < 1) continue
+    const piece = coarse ? 10000 : (roman ? 18 : 24) + Math.min(32, distance * 32)
+    const n = Math.ceil((to - from) / piece)
+    const step = (to - from) / n
+    for (let k = 0; k < n && solids.length < MAX_COUNTRYSIDE_SOLIDS; k++) {
+      const u = from + (k + 0.5) * step
+      const x = c[0] + u * cs - v * sn, z = c[1] + u * sn + v * cs
+      if (ground.wet(x, z)) continue
+      const life = rowLife(inp, [x, z])
+      if (!life) continue
+      const a = ground.height(c[0] + (u - step / 2) * cs - v * sn, c[1] + (u - step / 2) * sn + v * cs)
+      const b = ground.height(c[0] + (u + step / 2) * cs - v * sn, c[1] + (u + step / 2) * sn + v * cs)
+      const gy = ground.height(x, z), y = Math.min(a, gy, b) - 0.12
+      const height = h * rng.range(0.82, 1.16)
+      solids.push({ t: 'box', x, y, z, w: Math.max(0.2, step - 0.12), d: kind === 'vineyard' ? 0.85 : 1.25, h: height, rot, c: shade(color, rng.range(0.92, 1.06)), surf: { k: SURF.foliage }, life, g: gy, detail: kind !== 'vineyard' && ri % 3 !== 0 })
+      if (kind === 'vineyard' && (k + ri) % 6 === 0 && solids.length < MAX_COUNTRYSIDE_SOLIDS) {
+        solids.push({ t: 'cyl', x, y: gy - 0.08, z, r: 0.075, h: 1.55, seg: 5, c: '#756044', surf: { k: SURF.wood }, life, g: gy, detail: true })
+      }
+    }
+  }
+}
+
+/** The horizontal section through a parcel, leaving its clipped corners free of crops. */
+function rowSpan(poly: V2[], v: number): [number, number] | null {
+  let lo = Infinity, hi = -Infinity
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length]
+    if ((a[1] <= v && b[1] > v) || (b[1] <= v && a[1] > v)) {
+      const u = a[0] + ((v - a[1]) / (b[1] - a[1])) * (b[0] - a[0])
+      lo = Math.min(lo, u); hi = Math.max(hi, u)
+    }
+  }
+  return Number.isFinite(lo) && hi - lo > 0.01 ? [lo, hi] : null
+}
+
+/** Irregular dry-stone or hedged enclosures, with a usable gate rather than a closed ring. */
+function fieldBoundaries(solids: Solid[], inp: CountrysideInput, kind: CountrysideKind, poly: V2[], life: Life) {
+  if (solids.length >= MAX_COUNTRYSIDE_SOLIDS) return
+  const center = poly.reduce((a, p) => [a[0] + p[0] / poly.length, a[1] + p[1] / poly.length] as V2, [0, 0] as V2)
+  const gate = Math.floor(cellNoise(Math.floor(center[0] / 80), Math.floor(center[1] / 80), 181) * 4) * 2
+  const stone = cellNoise(Math.floor(center[0] / 80), Math.floor(center[1] / 80), 183) < (kind === 'olive' ? 0.72 : 0.55)
+  for (let e = 0; e < poly.length && solids.length < MAX_COUNTRYSIDE_SOLIDS; e++) {
+    const a = poly[e], b = poly[(e + 1) % poly.length]
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz)
+    if (len < 1) continue
+    const rot = Math.atan2(dz, dx), n = Math.max(1, Math.ceil(len / 9))
+    for (let k = 0; k < n && solids.length < MAX_COUNTRYSIDE_SOLIDS; k++) {
+      const along = (k + 0.5) * len / n
+      if (e === gate && Math.abs(along - len / 2) < 2.8) continue
+      const x = a[0] + dx * along / len, z = a[1] + dz * along / len
+      if (inp.ground.wet(x, z)) continue
+      const open = rowLife(inp, [x, z])
+      if (!open) continue
+      const gy = inp.ground.height(x, z), y = gy - 0.14
+      const use = { ...life, to: Math.min(life.to, open.to) }
+      solids.push(stone
+        ? { t: 'box', x, y, z, w: len / n + 0.08, d: 0.72, h: 0.58, rot, c: shade(inp.biome.rock, 0.91 + cellNoise(k, e, 187) * 0.16), surf: { k: SURF.masonry, s: MASONRY.rustic, a: 0.22, b: 0.65 }, life: use, g: gy }
+        : { t: 'box', x, y, z, w: len / n + 0.12, d: 1.15, h: 0.9 + cellNoise(k, e, 189) * 0.35, rot, c: mix(inp.biome.forestFloor, inp.biome.grass, 0.35), surf: { k: SURF.foliage }, life: use, g: gy })
+    }
+    if (e !== gate || solids.length + 2 > MAX_COUNTRYSIDE_SOLIDS) continue
+    const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2
+    const open = rowLife(inp, [x, z])
+    if (!open) continue
+    const use = { ...life, to: Math.min(life.to, open.to) }
+    for (const side of [-1, 1]) {
+      const p: V2 = [x + dx / len * side * 2.25, z + dz / len * side * 2.25]
+      const gy = inp.ground.height(p[0], p[1])
+      solids.push({ t: 'box', x: p[0], y: gy - 0.1, z: p[1], w: 0.28, d: 0.28, h: 1.25, c: '#756044', surf: { k: SURF.wood }, life: use, g: gy, detail: true })
+    }
+  }
+}
+
+/** A short farm track continuing an existing parcel headland toward the open countryside. */
+function ruralTrack(solids: Solid[], inp: CountrysideInput, poly: V2[], life: Life) {
+  if (solids.length >= MAX_COUNTRYSIDE_SOLIDS) return
+  const center = poly.reduce((a, p) => [a[0] + p[0] / poly.length, a[1] + p[1] / poly.length] as V2, [0, 0] as V2)
+  let a = poly[0], b = poly[1], best = Infinity
+  for (let e = 0; e < poly.length; e += 2) {
+    const p = poly[e], q = poly[(e + 1) % poly.length]
+    const m: V2 = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
+    const d = Math.hypot(m[0], m[1])
+    if (d < best) { best = d; a = p; b = q }
+  }
+  const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2
+  const out = Math.atan2(mz - center[1], mx - center[0]), cs = Math.cos(out), sn = Math.sin(out)
+  const n = 6, step = 6.5
+  for (let k = 0; k < n && solids.length + 3 <= MAX_COUNTRYSIDE_SOLIDS; k++) {
+    const t = -3 + (k + 0.5) * step
+    const x = mx + cs * t, z = mz + sn * t
+    if (inp.ground.wet(x, z)) continue
+    const open = rowLife(inp, [x, z])
+    if (!open) continue
+    const gy = inp.ground.height(x, z), use = { ...life, to: Math.min(life.to, open.to) }
+    solids.push({ t: 'box', x, y: gy - 0.04, z, w: step + 0.18, d: 2.7, h: 0.08, rot: out, c: mix(inp.biome.soil, inp.biome.dry, 0.42), surf: { k: SURF.ground }, life: use, g: gy })
+    for (const side of [-1, 1]) {
+      const rx = x - sn * side * 0.66, rz = z + cs * side * 0.66
+      const ry = inp.ground.height(rx, rz)
+      solids.push({ t: 'box', x: rx, y: ry + 0.035, z: rz, w: step + 0.12, d: 0.24, h: 0.035, rot: out, c: shade(inp.biome.soil, 0.82), life: use, g: ry, detail: true })
+    }
+  }
+}
+
+function fieldEdgeTrees(trees: TreeInstance[], inp: CountrysideInput, poly: V2[], eraTrees: TreeKind[]) {
+  const preferred = eraTrees.filter(t => t === 'elm' || t === 'holm_oak' || t === 'oak' || t === 'stone_pine' || t === 'cypress' || t === 'plane')
+  const species = preferred.length ? preferred : eraTrees
+  if (!species.length) return
+  const start = inp.rng.int(0, 3) * 2
+  for (let k = 0; k < 3; k++) {
+    if (!inp.rng.chance(0.32)) continue
+    const p = poly[(start + k * 2) % poly.length]
+    addTree(trees, inp, inp.rng.pick(species), p, inp.rng.range(0.65, 0.95))
   }
 }
 
@@ -387,21 +573,29 @@ function boxOf(poly: V2[]): [number, number, number, number] {
 
 function plantParcel(trees: TreeInstance[], inp: CountrysideInput, kind: CountrysideKind, poly: V2[], c: V2, w: number, d: number, rot: number, eraTrees: TreeKind[]) {
   const { rng } = inp
-  const along = (fn: (p: V2) => void, rowGap: number, step: number) => {
+  const along = (fn: (p: V2) => void, rowGap: number, step: number, jitter = 0.6) => {
     const cs = Math.cos(rot), sn = Math.sin(rot)
     for (let v = -d / 2 + rowGap / 2; v < d / 2; v += rowGap) {
       for (let u = -w / 2 + step / 2; u < w / 2; u += step) {
-        fn([c[0] + u * cs - v * sn + rng.range(-0.6, 0.6), c[1] + u * sn + v * cs + rng.range(-0.6, 0.6)])
+        fn([c[0] + u * cs - v * sn + rng.range(-jitter, jitter), c[1] + u * sn + v * cs + rng.range(-jitter, jitter)])
       }
     }
   }
   switch (kind) {
-    case 'olive': along(p => addTree(trees, inp, 'olive', p, 0.8), 11, 11); break
+    case 'olive':
+      // Old trees in loose clumps and gaps, not an immaculate modern orchard grid.
+      along(p => {
+        if (pointInPolygon(p, poly) && smoothNoise(p[0] / 38, p[1] / 38, 167) > 0.3) addTree(trees, inp, 'olive', p, rng.range(0.65, 1.05))
+      }, 11, 11, 2.8)
+      break
     case 'orchard': along(p => addTree(trees, inp, rng.pick(['citrus', 'fig', 'cherry', 'mulberry'].filter(t => eraTrees.includes(t as TreeKind)) as TreeKind[]) ?? 'fig', p, 0.75), 9, 9); break
     case 'vineyard': break // drawn as rows of vines
     case 'forest': {
-      const n = Math.round((w * d) / 260)
-      for (let i = 0; i < n; i++) addTree(trees, inp, rng.pick(eraTrees), inPoly(c, w, d, rot, rng), rng.range(0.9, 1.35))
+      const n = Math.round((w * d) / 230)
+      for (let i = 0; i < n; i++) {
+        const p = inPoly(c, w, d, rot, rng)
+        if (pointInPolygon(p, poly) && smoothNoise(p[0] / 52, p[1] / 52, 173) > 0.25) addTree(trees, inp, rng.pick(eraTrees), p, rng.range(0.75, 1.4))
+      }
       break
     }
     case 'scrub': {
@@ -421,7 +615,6 @@ function plantParcel(trees: TreeInstance[], inp: CountrysideInput, kind: Country
     }
     default: break
   }
-  void poly
 }
 
 function addTree(trees: TreeInstance[], inp: CountrysideInput, kind: TreeKind, p: V2, scale = 1) {
@@ -442,7 +635,7 @@ function addTree(trees: TreeInstance[], inp: CountrysideInput, kind: TreeKind, p
   trees.push({ kind, x: p[0], y: inp.ground.height(p[0], p[1]), z: p[1], s: scale * inp.rng.range(0.8, 1.2), r: inp.rng() * Math.PI * 2, from: -ALWAYS, to: end })
 }
 
-function paintBase(cover: GroundCover, poly: V2[], hex: string) {
+function paintBase(cover: GroundCover, poly: V2[], hex: string, surface: GroundSurface) {
   const g = cover.ground
   const half = g.size / 2
   let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity
@@ -451,13 +644,27 @@ function paintBase(cover: GroundCover, poly: V2[], hex: string) {
   const j0 = Math.max(0, Math.floor((minZ + half) / g.cell)), j1 = Math.min(g.n - 1, Math.ceil((maxZ + half) / g.cell))
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const x = -half + i * g.cell, z = -half + j * g.cell
-    if (pointInPolygon([x, z], poly)) cover.setBase(j * g.n + i, shade(hex, 0.97 + cellNoise(i, j, 5) * 0.06))
+    if (pointInPolygon([x, z], poly)) cover.setBase(j * g.n + i, shade(hex, 0.99 + cellNoise(i, j, 5) * 0.02), surface)
   }
 }
 
 function rectPoly(c: V2, w: number, d: number, rot: number): V2[] {
   const cs = Math.cos(rot), sn = Math.sin(rot)
   return ([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]] as V2[]).map(([u, v]) => [c[0] + u * cs - v * sn, c[1] + u * sn + v * cs] as V2)
+}
+
+/** A convex, slightly irregular holding: broad straight sides, independently clipped corners. */
+function fieldPoly(c: V2, w: number, d: number, rot: number, rng: Rng): V2[] {
+  const x = Array.from({ length: 4 }, () => w * rng.range(0.04, 0.18))
+  const z = Array.from({ length: 4 }, () => d * rng.range(0.05, 0.22))
+  const pts: V2[] = [
+    [-w / 2 + x[0], -d / 2], [w / 2 - x[1], -d / 2],
+    [w / 2, -d / 2 + z[0]], [w / 2, d / 2 - z[1]],
+    [w / 2 - x[2], d / 2], [-w / 2 + x[3], d / 2],
+    [-w / 2, d / 2 - z[2]], [-w / 2, -d / 2 + z[3]],
+  ]
+  const cs = Math.cos(rot), sn = Math.sin(rot)
+  return pts.map(([u, v]) => [c[0] + u * cs - v * sn, c[1] + u * sn + v * cs] as V2)
 }
 
 function inPoly(c: V2, w: number, d: number, rot: number, rng: Rng): V2 {
@@ -476,16 +683,19 @@ function segDist(p: V2, a: V2, b: V2): number {
 
 export interface GroundMesh {
   positions: Float32Array
-  /** the era's countryside color, and two coverings with their years */
+  /** the era's countryside color and surface, and two coverings with their years and surfaces */
   base: Uint8Array
   c1: Uint8Array
   c2: Uint8Array
+  sBase: Uint8Array
+  s1: Uint8Array
+  s2: Uint8Array
   l1: Float32Array
   l2: Float32Array
   indices: Uint32Array
 }
 
-/** The ground as one indexed grid; the shader picks each triangle's color for the year */
+/** The ground as one indexed grid; the shader picks each triangle's color and surface for the year */
 export function groundMesh(cover: GroundCover): GroundMesh {
   const g = cover.ground
   const n = g.n, half = g.size / 2
@@ -504,7 +714,7 @@ export function groundMesh(cover: GroundCover): GroundMesh {
     if ((i + j) % 2) { indices.set([a, d, c, a, c, b], o) } else { indices.set([a, d, b, b, d, c], o) }
     o += 6
   }
-  return { positions, base: cover.base, c1: cover.c1, c2: cover.c2, l1: cover.l1, l2: cover.l2, indices }
+  return { positions, base: cover.base, c1: cover.c1, c2: cover.c2, sBase: cover.sBase, s1: cover.s1, s2: cover.s2, l1: cover.l1, l2: cover.l2, indices }
 }
 
 /**
@@ -514,8 +724,9 @@ export function groundMesh(cover: GroundCover): GroundMesh {
  */
 export function farLand(ground: Ground, biome: BiomeLook, era: Era, rng: Rng, seaLevel: number | null, far?: { size_m: number; n: number; heights: number[] }): MeshData {
   const inner = ground.size / 2
-  const outer = Math.max(inner * 8, 24000)
-  const rings = 26, seg = 96
+  const outer = Math.max(inner * 8, 48000)
+  const roman = romanCampagnaHeight(ground, 0, 0) !== null
+  const rings = roman ? 64 : 26, seg = roman ? 192 : 96
   const shares = era.countryside ?? biome.countryside
   const kinds = Object.keys(shares) as CountrysideKind[]
   const pos: number[] = [], col: number[] = [], idx: number[] = []
@@ -531,24 +742,31 @@ export function farLand(ground: Ground, biome: BiomeLook, era: Era, rng: Rng, se
     if (fi < 0 || fj < 0 || fi > far.n - 1 || fj > far.n - 1) return null
     const i = Math.min(far.n - 2, Math.floor(fi)), j = Math.min(far.n - 2, Math.floor(fj)), tx = fi - i, tz = fj - j
     const h = (a: number, b: number) => far.heights[(j + b) * far.n + (i + a)]
-    return (h(0, 0) * (1 - tx) + h(1, 0) * tx) * (1 - tz) + (h(0, 1) * (1 - tx) + h(1, 1) * tx) * tz - ground.base
+    const y = (h(0, 0) * (1 - tx) + h(1, 0) * tx) * (1 - tz) + (h(0, 1) * (1 - tx) + h(1, 1) * tx) * tz - ground.base
+    return Number.isFinite(y) ? y : null
   }
   const vRow: number[][] = []
   for (let r = 0; r <= rings; r++) {
     const t = r / rings
-    // rings closer together near the city
-    const rad = inner * 0.98 + (outer - inner) * t * t
+    const joinT = Math.min(1, t / 0.18)
+    const join = joinT * joinT * (3 - 2 * joinT)
     const row: number[] = []
     for (let s = 0; s < seg; s++) {
       const a = (s / seg) * Math.PI * 2
-      let x = Math.cos(a) * rad, z = Math.sin(a) * rad
+      const cs = Math.cos(a), sn = Math.sin(a)
+      const k = Math.max(Math.abs(cs), Math.abs(sn))
+      const edgeRadius = inner * 0.995 / k
+      const rad = edgeRadius + (outer - edgeRadius) * t * t
+      let x = cs * rad, z = sn * rad
       if (r === 0) {
-        // the inner ring follows the square edge of the near ground
-        const k = Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)))
-        x = (Math.cos(a) / k) * inner * 0.995
-        z = (Math.sin(a) / k) * inner * 0.995
+        // keep the original square-edge seam, including its exact sampling positions
+        x = (cs / k) * inner * 0.995
+        z = (sn / k) * inner * 0.995
       }
-      let y = r === 0 ? edgeHeight(a) : (farHeight(x, z) ?? (edgeHeight(a) * (1 - t) + hills(x, z) * Math.min(1, t * 3)))
+      const campagna = romanCampagnaHeight(ground, x, z)
+      const target = farHeight(x, z) ?? campagna ?? hills(x, z)
+      let y = r === 0 ? edgeHeight(a) : edgeHeight(a) * (1 - join) + target * join
+      if (!Number.isFinite(y)) y = edgeHeight(a)
       // the sea, and land at its level (elevation datasets give the sea a flat 0)
       if (seaLevel !== null && y < seaLevel + 0.5) y = seaLevel - 1.5
       row.push(pos.length / 3)
@@ -558,9 +776,11 @@ export function farLand(ground: Ground, biome: BiomeLook, era: Era, rng: Rng, se
       let pick = cell * kinds.reduce((s0, k) => s0 + (shares[k] ?? 0), 0), kind: CountrysideKind = kinds[0] ?? 'pasture'
       for (const k of kinds) { if ((pick -= shares[k] ?? 0) <= 0) { kind = k; break } }
       let c = parcelColors(kind, biome)[Math.floor(cellNoise(Math.floor(x / 300), Math.floor(z / 300), 4) * 3) % 2]
-      if (y > 180) c = mix(c, biome.forestFloor, Math.min(0.7, (y - 180) / 400))
+      if (campagna !== null) c = romanFarColor(ground, biome, shares, kinds, x, z, y)
+      else if (y > 180) c = mix(c, biome.forestFloor, Math.min(0.7, (y - 180) / 400))
       if (seaLevel !== null && y <= seaLevel - 1) c = biome.sand
-      const [cr, cg, cb] = rgb(shade(c, 0.96 + rng() * 0.06))
+      const variation = campagna !== null ? 0.95 + smoothNoise(x / 520, z / 520, 157) * 0.1 : 0.96 + rng() * 0.06
+      const [cr, cg, cb] = rgb(shade(c, variation))
       col.push(cr, cg, cb)
     }
     vRow.push(row)
@@ -568,7 +788,7 @@ export function farLand(ground: Ground, biome: BiomeLook, era: Era, rng: Rng, se
   for (let r = 0; r < rings; r++) {
     for (let s = 0; s < seg; s++) {
       const a = vRow[r][s], b = vRow[r][(s + 1) % seg], c = vRow[r + 1][(s + 1) % seg], d = vRow[r + 1][s]
-      idx.push(a, d, c, a, c, b)
+      idx.push(a, c, d, a, b, c)
     }
   }
   const nV = pos.length / 3
@@ -578,6 +798,42 @@ export function farLand(ground: Ground, biome: BiomeLook, era: Era, rng: Rng, se
     lifeId: new Float32Array(nV),
     indices: new Uint32Array(idx),
   }
+}
+
+/** Broad, warped holdings and tracks on the Campagna, with exposed dry heights and wooded slopes. */
+function romanFarColor(ground: Ground, biome: BiomeLook, shares: Partial<Record<CountrysideKind, number>>, kinds: CountrysideKind[], x: number, z: number, y: number): string {
+  const wx = x + (smoothNoise(x / 5100, z / 5100, 191) - 0.5) * 620
+  const wz = z + (smoothNoise(x / 5100, z / 5100, 193) - 0.5) * 620
+  const angle = 0.2 + (smoothNoise(x / 12000, z / 12000, 197) - 0.5) * 0.5
+  const cs = Math.cos(angle), sn = Math.sin(angle)
+  const u = (wx * cs - wz * sn) / 570, v = (wx * sn + wz * cs) / 390
+  const iu = Math.floor(u), iv = Math.floor(v)
+  const cell = cellNoise(iu, iv, 199)
+  let pick = cell * kinds.reduce((sum, k) => sum + (shares[k] ?? 0), 0), kind: CountrysideKind = kinds[0] ?? 'pasture'
+  for (const k of kinds) { if ((pick -= shares[k] ?? 0) <= 0) { kind = k; break } }
+  const colors = parcelColors(kind, biome)
+  let c = colors[Math.min(colors.length - 1, Math.floor(cellNoise(iu, iv, 211) * colors.length))]
+  const meadow = smoothNoise(x / 2600, z / 2600, 149)
+  c = mix(c, biome.grass, kind === 'pasture' ? 0.28 + meadow * 0.25 : 0.08 + meadow * 0.16)
+  const dry = Math.min(0.42, Math.max(0, y - 50) / 480) * (0.65 + meadow * 0.35)
+  c = mix(c, biome.dry, dry)
+  const groves = Math.max(0, smoothNoise(x / 3900, z / 3900, 151) - 0.54) * 1.65
+  const highWood = Math.max(0, Math.min(0.52, (y - 135) / 420))
+  c = mix(c, biome.forestFloor, Math.min(0.72, groves + highWood + (kind === 'forest' ? 0.28 : 0)))
+
+  const fu = u - iu, fv = v - iv
+  const edge = Math.min(fu, 1 - fu, fv, 1 - fv)
+  const boundary = 1 - Math.max(0, Math.min(1, edge / 0.065))
+  c = mix(c, cellNoise(iu, iv, 223) < 0.58 ? biome.soil : biome.forestFloor, boundary * 0.18)
+  if (Math.abs(fv - 0.5) < 0.014 && cellNoise(iu, iv, 227) > 0.8) c = mix(c, biome.dry, 0.5)
+
+  const e = 180
+  const h = (px: number, pz: number) => romanCampagnaHeight(ground, px, pz) ?? y
+  const sx = (h(x + e, z) - h(x - e, z)) / (2 * e), sz = (h(x, z + e) - h(x, z - e)) / (2 * e)
+  const slope = Math.hypot(sx, sz)
+  const rock = Math.max(0, Math.min(0.58, (slope - 0.075) * 3.2 + (y - 330) / 650))
+  c = mix(c, biome.rock, rock)
+  return shade(c, 0.98 + Math.max(-0.055, Math.min(0.055, (-sx - sz) * 0.75)))
 }
 
 /** low rolling hills from layered noise, for land with no measured heights */

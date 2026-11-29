@@ -2,7 +2,7 @@
 // Aristocratic suburban garden pavilion (*diaeta / cenatio hortorum*) gracing Rome's green belt
 // (Horti Sallustiani, Lucullani, Maecenatis, Lamiani, Caesaris): travertine podium & marble *piscina*,
 // limewash & Pompeian-dado masonry with alternating travertine corner quoins, crowning open Tuscan
-// belvedere loggia with Pompeian-red lower column shafts, wide concave-flared 6-swatch kiln hipped
+// belvedere loggia with Pompeian-red or ochre lower column shafts, wide concave-flared 6-swatch kiln hipped
 // terracotta roof, brick hearth flue, and 3D bryophyte moss cushions & climbing *Hedera* ivy.
 
 import {
@@ -35,6 +35,8 @@ interface PavilionLayout {
   roofBaseY: number;
   wallC: string;
   dadoC: string;
+  shutterC: string;
+  columnPaintC: string;
   travertineC: string;
   marbleC: string;
 }
@@ -49,23 +51,23 @@ function computeLayout(ctx: VernacularBuildCtx): PavilionLayout {
   const plinthH = Math.min(0.72, Math.max(0.44, floorH * 0.18));
   const plinthTopY = y0 + plinthH;
 
-  const eaveOver = Math.min(0.56, Math.max(0.32, Math.min(w, d) * 0.052));
+  const eaveOver = Math.min(0.56, Math.max(0.3, Math.min(w, d) * ctx.rng.range(0.046, 0.058)));
   const hasGardenDeck = d >= 8.4;
-  const gardenDepth = hasGardenDeck ? Math.min(4.1, Math.max(2.15, d * 0.26)) : 0;
-  const forecourtDepth = d >= 7.6 ? Math.min(1.45, d * 0.11) : 0.48;
+  const gardenDepth = hasGardenDeck ? Math.min(4.1, Math.max(2.15, d * ctx.rng.range(0.23, 0.29))) : 0;
+  const forecourtDepth = d >= 7.6 ? Math.min(1.45, d * ctx.rng.range(0.09, 0.125)) : 0.48;
 
-  const bodyW = Math.max(3.6, w - Math.max(1.26, eaveOver * 2 + 0.34));
-  const bodyD = Math.max(3.6, d - gardenDepth - forecourtDepth - eaveOver * 2 - 0.16);
+  const bodyW = Math.max(3.6, (w - Math.max(1.26, eaveOver * 2 + 0.34)) * ctx.rng.range(0.9, 1));
+  const bodyD = Math.max(3.6, (d - gardenDepth - forecourtDepth - eaveOver * 2 - 0.16) * ctx.rng.range(0.9, 1));
   const vFront = fv * (d / 2 - forecourtDepth - eaveOver);
   const vRear = vFront - fv * bodyD;
   const bodyV = (vFront + vRear) / 2;
 
   const bodyBaseY = plinthTopY + 0.24;
   const lowerFloors = ctx.floors >= 3 ? 2 : 1;
-  const lowerFloorH = floorH * (lowerFloors === 2 ? 0.91 : 0.96);
+  const lowerFloorH = floorH * (lowerFloors === 2 ? ctx.rng.range(0.88, 0.94) : ctx.rng.range(0.93, 0.99));
   const lowerH = lowerFloors * lowerFloorH;
   const loggiaBaseY = bodyBaseY + lowerH;
-  const loggiaH = floorH * 0.92;
+  const loggiaH = floorH * ctx.rng.range(0.84, 1.0);
   const roofBaseY = loggiaBaseY + loggiaH;
 
   const creamTint = ctx.rng.pick([
@@ -74,10 +76,19 @@ function computeLayout(ctx: VernacularBuildCtx): PavilionLayout {
     TG_ROMAN_PALETTE.limewashApricot,
     TG_ROMAN_PALETTE.limewashRose,
   ]);
-  const wallC = mix(ctx.wallColor || creamTint, creamTint, 0.58);
+  const wallC = mix(ctx.wallColor || creamTint, creamTint, ctx.rng.range(0.48, 0.7));
   const dadoC = ctx.rng.chance(0.72)
     ? TG_ROMAN_PALETTE.pompeianRed
-    : mix(TG_ROMAN_PALETTE.pompeianRed, TG_ROMAN_PALETTE.pompeianOchre, 0.26);
+    : mix(TG_ROMAN_PALETTE.pompeianRed, TG_ROMAN_PALETTE.pompeianOchre, ctx.rng.range(0.2, 0.48));
+  const shutterC = ctx.rng.pick([
+    TG_ROMAN_PALETTE.agedOak,
+    TG_ROMAN_PALETTE.darkTimber,
+    "#596747",
+    "#6b5840",
+  ]);
+  const columnPaintC = ctx.rng.chance(0.82)
+    ? TG_ROMAN_PALETTE.pompeianRed
+    : TG_ROMAN_PALETTE.pompeianOchre;
 
   return {
     w,
@@ -100,7 +111,9 @@ function computeLayout(ctx: VernacularBuildCtx): PavilionLayout {
     roofBaseY,
     wallC,
     dadoC,
-    travertineC: TG_ROMAN_PALETTE.travertine,
+    shutterC,
+    columnPaintC,
+    travertineC: mix(TG_ROMAN_PALETTE.travertine, TG_ROMAN_PALETTE.travertineWarm, ctx.rng.range(0.12, 0.62)),
     marbleC: TG_ROMAN_PALETTE.carraraMarble,
   };
 }
@@ -161,7 +174,11 @@ function buildGardenTerrace(k: TgCityKit, L: PavilionLayout): void {
       }
     }
     k.box(pergU, gMidV, plinthTopY + 0.06 + pergH, pergW + 0.24, pergD + 0.24, 0.14, TG_ROMAN_PALETTE.darkTimber, TG_SURF.timberGrain, undefined, 0, true);
-    k.box(pergU, gMidV, plinthTopY + 0.2 + pergH, pergW * 0.94, pergD * 0.92, 0.28, shade(TG_ROMAN_PALETTE.ivyLeaf, 1.06), TG_SURF.ivyFoliage, TG_SURF.ivyFoliage, 0, true);
+    k.box(pergU, gMidV, plinthTopY + 0.2 + pergH, pergW * 0.94, pergD * 0.92, 0.16, shade(TG_ROMAN_PALETTE.ivyLeaf, 1.06), TG_SURF.ivyFoliage, TG_SURF.ivyFoliage, 0, true);
+    for (let i = 0; i < 3; i++) {
+      const leafR = Math.min(0.62, pergW * 0.23) * k.rng.range(0.86, 1.04);
+      k.dome(pergU + (i - 1) * pergW * 0.27, gMidV + k.rng.range(-0.12, 0.12), plinthTopY + 0.3 + pergH, leafR, leafR * 0.54, shade(TG_ROMAN_PALETTE.ivyLeaf, 0.94 + i * 0.07), 8, TG_SURF.ivyFoliage, true);
+    }
   }
 
   // Tightly clipped boxwood parterre strips hugging the *piscina*, plus clearly separated bench & marble statue
@@ -214,7 +231,7 @@ function buildGardenTerrace(k: TgCityKit, L: PavilionLayout): void {
 function buildLowerPavilionBody(k: TgCityKit, L: PavilionLayout): void {
   const {
     w, d, fv, y0, plinthTopY, bodyW, bodyD, bodyV, bodyBaseY,
-    lowerFloors, lowerFloorH, lowerH, loggiaBaseY, wallC, dadoC, travertineC, marbleC,
+    lowerFloors, lowerFloorH, lowerH, loggiaBaseY, wallC, dadoC, shutterC, travertineC, marbleC,
   } = L;
 
   // Main limewash & Pompeian-dado masonry body with travertine stringcourses & corner quoins
@@ -287,6 +304,18 @@ function buildLowerPavilionBody(k: TgCityKit, L: PavilionLayout): void {
         k.box(flankU, wv, winY, 0.16, 0.94, 0.12, travertineC, TG_SURF.travertineAshlar, undefined, 0, true);
         k.box(flankU, wv, winY + 0.12, 0.1, 0.72, 0.94, shade(TG_ROMAN_PALETTE.darkTimber, 0.85), TG_SURF.timberGrain, undefined, 0, true);
         k.box(flankU, wv, winY + 1.06, 0.18, 1.0, 0.14, marbleC, undefined, undefined, 0, true);
+        const shutterMode = k.rng.int(0, 2);
+        if (shutterMode === 2) {
+          for (const sv of [-1, 1]) {
+            k.box(flankU + su * 0.04, wv + sv * 0.18, winY + 0.14, 0.08, 0.34, 0.9, shutterC, TG_SURF.timberGrain, undefined, 0, true);
+          }
+        } else {
+          const openSide = k.rng.chance(0.5) ? -1 : 1;
+          for (const sv of [-1, 1]) {
+            if (shutterMode === 1 && sv !== openSide) continue;
+            k.box(flankU + su * 0.05, wv + sv * 0.5, winY + 0.14, 0.09, 0.25, 0.9, shade(shutterC, sv > 0 ? 1.03 : 0.96), TG_SURF.timberGrain, undefined, 0, true);
+          }
+        }
       }
     }
   }
@@ -303,15 +332,15 @@ function buildLowerPavilionBody(k: TgCityKit, L: PavilionLayout): void {
 }
 
 function buildUpperTuscanLoggia(k: TgCityKit, L: PavilionLayout): void {
-  const { fv, bodyW, bodyD, bodyV, loggiaBaseY, loggiaH, roofBaseY, travertineC, marbleC } = L;
+  const { fv, bodyW, bodyD, bodyV, loggiaBaseY, loggiaH, roofBaseY, columnPaintC, travertineC, marbleC } = L;
 
   // Marble-paved stylobate platform
   const styloH = 0.16;
   k.box(0, bodyV, loggiaBaseY, bodyW + 0.12, bodyD + 0.12, styloH, travertineC, TG_SURF.travertineAshlar, TG_SURF.marblePaving);
 
   // Recessed Pompeian-frescoed inner *diaeta* chamber leaving airy open galleries on all 4 sides
-  const sideInset = Math.min(1.55, Math.max(0.88, bodyW * 0.16));
-  const galleryDepth = Math.min(1.95, Math.max(0.95, bodyD * 0.25));
+  const sideInset = Math.min(1.55, Math.max(0.88, bodyW * k.rng.range(0.13, 0.19)));
+  const galleryDepth = Math.min(1.95, Math.max(0.95, bodyD * k.rng.range(0.21, 0.28)));
   const coreW = Math.max(1.8, bodyW - sideInset * 2);
   const coreD = Math.max(1.8, bodyD - galleryDepth * 2);
   const entH = Math.min(0.46, Math.max(0.32, loggiaH * 0.13));
@@ -320,7 +349,7 @@ function buildUpperTuscanLoggia(k: TgCityKit, L: PavilionLayout): void {
 
   const frescoC = mix(TG_ROMAN_PALETTE.limewashApricot, TG_ROMAN_PALETTE.pompeianOchre, 0.34);
   k.box(0, bodyV, colY, coreW, coreD, colH + 0.04, frescoC, makeFacadeSurf(FACADE.domus, loggiaH, colY, 2.8, false));
-  k.box(0, bodyV, colY + 0.02, coreW + 0.06, coreD + 0.06, Math.min(0.96, colH * 0.34), TG_ROMAN_PALETTE.pompeianRed, undefined, undefined, 0, true);
+  k.box(0, bodyV, colY + 0.02, coreW + 0.06, coreD + 0.06, Math.min(0.96, colH * 0.34), columnPaintC, undefined, undefined, 0, true);
   for (const dir of [-1, 1]) {
     k.box(0, bodyV + dir * (coreD / 2 + 0.03), colY + 0.04, Math.min(1.45, coreW * 0.38), 0.08, Math.min(2.15, colH * 0.78), TG_ROMAN_PALETTE.darkTimber, TG_SURF.timberGrain, undefined, 0, true);
   }
@@ -336,7 +365,7 @@ function buildUpperTuscanLoggia(k: TgCityKit, L: PavilionLayout): void {
 
   const placeTuscanCol = (cu: number, cv: number): void => {
     k.box(cu, cv, colY, colR * 2.65, colR * 2.65, plinthBlockH, travertineC, TG_SURF.travertineAshlar, undefined, 0, true);
-    k.col(cu, cv, colY + plinthBlockH, colR, Math.max(1.4, colH - plinthBlockH), "tuscan", colShaftC, TG_ROMAN_PALETTE.pompeianRed);
+    k.col(cu, cv, colY + plinthBlockH, colR, Math.max(1.4, colH - plinthBlockH), "tuscan", colShaftC, columnPaintC);
   };
 
   for (const sv of [-1, 1]) {
@@ -405,7 +434,7 @@ function buildSixSwatchHippedRoof(
   const { bodyW, bodyD, bodyV, eaveOver, roofBaseY, fv } = L;
   const roofW = bodyW + eaveOver * 2;
   const roofD = bodyD + eaveOver * 2;
-  const alongU = roofW >= roofD;
+  const alongU = k.rng.chance(roofW >= roofD ? 0.76 : 0.24);
   const rLong = alongU ? roofW : roofD;
   const rShort = alongU ? roofD : roofW;
   const rTurn = alongU ? 0 : Math.PI / 2;
@@ -432,7 +461,7 @@ function buildSixSwatchHippedRoof(
   const startIdx = k.rng.int(0, tiles.length - 1);
   const swatch = (offset: number): string => tiles[(startIdx + offset) % tiles.length];
 
-  const roofH = Math.max(1.45, Math.min(3.35, rShort * 0.25 + 0.36));
+  const roofH = Math.max(1.35, Math.min(3.35, rShort * k.rng.range(0.22, 0.28) + 0.36));
   const skirtH = roofH * 0.2;
   const skirtInset = Math.min(rShort * 0.16, eaveOver * 1.75);
   const hipW = Math.max(1.4, rLong - skirtInset * 2);
@@ -508,11 +537,11 @@ function buildMossAndIvy(k: TgCityKit, L: PavilionLayout): void {
 
   // 3D climbing *Hedera* ivy vines hugging rear quoin corner (capped below cornice), flank corner (clear of windows) & rear Tuscan column
   k.climbingIvy(ivySide * (bodyW / 2 - 0.58), bodyV - fv * (bodyD / 2 - 0.1), bodyBaseY + 0.1, Math.max(1.2, lowerH - 0.16), rearNormal);
-  k.climbingIvy(-ivySide * (bodyW / 2 - 0.12), bodyV - fv * Math.max(0.5, bodyD / 2 - 0.55), bodyBaseY + 0.15, Math.max(1.2, lowerH * 0.88), flankNormal);
+  k.climbingIvy(-ivySide * (bodyW / 2 - 0.18), bodyV - fv * Math.max(0.5, bodyD / 2 - 0.95), bodyBaseY + 0.15, Math.max(1.2, lowerH * 0.88), flankNormal);
   k.climbingIvy(-ivySide * (bodyW / 2 - 0.42), bodyV - fv * (bodyD / 2 - 0.38), loggiaBaseY + 0.25, loggiaH * 0.68, rearNormal);
 
   // Plump 3D bryophyte moss cushions on damp podium corners, stringcourse cornice, eaves & *piscina* rim
-  k.mossCushions(ivySide * (bodyW / 2 - 0.72), bodyV - fv * (bodyD / 2 + 0.12), plinthTopY + 0.06, 1.0, 0.38, 4, 0.32);
+  k.mossCushions(ivySide * (bodyW / 2 - 0.82), bodyV - fv * Math.max(0.4, bodyD / 2 - 0.46), plinthTopY + 0.06, 0.82, 0.12, 4, 0.24);
   k.mossCushions(-ivySide * (bodyW / 2 - 0.55), bodyV + fv * (bodyD / 2 - 0.38), loggiaBaseY + 0.02, 0.85, 0.36, 3, 0.25);
   k.mossCushions(ivySide * (bodyW * 0.26), bodyV - fv * (bodyD / 2 + 0.08), roofBaseY + 0.05, 1.3, 0.34, 4, 0.27);
   if (L.hasGardenDeck) {
@@ -534,14 +563,14 @@ export const VERNACULAR_SHARD_V13: VernacularBlueprint[] = [
       materials: [
         "warm limewash stucco over opus testaceum brick",
         "Tiburtine travertine corner quoins, plinth & cornice",
-        "Pompeian-red cinnabar painted Tuscan column shafts & dado",
+        "Pompeian-red or ochre painted Tuscan column shafts & dado",
         "Carrara marble stylobate, balustrade coping & piscina rim",
         "6-swatch kiln terracotta tegulae & imbrices hipped roof",
         "aged oak rafter tails, soffit & garden vine pergula",
       ],
       tinyGladeDetails: [
-        "Upper open Tuscan belvedere loggia with Pompeian-red lower column shafts",
-        "Wide concave bell-flared 6-swatch kiln terracotta hipped roof with eaves antefixes & ridge finials",
+        "Upper open Tuscan belvedere loggia with varied gallery depth and Pompeian-red or ochre lower column shafts",
+        "Seed-varied concave bell-flared 6-swatch kiln terracotta hipped roof with alternate ridge orientation, eaves antefixes & ridge finials",
         "Alternating long-and-short travertine corner quoins & Pompeian-red street dado",
         "Garden apron with marble-rimmed piscina reflection pool, bronze fountain jet, statue & vine pergula",
         "3D climbing Hedera ivy runners & plump bryophyte moss cushions on plinths, basin & eaves",

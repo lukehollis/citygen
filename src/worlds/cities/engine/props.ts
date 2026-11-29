@@ -5,9 +5,9 @@
 // has wherries and barges, then steamers, then tugs as the years run. The models are made in Blender
 // (art/blender/props.py) or come from the Mused supply kit (simulation-art-reference/client/public/supply).
 import type { V2 } from './geo'
-import { dist, distToSegment, orientedBox, pointInPolygon, resample } from './geo'
+import { dist, distToSegment, orientedBox, pointInPolygon, resample, segmentIntersection } from './geo'
 import type { Ground } from './ground'
-import type { Obstacles } from './obstacles'
+import { rectSamples, type Obstacle, type Obstacles } from './obstacles'
 import { harborPlan } from './landmarks'
 import { hashString, makeRng } from './rng'
 import type { Region } from './society'
@@ -140,6 +140,7 @@ export const PROP_KINDS: Record<string, PropKind> = {
   'sedan-chair': { file: 'sedan-chair.glb', from: 600, to: 1920, view: 700 },
   'grain-cart-cn': { file: 'grain-cart-cn.glb', from: -200, to: 1950, view: 900, shadow: true },
   'shrine-cn': { file: 'shrine-cn.glb', from: 0, to: ALWAYS, view: 500 },
+  'shrine-compitum': { file: 'shrine-compitum.glb', from: -550, to: 392, view: 480, shadow: true },
   'statue-bronze': { file: 'statue-bronze.glb', from: -600, to: ALWAYS, view: 600, shadow: true },
   'statue-marble': { file: 'statue-marble.glb', from: -600, to: ALWAYS, view: 600, shadow: true },
   'statue-equestrian': { file: 'statue-equestrian.glb', from: -300, to: ALWAYS, view: 900, shadow: true },
@@ -253,8 +254,32 @@ export function placeProps(inp: PropInput): PropInstance[] {
   }
   /** the turn that points a model's +x along a direction in the x/z plane */
   const turn = (d: V2) => Math.atan2(-d[1], d[0])
+  const frontTurn = (d: V2) => Math.atan2(d[0], d[1])
   const R = inp.radius
   const near = (p: V2, k = 1.25) => Math.hypot(p[0], p[1]) < R * k
+  const romanTrafficLaw = culture === 'roman' && region === 'italy'
+  const urbanTaken: { p: V2; radius: number; life: Life }[] = []
+  const lamps = { n: 0 }, carts = { n: 0 }, furn = { n: 0 }
+  let goods = 0
+  const clearUrban = (p: V2, footprint: V2, rot: number, life: Life, allow: Obstacle['kind'][], maxSlope: number) => {
+    const samples = rectSamples(p, footprint[0], footprint[1], -rot)
+    if (samples.some(q => ground.wet(q[0], q[1])) || ground.slope(p[0], p[1]) > maxSlope) return false
+    const heights = samples.map(q => ground.height(q[0], q[1]))
+    if (Math.max(...heights) - Math.min(...heights) > Math.max(0.35, maxSlope * Math.max(...footprint) * 1.5)) return false
+    const hits = inp.obstacles.covering(samples, o => allow.includes(o.kind))
+    if (hits.some(o => o.life.to > w0 && o.life.begun < w1)) return false
+    const radius = Math.max(...footprint) / 2
+    return !urbanTaken.some(q => q.life.to > life.from && q.life.begun < life.to && dist(p, q.p) < radius + q.radius)
+  }
+  const putGround = (opts: Option[], life: Life, p: V2, y: number, r: number, s: number, key: string, footprint: V2,
+    allow: Obstacle['kind'][] = [], maxSlope = 0.22) => {
+    if (!clearUrban(p, footprint, r, life, allow, maxSlope)) return 0
+    const n = put(opts, life, p, y, r, s, key)
+    if (n) urbanTaken.push({ p: [...p], radius: Math.max(...footprint) / 2, life })
+    return n
+  }
+  const romanCargo: Option[] = [{ id: 'amphorae', from: -193, to: 476, w: 2.6 }, { id: 'jars', w: 1.2 }, { id: 'sacks', w: 1.4 }, { id: 'logs', w: 0.25 }]
+  const romanShopGoods: Option[] = [{ id: 'amphorae', from: -193, to: 476, w: 1.4 }, { id: 'jars', w: 1.6 }, { id: 'sacks', w: 1.2 }, { id: 'goods-table', w: 1.4 }]
 
   // --- boats -------------------------------------------------------------------------------------------------------
   // the small boats of the place: a Mexica acalli on the lake, a sampan on the Wei's canals, a quffa on the Euphrates
@@ -270,7 +295,7 @@ export function placeProps(inp: PropInput): PropInstance[] {
     : AMERICAN_NATIVE.includes(culture) ? small
       : [
         ...(region === 'mesopotamia' ? [{ id: 'quffa', w: 2.5 }, { id: 'nile-boat', w: 1 }] : []),
-        ...(['italy', 'greece', 'anatolia', 'levant', 'egypt', 'iberia', 'france', 'england'].includes(region) ? [{ id: 'corbita' }] : []),
+        ...(['italy', 'greece', 'anatolia', 'levant', 'egypt', 'iberia', 'france', 'england'].includes(region) ? [{ id: 'corbita', from: culture === 'roman' ? -200 : -650, to: culture === 'roman' ? 476 : 700 }] : []),
         ...(['italy', 'greece', 'anatolia', 'levant', 'egypt', 'iberia'].includes(region) ? [{ id: 'galley' }] : []),
         ...(north ? [{ id: 'cog' }] : []),
         ...(west ? [{ id: 'carrack', from: region === 'northamerica' ? 1610 : 1450 }] : []),
@@ -321,6 +346,12 @@ export function placeProps(inp: PropInput): PropInstance[] {
           if (!free(p, 9) || blocked(p)) continue
           take(p)
           boats += put(small, w.life, p, w.y, turn(s.dir) + (rng() < 0.5 ? Math.PI : 0) + rng.range(-0.15, 0.15), rng.range(0.9, 1.1)) * share(w.life)
+          // Cargo waits on the actual dry bank, not in the river or on a bridge.
+          const bank: V2 = [s.p[0] + n[0] * side * (w.width / 2 + 4), s.p[1] + n[1] * side * (w.width / 2 + 4)]
+          if (culture === 'roman' && goods < LIMIT.goods && ground.height(bank[0], bank[1]) > w.y + 0.25 && rng.chance(0.32)) {
+            goods += putGround(romanCargo, w.life, bank, ground.height(bank[0], bank[1]) + 0.12, turn(s.dir), 0.9,
+              `${inp.seed}|river-cargo|${s.p.join(',')}|${side}`, [2.8, 1.9], ['street'], 0.18)
+          }
         }
         if (wide && w.width >= 55 && rng.chance(region === 'mesopotamia' ? 0.38 : 0.22)) {
           const p: V2 = [s.p[0] + n[0] * rng.range(-0.24, 0.24) * w.width, s.p[1] + n[1] * rng.range(-0.24, 0.24) * w.width]
@@ -424,7 +455,8 @@ export function placeProps(inp: PropInput): PropInstance[] {
     return inp.seaLevel !== null ? inp.seaLevel - 0.3 : null
   }
   // their cranes, from the Roman treadwheel crane to the iron dock crane of the 1840s
-  const craneOpts: Option[] = [{ id: 'crane-tread', to: region === 'england' || region === 'france' || region === 'northamerica' ? 1860 : 1900 }, { id: 'crane-iron', from: north ? 1840 : 1870 }]
+  const craneOpts: Option[] = culture === 'roman' ? [{ id: 'crane-tread', from: -200, to: 476 }]
+    : [{ id: 'crane-tread', to: region === 'england' || region === 'france' || region === 'northamerica' ? 1860 : 1900 }, { id: 'crane-iron', from: north ? 1840 : 1870 }]
   for (const sq of inp.squares) {
     if ((sq.type !== 'harbor' && sq.type !== 'dock') || boats >= LIMIT.boats) continue
     curLife = sq.life
@@ -452,17 +484,27 @@ export function placeProps(inp: PropInput): PropInstance[] {
       boats += put(small, sq.life, p, y, turn(along) + (hr() < 0.5 ? Math.PI : 0), 1)
     }
     // the cargoes on the quay and the cranes at its edge
-    const cargo: Option[] = MEDITERRANEAN.includes(culture) ? [{ id: 'amphorae', w: 3 }, { id: 'jars', w: 1 }, { id: 'sacks' }] : [{ id: 'barrels' }, { id: 'crates' }, { id: 'sacks' }, { id: 'logs', w: 0.4 }]
+    const cargo: Option[] = culture === 'roman' ? romanCargo
+      : MEDITERRANEAN.includes(culture) ? [{ id: 'amphorae', w: 3 }, { id: 'jars', w: 1 }, { id: 'sacks' }] : [{ id: 'barrels' }, { id: 'crates' }, { id: 'sacks' }, { id: 'logs', w: 0.4 }]
     for (let u = -sq.L / 2 + 4; u < sq.L / 2 - 4; u += 6) {
       for (const v of [hp.edge - 5, hp.edge - 9]) {
         if (!hr.chance(0.55)) continue
         const g = at(u + hr.range(-1.5, 1.5), v + hr.range(-1, 1))
-        put(cargo, sq.life, g, quay + hp.top, turn(along) + hr.range(-0.3, 0.3), hr.range(0.9, 1.3))
+        const r = turn(along) + hr.range(-0.3, 0.3)
+        goods += culture === 'roman'
+          ? putGround(cargo, sq.life, g, quay + hp.top, r, hr.range(0.9, 1.1), `${inp.seed}|quay-goods|${sq.c.join(',')}|${u}|${v}`, [2.8, 1.9], ['landmark'], 0.12)
+          : put(cargo, sq.life, g, quay + hp.top, r, hr.range(0.9, 1.3))
+        if (culture === 'roman' && carts.n < LIMIT.traffic && hr.chance(0.1)) {
+          const cart = at(u + hr.range(-1, 1), hp.edge - 14)
+          carts.n += putGround([{ id: 'handcart', from: -500, to: 500, w: 2 }, { id: 'ox-cart', from: -600, to: 600 }], sq.life,
+            cart, quay + hp.top, turn(along), 1, `${inp.seed}|quay-cart|${sq.c.join(',')}|${u}|${v}`, [3.7, 1.9], ['landmark'], 0.12)
+        }
       }
     }
     for (let u = -sq.L / 2 + 15; u < sq.L / 2 - 10; u += 55) {
       const g = at(u, hp.edge - 2)
-      put(craneOpts, sq.life, g, quay + hp.top, turn(out), 1)
+      if (culture === 'roman') putGround(craneOpts, sq.life, g, quay + hp.top, turn(out), 1, `${inp.seed}|quay-crane|${sq.c.join(',')}|${u}`, [7.6, 5.2], ['landmark'], 0.1)
+      else put(craneOpts, sq.life, g, quay + hp.top, turn(out), 1)
     }
   }
 
@@ -560,7 +602,10 @@ export function placeProps(inp: PropInput): PropInstance[] {
             }
             const shoreCargo: V2 = [base[0] + toward[0] * 3.5 + along[0] * 2.5, base[1] + toward[1] * 3.5 + along[1] * 2.5]
             if (!ground.wet(shoreCargo[0], shoreCargo[1])) {
-              put([{ id: 'amphorae', to: 700, w: 2 }, { id: 'barrels', from: 200 }, { id: 'sacks' }, { id: 'crates', from: 1500 }], all, shoreCargo, ground.height(shoreCargo[0], shoreCargo[1]), rng() * Math.PI * 2, 1)
+              const r = rng() * Math.PI * 2
+              if (culture === 'roman') goods += putGround(romanCargo, all, shoreCargo, ground.height(shoreCargo[0], shoreCargo[1]) + 0.1, r, 1,
+                `${inp.seed}|shore-cargo|${shoreCargo.join(',')}`, [2.8, 1.9], ['street'], 0.18)
+              else put([{ id: 'amphorae', to: 700, w: 2 }, { id: 'barrels', from: 200 }, { id: 'sacks' }, { id: 'crates', from: 1500 }], all, shoreCargo, ground.height(shoreCargo[0], shoreCargo[1]), r, 1)
             }
             continue
           }
@@ -608,8 +653,8 @@ export function placeProps(inp: PropInput): PropInstance[] {
   const wheels = !AMERICAN_NATIVE.includes(culture)
   const beast: Option[] = DESERT.includes(culture) || region === 'levant' || region === 'egypt' || region === 'mesopotamia' ? [{ id: 'camel', w: 0.5, to: 1930 }]
     : region === 'china' ? [{ id: 'bactrian-camel', w: 0.35, to: 1950 }] : []
-  // (Rome's carts came in by night: Caesar's law on the city, the Lex Iulia Municipalis, kept wagons off its streets for
-  // the first ten hours of the day, so by day they stood at the gates and in the yards)
+  // (Rome's heavy wagons came in by night: Caesar's Lex Iulia Municipalis of 45 BCE kept them off its streets for
+  // the first ten hours of the day. This static daytime scene keeps handcarts but stages plaustra at gates and yards.)
   const chinese = region === 'china' || region === 'japan'
   const traffic = (major: boolean): Option[] => chinese ? [
     // the Chinese street: wheelbarrows (from the Han), ox carts under mat covers, sedan chairs for officials
@@ -617,17 +662,17 @@ export function placeProps(inp: PropInput): PropInstance[] {
     ...beast, { id: null, w: 11, to: 1910 }, { id: 'car-1960', w: 3, from: 1960 }, { id: 'car', w: 5 }, { id: null, w: 3, from: 1950 },
   ] : [
     ...(wheels ? [
-      { id: 'handcart', w: 1, to: 1910 },
+      { id: 'handcart', from: culture === 'roman' ? -500 : -800, w: culture === 'roman' ? 1.6 : 1, to: culture === 'roman' ? 500 : 1910 },
       { id: 'handcart', w: 0.25, from: 1910, to: 1950 },
-      { id: 'ox-cart', w: west ? 0.4 : 1.2, to: 1900 },
-      { id: 'horse-cart', w: west ? 1.2 : 0.4, to: 1910 },
+      { id: 'ox-cart', from: culture === 'roman' ? -600 : -ALWAYS, w: west ? 0.4 : 1.2, to: romanTrafficLaw ? -45 : 1900 },
+      { id: 'horse-cart', w: west ? 1.2 : 0.4, to: romanTrafficLaw ? -45 : 1910 },
       // the horse gave way to the motor in the 1910s and 20s (New York's last horse-drawn streetcar ran in 1917)
       { id: 'horse-cart', w: 0.3, from: 1910, to: 1935 },
       ...(west ? [{ id: 'coach', from: region === 'england' ? 1625 : region === 'france' ? 1640 : 1700, w: major ? 0.9 : 0.3 }] : []),
     ] : []),
     ...beast,
     // between them, most of the street is empty until the motor car fills it
-    { id: null, w: culture === 'roman' ? 30 : 16, to: 1910 },
+    { id: null, w: culture === 'roman' ? 22 : 16, to: 1910 },
     { id: 'car-1920', from: north ? 1908 : 1920, w: 3 },
     { id: null, w: 3.5, from: 1910, to: 1950 },
     { id: 'car-1960', w: 4 },
@@ -635,18 +680,18 @@ export function placeProps(inp: PropInput): PropInstance[] {
     ...(region === 'england' && major ? [{ id: 'bus-double', w: 0.8 }] : []),
     { id: null, w: 3, from: 1950 },
   ]
-  // the water: Rome's street fountains (lacus) at the crossings, some 1,350 of them by Frontinus' count, so that no one
-  // lived far from one; the parish pumps of London, Paris and New York; the wells of the rest
+  // the water: Rome's street fountains (lacus) at the crossings, 591 in Frontinus' account of 97 CE and 1,352 in the
+  // fourth-century regionary catalogs; the parish pumps of London, Paris and New York; the wells of the rest
   // (Paris drew its water from wells in its courts and from its public fountains, and bought it from water carriers;
   // London's and New York's streets had their pumps)
-  const water: Option[] = culture === 'roman' || culture === 'byzantine' ? [{ id: 'fountain' }]
+  const water: Option[] = culture === 'roman' ? [{ id: 'well', to: -312 }, { id: 'fountain', from: -312, to: 537 }, { id: 'well', from: 537 }]
+    : culture === 'byzantine' ? [{ id: 'fountain' }]
     : culture === 'ottoman' || culture === 'islamic' ? [{ id: 'fountain' }]
       : region === 'france' ? [{ id: 'well', to: 1860 }, { id: 'fountain', from: 1600, w: 0.6 }]
       : north ? [{ id: 'well', to: 1650 }, { id: 'pump' }]
         : chinese ? [{ id: 'well' }, { id: 'shrine-cn', w: 0.6 }]
         : AMERICAN_NATIVE.includes(culture) ? []
           : [{ id: 'well' }]
-  const lamps = { n: 0 }, carts = { n: 0 }, furn = { n: 0 }
   const ordered = [...inp.streets].sort((a, b) => Math.hypot(...a.pts[0]) - Math.hypot(...b.pts[0]))
   for (const s of ordered) {
     if (s.width < 3.5 || !s.pts.length) continue
@@ -675,26 +720,67 @@ export function placeProps(inp: PropInput): PropInstance[] {
           // on the right-hand side, facing the way it goes (left in England)
           const facing = region === 'england' ? side : -side
           const d: V2 = facing > 0 ? r.dir : [-r.dir[0], -r.dir[1]]
-          carts.n += put(traffic(s.major), s.life, p, ground.height(p[0], p[1]) + 0.18, turn(d) + rng.range(-0.04, 0.04), 1, `${skey}|t${i}${side}`)
+          const yaw = turn(d) + rng.range(-0.04, 0.04)
+          carts.n += culture === 'roman'
+            ? putGround(traffic(s.major), s.life, p, ground.height(p[0], p[1]) + 0.18, yaw, 1, `${skey}|t${i}${side}`, [3.7, 1.9], ['street'], 0.16)
+            : put(traffic(s.major), s.life, p, ground.height(p[0], p[1]) + 0.18, yaw, 1, `${skey}|t${i}${side}`)
         }
       }
     }
     // the water at every few crossings
     if (water.length && furn.n < LIMIT.furniture && s.width >= 5) {
-      const every = culture === 'roman' ? 85 : 230
+      const every = culture === 'roman' ? 65 : 230
       for (const [i, r] of resample(s.pts, every).entries()) {
         if (i === 0 || !near(r.p)) continue
-        if (!rng.chance(culture === 'roman' ? 0.7 : 0.35)) continue
+        if (!rng.chance(culture === 'roman' ? 0.82 : 0.35)) continue
         const side = rng() < 0.5 ? 1 : -1
         const n: V2 = [-r.dir[1] * side, r.dir[0] * side]
-        const p: V2 = [r.p[0] + n[0] * (s.width / 2 - 1.1), r.p[1] + n[1] * (s.width / 2 - 1.1)]
-        furn.n += put(water, s.life, p, ground.height(p[0], p[1]) + 0.18, turn(r.dir), culture === 'roman' ? 0.62 : 1, `${skey}|w${i}`)
+        const p: V2 = [r.p[0] + n[0] * (s.width / 2 - 1.5), r.p[1] + n[1] * (s.width / 2 - 1.5)]
+        const rot = culture === 'roman' ? frontTurn([-n[0], -n[1]]) : turn(r.dir)
+        furn.n += culture === 'roman'
+          ? putGround(water, s.life, p, ground.height(p[0], p[1]) + 0.12, rot, 0.9, `${skey}|w${i}`, [2.6, 2.3], ['street'], 0.12)
+          : put(water, s.life, p, ground.height(p[0], p[1]) + 0.18, rot, 1, `${skey}|w${i}`)
       }
     }
   }
 
+  // Neighborhood compita belong at actual street intersections. Sparse selection is guided by Pliny's 265 in Rome,
+  // rather than filling every crossing and exhausting the furniture budget.
+  if (culture === 'roman' && furn.n < LIMIT.furniture) {
+    const crossings: { p: V2; dir: V2; width: number; life: Life; key: string }[] = []
+    for (const [si, s] of ordered.entries()) {
+      if (s.width < 4) continue
+      for (const [oi, o] of ordered.entries()) {
+        if (oi <= si || o.life.to <= s.life.from || s.life.to <= o.life.from) continue
+        for (let i = 1; i < s.pts.length; i++) {
+          const a = s.pts[i - 1], b = s.pts[i]
+          const minX = Math.min(a[0], b[0]), maxX = Math.max(a[0], b[0]), minZ = Math.min(a[1], b[1]), maxZ = Math.max(a[1], b[1])
+          for (let j = 1; j < o.pts.length; j++) {
+            const c = o.pts[j - 1], d = o.pts[j]
+            if (Math.max(c[0], d[0]) < minX || Math.min(c[0], d[0]) > maxX || Math.max(c[1], d[1]) < minZ || Math.min(c[1], d[1]) > maxZ) continue
+            const hit = segmentIntersection(a, b, c, d)
+            if (!hit || !near(hit.p)) continue
+            const length = dist(a, b)
+            const life = { begun: Math.max(s.life.begun, o.life.begun), from: Math.max(s.life.from, o.life.from), to: Math.min(s.life.to, o.life.to) }
+            crossings.push({ p: hit.p, dir: [(b[0] - a[0]) / length, (b[1] - a[1]) / length], width: s.width, life, key: `${s.id}|${o.id}|${hit.p.join(',')}` })
+          }
+        }
+      }
+    }
+    crossings.sort((a, b) => a.p[0] - b.p[0] || a.p[1] - b.p[1] || a.key.localeCompare(b.key))
+    for (const [i, crossing] of crossings.entries()) {
+      if (furn.n >= LIMIT.furniture) break
+      const sr = makeRng(hashString(`${inp.seed}|compitum|${crossing.key}`))
+      if (!sr.chance(0.05)) continue
+      const side = sr() < 0.5 ? 1 : -1
+      const n: V2 = [-crossing.dir[1] * side, crossing.dir[0] * side]
+      const p: V2 = [crossing.p[0] + n[0] * (crossing.width / 2 + 0.4), crossing.p[1] + n[1] * (crossing.width / 2 + 0.4)]
+      furn.n += putGround([{ id: 'shrine-compitum' }], crossing.life, p, ground.height(p[0], p[1]) + 0.1,
+        frontTurn([-n[0], -n[1]]), 1, `${inp.seed}|compitum${i}`, [2.9, 2.5], ['street'], 0.12)
+    }
+  }
+
   // --- the shops' doors and the quays ------------------------------------------------------------------------------
-  let goods = 0
   for (const [i, l] of inp.lots.entries()) {
     if (goods >= LIMIT.goods || !l.front || !near(l.c, 1.1)) continue
     const lc = inp.lotCulture(i), use = inp.lotUse(i)
@@ -705,16 +791,31 @@ export function placeProps(inp: PropInput): PropInstance[] {
     const ancient = MEDITERRANEAN.includes(lc) || lc === 'east_asian' || lc === 'indian' || AMERICAN_NATIVE.includes(lc) || lc === 'greek'
     if (l.trade && !l.works) {
       // a shop's wares outside its door: jars and sacks in the ancient and Islamic city, barrels and crates in the later
-      if (!lr.chance(use === 'market' || use === 'commercial' ? 0.75 : 0.5)) continue
-      const opts: Option[] = ancient ? [{ id: 'jars', w: 2 }, { id: 'sacks' }, { id: 'goods-table', w: 1.2 }, { id: 'amphorae', w: ['roman', 'greek', 'byzantine'].includes(lc) ? 0.8 : 0 }]
+      if (!lr.chance(lc === 'roman' ? (use === 'market' || use === 'commercial' ? 0.9 : 0.68) : use === 'market' || use === 'commercial' ? 0.75 : 0.5)) continue
+      const opts: Option[] = lc === 'roman' ? romanShopGoods
+        : ancient ? [{ id: 'jars', w: 2 }, { id: 'sacks' }, { id: 'goods-table', w: 1.2 }, { id: 'amphorae', w: ['greek', 'byzantine'].includes(lc) ? 0.8 : 0 }]
         : [{ id: 'barrels' }, { id: 'sacks' }, { id: 'crates' }, { id: 'goods-table', w: 0.6, to: 1900 }]
-      const p = at(lr.range(-l.w / 2 + 1.2, l.w / 2 - 1.2), l.d / 2 + 0.8)
-      goods += put(opts, l.life, p, ground.height(p[0], p[1]) + 0.18, turn(along) + (lr() < 0.5 ? 0 : Math.PI), 1, `${inp.seed}|g${i}`)
+      const u = lr.range(-Math.max(0, l.w / 2 - 1.2), Math.max(0, l.w / 2 - 1.2))
+      const p = at(u, l.d / 2 + 0.8)
+      const r = turn(along) + (lr() < 0.5 ? 0 : Math.PI)
+      goods += lc === 'roman'
+        ? putGround(opts, l.life, p, ground.height(p[0], p[1]) + 0.12, r, 1, `${inp.seed}|g${i}`, [2.7, 1.9], ['street'], 0.2)
+        : put(opts, l.life, p, ground.height(p[0], p[1]) + 0.18, r, 1, `${inp.seed}|g${i}`)
     } else if (l.works || use === 'port' || use === 'industrial') {
-      if (!lr.chance(0.45)) continue
-      const opts: Option[] = ancient ? [{ id: 'jars' }, { id: 'sacks' }, { id: 'logs', w: 0.5 }] : [{ id: 'barrels' }, { id: 'crates', w: 1.5 }, { id: 'sacks' }, { id: 'logs', w: 0.5 }]
-      const p = at(lr.range(-l.w / 2 + 1.2, l.w / 2 - 1.2), l.d / 2 + 0.9)
-      goods += put(opts, l.life, p, ground.height(p[0], p[1]) + 0.18, turn(along), 1, `${inp.seed}|g${i}`)
+      if (!lr.chance(lc === 'roman' ? 0.72 : 0.45)) continue
+      const opts: Option[] = lc === 'roman' ? romanCargo
+        : ancient ? [{ id: 'jars' }, { id: 'sacks' }, { id: 'logs', w: 0.5 }] : [{ id: 'barrels' }, { id: 'crates', w: 1.5 }, { id: 'sacks' }, { id: 'logs', w: 0.5 }]
+      const u = lr.range(-Math.max(0, l.w / 2 - 1.2), Math.max(0, l.w / 2 - 1.2))
+      const p = at(u, l.d / 2 + 0.9)
+      goods += lc === 'roman'
+        ? putGround(opts, l.life, p, ground.height(p[0], p[1]) + 0.12, turn(along), 1, `${inp.seed}|g${i}`, [2.8, 1.9], ['street'], 0.2)
+        : put(opts, l.life, p, ground.height(p[0], p[1]) + 0.18, turn(along), 1, `${inp.seed}|g${i}`)
+      // A delivery vehicle stands beyond the cargo, leaving the shop door and forecourt usable.
+      if (lc === 'roman' && carts.n < LIMIT.traffic && lr.chance(l.works ? 0.48 : 0.32)) {
+        const cart = at(u, l.d / 2 + 4.1)
+        carts.n += putGround([{ id: 'handcart', from: -500, to: 500, w: 2.2 }, { id: 'ox-cart', from: -600, to: 600 }], l.life,
+          cart, ground.height(cart[0], cart[1]) + 0.12, turn(l.front!), 1, `${inp.seed}|work-cart${i}`, [3.7, 1.9], ['street'], 0.16)
+      }
     } else {
       // the household's things by the door: storage jars in the south and the East, a barrel or two in the north, pots of
       // herbs and flowers (as in Pompeii's and Athens' lanes and Paris's balconies)
@@ -741,19 +842,24 @@ export function placeProps(inp: PropInput): PropInstance[] {
       || /market|march[eé]|halle|gr[eè]ve|covent|smithfield|cheap|bazaar|[cç]ar[sş][iı]|fair|stalls|emporium|boarium|holitorium|macellum|rialto|campo/i.test(name)
     if (!marketish) continue
     const qr = makeRng(hashString(`${inp.seed}|sq|${sq.c.join(',')}`))
-    const striped = !MEDITERRANEAN.includes(culture) && !AMERICAN_NATIVE.includes(culture) && culture !== 'east_asian' && culture !== 'indian'
+    const sqCulture = sq.culture ?? culture
+    const roman = sqCulture === 'roman'
+    const striped = !MEDITERRANEAN.includes(sqCulture) && !AMERICAN_NATIVE.includes(sqCulture) && sqCulture !== 'east_asian' && sqCulture !== 'indian'
     // (a market hall or a market place the landmark draws already has its rows of stalls: goods in its aisles)
     const hall = sq.type === 'market'
-    const opts: Option[] = hall ? (striped ? [{ id: 'barrels' }, { id: 'sacks' }, { id: 'crates' }] : [{ id: 'jars' }, { id: 'sacks' }, { id: 'goods-table', w: 0.5 }])
+    const opts: Option[] = hall ? (roman ? romanShopGoods : striped ? [{ id: 'barrels' }, { id: 'sacks' }, { id: 'crates' }] : [{ id: 'jars' }, { id: 'sacks' }, { id: 'goods-table', w: 0.5 }])
       : striped ? [{ id: 'stall-red' }, { id: 'stall-blue' }, { id: 'stall-yellow' }, { id: 'stall-linen', w: 0.5 }]
+        : roman ? [{ id: 'stall-linen', from: -600, to: 700, w: 4 }, { id: 'goods-table', w: 0.65 }, { id: 'jars', w: 0.2 }]
         : [{ id: 'stall-linen', w: 2 }, { id: 'goods-table' }, { id: 'jars', w: 0.6 }]
     const along: V2 = [Math.cos(sq.rot), Math.sin(sq.rot)], across: V2 = [-along[1], along[0]]
     // a market hall's rows are in its building; a forum's stalls stand under its porticoes' edge, a square's in rows
-    const inset = sq.type === 'forum' ? 11 : sq.type === 'market' ? 6 : 5
+    const inset = sq.type === 'forum' ? (roman ? 9 : 11) : sq.type === 'market' ? 6 : 5
     if (sq.L < inset * 2 + 6 || sq.W < inset * 2 + 4) continue
     const covent = /covent|halles|smithfield/i.test(name)
-    const rowGap = covent ? 6.2 : 7.5, colGap = covent ? 4.4 : 5
-    const share = hall ? 0.12 : covent ? 0.68 : sq.type === 'forum' ? 0.22 : sq.type === 'agora' ? 0.3 : 0.5
+    const rowGap = covent || roman ? 6.2 : 7.5, colGap = covent || roman ? 4.4 : 5
+    const namedMarket = /market|emporium|boarium|holitorium|macellum/i.test(name)
+    const share = hall ? 0.12 : covent ? 0.68 : roman ? (namedMarket ? 0.74 : sq.type === 'forum' ? 0.4 : sq.type === 'agora' ? 0.44 : 0.58)
+      : sq.type === 'forum' ? 0.22 : sq.type === 'agora' ? 0.3 : 0.5
     for (let v = -sq.W / 2 + inset; v <= sq.W / 2 - inset && stalls < LIMIT.stalls; v += rowGap) {
       for (let u = -sq.L / 2 + inset; u <= sq.L / 2 - inset; u += colGap) {
         // the middle of a square stays open (its statue or fountain, the crowd)
@@ -762,7 +868,18 @@ export function placeProps(inp: PropInput): PropInstance[] {
         const vv = hall ? v + rowGap / 2 : v
         if (hall && vv > sq.W / 2 - inset) continue
         const p: V2 = [sq.c[0] + along[0] * u + across[0] * vv, sq.c[1] + along[1] * u + across[1] * vv]
-        stalls += put(opts, sq.life, p, ground.height(p[0], p[1]) + 0.36, turn(along) + (qr() < 0.5 ? 0 : Math.PI), 1, `${inp.seed}|st${p.join(',')}`)
+        const rot = turn(along) + (qr() < 0.5 ? 0 : Math.PI)
+        const key = `${inp.seed}|st${p.join(',')}`
+        const n = roman
+          ? putGround(opts, sq.life, p, ground.height(p[0], p[1]) + 0.24, rot, 1, key, [3.7, 2.4], ['landmark', 'street'], 0.16)
+          : put(opts, sq.life, p, ground.height(p[0], p[1]) + 0.36, rot, 1, key)
+        stalls += n
+        if (roman && n && !hall && goods < LIMIT.goods && qr.chance(0.44)) {
+          const inward = vv > 0 ? -1 : 1
+          const g: V2 = [p[0] + across[0] * inward * 3.05, p[1] + across[1] * inward * 3.05]
+          goods += putGround(romanShopGoods, sq.life, g, ground.height(g[0], g[1]) + 0.16, rot, 0.85,
+            `${key}|goods`, [1.8, 1.5], ['landmark', 'street'], 0.16)
+        }
       }
     }
   }
@@ -798,7 +915,28 @@ export function placeProps(inp: PropInput): PropInstance[] {
     }
   }
 
-  // --- the gates: a caravan resting outside --------------------------------------------------------------------------
+  // --- the gates: Roman night-freight staging by day, and caravans where they belonged -------------------------------
+  if (culture === 'roman') {
+    const gates = [...inp.gates].sort((a, b) => a.p[0] - b.p[0] || a.p[1] - b.p[1])
+    for (const g of gates) {
+      const length = Math.hypot(...g.p)
+      if (length < 1) continue
+      const outward: V2 = [g.p[0] / length, g.p[1] / length], along: V2 = [-outward[1], outward[0]]
+      const gr = makeRng(hashString(`${inp.seed}|roman-gate|${g.p.join(',')}`))
+      const at = (out: number, side: number): V2 => [g.p[0] + outward[0] * out + along[0] * side, g.p[1] + outward[1] * out + along[1] * side]
+      for (let k = 0; k < 3 && carts.n < LIMIT.traffic; k++) {
+        const p = at(gr.range(11, 26), (k % 2 ? 1 : -1) * gr.range(3.5, 9))
+        carts.n += putGround([{ id: 'handcart', from: -500, to: 500, w: 1.5 }, { id: 'ox-cart', from: -600, to: 600, w: 1.2 }], g.life,
+          p, ground.height(p[0], p[1]) + 0.1, turn(outward) + gr.range(-0.18, 0.18), 1, `${inp.seed}|gate-cart|${g.p.join(',')}|${k}`,
+          [3.7, 1.9], ['street'], 0.18)
+      }
+      for (let k = 0; k < 4 && goods < LIMIT.goods; k++) {
+        const p = at(gr.range(8, 24), (k % 2 ? -1 : 1) * gr.range(3, 10))
+        goods += putGround(romanCargo, g.life, p, ground.height(p[0], p[1]) + 0.1, turn(along), gr.range(0.85, 1.05),
+          `${inp.seed}|gate-goods|${g.p.join(',')}|${k}`, [2.8, 1.9], ['street'], 0.2)
+      }
+    }
+  }
   let camels = 0
   const caravan = beast.filter(b => b.id !== null)
   if (caravan.length) {
@@ -1165,9 +1303,13 @@ export function placeProps(inp: PropInput): PropInstance[] {
     }
     if (s.slot === 'goods' || s.slot === 'parked') {
       const opts: Option[] = s.slot === 'parked' ? [{ id: 'car-1920' }, { id: 'car-1960' }, { id: 'car' }]
+        : s.culture === 'roman' ? romanShopGoods
         : MEDITERRANEAN.includes(s.culture) || AMERICAN_NATIVE.includes(s.culture) || s.culture === 'east_asian' ? [{ id: 'jars' }, { id: 'sacks' }, { id: 'goods-table', w: 0.4 }]
           : [{ id: 'barrels' }, { id: 'crates' }, { id: 'sacks' }, { id: 'logs', w: 0.4, to: woodTo }]
-      yards += put(opts, s.life, [s.x, s.z], ground.height(s.x, s.z) + 0.1, s.r, 1, `${inp.seed}|y${s.x.toFixed(1)},${s.z.toFixed(1)}`)
+      const p: V2 = [s.x, s.z]
+      yards += s.slot === 'goods' && s.culture === 'roman'
+        ? putGround(opts, s.life, p, ground.height(s.x, s.z) + 0.1, s.r, 1, `${inp.seed}|y${s.x.toFixed(1)},${s.z.toFixed(1)}`, [2.7, 1.9], ['street'], 0.2)
+        : put(opts, s.life, p, ground.height(s.x, s.z) + 0.1, s.r, 1, `${inp.seed}|y${s.x.toFixed(1)},${s.z.toFixed(1)}`)
       continue
     }
     const opts: Option[] = s.slot === 'hens' ? [{ id: 'hens' }, ...(region === 'mexico' ? [{ id: 'turkeys', w: 1.5 }] : []), { id: 'geese', w: 0.3 }]

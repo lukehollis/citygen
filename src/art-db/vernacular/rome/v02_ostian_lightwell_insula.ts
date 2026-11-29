@@ -1,8 +1,9 @@
 // Tiny Glade Roman Urban Vernacular Shard v02 — Ostian Courtyard Lightwell Insula
 // Modeled on Hadrianic-Antonine brick-and-stucco courtyard apartment blocks (Caseggiato di Diana,
 // Caseggiato del Larario, Casa di Serapide at Ostia Antica, and Rome's Insula dell'Ara Coeli):
-// four inward-sloping 6-swatch sagging kiln terracotta wings framing a marble-paved central lightwell
-// court with cylindrical cistern wellhead (puteal), damp 3D bryophyte moss cushions, climbing Hedera
+// four seeded massing families with gabled or hipped kiln-terracotta wings, a stepped street or
+// side solarium, and varied lightwell proportions framing a marble-paved court with cylindrical
+// cistern wellhead (puteal), damp 3D bryophyte moss cushions, climbing Hedera
 // ivy, ground-floor tabernae & courtyard brick arcades, brick relieving lintels (piattabande),
 // travertine stringcourses (marcapiani), corner quoins, and cantilevered oak maeniana balconies.
 
@@ -18,9 +19,13 @@ import { FACADE, mix, shade, type Solid } from "@/worlds/cities/engine/solids";
 interface InsulaFrame {
   y: number;
   fv: number;
+  variant: number;
   floors: number;
   fh: number;
   totalH: number;
+  frontH: number;
+  leftH: number;
+  rightH: number;
   outerW: number;
   outerD: number;
   vFront: number;
@@ -128,23 +133,25 @@ function buildCourtyardWellhead(k: TgCityKit, f: InsulaFrame): void {
 }
 
 /**
- * Ground-floor street tabernae shopfronts, central pedimented fauces vestibule portal,
+ * Ground-floor street tabernae shopfronts, centered or offset pedimented fauces vestibule portal,
  * travertine piers, 3D brick relieving lintels (piattabande), mezzanino loft windows,
  * timber/linen street canopy, and cantilevered oak maeniana balconies.
  */
 function buildStreetTabernaeFront(k: TgCityKit, f: InsulaFrame, hasShop: boolean): void {
-  const { y, fv, floors, fh, outerW, vFront, brickColor, brickDark, travertine, marble, roofBase } = f;
+  const { y, fv, variant, fh, frontH, outerW, vFront, brickColor, brickDark, travertine, marble, roofBase } = f;
   const frontTurn = fv > 0 ? 0 : Math.PI;
+  const streetFloors = Math.max(1, Math.round(frontH / fh));
 
   // Travertine street crepido (sidewalk threshold apron) grounded at y, strictly inside d/2
   k.box(0, vFront + fv * 0.38, y, outerW + 0.2, 0.74, 0.22, shade(travertine, 0.96), TG_SURF.travertineAshlar, TG_SURF.marblePaving);
 
-  // Odd bay count so the central bay is always the arched fauces passage into the lightwell court
+  // Odd bay count with a centered or one-bay-offset fauces passage into the lightwell court
   const rawBays = Math.max(3, Math.min(7, Math.round(outerW / 3.2)));
   const nBays = rawBays % 2 === 0 ? Math.max(3, rawBays - 1) : rawBays;
   const usableW = Math.max(6.0, outerW - 0.8);
   const bayW = usableW / Math.max(1, nBays);
-  const centerIdx = Math.floor(nBays / 2);
+  const portalShift = variant === 1 ? -1 : variant === 3 ? 1 : 0;
+  const centerIdx = Math.max(1, Math.min(nBays - 2, Math.floor(nBays / 2) + portalShift));
   const pierH = fh * 0.9;
   const openH = fh * 0.72;
 
@@ -195,7 +202,7 @@ function buildStreetTabernaeFront(k: TgCityKit, f: InsulaFrame, hasShop: boolean
   }
 
   // Upper-storey street brick relieving lintels & travertine window sills aligned to facade bays
-  for (let fl = 1; fl < floors; fl++) {
+  for (let fl = 1; fl < streetFloors; fl++) {
     const flBaseY = y + fl * fh;
     const lintelY = flBaseY + Math.min(fh - 0.42, 2.14);
     for (let i = 0; i < nBays; i++) {
@@ -208,16 +215,23 @@ function buildStreetTabernaeFront(k: TgCityKit, f: InsulaFrame, hasShop: boolean
   // Cantilevered Roman oak maeniana balconies on upper street storeys (bounded strictly inside d/2)
   const balcY = y + fh * 2 - 0.04;
   const balcDepth = 0.72;
-  if (outerW >= 15.5) {
-    const wingBalcW = Math.min(4.8, (outerW - 3.4) * 0.42);
-    for (const su of [-1, 1]) {
-      k.maenianum(su * (outerW * 0.27), vFront + fv * 0.34, balcY, wingBalcW, balcDepth, frontTurn);
+  if (streetFloors >= 3) {
+    if (outerW >= 15.5 && variant === 0) {
+      const wingBalcW = Math.min(4.8, (outerW - 3.4) * 0.42);
+      for (const su of [-1, 1]) {
+        k.maenianum(su * (outerW * 0.27), vFront + fv * 0.34, balcY, wingBalcW, balcDepth, frontTurn);
+      }
+    } else {
+      const balconySide = portalShift !== 0 ? -portalShift : k.rng.chance(0.5) ? -1 : 1;
+      const balcW = Math.min(6.4, outerW * (variant === 2 ? 0.44 : 0.52));
+      const balcU = balconySide * Math.max(0, (outerW - balcW) * 0.24);
+      k.maenianum(balcU, vFront + fv * 0.34, balcY, balcW, balcDepth, frontTurn);
     }
-  } else {
-    k.maenianum(0, vFront + fv * 0.34, balcY, Math.min(6.4, outerW * 0.52), balcDepth, frontTurn);
   }
-  if (floors >= 4 && k.rng.chance(0.55)) {
-    k.maenianum(0, vFront + fv * 0.34, y + fh * 3 - 0.04, Math.min(5.2, outerW * 0.38), balcDepth * 0.92, frontTurn);
+  if (streetFloors >= 4 && k.rng.chance(0.55)) {
+    const upperBalcW = Math.min(5.2, outerW * 0.38);
+    const upperBalcU = (variant === 1 ? -1 : 1) * Math.max(0, (outerW - upperBalcW) * 0.2);
+    k.maenianum(upperBalcU, vFront + fv * 0.34, y + fh * 3 - 0.04, upperBalcW, balcDepth * 0.92, frontTurn);
   }
 }
 
@@ -229,25 +243,24 @@ function buildStreetTabernaeFront(k: TgCityKit, f: InsulaFrame, hasShop: boolean
  */
 function buildWingsAndCourtyardElevations(k: TgCityKit, f: InsulaFrame): void {
   const {
-    y, fv, floors, fh, totalH, outerW, outerD, vFront, vRear, vCenter,
+    y, fv, floors, fh, totalH, frontH, leftH, rightH, outerW, outerD, vFront, vRear, vCenter,
     wingU, wingV, courtW, courtD, brickColor, brickDark, plasterColor, travertine, marble, dadoColor,
   } = f;
 
-  const upperH = Math.max(fh, totalH - fh);
   const upperSurf = makeFacadeSurf(FACADE.insula, fh, y + fh, 3.05, false);
 
-  // Non-overlapping 4-wing ring: front & rear span full outerW; sides span courtD cleanly between them
-  const wings: { u: number; v: number; w: number; d: number }[] = [
-    { u: 0, v: vFront - fv * (wingV / 2), w: outerW, d: wingV },
-    { u: 0, v: vRear + fv * (wingV / 2), w: outerW, d: wingV },
-    { u: -outerW / 2 + wingU / 2, v: vCenter, w: wingU, d: courtD },
-    { u: outerW / 2 - wingU / 2, v: vCenter, w: wingU, d: courtD },
+  // Non-overlapping 4-wing ring with independently stepped street or side-wing eaves
+  const wings: { u: number; v: number; w: number; d: number; h: number }[] = [
+    { u: 0, v: vFront - fv * (wingV / 2), w: outerW, d: wingV, h: frontH },
+    { u: 0, v: vRear + fv * (wingV / 2), w: outerW, d: wingV, h: totalH },
+    { u: -outerW / 2 + wingU / 2, v: vCenter, w: wingU, d: courtD, h: leftH },
+    { u: outerW / 2 - wingU / 2, v: vCenter, w: wingU, d: courtD, h: rightH },
   ];
 
   for (const wng of wings) {
     k.box(wng.u, wng.v, y, wng.w + 0.12, wng.d + 0.12, 0.42, shade(travertine, 0.94), TG_SURF.travertineAshlar);
     k.box(wng.u, wng.v, y + 0.4, wng.w, wng.d, fh - 0.4, brickColor, TG_SURF.opusTestaceum);
-    k.box(wng.u, wng.v, y + fh, wng.w, wng.d, upperH, plasterColor, upperSurf);
+    k.box(wng.u, wng.v, y + fh, wng.w, wng.d, wng.h - fh, plasterColor, upperSurf);
   }
 
   // Pompeian painted dado strips along rear & side exterior masonry feet
@@ -262,25 +275,29 @@ function buildWingsAndCourtyardElevations(k: TgCityKit, f: InsulaFrame): void {
     const sy = y + fl * fh - 0.09;
     const beltH = fl === 1 ? 0.24 : 0.19;
     const beltC = fl === 1 ? travertine : shade(travertine, 0.98);
-    k.box(0, vFront + fv * 0.06, sy, outerW + 0.24, 0.16, beltH, beltC, TG_SURF.travertineAshlar, undefined, 0, true);
+    if (sy <= y + frontH) {
+      k.box(0, vFront + fv * 0.06, sy, outerW + 0.24, 0.16, beltH, beltC, TG_SURF.travertineAshlar, undefined, 0, true);
+      k.box(0, vCenter + fv * (courtD / 2 - 0.05), sy, courtW + 0.04, 0.14, beltH, beltC, TG_SURF.travertineAshlar, undefined, 0, true);
+    }
     k.box(0, vRear - fv * 0.06, sy, outerW + 0.24, 0.16, beltH, beltC, TG_SURF.travertineAshlar, undefined, 0, true);
+    k.box(0, vCenter - fv * (courtD / 2 - 0.05), sy, courtW + 0.04, 0.14, beltH, beltC, TG_SURF.travertineAshlar, undefined, 0, true);
     for (const su of [-1, 1]) {
-      k.box(su * (outerW / 2 + 0.06), vCenter, sy, 0.16, outerD - 0.02, beltH, beltC, TG_SURF.travertineAshlar, undefined, 0, true);
-    }
-    for (const sv of [-1, 1]) {
-      k.box(0, vCenter + sv * (courtD / 2 - 0.05), sy, courtW + 0.04, 0.14, beltH, beltC, TG_SURF.travertineAshlar, undefined, 0, true);
-    }
-    for (const su of [-1, 1]) {
-      k.box(su * (courtW / 2 - 0.05), vCenter, sy, 0.14, Math.max(0.5, courtD - 0.2), beltH, beltC, TG_SURF.travertineAshlar, undefined, 0, true);
+      const sideH = su < 0 ? leftH : rightH;
+      if (sy <= y + sideH) {
+        k.box(su * (outerW / 2 + 0.06), vCenter, sy, 0.16, outerD - 0.02, beltH, beltC, TG_SURF.travertineAshlar, undefined, 0, true);
+        k.box(su * (courtW / 2 - 0.05), vCenter, sy, 0.14, Math.max(0.5, courtD - 0.2), beltH, beltC, TG_SURF.travertineAshlar, undefined, 0, true);
+      }
     }
   }
 
   // Alternating long-and-short travertine corner quoins on all 4 outer corners
   const courseH = 0.6;
-  const nCourses = Math.min(24, Math.max(4, Math.floor((totalH - 0.5) / courseH)));
   for (const su of [-1, 1]) {
     for (const vEdge of [vFront, vRear]) {
       const sv = vEdge === vFront ? fv : -fv;
+      const edgeH = vEdge === vFront ? frontH : totalH;
+      const cornerH = Math.min(edgeH, su < 0 ? leftH : rightH);
+      const nCourses = Math.min(24, Math.max(4, Math.floor((cornerH - 0.5) / courseH)));
       for (let cIdx = 0; cIdx < nCourses; cIdx++) {
         const longU = cIdx % 2 === 0;
         const qw = longU ? 0.52 : 0.34;
@@ -335,7 +352,8 @@ function buildWingsAndCourtyardElevations(k: TgCityKit, f: InsulaFrame): void {
     const sillY = y + fl * fh + 0.84;
     for (let i = 0; i < nArchU; i++) {
       const lu = -courtW / 2 + (i + 0.5) * bayU;
-      for (const [cv, dirV] of [[courtFrontV, -fv], [courtRearV, fv]] as const) {
+      for (const [cv, dirV, faceH] of [[courtFrontV, -fv, frontH], [courtRearV, fv, totalH]] as const) {
+        if (lintelY > y + faceH) continue;
         k.box(lu, cv + dirV * 0.06, lintelY, Math.min(1.16, bayU * 0.52), 0.12, 0.2, brickDark, TG_SURF.opusTestaceum, undefined, 0, true);
         k.box(lu, cv + dirV * 0.07, sillY, Math.min(1.22, bayU * 0.55), 0.14, 0.09, travertine, TG_SURF.travertineAshlar, undefined, 0, true);
       }
@@ -343,6 +361,7 @@ function buildWingsAndCourtyardElevations(k: TgCityKit, f: InsulaFrame): void {
     for (let i = 0; i < nArchV; i++) {
       const lv = vCenter - sideSpan / 2 + (i + 0.5) * bayV;
       for (const su of [-1, 1]) {
+        if (lintelY > y + (su < 0 ? leftH : rightH)) continue;
         const cu = su * (courtW / 2);
         k.box(cu - su * 0.06, lv, lintelY, 0.12, Math.min(1.16, bayV * 0.52), 0.2, brickDark, TG_SURF.opusTestaceum, undefined, 0, true);
         k.box(cu - su * 0.07, lv, sillY, 0.14, Math.min(1.22, bayV * 0.55), 0.09, travertine, TG_SURF.travertineAshlar, undefined, 0, true);
@@ -351,14 +370,14 @@ function buildWingsAndCourtyardElevations(k: TgCityKit, f: InsulaFrame): void {
   }
 
   // Optional cozy timber courtyard gallery balcony on spacious lightwells
-  if (courtW >= 6.4) {
+  if (courtW >= 6.4 && frontH >= fh * 3) {
     k.maenianum(0, courtFrontV - fv * 0.34, y + fh * 2 - 0.04, Math.min(4.2, courtW * 0.52), 0.64, fv > 0 ? Math.PI : 0);
   }
 
-  // Climbing Hedera ivy twining up two opposite courtyard walls (hugging plaster above ground arcade)
+  // Climbing Hedera ivy stops below each possibly stepped courtyard wing's eaves
   const ivyClimbH = fh * k.rng.range(1.45, Math.min(2.6, floors - 0.4));
-  k.climbingIvy(-courtW / 2 + 0.14, courtRearV + fv * 0.48, y + 0.48, ivyClimbH, 0);
-  k.climbingIvy(courtW / 2 - 0.14, courtFrontV - fv * 0.48, y + 0.48, ivyClimbH * 0.85, Math.PI);
+  k.climbingIvy(-courtW / 2 + 0.14, courtRearV + fv * 0.48, y + 0.48, Math.min(ivyClimbH, leftH - 0.62), 0);
+  k.climbingIvy(courtW / 2 - 0.14, courtFrontV - fv * 0.48, y + 0.48, Math.min(ivyClimbH * 0.85, rightH - 0.62, frontH - 0.62), Math.PI);
 
   // Terracotta planter tubs with sculpted Mediterranean cypresses on spacious courts
   if (courtW >= 6.6 && courtD >= 6.4) {
@@ -372,9 +391,10 @@ function buildWingsAndCourtyardElevations(k: TgCityKit, f: InsulaFrame): void {
 }
 
 /**
- * Crowning exterior travertine cornice, stepped outer brick brow, four inward-sloping
- * 6-swatch sagging kiln terracotta wings (compluviate drainage toward the lightwell),
- * inward oak rafter eaves, roof valley moss cushions, and brick hearth flue stack.
+ * Crowning exterior travertine cornices and brick brows follow independent wing eaves;
+ * gabled or hipped kiln-terracotta roofs drain toward the lightwell, while stepped wings
+ * carry paved solaria with tiled parapets. Includes inward oak rafter tails, roof-valley
+ * moss cushions, and a rear high-wing brick hearth flue stack.
  */
 function buildInwardCourtyardRoofs(
   k: TgCityKit,
@@ -382,85 +402,123 @@ function buildInwardCourtyardRoofs(
   emitSmoke: boolean
 ): [number, number, number][] {
   const {
-    y, fv, totalH, outerW, outerD, vFront, vRear, vCenter,
+    y, fv, variant, totalH, frontH, leftH, rightH, outerW, outerD, vFront, vRear, vCenter,
     wingU, wingV, courtW, courtD, brickColor, brickDark, plasterColor, travertine, roofBase,
   } = f;
 
   const roofY = y + totalH;
+  const frontRoofY = y + frontH;
+  const sideRoofY = [y + leftH, y + rightH] as const;
   const corniceH = 0.24;
 
-  // Crowning exterior travertine cornice belt (remains >= 0.22m strictly inside lot bounds)
-  k.box(0, vFront + fv * 0.08, roofY - corniceH, outerW + 0.34, 0.26, corniceH, travertine, TG_SURF.travertineAshlar, undefined, 0, true);
+  // Crowning cornices follow the actual street, rear, and independently stepped side eaves.
+  k.box(0, vFront + fv * 0.08, frontRoofY - corniceH, outerW + 0.34, 0.26, corniceH, travertine, TG_SURF.travertineAshlar, undefined, 0, true);
   k.box(0, vRear - fv * 0.08, roofY - corniceH, outerW + 0.34, 0.26, corniceH, travertine, TG_SURF.travertineAshlar, undefined, 0, true);
   for (const su of [-1, 1]) {
-    k.box(su * (outerW / 2 + 0.08), vCenter, roofY - corniceH, 0.26, outerD - 0.1, corniceH, travertine, TG_SURF.travertineAshlar, undefined, 0, true);
+    k.box(su * (outerW / 2 + 0.08), vCenter, sideRoofY[su < 0 ? 0 : 1] - corniceH, 0.26, outerD - 0.1, corniceH, travertine, TG_SURF.travertineAshlar, undefined, 0, true);
   }
 
-  // Low outer brick attic brow wall above fascia line framing the inward-pouring roof ring
   const browH = 0.34;
-  k.box(0, vFront - fv * 0.14, roofY + 0.02, outerW, 0.28, browH, brickColor, TG_SURF.opusTestaceum, TG_SURF.travertineAshlar, 0, true);
+  k.box(0, vFront - fv * 0.14, frontRoofY + 0.02, outerW, 0.28, browH, brickColor, TG_SURF.opusTestaceum, TG_SURF.travertineAshlar, 0, true);
   k.box(0, vRear + fv * 0.14, roofY + 0.02, outerW, 0.28, browH, brickColor, TG_SURF.opusTestaceum, TG_SURF.travertineAshlar, 0, true);
   for (const su of [-1, 1]) {
-    k.box(su * (outerW / 2 - 0.14), vCenter, roofY + 0.02, 0.28, Math.max(1.0, outerD - 0.56), browH, brickColor, TG_SURF.opusTestaceum, TG_SURF.travertineAshlar, 0, true);
+    k.box(su * (outerW / 2 - 0.14), vCenter, sideRoofY[su < 0 ? 0 : 1] + 0.02, 0.28, Math.max(1.0, outerD - 0.56), browH, brickColor, TG_SURF.opusTestaceum, TG_SURF.travertineAshlar, 0, true);
   }
 
-  // Four inward-shifted 6-swatch sagging kiln terracotta wings draining into the central court
-  const roofH = Math.min(2.05, Math.max(1.22, Math.min(wingU, wingV) * 0.36));
+  const roofH = Math.min(2.05, Math.max(1.22, Math.min(wingU, wingV) * (variant === 1 ? 0.3 : 0.36)));
   const eaveOvh = 0.22;
   const inShift = 0.12;
   const segsU = outerW > 18 ? 3 : 2;
   const segsV = outerD > 18 ? 3 : 2;
   const gableWallC = mix(plasterColor, travertine, 0.45);
+  const hippedCrown = variant === 1 || variant === 3;
 
-  const frontRearW = Math.max(6.0, outerW - 0.18);
-  for (const wingVPos of [vFront - fv * (wingV / 2 + inShift), vRear + fv * (wingV / 2 + inShift)]) {
-    k.saggingGableRoof(0, wingVPos, roofY, frontRearW, wingV, roofH, {
-      roofColor: mix(roofBase, k.pickKilnTile(), 0.38),
+  const emitPitchedWing = (
+    u: number,
+    v: number,
+    baseY: number,
+    len: number,
+    span: number,
+    turn: number,
+    roofC: string,
+    segments: number
+  ): void => {
+    if (hippedCrown) {
+      const totalW = len + eaveOvh * 2;
+      const totalD = span + eaveOvh * 2;
+      k.box(u, v, baseY - 0.14, totalW - 0.08, totalD - 0.04, 0.16, TG_ROMAN_PALETTE.agedOak, TG_SURF.timberGrain, undefined, turn, true);
+      k.hip(u, v, baseY, totalW, totalD, roofH, roofC, TG_SURF.terracottaRoof, turn);
+      return;
+    }
+    k.saggingGableRoof(u, v, baseY, len, span, roofH, {
+      roofColor: roofC,
       gableWallColor: gableWallC,
-      turn: 0,
+      turn,
       sagAmount: Math.min(0.22, roofH * 0.1),
       eaveOverhang: eaveOvh,
-      segments: segsU,
+      segments,
       antefixes: true,
     });
+  };
+
+  const emitSolarium = (u: number, v: number, deckY: number, terraceW: number, terraceD: number): void => {
+    const deckC = mix(roofBase, travertine, 0.4);
+    k.box(u, v, deckY, terraceW, terraceD, 0.14, deckC, TG_SURF.brickHerringbone, TG_SURF.brickHerringbone);
+    for (const sv of [-1, 1]) {
+      const pv = v + sv * (terraceD / 2 - 0.1);
+      k.box(u, pv, deckY + 0.12, terraceW, 0.2, 0.56, plasterColor, TG_SURF.travertineAshlar, undefined, 0, true);
+      k.box(u, pv, deckY + 0.68, terraceW + 0.04, 0.24, 0.08, roofBase, TG_SURF.terracottaRoof, undefined, 0, true);
+    }
+    for (const su of [-1, 1]) {
+      const pu = u + su * (terraceW / 2 - 0.1);
+      k.box(pu, v, deckY + 0.12, 0.2, Math.max(0.3, terraceD - 0.4), 0.56, plasterColor, TG_SURF.travertineAshlar, undefined, 0, true);
+      k.box(pu, v, deckY + 0.68, 0.24, Math.max(0.34, terraceD - 0.36), 0.08, roofBase, TG_SURF.terracottaRoof, undefined, 0, true);
+    }
+  };
+
+  const frontRearW = Math.max(6.0, outerW - 0.18);
+  if (frontH < totalH) {
+    emitSolarium(0, vFront - fv * (wingV / 2), frontRoofY, outerW - 0.18, wingV - 0.12);
+  } else {
+    emitPitchedWing(0, vFront - fv * (wingV / 2 + inShift), frontRoofY, frontRearW, wingV, 0, mix(roofBase, k.pickKilnTile(), 0.38), segsU);
   }
+  emitPitchedWing(0, vRear + fv * (wingV / 2 + inShift), roofY, frontRearW, wingV, 0, mix(roofBase, k.pickKilnTile(), 0.38), segsU);
 
   const sideSpanW = Math.max(2.0, outerD - wingV - 2 * inShift - 2 * eaveOvh);
   for (const su of [-1, 1]) {
-    k.saggingGableRoof(su * (outerW / 2 - wingU / 2 - inShift), vCenter, roofY - 0.015, sideSpanW, wingU, roofH - 0.015, {
-      roofColor: mix(roofBase, k.pickKilnTile(), 0.42),
-      gableWallColor: gableWallC,
-      turn: Math.PI / 2,
-      sagAmount: Math.min(0.2, roofH * 0.095),
-      eaveOverhang: eaveOvh,
-      segments: segsV,
-      antefixes: true,
-    });
+    const sideIndex = su < 0 ? 0 : 1;
+    const sideY = sideRoofY[sideIndex];
+    const sideU = su * (outerW / 2 - wingU / 2 - inShift);
+    if (sideY < roofY) {
+      emitSolarium(su * (outerW / 2 - wingU / 2), vCenter, sideY, wingU - 0.12, courtD - 0.08);
+    } else {
+      emitPitchedWing(sideU, vCenter, sideY - 0.015, sideSpanW, wingU, Math.PI / 2, mix(roofBase, k.pickKilnTile(), 0.42), segsV);
+    }
   }
 
-  // Exposed aged-oak inward eaves rafter tails along all 4 courtyard roof edges
+  // Inward oak rafter tails follow both high roofs and lower solarium eaves.
   const courtFrontV = vFront - fv * wingV;
   const courtRearV = vRear + fv * wingV;
   const nRafterU = Math.max(3, Math.min(9, Math.floor(courtW / 1.45)));
   for (let i = 0; i < nRafterU; i++) {
     const ru = -courtW / 2 + 0.55 + ((courtW - 1.1) * i) / Math.max(1, nRafterU - 1);
-    for (const [cv, dirV] of [[courtFrontV, -fv], [courtRearV, fv]] as const) {
-      k.box(ru, cv + dirV * 0.24, roofY - 0.16, 0.12, 0.48, 0.12, TG_ROMAN_PALETTE.darkTimber, TG_SURF.timberGrain, undefined, 0, true);
+    for (const [cv, dirV, eaveY] of [[courtFrontV, -fv, frontRoofY], [courtRearV, fv, roofY]] as const) {
+      k.box(ru, cv + dirV * 0.24, eaveY - 0.16, 0.12, 0.48, 0.12, TG_ROMAN_PALETTE.darkTimber, TG_SURF.timberGrain, undefined, 0, true);
     }
   }
   const nRafterV = Math.max(3, Math.min(9, Math.floor(courtD / 1.45)));
   for (let i = 0; i < nRafterV; i++) {
     const rv = vCenter - courtD / 2 + 0.55 + ((courtD - 1.1) * i) / Math.max(1, nRafterV - 1);
     for (const su of [-1, 1]) {
-      k.box(su * (courtW / 2 - 0.24), rv, roofY - 0.16, 0.48, 0.12, 0.12, TG_ROMAN_PALETTE.darkTimber, TG_SURF.timberGrain, undefined, 0, true);
+      const eaveY = sideRoofY[su < 0 ? 0 : 1];
+      k.box(su * (courtW / 2 - 0.24), rv, eaveY - 0.16, 0.48, 0.12, 0.12, TG_ROMAN_PALETTE.darkTimber, TG_SURF.timberGrain, undefined, 0, true);
     }
   }
 
-  // Shaded moss cushions along two inner roof valley corners
   k.mossCushions(-courtW / 2 + 0.12, courtRearV + fv * 0.12, roofY + 0.06, 0.65, 0.65, 2, 0.25);
   k.mossCushions(courtW / 2 - 0.12, courtRearV + fv * 0.12, roofY + 0.06, 0.65, 0.65, 2, 0.24);
 
-  // Brick hearth / cookshop terracotta-capped flue stack on rear corner wing
+  // The hearth stack stays anchored to the full-height rear corner wing in every variant.
   const chimneys: [number, number, number][] = [];
   const stackSide = k.rng.chance(0.5) ? 1 : -1;
   const cu = stackSide * (outerW / 2 - wingU * 0.52);
@@ -491,6 +549,8 @@ function buildOstianLightwellInsula(ctx: VernacularBuildCtx): {
 
   const k = new TgCityKit({ c: ctx.c, L: w, W: d, H: totalH, rot, y }, ctx.rng);
   const fv = -Math.sin(rot) * ctx.front[0] + Math.cos(rot) * ctx.front[1] >= 0 ? 1 : -1;
+  const variant = k.rng.int(0, 3);
+  const stepSide = k.rng.chance(0.5) ? -1 : 1;
 
   // Keep structural walls, eaves, quoins, and street maeniana strictly inside [-w/2,+w/2] x [-d/2,+d/2]
   const padU = 0.42;
@@ -502,24 +562,35 @@ function buildOstianLightwellInsula(ctx: VernacularBuildCtx): {
   const vRear = -fv * (d / 2 - padRear);
   const vCenter = (vFront + vRear) / 2;
 
-  const wingU = Math.min(5.2, Math.max(2.9, outerW * 0.28));
-  const wingV = Math.min(5.2, Math.max(2.9, outerD * 0.28));
+  const wingURatio = variant === 1 ? 0.31 : variant === 3 ? 0.25 : 0.28;
+  const wingVRatio = variant === 1 ? 0.24 : variant === 2 ? 0.31 : 0.28;
+  const wingU = Math.min(5.6, Math.max(2.9, outerW * wingURatio));
+  const wingV = Math.min(5.4, Math.max(2.9, outerD * wingVRatio));
   const courtW = Math.max(3.6, outerW - 2 * wingU);
   const courtD = Math.max(3.6, outerD - 2 * wingV);
+  const frontH = totalH - (variant === 2 ? fh : 0);
+  const leftH = totalH - (variant === 3 && stepSide < 0 ? fh : 0);
+  const rightH = totalH - (variant === 3 && stepSide > 0 ? fh : 0);
 
-  const plasterPick = k.rng.pick([
+  const limewashTones = [
     TG_ROMAN_PALETTE.limewashCream,
     TG_ROMAN_PALETTE.limewashOchre,
     TG_ROMAN_PALETTE.limewashApricot,
     TG_ROMAN_PALETTE.limewashRose,
-  ]);
+  ] as const;
+  const plasterPick = limewashTones[(variant + k.rng.int(0, 1)) % limewashTones.length];
+  const roofTone = [0, 3, 1, 4][variant];
 
   const frame: InsulaFrame = {
     y,
     fv,
+    variant,
     floors,
     fh,
     totalH,
+    frontH,
+    leftH,
+    rightH,
     outerW,
     outerD,
     vFront,
@@ -534,8 +605,8 @@ function buildOstianLightwellInsula(ctx: VernacularBuildCtx): {
     plasterColor: mix(ctx.wallColor, plasterPick, 0.48),
     travertine: mix(TG_ROMAN_PALETTE.travertine, ctx.pal.stone, 0.35),
     marble: mix(TG_ROMAN_PALETTE.carraraMarble, ctx.pal.marble, 0.4),
-    dadoColor: k.rng.pick([TG_ROMAN_PALETTE.pompeianRed, TG_ROMAN_PALETTE.pompeianOchre]),
-    roofBase: mix(ctx.roofColor, k.pickKilnTile(), 0.45),
+    dadoColor: k.rng.pick([TG_ROMAN_PALETTE.pompeianRed, TG_ROMAN_PALETTE.pompeianOchre, TG_ROMAN_PALETTE.opusBrickDark]),
+    roofBase: mix(ctx.roofColor, TG_ROMAN_PALETTE.kilnTiles[roofTone], variant === 1 ? 0.34 : 0.45),
   };
 
   buildCourtyardWellhead(k, frame);
@@ -572,7 +643,8 @@ export const VERNACULAR_SHARD_V02: VernacularBlueprint[] = [
         "Aged oak maeniana balconies & wellhead trochlea",
       ],
       tinyGladeDetails: [
-        "Four inward-shifted 6-swatch sagging kiln terracotta wings draining into the central lightwell",
+        "Four deterministic silhouettes: balanced sagging gables, hipped roof rings, a lower street-wing solarium, and an offset lower side-wing solarium",
+        "Variant-specific lightwell proportions, centered or offset fauces portals, and asymmetrically placed oak maeniana",
         "Marble-paved central court with sunken perimeter euripus gutter curbs",
         "Hollow cylindrical marble-and-travertine cistern wellhead (puteal) with cerulean water & tiled pulley hood",
         "3D bryophyte moss cushions along damp cistern steps, drainage corners & shaded roof valleys",

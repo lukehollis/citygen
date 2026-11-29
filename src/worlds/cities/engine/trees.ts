@@ -366,7 +366,7 @@ export class TreeLayer {
   }
 
   /** sort the visible trees between near and far for a camera position and frustum */
-  update(cam: Vector3, camera?: Camera) {
+  update(cam: Vector3, camera?: Camera, focusDistance = 0) {
     if (camera) camera.getWorldDirection(this.dir)
     if (Math.hypot(cam.x - this.last.x, cam.z - this.last.z) < 15 && Math.abs(cam.y - this.last.y) < 15 && (!camera || this.dir.distanceToSquared(this.lastDir) < 0.008)) return
     this.last.copy(cam)
@@ -377,7 +377,8 @@ export class TreeLayer {
     }
     const camY = Math.max(0, cam.y)
     const near2 = (this.nearDist + camY * 0.25) ** 2
-    const far2 = (this.farDist + camY * 0.5) ** 2
+    const farReach = Math.max(this.farDist + camY * 0.5, focusDistance * 3.2)
+    const far2 = farReach * farReach
     for (const s of this.sets) {
       const nm = s.near.instanceMatrix.array as Float32Array, fm = s.far.instanceMatrix.array as Float32Array
       const nl = (s.near.geometry.getAttribute('aLife') as InstancedBufferAttribute).array as Float32Array

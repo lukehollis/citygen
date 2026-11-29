@@ -354,8 +354,8 @@ export function createTinyGladeCityMaterial(
               float edge = 1.0 - smoothstep(0.0, 0.13, sqrt(d2) - sqrt(d1));
               float ch = h21(bestCell);
               // Warm leucititic silex basalt polygons + sandy/mossy crevices
-              vec3 silex = mix(lin(vec3(0.36, 0.35, 0.37)), lin(vec3(0.46, 0.44, 0.43)), ch);
-              vec3 joint = mix(lin(vec3(0.64, 0.59, 0.50)), lin(vec3(0.42, 0.52, 0.28)), smoothstep(0.55, 0.85, n21(G * 0.4)));
+              vec3 silex = mix(lin(vec3(0.55, 0.52, 0.49)), lin(vec3(0.65, 0.61, 0.55)), ch);
+              vec3 joint = mix(lin(vec3(0.68, 0.62, 0.51)), lin(vec3(0.46, 0.55, 0.32)), smoothstep(0.55, 0.85, n21(G * 0.4)));
               c = mix(silex, joint, edge * fadeFine(aaG, sz));
               tgRoughMod = -0.06 * (1.0 - edge);
             } else if (style == 2.0) {
@@ -371,18 +371,30 @@ export function createTinyGladeCityMaterial(
               c *= 0.93 + 0.11 * h21(floor(q / s));
               c *= 1.0 - 0.18 * gridLine(q, s, 0.02, aaG) * fadeFine(aaG, s.y);
             } else if (style == 6.0) {
+              // Broad staggered travertine slabs, not alternating checkerboard tiles.
+              vec2 slabSize = vec2(max(1.35, sz * 1.35), max(0.90, sz * 0.85));
+              vec2 q = G / slabSize;
+              q.x += mod(floor(q.y), 2.0) * 0.5;
+              q += vec2(n21(G * 0.31), n21(G * 0.31 + 21.0)) * 0.022;
+              vec2 id = floor(q), f = fract(q);
+              vec2 edge2 = min(f, 1.0 - f) * slabSize;
+              float edge = min(edge2.x, edge2.y);
+              float slabDetail = fadeFine(aaG, slabSize.y * 1.7);
+              float joint = 1.0 - smoothstep(0.018 - aaG.x, 0.032 + aaG.x, edge);
+              float bevel = (1.0 - smoothstep(0.035, 0.095 + aaG.x, edge)) - joint;
+              float sh = h21(id + 71.0);
+              c *= 0.90 + sh * 0.18;
+              c *= 0.97 + fbm2(G * 0.22 + sh * 13.0) * 0.065;
+              float worn = smoothstep(0.30, 0.74, n21(G * 0.52 + sh * 17.0));
+              c *= 1.0 + worn * 0.055;
+              float moss = smoothstep(0.65, 0.88, n21(G / 6.0));
+              vec3 mortar = mix(c * vec3(0.65, 0.62, 0.56), c * vec3(0.56, 0.66, 0.43), moss * 0.25);
+              c = mix(c, mortar, clamp(joint, 0.0, 1.0) * slabDetail * 0.78);
+              c *= 1.0 + clamp(bevel, 0.0, 1.0) * slabDetail * 0.045;
               float panel = sz * 6.0;
-              vec2 pp = G / panel; vec2 pf = fract(pp);
-              float band = 1.0 - smoothstep(0.035, 0.055, min(min(pf.x, 1.0 - pf.x), min(pf.y, 1.0 - pf.y)));
-              vec2 ck = floor(G / sz);
-              float chk = mod(ck.x + ck.y, 2.0);
-              vec2 dg = vec2(G.x + G.y, G.x - G.y) * 0.7071 / sz;
-              float dchk = mod(floor(dg.x) + floor(dg.y), 2.0);
-              float pick = mod(floor(pp.x) + floor(pp.y), 2.0) > 0.5 ? dchk : chk;
-              vec3 pale = c * 1.05, warm = c * vec3(0.92, 0.78, 0.62);
-              c = mix(pale, warm, pick * fadeFine(aaG, sz));
-              c = mix(c, c * vec3(0.72, 0.67, 0.63), band * fadeFine(aaG, panel * 0.05));
-              c *= 1.0 - 0.14 * gridLine(G, vec2(sz), 0.02, aaG) * fadeFine(aaG, sz);
+              vec2 pf = fract(G / panel);
+              float band = 1.0 - smoothstep(0.022, 0.042, min(min(pf.x, 1.0 - pf.x), min(pf.y, 1.0 - pf.y)));
+              c = mix(c, c * vec3(0.86, 0.81, 0.73), band * fadeFine(aaG, panel * 0.12) * 0.32);
             }
           } else if (kind == 4.0 && vertical) {
             // --- Multi-Rock Roman Masonry: Ashlar, Opus Testaceum Brick, Rustic & Opus Reticulatum ---
@@ -434,7 +446,9 @@ export function createTinyGladeCityMaterial(
 
           // Signature Tiny Glade lavender-plum (#3b263e) ground-contact shadow gradient
           float foot = clamp(footH / 1.95, 0.0, 1.0);
-          c = mix(mix(c * 0.68, lin(vec3(0.231, 0.149, 0.243)) * 0.65, 0.24), c, smoothstep(0.0, 1.0, foot));
+          if (kind != 3.0 || vertical) {
+            c = mix(mix(c * 0.68, lin(vec3(0.231, 0.149, 0.243)) * 0.65, 0.24), c, smoothstep(0.0, 1.0, foot));
+          }
 
           if (uVoxel > 0.0) {
             vec3 cell = fract(P / uVoxel);
@@ -467,12 +481,12 @@ export function createTinyGladeCityMaterial(
         gl_FragColor.a = tgAlphaTag;`
       );
   };
-  mat.customProgramCacheKey = () => `tg-city-surface-v2-${voxel}`;
+  mat.customProgramCacheKey = () => `tg-city-surface-v3-${voxel}`;
   return mat;
 }
 
 /**
- * Tiny Glade Seven-Hills & Campagna Meadow Ground Shader
+ * Tiny Glade ground: typed planted land, mineral surfaces and worn paving in continuous world space.
  */
 export function createTinyGladeGroundMaterial(
   uniforms: CityUniforms
@@ -491,20 +505,26 @@ export function createTinyGladeGroundMaterial(
         "#include <common>",
         `#include <common>
         attribute vec3 cBase; attribute vec3 c1; attribute vec2 l1; attribute vec3 c2; attribute vec2 l2;
+        attribute float sBase; attribute float s1; attribute float s2;
         uniform float uYear;
         varying vec3 vGround;
-        varying vec3 vGroundWorld;`
+        varying vec3 vGroundWorld;
+        varying float vGroundSurface;`
       )
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
         {
           vec3 col = cBase;
+          float surface = sBase;
           bool a1 = uYear >= l1.x && uYear < l1.y, a2 = uYear >= l2.x && uYear < l2.y;
-          if (a1 && a2) col = l2.x > l1.x ? c2 : c1;
-          else if (a1) col = c1;
-          else if (a2) col = c2;
+          if (a1 && a2) {
+            col = l2.x > l1.x ? c2 : c1;
+            surface = l2.x > l1.x ? s2 : s1;
+          } else if (a1) { col = c1; surface = s1; }
+          else if (a2) { col = c2; surface = s2; }
           vGround = col;
+          vGroundSurface = surface;
         }`
       )
       .replace(
@@ -518,6 +538,7 @@ export function createTinyGladeGroundMaterial(
         `#include <common>
         varying vec3 vGround;
         varying vec3 vGroundWorld;
+        varying float vGroundSurface;
         uniform float uTime;
         uniform float uNight;
         float gh(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -525,27 +546,173 @@ export function createTinyGladeGroundMaterial(
           vec2 i = floor(p), f = fract(p);
           vec2 u = f * f * (3.0 - 2.0 * f);
           return mix(mix(gh(i), gh(i + vec2(1.0, 0.0)), u.x), mix(gh(i + vec2(0.0, 1.0)), gh(i + vec2(1.0, 1.0)), u.x), u.y);
-        }`
+        }
+        float gfbm(vec2 p) {
+          return gnoise(p) * 0.57 + gnoise(p * 2.07 + 11.7) * 0.29 + gnoise(p * 4.13 + 27.1) * 0.14;
+        }
+        float gdetail(vec2 aa, float cellSize) {
+          return 1.0 - smoothstep(cellSize * 0.32, cellSize * 0.88, max(aa.x, aa.y));
+        }
+        float gpebbles(vec2 p, float density) {
+          vec2 id = floor(p), f = fract(p);
+          vec2 center = vec2(0.18) + vec2(gh(id + 3.7), gh(id + 17.9)) * 0.64;
+          float radius = mix(0.12, 0.31, gh(id + 29.3));
+          vec2 q = (f - center) * vec2(1.0, 1.22);
+          float aa = max(fwidth(p).x, fwidth(p).y) + 0.008;
+          float stone = 1.0 - smoothstep(radius - aa, radius + aa, length(q));
+          return stone * step(1.0 - density, gh(id + 43.1)) * gdetail(fwidth(p), 1.0);
+        }
+        float gpavingEdge(vec2 p, out vec2 stoneId) {
+          vec2 id = floor(p), f = fract(p);
+          float d1 = 10.0, d2 = 10.0;
+          stoneId = id;
+          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+            vec2 o = vec2(float(x), float(y));
+            vec2 r = o + vec2(0.12) + vec2(gh(id + o), gh(id + o + 7.3)) * 0.76 - f;
+            float d = dot(r, r);
+            if (d < d1) { d2 = d1; d1 = d; stoneId = id + o; }
+            else if (d < d2) { d2 = d; }
+          }
+          return sqrt(d2) - sqrt(d1);
+        }
+        vec3 glin(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }`
       )
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
+        float tgGroundRough = 0.0;
         {
           vec2 g = vGroundWorld.xz;
-          float px = max(fwidth(g).x, fwidth(g).y);
-          float fine = 1.0 - smoothstep(0.45, 1.8, px);
-          vec3 base = pow(max(vGround, vec3(0.0)), vec3(2.2));
-          float grass = clamp((base.g - max(base.r, base.b) * 0.90) * 8.5, 0.0, 1.0);
-          float patchy = gnoise(g / 28.0) * 0.62 + gnoise(g / 7.5) * 0.38;
-          float bladeMicro = gnoise(g * 1.9) * fine;
-          vec3 col = base * (0.95 + 0.10 * bladeMicro);
-          // Sun-warmed Campanian golden-olive meadow & lush clover hollows
-          col = mix(col, col * vec3(1.10, 1.05, 0.82), grass * smoothstep(0.46, 0.86, patchy) * 0.45);
-          col = mix(col, col * vec3(0.76, 0.92, 0.68), grass * (1.0 - smoothstep(0.16, 0.48, patchy)) * 0.52);
-          col = mix(col, col * vec3(0.74, 0.89, 0.62), grass * 0.55);
-          // Wildflower poppy/chamomile micro-specks in close views
-          float flower = step(0.986, gh(floor(g * 1.6))) * grass * fine;
-          col = mix(col, pow(vec3(0.88, 0.42, 0.34), vec3(2.2)), flower * 0.55);
+          vec2 aa = fwidth(g) + 1e-4;
+          float px = max(aa.x, aa.y);
+          float closeDetail = gdetail(aa, 0.8);
+          float midDetail = gdetail(aa, 2.4);
+          float surface = floor(vGroundSurface + 0.5);
+          vec3 col = glin(vGround);
+          float macro = gfbm(g / 92.0);
+          float meso = gfbm(g / 17.0 + 8.3);
+          col *= 0.94 + macro * 0.11 + (meso - 0.5) * 0.045;
+
+          if (surface < 2.5) {
+            // Meadow, forest floor and tended gardens share soil, but not its coverage or vegetation.
+            float patchNoise = gfbm(g / 9.0 + vec2(4.1, 9.7));
+            float fine = gnoise(g * 1.7) * closeDetail;
+            if (surface < 0.5) {
+              col *= 0.96 + fine * 0.07;
+              col = mix(col, col * vec3(1.09, 1.045, 0.84), smoothstep(0.46, 0.82, patchNoise) * 0.40);
+              col = mix(col, col * vec3(0.75, 0.91, 0.66), (1.0 - smoothstep(0.18, 0.49, patchNoise)) * 0.48);
+              float exposed = smoothstep(0.76, 0.93, gfbm(g / 5.5 + 31.0));
+              col = mix(col, col * vec3(0.83, 0.73, 0.57), exposed * 0.34);
+              float flower = step(0.996, gh(floor(g * 1.35))) * closeDetail;
+              col = mix(col, glin(vec3(0.86, 0.57, 0.37)), flower * 0.30);
+            } else if (surface < 1.5) {
+              float humus = smoothstep(0.28, 0.76, patchNoise);
+              col = mix(col * vec3(0.77, 0.88, 0.64), col * vec3(0.70, 0.61, 0.45), humus * 0.62);
+              float litter = gpebbles(g * 1.25 + 13.0, 0.24);
+              col = mix(col, col * vec3(1.13, 0.91, 0.65), litter * 0.28);
+              col *= 0.96 + fine * 0.055;
+            } else {
+              float soil = smoothstep(0.48, 0.78, patchNoise);
+              float moss = 1.0 - smoothstep(0.18, 0.48, patchNoise);
+              col = mix(col, col * vec3(0.79, 0.68, 0.52), soil * 0.58);
+              col = mix(col, col * vec3(0.70, 0.91, 0.60), moss * 0.52);
+              col *= 0.96 + fine * 0.065;
+            }
+          } else if (surface < 3.5) {
+            // Cultivated soil, irregular furrows and sparse stubble; never a high-frequency checkerboard.
+            vec2 furrowP = mat2(0.949, -0.315, 0.315, 0.949) * g;
+            float warp = (gnoise(g / 13.0) - 0.5) * 1.4;
+            float furrow = 0.5 + 0.5 * sin((furrowP.y + warp) * 4.1);
+            float furrowMask = smoothstep(0.28, 0.82, furrow) * gdetail(aa, 1.55);
+            col *= 0.94 + meso * 0.10;
+            col *= 1.0 - furrowMask * 0.075;
+            float clods = gfbm(g * 1.15 + 7.0) * midDetail;
+            col = mix(col, col * vec3(0.83, 0.73, 0.57), smoothstep(0.60, 0.83, clods) * 0.24);
+            float stubble = gpebbles(g * 1.8 + 37.0, 0.13);
+            col = mix(col, col * vec3(1.12, 1.06, 0.77), stubble * 0.30);
+          } else if (surface < 4.5) {
+            // Packed earth: compacted broad patches, small clods and occasional muted pebbles.
+            vec2 e = g + vec2(gnoise(g * 0.23), gnoise(g * 0.23 + 9.0)) * 0.32;
+            float clod = gfbm(e * 1.45) * midDetail;
+            col *= 0.91 + clod * 0.17;
+            float compacted = smoothstep(0.42, 0.78, gfbm(g / 6.0));
+            col = mix(col, col * vec3(0.91, 0.87, 0.78), compacted * 0.27);
+            vec2 pp = g * 3.6 + 19.0;
+            float pebble = gpebbles(pp, 0.18);
+            vec3 pebbleColor = col * mix(0.79, 1.15, gh(floor(pp) + 5.0));
+            col = mix(col, pebbleColor * vec3(0.96, 0.95, 0.89), pebble * 0.58);
+            float untended = smoothstep(0.56, 0.82, gfbm(g / 4.8 + vec2(17.0, 3.0)));
+            float dryEdge = smoothstep(0.38, 0.76, gnoise(g / 1.7 + 29.0));
+            vec3 verge = mix(col * vec3(0.69, 0.82, 0.43), col * vec3(0.91, 0.88, 0.55), dryEdge);
+            col = mix(col, verge, untended * 0.58);
+            float shoots = step(0.982, gh(floor(g * 3.1) + 47.0)) * closeDetail * untended;
+            col = mix(col, col * vec3(0.65, 0.83, 0.39), shoots * 0.42);
+          } else if (surface < 5.5) {
+            // Gravel: two filtered mineral sizes over a warm, sandy matrix.
+            float grit = gnoise(g * 10.0) * closeDetail;
+            col *= 0.94 + grit * 0.105;
+            vec2 p1 = g * 4.6 + vec2(3.0, 17.0);
+            vec2 p2 = g * 8.2 + vec2(29.0, 5.0);
+            float stones = max(gpebbles(p1, 0.54), gpebbles(p2, 0.31) * 0.62);
+            float sh = gh(floor(p1) + 61.0);
+            col = mix(col, col * mix(vec3(0.77, 0.75, 0.70), vec3(1.14, 1.09, 0.98), sh), stones * 0.64);
+            tgGroundRough = 0.015;
+          } else if (surface < 7.5) {
+            // Warm silex basalt or smaller cobbles, with irregular, sand- and moss-filled joints.
+            float stoneSize = surface < 6.5 ? 0.82 : 0.38;
+            vec2 p = g / stoneSize;
+            p += vec2(gnoise(g * 0.43), gnoise(g * 0.43 + 12.0) - 0.5) * 0.075;
+            vec2 stoneId;
+            float edgeDistance = gpavingEdge(p, stoneId);
+            float pa = max(fwidth(p).x, fwidth(p).y) + 0.002;
+            float jointWidth = surface < 6.5 ? 0.055 : 0.085;
+            float joint = 1.0 - smoothstep(jointWidth - pa, jointWidth + pa, edgeDistance);
+            joint *= gdetail(fwidth(p), 1.0);
+            float sh = gh(stoneId + 23.0);
+            col *= 0.91 + sh * 0.16;
+            float worn = smoothstep(0.26, 0.78, gnoise(g * 1.15 + sh * 9.0)) * midDetail;
+            col *= 1.0 + worn * 0.035;
+            float moss = smoothstep(0.59, 0.84, gnoise(g / 4.2 + 6.0));
+            vec3 jointColor = mix(col * vec3(0.79, 0.75, 0.65), col * vec3(0.62, 0.76, 0.47), moss * 0.48);
+            col = mix(col, jointColor, joint * 0.82);
+            tgGroundRough = -0.025 * (1.0 - joint);
+          } else if (surface < 8.5) {
+            // Large staggered flagstones / marble plaza slabs: thin joints, worn centers, quiet slab-to-slab shifts.
+            vec2 slabSize = vec2(1.65, 1.05);
+            vec2 q = g / slabSize;
+            float row = floor(q.y);
+            q.x += mod(row, 2.0) * 0.5;
+            q += vec2(gnoise(g * 0.31), gnoise(g * 0.31 + 21.0)) * 0.025;
+            vec2 id = floor(q), f = fract(q);
+            vec2 edge2 = min(f, 1.0 - f) * slabSize;
+            float edge = min(edge2.x, edge2.y);
+            float joint = 1.0 - smoothstep(0.014 - px, 0.022 + px, edge);
+            float bevel = (1.0 - smoothstep(0.025, 0.072 + px, edge)) - joint;
+            float detail = gdetail(aa, slabSize.y);
+            float sh = gh(id + 71.0);
+            col *= 0.91 + sh * 0.18;
+            col *= 0.975 + gfbm(g * 0.68 + sh * 13.0) * 0.05 * midDetail;
+            float worn = smoothstep(0.32, 0.75, gnoise(g * 0.52 + sh * 17.0));
+            col *= 1.0 + worn * 0.045;
+            float moss = smoothstep(0.64, 0.88, gnoise(g / 6.0));
+            vec3 mortar = mix(col * vec3(0.58, 0.54, 0.46), col * vec3(0.52, 0.65, 0.40), moss * 0.30);
+            col = mix(col, mortar, clamp(joint, 0.0, 1.0) * detail * 0.72);
+            col *= 1.0 + clamp(bevel, 0.0, 1.0) * detail * 0.035;
+            tgGroundRough = -0.035;
+          } else if (surface < 9.5) {
+            // River sand: broad deposited ripples, fine matte grains and sparse water-worn grit.
+            float drift = gnoise(g / 7.0) * 2.2;
+            float ripple = gnoise(vec2(g.x * 0.26 + drift, g.y * 1.35));
+            col *= 0.975 + ripple * 0.05 * gdetail(aa, 0.8);
+            col *= 0.975 + gnoise(g * 7.0) * 0.045 * closeDetail;
+            float grit = gpebbles(g * 3.2 + 51.0, 0.11);
+            col = mix(col, col * vec3(0.83, 0.80, 0.71), grit * 0.35);
+          } else {
+            // Modern asphalt stays blue-slate, never black; aggregate vanishes before it can sparkle.
+            col *= 0.97 + gnoise(g * 8.0) * 0.05 * closeDetail;
+            col = mix(col, col * vec3(0.90, 0.96, 1.04), 0.18);
+            tgGroundRough = 0.025;
+          }
 
           vec2 cw = g * 0.0030 + vec2(uTime * 0.014, uTime * 0.008);
           float cloud = gnoise(cw) * 0.65 + gnoise(cw * 2.3 + 4.7) * 0.35;
@@ -555,12 +722,17 @@ export function createTinyGladeGroundMaterial(
         }`
       )
       .replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor + tgGroundRough, 0.88, 0.98);`
+      )
+      .replace(
         "#include <dithering_fragment>",
         `#include <dithering_fragment>
         gl_FragColor.a = 0.88;`
       );
   };
-  mat.customProgramCacheKey = () => "tg-city-ground-v2";
+  mat.customProgramCacheKey = () => "tg-city-ground-v3";
   return mat;
 }
 
@@ -574,8 +746,8 @@ export function createTinyGladeWaterMaterial(
   const deepCol = new Color("#1d5f6b").lerp(new Color(baseColorHex), 0.35);
   const mat = new MeshStandardMaterial({
     color: deepCol,
-    roughness: 0.34,
-    metalness: 0.06,
+    roughness: 0.62,
+    metalness: 0.0,
     side: DoubleSide,
   });
   mat.onBeforeCompile = (shader) => {
@@ -591,16 +763,16 @@ export function createTinyGladeWaterMaterial(
         "#include <beginnormal_vertex>",
         `vec4 wpn = modelMatrix * vec4(position, 1.0);
         vec3 objectNormal = normalize(vec3(
-          -0.035 * cos(wpn.x * 0.08 + uTime * 0.65),
+          -0.012 * cos(wpn.x * 0.055 + uTime * 0.52),
           1.0,
-          0.032 * sin(wpn.z * 0.07 + uTime * 0.52)
+          0.011 * sin(wpn.z * 0.05 + uTime * 0.43)
         ));`
       )
       .replace(
         "vGroundY = life.w;",
         `vGroundY = life.w;
         vec4 wp = modelMatrix * vec4(transformed, 1.0);
-        transformed.y += sin(wp.x * 0.07 + uTime * 0.65) * 0.12 + cos(wp.z * 0.06 + uTime * 0.50) * 0.12;
+        transformed.y += sin(wp.x * 0.055 + uTime * 0.52) * 0.035 + cos(wp.z * 0.05 + uTime * 0.43) * 0.035;
         vWaterWorld = wp.xyz;`
       );
     shader.fragmentShader = shader.fragmentShader
@@ -620,15 +792,15 @@ export function createTinyGladeWaterMaterial(
         "#include <color_fragment>",
         `#include <color_fragment>
         {
-          vec2 uvW = vWaterWorld.xz * 0.14;
-          float r1 = wn(uvW + vec2(uTime * 0.18, -uTime * 0.11));
-          float r2 = wn(uvW * 2.3 - vec2(uTime * 0.14, uTime * 0.16));
-          float rip = r1 * 0.6 + r2 * 0.4;
-          vec3 deepJade = pow(vec3(0.11, 0.36, 0.41), vec3(2.2));
-          vec3 shallowAqua = pow(vec3(0.24, 0.54, 0.56), vec3(2.2));
-          vec3 col = mix(deepJade, shallowAqua, smoothstep(0.30, 0.74, rip));
-          float glint = smoothstep(0.79, 0.90, rip) * (1.0 - smoothstep(1.2, 4.5, max(fwidth(vWaterWorld.x), fwidth(vWaterWorld.z))));
-          col = mix(col, pow(vec3(0.78, 0.90, 0.89), vec3(2.2)), glint * 0.26 * (1.0 - uNight * 0.7));
+          vec2 uvW = vWaterWorld.xz * 0.055;
+          float r1 = wn(uvW + vec2(uTime * 0.11, -uTime * 0.07));
+          float r2 = wn(uvW * 2.1 - vec2(uTime * 0.09, uTime * 0.10));
+          float rip = r1 * 0.72 + r2 * 0.28;
+          vec3 deepJade = pow(vec3(0.19, 0.43, 0.46), vec3(2.2));
+          vec3 shallowAqua = pow(vec3(0.28, 0.52, 0.53), vec3(2.2));
+          vec3 col = mix(deepJade, shallowAqua, smoothstep(0.24, 0.80, rip));
+          float glint = smoothstep(0.82, 0.94, rip) * (1.0 - smoothstep(1.2, 4.5, max(fwidth(vWaterWorld.x), fwidth(vWaterWorld.z))));
+          col = mix(col, pow(vec3(0.78, 0.90, 0.89), vec3(2.2)), glint * 0.12 * (1.0 - uNight * 0.7));
           diffuseColor.rgb = col;
         }`
       )

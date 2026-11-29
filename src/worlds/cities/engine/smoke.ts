@@ -6,20 +6,27 @@ import {
   BufferAttribute,
   BufferGeometry,
   type Camera,
+  CustomBlending,
   Frustum,
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
   PlaneGeometry,
   ShaderMaterial,
+  SrcAlphaFactor,
   Sphere,
   Vector3,
+  ZeroFactor,
 } from 'three'
 import { getSoftSmokePuffTexture } from '@/art-db/materials/tinyGladeCityMaterials'
 import { cityUniforms } from './materials'
 
-const PUFFS = 5
+const PUFFS = 4
+const MAX_VISIBLE_SOURCES = 36
+const CAPACITY_FADE_SOURCES = 8
 
 function smokeGeometry(): BufferGeometry {
   const base = new PlaneGeometry(1.0, 1.0)
@@ -56,17 +63,27 @@ function smokeMaterial(): ShaderMaterial {
   return new ShaderMaterial({
     transparent: true,
     depthWrite: false,
+    blending: CustomBlending,
+    blendSrc: SrcAlphaFactor,
+    blendDst: OneMinusSrcAlphaFactor,
+    blendSrcAlpha: OneFactor,
+    blendDstAlpha: ZeroFactor,
     uniforms: {
       uYear: cityUniforms.uYear,
       uTime: cityUniforms.uTime,
       uNight: cityUniforms.uNight,
       uPuffMap: { value: getSoftSmokePuffTexture() },
+      uFadeStart: { value: 260 },
+      uFadeEnd: { value: 410 },
     },
     vertexShader: /* glsl */ `
       attribute float aPuff;
+      attribute float aVisibility;
       attribute vec2 aLife;
       uniform float uYear;
       uniform float uTime;
+      uniform float uFadeStart;
+      uniform float uFadeEnd;
       varying vec2 vUv;
       varying float vFade;
 
@@ -74,22 +91,24 @@ function smokeMaterial(): ShaderMaterial {
         vUv = uv;
         vec3 ip = vec3(instanceMatrix[3]);
         float seed = fract(sin(dot(ip.xz, vec2(12.9898, 78.233))) * 43758.5453);
-        float t = fract(uTime * (0.065 + seed * 0.035) + aPuff / ${PUFFS}.0 + seed);
-        float scaleX = 0.85 + t * 4.2;
-        float scaleY = scaleX * 1.38;
-        float roll = (seed - 0.5) * 1.4 + t * (seed > 0.5 ? 0.65 : -0.65);
+        float puffSeed = fract(seed + aPuff * 0.6180339);
+        float t = fract(uTime * (0.055 + seed * 0.035) + aPuff / ${PUFFS}.0 + seed + (puffSeed - 0.5) * 0.16);
+        float scaleX = (0.52 + t * 2.35) * (0.72 + puffSeed * 0.48);
+        float scaleY = scaleX * (1.15 + puffSeed * 0.32);
+        float roll = (puffSeed - 0.5) * 1.8 + t * (seed > 0.5 ? 0.8 : -0.8);
         float cr = cos(roll), sr = sin(roll);
         vec2 quad = vec2(position.x * cr - position.y * sr, position.x * sr + position.y * cr);
 
         vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
         vec3 camUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
         vec3 drift = vec3(
-          t * t * 3.8 + sin(t * 5.2 + seed * 6.28) * 0.55,
-          t * 11.2,
-          t * 1.55 + cos(t * 4.1 + seed * 6.28) * 0.35
+          t * t * (2.1 + seed * 1.2) + sin(t * 5.2 + puffSeed * 6.28) * 0.38,
+          t * (6.2 + puffSeed * 2.0),
+          t * (0.8 + seed * 0.9) + cos(t * 4.1 + puffSeed * 6.28) * 0.28
         );
         vec3 worldPos = ip + drift + camRight * (quad.x * scaleX) + camUp * (quad.y * scaleY);
-        vFade = smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.48, 1.0, t));
+        float distanceFade = 1.0 - smoothstep(uFadeStart, uFadeEnd, distance(ip.xz, cameraPosition.xz));
+        vFade = smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.38, 0.94, t)) * aVisibility * distanceFade;
         if (uYear < aLife.x || uYear >= aLife.y) {
           worldPos = vec3(0.0, -100000.0, 0.0);
           vFade = 0.0;
@@ -109,7 +128,7 @@ function smokeMaterial(): ShaderMaterial {
         if (r2 >= 1.0) discard;
         float radial = pow(max(0.0, 1.0 - r2), 1.65);
         float texA = texture2D(uPuffMap, vUv).a;
-        float alpha = texA * radial * vFade * mix(0.26, 0.13, uNight);
+        float alpha = texA * radial * vFade * mix(0.20, 0.095, uNight);
         if (alpha < 0.004) discard;
         vec3 warmCream = mix(vec3(0.95, 0.90, 0.87), vec3(0.45, 0.46, 0.58), uNight * 0.72);
         gl_FragColor = vec4(warmCream, alpha);
@@ -124,11 +143,12 @@ export class SmokeLayer {
   private xyz: Float32Array
   private lives: Float32Array
   private last = new Vector3(1e9, 0, 1e9)
+  private lastYear = Number.NaN
   private lastDir = new Vector3(0, 0, 1)
   private dir = new Vector3()
   private frustum = new Frustum()
   private viewProj = new Matrix4()
-  private bounds = new Sphere(new Vector3(), 12)
+  private bounds = new Sphere(new Vector3(), 9)
 
   constructor(data: Float32Array, private view = 420) {
     const n = data.length / 5
@@ -141,6 +161,7 @@ export class SmokeLayer {
     if (!n) return
     const g = smokeGeometry()
     g.setAttribute('aLife', new InstancedBufferAttribute(new Float32Array(n * 2), 2))
+    g.setAttribute('aVisibility', new InstancedBufferAttribute(new Float32Array(n), 1))
     this.mesh = new InstancedMesh(g, smokeMaterial(), n)
     this.mesh.count = 0
     this.mesh.frustumCulled = false
@@ -152,39 +173,61 @@ export class SmokeLayer {
     const m = this.mesh
     if (!m) return
     if (camera) camera.getWorldDirection(this.dir)
-    if (Math.hypot(cam.x - this.last.x, cam.z - this.last.z) < 15 && Math.abs(cam.y - this.last.y) < 15 && (!camera || this.dir.distanceToSquared(this.lastDir) < 0.008)) return
+    if (cityUniforms.uYear.value === this.lastYear && Math.hypot(cam.x - this.last.x, cam.z - this.last.z) < 8 && Math.abs(cam.y - this.last.y) < 8 && (!camera || this.dir.distanceToSquared(this.lastDir) < 0.004)) return
     this.last.copy(cam)
+    this.lastYear = cityUniforms.uYear.value
     if (camera) {
       this.lastDir.copy(this.dir)
       this.viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       this.frustum.setFromProjectionMatrix(this.viewProj)
     }
-    const reach2 = (this.view + Math.max(0, cam.y) * 0.35) ** 2
+    const reach = this.view + Math.max(0, cam.y) * 0.35
+    const reach2 = reach ** 2
+    const material = m.material as ShaderMaterial
+    material.uniforms['uFadeStart'].value = reach * 0.62
+    material.uniforms['uFadeEnd'].value = reach * 0.98
     const im = m.instanceMatrix.array as Float32Array
     const life = m.geometry.getAttribute('aLife') as InstancedBufferAttribute
+    const visibility = m.geometry.getAttribute('aVisibility') as InstancedBufferAttribute
     const la = life.array as Float32Array
-    const t = new Matrix4()
-    let a = 0
+    const va = visibility.array as Float32Array
+    const year = cityUniforms.uYear.value
+    const candidates: { source: number, distance: number }[] = []
     for (let i = 0; i < this.lives.length / 2; i++) {
+      if (year < this.lives[i * 2] || year >= this.lives[i * 2 + 1]) continue
       const x = this.xyz[i * 3], y = this.xyz[i * 3 + 1], z = this.xyz[i * 3 + 2]
       const dx = x - cam.x, dz = z - cam.z
-      if (dx * dx + dz * dz > reach2) continue
+      const distance = dx * dx + dz * dz
+      if (distance > reach2) continue
       if (camera) {
-        this.bounds.center.set(x, y + 4, z)
+        this.bounds.center.set(x, y + 3.2, z)
         if (!this.frustum.intersectsSphere(this.bounds)) continue
       }
+      candidates.push({ source: i, distance })
+    }
+    candidates.sort((a, b) => a.distance - b.distance || a.source - b.source)
+    const count = Math.min(MAX_VISIBLE_SOURCES, candidates.length)
+    const t = new Matrix4()
+    for (let a = 0; a < count; a++) {
+      const i = candidates[a].source
+      const x = this.xyz[i * 3], y = this.xyz[i * 3 + 1], z = this.xyz[i * 3 + 2]
       t.makeTranslation(x, y, z).toArray(im, a * 16)
       la[a * 2] = this.lives[i * 2]; la[a * 2 + 1] = this.lives[i * 2 + 1]
-      a++
+      const edge = count > CAPACITY_FADE_SOURCES ? (count - 1 - a) / (CAPACITY_FADE_SOURCES - 1) : 1
+      const k = Math.max(0, Math.min(1, edge))
+      va[a] = k * k * (3 - 2 * k)
     }
-    m.count = a
-    if (a > 0) {
+    m.count = count
+    if (count > 0) {
       m.instanceMatrix.clearUpdateRanges()
-      m.instanceMatrix.addUpdateRange(0, a * 16)
+      m.instanceMatrix.addUpdateRange(0, count * 16)
       m.instanceMatrix.needsUpdate = true
       life.clearUpdateRanges()
-      life.addUpdateRange(0, a * 2)
+      life.addUpdateRange(0, count * 2)
       life.needsUpdate = true
+      visibility.clearUpdateRanges()
+      visibility.addUpdateRange(0, count)
+      visibility.needsUpdate = true
     }
   }
 

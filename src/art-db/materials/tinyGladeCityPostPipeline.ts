@@ -105,7 +105,7 @@ const CITY_VOL_FRAG = /* glsl */ `
 
     float isSky = step(uFar * 0.82, linearDepth);
     float maxMarch = 520.0;
-    float marchDist = mix(min(surfaceDist, maxMarch), 380.0, isSky);
+    float marchDist = mix(min(surfaceDist, maxMarch), 300.0, isSky);
     const float tStart = 4.0;
     if (marchDist <= tStart + 0.5 || uScatterStrength <= 0.001) {
       gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
@@ -117,7 +117,7 @@ const CITY_VOL_FRAG = /* glsl */ `
     const float g = 0.66;
     const float g2 = g * g;
     float hg = min((1.0 - g2) / pow(max(1.0 + g2 - 2.0 * g * cosTheta, 0.05), 1.5), 2.6);
-    float phase = 0.34 + 0.66 * hg;
+    float phase = 0.24 + 0.76 * hg;
 
     float span = marchDist - tStart;
     float jitter = ign(gl_FragCoord.xy);
@@ -132,10 +132,10 @@ const CITY_VOL_FRAG = /* glsl */ `
       vec3 P = uCamPos + worldRayDir * rayT;
 
       vec3 sunPerp = P - sunDirN * dot(P, sunDirN);
-      float shaft = smoothstep(0.36, 0.78, noise3(sunPerp * 0.035 + windDrift));
+      float shaft = smoothstep(0.44, 0.78, noise3(sunPerp * 0.035 + windDrift));
       float heightFade = exp(-max(0.0, P.y - uFocusPos.y) * 0.014);
       float focusFade = exp(-max(0.0, length(P.xz - uFocusPos.xz) - 180.0) * 0.0032);
-      float density = heightFade * focusFade * (0.18 + 0.82 * shaft);
+      float density = heightFade * focusFade * (0.08 + 0.92 * shaft);
 
       vec4 sClip = uShadowViewProj * vec4(P, 1.0);
       vec3 sUvZ = (sClip.xyz / max(sClip.w, 1e-6)) * 0.5 + 0.5;
@@ -149,7 +149,7 @@ const CITY_VOL_FRAG = /* glsl */ `
       accum += shadowVis * density * smoothstep(8.0, 28.0, rayT) * ds;
     }
 
-    float skyScale = mix(1.0, 0.28, isSky);
+    float skyScale = mix(1.0, 0.12, isSky);
     gl_FragColor = vec4(uBeamColor * (accum * phase * uScatterStrength * skyScale), 1.0);
   }
 `;
@@ -336,6 +336,7 @@ export function createTinyGladeCityPostPipeline(
     type: THREE.HalfFloatType,
     depthBuffer: true,
     depthTexture,
+    samples: Math.min(4, renderer.capabilities.maxSamples),
   });
 
   const volumetricTarget = new THREE.WebGLRenderTarget(volW, volH, {
@@ -418,7 +419,7 @@ export function createTinyGladeCityPostPipeline(
   composer.addPass(finishPass);
 
   const shadowViewProj = new THREE.Matrix4();
-  const beamWarm = new THREE.Color("#ffd29a");
+  const beamWarm = new THREE.Color("#ffdcae");
   const beamNight = new THREE.Color("#6f82b8");
   const beamOut = new THREE.Color();
 
@@ -503,7 +504,7 @@ export function createTinyGladeCityPostPipeline(
         volMat.uniforms.uSunDir.value.copy(sunDirection);
         volMat.uniforms.uBeamColor.value.copy(beamOut);
         volMat.uniforms.uScatterStrength.value =
-          0.22 * lowSunBoost * sunbeamsIntensity;
+          0.14 * lowSunBoost * sunbeamsIntensity;
         volMat.uniforms.uTime.value = elapsed;
 
         renderer.setRenderTarget(volumetricTarget);
@@ -528,6 +529,8 @@ export function createTinyGladeCityPostPipeline(
       volumetricTarget.dispose();
       composerTarget.dispose();
       bloomPass.dispose();
+      aoPass.dispose();
+      finishPass.dispose();
       composer.dispose();
     },
   };

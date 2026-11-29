@@ -30,6 +30,8 @@ interface RomeDistrictPreset {
   spec: MusedCityCameraSpec;
 }
 
+const ROME_PLAN_RADIUS = 4500;
+
 const ROME_PRESETS: RomeDistrictPreset[] = [
   {
     id: "forum",
@@ -73,9 +75,24 @@ const ROME_PRESETS: RomeDistrictPreset[] = [
     spec: { distance: 220, pitch: -32, heading: -55 },
   },
   {
+    id: "campus-martius",
+    label: "Campus Martius",
+    spec: { x: -720, z: -760, distance: 560, pitch: -36, heading: 18 },
+  },
+  {
+    id: "trastevere",
+    label: "Trastevere",
+    spec: { x: -950, z: 400, distance: 720, pitch: -40, heading: 68 },
+  },
+  {
     id: "aerial",
     label: "Seven Hills",
-    spec: { x: 80, z: -120, distance: 680, pitch: -46, heading: 26 },
+    spec: { x: 250, z: 120, distance: 6200, pitch: -58, heading: 24 },
+  },
+  {
+    id: "horizon",
+    label: "Horizon",
+    spec: { x: -150, z: 200, distance: 2850, pitch: -22, heading: 38 },
   },
 ];
 
@@ -132,6 +149,18 @@ interface HeroCitizenInstance {
   phase: number;
 }
 
+function activeCityCounts(city: MusedCitySceneController["city"], year: number) {
+  let buildings = 0;
+  const lots = city.lots.f;
+  for (let i = 0; i < lots.length; i += 8) {
+    if (year >= lots[i + 5] && year < lots[i + 6]) buildings++;
+  }
+  return {
+    buildings,
+    landmarks: city.sites.filter((site) => year >= site.from && year < site.to).length,
+  };
+}
+
 const HERO_ROLES: { role: RomanRoleId; anim: CharacterAnimState; speed: number }[] = [
   { role: "dominus", anim: "walk", speed: 0.78 },
   { role: "vilicus", anim: "inspect_tablet", speed: 0.0 },
@@ -155,6 +184,7 @@ export default function RomeTinyGladeApp() {
   const tourPopoverId = useId().replace(/:/g, "") + "-rome-tour-popover";
 
   const [isLoaded, setIsLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [activePresetId, setActivePresetId] = useState("forum");
   const [year, setYear] = useState(320);
   const [activeHourId, setActiveHourId] = useState("sunset");
@@ -162,7 +192,7 @@ export default function RomeTinyGladeApp() {
   const [showFlows, setShowFlows] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [sunbeams, setSunbeams] = useState(1.0);
-  const [tiltShift, setTiltShift] = useState(0.32);
+  const [tiltShift, setTiltShift] = useState(0.18);
   const [cityStats, setCityStats] = useState<{
     buildings: number;
     landmarks: number;
@@ -183,7 +213,7 @@ export default function RomeTinyGladeApp() {
     hour: 17.35,
     isPaused: false,
     sunbeams: 1.0,
-    tiltShift: 0.32,
+    tiltShift: 0.18,
     desiredPos: new THREE.Vector3(),
     desiredTarget: new THREE.Vector3(),
     animatingCam: false,
@@ -214,8 +244,7 @@ export default function RomeTinyGladeApp() {
       ctrl.setYear(year);
       ctrl.setHour(hour);
       setCityStats({
-        buildings: ctrl.city.stats.buildings,
-        landmarks: ctrl.city.stats.landmarks,
+        ...activeCityCounts(ctrl.city, year),
         artDbCount: tinyGladeArtDB.getAllMetadata().length,
         eraName: ctrl.city.era.name,
       });
@@ -267,18 +296,18 @@ export default function RomeTinyGladeApp() {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(42, width / height, 1.5, 9000);
+    const camera = new THREE.PerspectiveCamera(42, width / height, 1.5, 64000);
     cameraRef.current = camera;
 
     const controls = new MapControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.07;
     controls.minDistance = 24;
-    controls.maxDistance = 1450;
+    controls.maxDistance = ROME_PLAN_RADIUS * 3;
     controls.maxPolarAngle = Math.PI * 0.475;
     controlsRef.current = controls;
 
@@ -348,7 +377,7 @@ export default function RomeTinyGladeApp() {
       cityCtrl = buildMusedCityScene(plan, {
         year: liveRef.current.year,
         hour: liveRef.current.hour,
-        maxBuildings: 10000,
+        maxBuildings: 16000,
         maxPeople: 1600,
         shadowMapSize: 2048,
       });
@@ -376,12 +405,15 @@ export default function RomeTinyGladeApp() {
       heroClusterCenterRef.current.set(initTarget.x, initTarget.z);
 
       setCityStats({
-        buildings: cityCtrl.city.stats.buildings,
-        landmarks: cityCtrl.city.stats.landmarks,
+        ...activeCityCounts(cityCtrl.city, cityCtrl.year),
         artDbCount: tinyGladeArtDB.getAllMetadata().length,
         eraName: cityCtrl.city.era.name,
       });
       setIsLoaded(true);
+    }).catch((error: unknown) => {
+      if (disposed) return;
+      console.error("Unable to load Tiny Glade Rome", error);
+      setLoadFailed(true);
     });
 
     const onResize = () => {
@@ -544,10 +576,27 @@ export default function RomeTinyGladeApp() {
       <WorldNavPill currentPath="/rome" />
 
       {!isLoaded && (
-        <div role="status" aria-live="polite" className="glade-loader">
+        <div
+          role={loadFailed ? "alert" : "status"}
+          aria-live={loadFailed ? "assertive" : "polite"}
+          className="glade-loader"
+        >
           <div className="glade-loader-pill">
-            <span className="glade-spinner" aria-hidden="true" />
-            <span>Sculpting Tiny Glade Rome across the Seven Hills…</span>
+            {!loadFailed && <span className="glade-spinner" aria-hidden="true" />}
+            <span>
+              {loadFailed
+                ? "Rome couldn’t be loaded. Check your connection and try again."
+                : "Sculpting Tiny Glade Rome across the Seven Hills…"}
+            </span>
+            {loadFailed && (
+              <button
+                type="button"
+                className="glade-btn glade-btn-accent"
+                onClick={() => window.location.reload()}
+              >
+                Retry
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -603,9 +652,13 @@ export default function RomeTinyGladeApp() {
         </aside>
       )}
 
-      {/* Compact persistent bottom toolbar (< 12% viewport height) */}
+      {/* Persistent bottom toolbar with scrollable camera views on compact screens */}
       <div role="toolbar" aria-label="Rome camera, era, and atmosphere controls" className="glade-toolbar">
-        <div role="group" aria-label="Roman districts and monuments" className="glade-group">
+        <div
+          role="group"
+          aria-label="Roman districts and monuments"
+          className="glade-group glade-camera-group"
+        >
           {ROME_PRESETS.map((p) => (
             <button
               key={p.id}
@@ -624,7 +677,7 @@ export default function RomeTinyGladeApp() {
 
         <span role="separator" aria-orientation="vertical" className="glade-sep" />
 
-        <div role="group" aria-label="Time of day" className="glade-group">
+        <div role="group" aria-label="Time of day" className="glade-group glade-time-group">
           {HOUR_PRESETS.map((hp) => (
             <button
               key={hp.id}
@@ -643,7 +696,11 @@ export default function RomeTinyGladeApp() {
 
         <span role="separator" aria-orientation="vertical" className="glade-sep" />
 
-        <div role="group" aria-label="Timeline, tour, and diorama tools" className="glade-group">
+        <div
+          role="group"
+          aria-label="Timeline, tour, and diorama tools"
+          className="glade-group glade-tools-group"
+        >
           <button
             type="button"
             popoverTarget={eraPopoverId}

@@ -266,6 +266,56 @@ function addTabernaFront(
   }
 }
 
+function addStreetUpperWindows(
+  k: TgCityKit,
+  uMain: number,
+  vStreetFace: number,
+  y: number,
+  mainW: number,
+  fh: number,
+  floors: number,
+  fv: number
+): void {
+  const nWin = Math.max(1, Math.min(3, Math.floor(mainW / 1.75)));
+  const usableW = Math.max(0.8, mainW - 1.55);
+  const winW = Math.min(0.82, Math.max(0.56, mainW / (nWin * 2.5)));
+  const winH = Math.min(1.18, fh * 0.38);
+  const shutterW = Math.min(0.3, winW * 0.42);
+  const shutterC = k.rng.pick([
+    TG_ROMAN_PALETTE.agedOak,
+    TG_ROMAN_PALETTE.darkTimber,
+    "#596747",
+    "#6b5840",
+  ]);
+
+  for (let fl = 1; fl < floors; fl++) {
+    const winY = y + fl * fh + fh * k.rng.range(0.38, 0.44);
+    for (let i = 0; i < nWin; i++) {
+      const wu = uMain + (nWin === 1 ? 0 : -usableW / 2 + (usableW * i) / (nWin - 1));
+      const faceV = vStreetFace + fv * 0.04;
+      k.box(wu, faceV, winY, winW, 0.07, winH, "#353039", undefined, undefined, 0, true);
+      for (const su of [-1, 1]) {
+        k.box(wu + su * (winW / 2 + 0.08), vStreetFace + fv * 0.08, winY - 0.04, 0.14, 0.16, winH + 0.12, TG_ROMAN_PALETTE.travertineWarm, TG_SURF.travertineAshlar, undefined, 0, true);
+      }
+      k.box(wu, vStreetFace + fv * 0.1, winY - 0.12, winW + 0.38, 0.2, 0.12, TG_ROMAN_PALETTE.travertine, TG_SURF.travertineAshlar, undefined, 0, true);
+      k.box(wu, vStreetFace + fv * 0.09, winY + winH + 0.04, winW + 0.4, 0.18, 0.15, TG_ROMAN_PALETTE.travertineWarm, TG_SURF.travertineAshlar, undefined, 0, true);
+
+      const shutterMode = k.rng.int(0, 2);
+      if (shutterMode === 2) {
+        for (const su of [-1, 1]) {
+          k.box(wu + su * winW * 0.25, vStreetFace + fv * 0.09, winY + 0.02, winW * 0.48, 0.08, winH - 0.04, shutterC, TG_SURF.timberGrain, undefined, 0, true);
+        }
+      } else {
+        const openSide = k.rng.chance(0.5) ? -1 : 1;
+        for (const su of [-1, 1]) {
+          if (shutterMode === 1 && su !== openSide) continue;
+          k.box(wu + su * (winW / 2 + shutterW / 2 + 0.1), vStreetFace + fv * 0.08, winY + 0.02, shutterW, 0.08, winH - 0.04, shade(shutterC, su > 0 ? 1.03 : 0.96), TG_SURF.timberGrain, undefined, 0, true);
+        }
+      }
+    }
+  }
+}
+
 /**
  * Builds the Trastevere Artisanal Courtyard House in local lot coordinates bounded strictly
  * within `[-ctx.w/2, +ctx.w/2] × [-ctx.d/2, +ctx.d/2]` and grounded cleanly at `ctx.y`.
@@ -294,9 +344,9 @@ function buildTrastevereCourtyardHouse(ctx: VernacularBuildCtx): {
   const eaveOverhang = Math.max(0.18, eavePad - 0.14);
 
   // L-wing plan: rose-ochre main wing (-cs) + stepped cream rear wing & cobbled side court (+cs)
-  const mainW = Math.min(innerL - 2.4, Math.max(2.6, innerL * k.rng.range(0.49, 0.54)));
+  const mainW = Math.min(innerL - 2.4, Math.max(2.6, innerL * k.rng.range(0.46, 0.57)));
   const courtW = Math.max(2.2, innerL - mainW);
-  const rearD = Math.min(innerW - 2.5, Math.max(2.1, innerW * k.rng.range(0.41, 0.47)));
+  const rearD = Math.min(innerW - 2.5, Math.max(2.1, innerW * k.rng.range(0.37, 0.5)));
   const courtD = Math.max(2.4, innerW - rearD);
 
   const uMain = -cs * (innerL / 2 - mainW / 2);
@@ -308,10 +358,14 @@ function buildTrastevereCourtyardHouse(ctx: VernacularBuildCtx): {
   const vCourtFront = fv * (innerW / 2);
   const vCourt = fv * (innerW / 2 - courtD / 2);
 
-  const roseOchreWall = mix(TG_ROMAN_PALETTE.limewashRose, TG_ROMAN_PALETTE.limewashOchre, k.rng.range(0.28, 0.56));
-  const creamWall = mix(TG_ROMAN_PALETTE.limewashCream, TG_ROMAN_PALETTE.limewashOchre, k.rng.range(0.08, 0.24));
+  const roseOchreWall = mix(
+    k.rng.pick([TG_ROMAN_PALETTE.limewashRose, TG_ROMAN_PALETTE.limewashApricot]),
+    TG_ROMAN_PALETTE.limewashOchre,
+    k.rng.range(0.2, 0.58)
+  );
+  const creamWall = mix(TG_ROMAN_PALETTE.limewashCream, TG_ROMAN_PALETTE.limewashOchre, k.rng.range(0.06, 0.3));
   const dadoColor = k.rng.chance(0.65) ? TG_ROMAN_PALETTE.pompeianRed : TG_ROMAN_PALETTE.pompeianOchre;
-  const tileBase = k.pickKilnTile();
+  const tileBase = mix(k.pickKilnTile(), ctx.roofColor, k.rng.range(0.08, 0.24));
 
   // --- 1. Main Rose-Ochre Wing (-cs side, full depth, `floors` storeys) ---
   const mainH = floors * fh;
@@ -327,20 +381,21 @@ function buildTrastevereCourtyardHouse(ctx: VernacularBuildCtx): {
   k.box(uMain, 0, y + mainH - 0.18, mainW + 0.26, innerW + 0.26, 0.2, TG_ROMAN_PALETTE.travertine, TG_SURF.travertineAshlar, undefined, 0, true);
 
   addTabernaFront(k, uMain, fv * (innerW / 2), y, mainW, fh, fv, eavePad, ctx.trade);
+  addStreetUpperWindows(k, uMain, fv * (innerW / 2), y, mainW, fh, floors, fv);
 
   // Sagging 6-swatch kiln terracotta gable roof + brick hearth chimney
-  const ridgeAlongDepth = innerW >= mainW * 0.92;
+  const ridgeAlongDepth = k.rng.chance(innerW >= mainW * 0.92 ? 0.72 : 0.28);
   const roofW = ridgeAlongDepth ? innerW : mainW;
   const roofD = ridgeAlongDepth ? mainW : innerW;
-  const roofH = Math.min(2.35, Math.max(1.15, roofD * 0.27));
+  const roofH = Math.min(2.45, Math.max(1.08, roofD * k.rng.range(0.23, 0.31)));
   k.saggingGableRoof(uMain, 0, y + mainH, roofW, roofD, roofH, {
     roofColor: tileBase,
     gableWallColor: shade(roseOchreWall, 1.03),
     turn: ridgeAlongDepth ? Math.PI / 2 : 0,
-    sagAmount: Math.min(0.18, roofH * 0.085),
+    sagAmount: Math.min(0.18, roofH * k.rng.range(0.065, 0.105)),
     eaveOverhang,
     segments: roofW > 9.5 ? 3 : 2,
-    antefixes: true,
+    antefixes: k.rng.chance(0.78),
   });
 
   const chimU = uMain + cs * Math.min(mainW * 0.2, 0.95);
@@ -355,7 +410,8 @@ function buildTrastevereCourtyardHouse(ctx: VernacularBuildCtx): {
 
   // --- 2. Stepped Rear Cream-Limewash L-Wing (+cs, -fv) + Rooftop Grapevine Pergola ---
   const rearFloors = floors - 1;
-  const rearH = rearFloors * fh;
+  const rearFloorH = fh * k.rng.range(0.92, 1.03);
+  const rearH = rearFloors * rearFloorH;
   const rearW = courtW + 0.06;
   const uRear = uCourt - cs * 0.03;
   const rearBoxD = Math.max(1.85, rearD - 0.08);
@@ -551,7 +607,8 @@ export const VERNACULAR_SHARD_V12: VernacularBlueprint[] = [
       ],
       tinyGladeDetails: [
         "L-wing rose-ochre and cream limewash massing around cobbled side court",
-        "sagging 6-swatch kiln terracotta gable roof with oak soffit and antefixes",
+        "seed-varied sagging 6-swatch kiln terracotta gable roof with alternate ridge orientation, oak soffit and antefixes",
+        "deep travertine-framed upper windows with varied aged-oak shutter arrangements",
         "exterior ashlar stone staircase climbing to bracketed oak landing with herb flowerbox",
         "stepped rooftop grapevine pergola with layered Vitis foliage and hanging grape clusters",
         "clustered bulbous terracotta dolia and two-handled amphorae along courtyard walls",

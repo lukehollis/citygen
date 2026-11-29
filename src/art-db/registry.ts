@@ -4,7 +4,7 @@
 
 import type { Placed } from "@/worlds/cities/engine/landmarks";
 import type { Palette } from "@/worlds/cities/engine/palette";
-import { makeRng, type Rng } from "@/worlds/cities/engine/rng";
+import { hashString, makeRng, type Rng } from "@/worlds/cities/engine/rng";
 import type { Solid } from "@/worlds/cities/engine/solids";
 import type {
   Culture,
@@ -61,9 +61,34 @@ function resolveOrder(lm: Landmark | undefined, culture: Culture): Order {
   return "tuscan";
 }
 
+function upsertAsset<T extends { meta: { id: string } }>(items: T[], asset: T): void {
+  const index = items.findIndex((item) => item.meta.id === asset.meta.id);
+  if (index >= 0) items[index] = asset;
+  else items.push(asset);
+}
+
+function vernacularSelectionUnit(
+  ctx: VernacularBuildCtx,
+  blueprintId: string,
+  rngSalt: number
+): number {
+  const key = [
+    ctx.districtCtx.d.id,
+    ctx.c[0].toFixed(3),
+    ctx.c[1].toFixed(3),
+    rngSalt,
+    blueprintId,
+  ].join("|");
+  let h = hashString(key);
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
 class TinyGladeArtDatabase {
   private monumentsByLandmarkId = new Map<string, MonumentBlueprint>();
   private allMonuments: MonumentBlueprint[] = [];
+  private linearByAssetId = new Map<string, LinearMonumentBlueprint>();
   private linearByLandmarkId = new Map<string, LinearMonumentBlueprint>();
   private linearFallbacks = new Map<string, LinearMonumentBlueprint>();
   private archetypesByType = new Map<LandmarkType, ArchetypeBlueprint[]>();
@@ -78,7 +103,7 @@ class TinyGladeArtDatabase {
 
   registerMonuments(list: MonumentBlueprint[]): void {
     for (const bp of list) {
-      this.allMonuments.push(bp);
+      upsertAsset(this.allMonuments, bp);
       for (const lid of bp.meta.landmarkIds ?? []) {
         this.monumentsByLandmarkId.set(lid, bp);
       }
@@ -87,6 +112,7 @@ class TinyGladeArtDatabase {
 
   registerLinearMonuments(list: LinearMonumentBlueprint[]): void {
     for (const bp of list) {
+      this.linearByAssetId.set(bp.meta.id, bp);
       for (const lid of bp.landmarkIds) {
         if (lid === "*") {
           this.linearFallbacks.set(bp.linearKind, bp);
@@ -99,9 +125,11 @@ class TinyGladeArtDatabase {
 
   registerArchetypes(list: ArchetypeBlueprint[]): void {
     for (const bp of list) {
-      this.allArchetypes.push(bp);
+      upsertAsset(this.allArchetypes, bp);
       for (const t of bp.landmarkTypes) {
-        const arr = this.archetypesByType.get(t) ?? [];
+        const arr = (this.archetypesByType.get(t) ?? []).filter(
+          (item) => item.meta.id !== bp.meta.id
+        );
         arr.push(bp);
         arr.sort((a, b) => b.priority - a.priority);
         this.archetypesByType.set(t, arr);
@@ -110,26 +138,26 @@ class TinyGladeArtDatabase {
   }
 
   registerVernacular(list: VernacularBlueprint[]): void {
-    this.vernacularList.push(...list);
+    for (const bp of list) upsertAsset(this.vernacularList, bp);
   }
 
   registerProps(list: UrbanPropBlueprint[]): void {
     for (const bp of list) {
-      this.allProps.push(bp);
+      upsertAsset(this.allProps, bp);
       this.propsByKind.set(bp.propKindId, bp);
     }
   }
 
   registerFlora(list: FloraSpeciesBlueprint[]): void {
     for (const bp of list) {
-      this.allFlora.push(bp);
+      upsertAsset(this.allFlora, bp);
       this.floraByKind.set(bp.treeKind, bp);
     }
   }
 
   registerCharacters(list: CharacterWardrobeBlueprint[]): void {
     for (const bp of list) {
-      this.allCharacters.push(bp);
+      upsertAsset(this.allCharacters, bp);
       this.charactersByMusedId.set(bp.musedCharacterId, bp);
     }
   }
@@ -214,24 +242,28 @@ class TinyGladeArtDatabase {
    */
   buildVernacularHouse(
     ctx: VernacularBuildCtx
-  ): { solids: Solid[]; chimneys?: [number, number, number][] } | null {
+  ): { solids: Solid[]; chimneys?: [number, number, number][]; blueprintId?: string } | null {
     if (!this.vernacularList.length) return null;
     const eligible = this.vernacularList.filter(
       (v) => v.cultures.includes(ctx.culture) && v.matches(ctx)
     );
     if (!eligible.length) return null;
-    let totalW = 0;
-    for (const e of eligible) totalW += Math.max(0.05, e.weight);
-    let pick = ctx.rng() * totalW;
-    let chosen = eligible[eligible.length - 1];
-    for (const e of eligible) {
-      pick -= Math.max(0.05, e.weight);
-      if (pick <= 0) {
-        chosen = e;
-        break;
+    if (eligible.length === 1) {
+      return { ...eligible[0].build(ctx), blueprintId: eligible[0].meta.id };
+    }
+    const rngSalt = Math.floor(ctx.rng() * 4294967296);
+    let chosen = eligible[0];
+    let bestScore = Infinity;
+    for (const candidate of eligible) {
+      const weight = Math.max(0.05, candidate.weight);
+      const unit = vernacularSelectionUnit(ctx, candidate.meta.id, rngSalt);
+      const score = -Math.log1p(-unit) / weight;
+      if (score < bestScore) {
+        chosen = candidate;
+        bestScore = score;
       }
     }
-    return chosen.build(ctx);
+    return { ...chosen.build(ctx), blueprintId: chosen.meta.id };
   }
 
   getPropBlueprint(propKindId: string): UrbanPropBlueprint | undefined {
@@ -263,12 +295,7 @@ class TinyGladeArtDatabase {
   }
 
   getLinearMonuments(): LinearMonumentBlueprint[] {
-    return Array.from(
-      new Set([
-        ...this.linearByLandmarkId.values(),
-        ...this.linearFallbacks.values(),
-      ])
-    );
+    return Array.from(this.linearByAssetId.values());
   }
 
   getArchetypes(): ArchetypeBlueprint[] {

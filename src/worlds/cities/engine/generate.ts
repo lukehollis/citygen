@@ -6,16 +6,18 @@ import { tinyGladeArtDB } from '@/art-db/registry'
 import type { V2 } from './geo'
 import { centroid, circle, dist, distToSegment, makeFrame, orientedBox, pointInPolygon, polygonArea, polylineLength, pushAll, resample, toLocal } from './geo'
 import { Ground } from './ground'
+import type { GroundReliefQuad } from './groundRelief'
 import { chinampas, fillGaps, LotIndex } from './gaps'
-import { districtHouses, keepAtRadius, type DistrictCtx, type Lot } from './houses'
+import { districtHouses, type DistrictCtx, type Lot } from './houses'
 import { placeProps, type PropInput, type PropSpot } from './props'
 import { pickTrade, regionOf, tradesFor } from './society'
-import { BIOMES, countryside, farLand, GroundCover, groundMesh, type GroundMesh, type TreeInstance } from './land'
+import { BIOMES, countryside, farLand, GroundCover, GroundSurface, groundMesh, type GroundMesh, type TreeInstance } from './land'
 import { footprintOf, generateLandmark, generateLinear, landmarkSize, towerOnFootprint, WIDE_FRONT, type Placed } from './landmarks'
 import { Obstacles } from './obstacles'
 import { paletteFor, type Palette } from './palette'
 import { hashString, makeRng } from './rng'
 import { ruinify } from './ruins'
+import { shapeRomanTerrain } from './romanTerrain'
 import { beginLifeTable, MeshBuilder, meshSolid, mix, PAVING, shade, stamp, SURF, VoxelGrid, type Solid } from './solids'
 import { buildNav, districtAngle, gridStreets, nearestNodeFinder, resampleWithNormals, type Nav, type StreetLine } from './streets'
 import { ALWAYS, cultureOf, eraAt, hasTimeline, lifeOf, present, ruinLifeOf, timelineOf, type Life } from './time'
@@ -30,9 +32,13 @@ export interface GeneratedCity {
   window: [number, number]
   era: { id: string; name: string; culture: Culture }
   /** buildings, landmarks, walls and streets, in chunks for culling; far: the same, simplified for distance */
-  chunks: { key: string; mesh: MeshData; far: MeshData }[]
+  chunks: { key: string; mesh: MeshData; far: MeshData; detailSolids?: Solid[]; groundRelief?: GroundReliefQuad[]; groundSurfaceRelief?: boolean }[]
   /** the chunks' size in meters (a chunk "i,j" spans [i, i+1) * size in x and z) */
   chunkSize: number
+  /** Ground polygons used to stream irregular raised cobbles and slabs per close chunk. */
+  groundRelief: Record<string, GroundReliefQuad[]>
+  /** Actual water exclusion shared with procedural ground detail. */
+  wetAt: (point: V2) => boolean
   ground: GroundMesh
   /** the land beyond, to the horizon */
   far: MeshData
@@ -104,8 +110,12 @@ const LANE_SURFACE: Partial<Record<string, NonNullable<District['street_surface'
   east_asian: 'dirt', islamic: 'dirt', mesoamerican: 'dirt', andean: 'dirt', native_american: 'dirt',
 }
 const SURFACE_PAVING: Record<string, number> = { basalt: PAVING.basalt, stone: PAVING.marble, cobble: PAVING.cobbles, brick: PAVING.brick, gravel: PAVING.earth, dirt: PAVING.earth, asphalt: PAVING.asphalt }
+const SURFACE_GROUND: Record<string, GroundSurface> = {
+  basalt: GroundSurface.Basalt, stone: GroundSurface.Flagstones, cobble: GroundSurface.Cobbles, brick: GroundSurface.Cobbles,
+  gravel: GroundSurface.Gravel, dirt: GroundSurface.Earth, asphalt: GroundSurface.Asphalt,
+}
 // today's footprints stop at three times this (the backend ships at most that many, nearest first: featured.py MAX_FOOTPRINTS)
-const DEFAULT_MAX_BUILDINGS = 90000
+const DEFAULT_MAX_BUILDINGS = 16000
 const MAX_TREES = 42000
 
 export function biomeFor(culture: Culture): Biome {
@@ -155,6 +165,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
 
   const cell = Math.max(6, Math.min(20, extent / 220))
   const ground = new Ground(extent * 2, cell, plan.terrain)
+  if (plan.name === 'Rome') shapeRomanTerrain(ground, L)
   const cover = new GroundCover(ground, w0, w1)
   const obstacles = new Obstacles()
   const solids: Solid[] = []
@@ -409,12 +420,14 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
         poiSites.push({ type: lm.type, name: lm.name, c: p.c, r: Math.min(p.L, p.W) / 2, life: { ...life, to: lm.to ?? ALWAYS } })
         sites.push({ id: lm.id, name: lm.name, type: lm.type, x: p.c[0], z: p.c[1], rot: p.rot, L: p.L, W: p.W, H: p.H, from: life.begun, built: life.from, to: lm.to ?? ALWAYS, ruin: lm.ruin, culture, description: lm.description, dating: lm.dating_note, cite: lm.cite })
         // the ground under a landmark is paved or packed while it stands
-        cover.coverPoly(footprintOf(p, 3), flat ? pal.plaza : mix(pal.plaza, pal.dirt, 0.4), { ...life, to: lm.to ?? ALWAYS }, 3)
+        const stonePrecinct = flat || (APRON.has(lm.type) && !['native_american', 'prehistoric'].includes(culture))
+        cover.coverPoly(footprintOf(p, 3), flat ? pal.plaza : mix(pal.plaza, pal.dirt, 0.4), { ...life, to: lm.to ?? ALWAYS }, 3, 0,
+          stonePrecinct ? GroundSurface.Flagstones : GroundSurface.Earth)
         // and round the public monuments of the ancient and southern city, a paved apron (the travertine round the
         // Colosseum and the Meta Sudans, the courts of the imperial fora, the temple precincts)
         if (APRON.has(lm.type) && biomeName !== 'temperate' && biomeName !== 'continental' && !['modern', 'future', 'native_american', 'prehistoric'].includes(culture)) {
           const m = Math.min(28, Math.max(8, Math.min(p.L, p.W) * 0.25))
-          cover.coverPoly(footprintOf(p, m), mix(pal.plaza, pal.dirt, 0.25), { ...life, to: lm.to ?? ALWAYS }, 2.5)
+          cover.coverPoly(footprintOf(p, m), mix(pal.plaza, pal.dirt, 0.25), { ...life, to: lm.to ?? ALWAYS }, 2.5, 0, GroundSurface.Flagstones)
         }
       }
       pushAll(solids, stamp(parts, life, groundY))
@@ -585,6 +598,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     // (a low wall of rammed earth or mud brick: a Chinese ward's, of loess)
     const low = H < 6, earth = w.material === 'mudbrick' && culture === 'east_asian'
     const masonry = { k: SURF.masonry, s: w.material === 'brick' ? 1 : 0, a: w.material === 'brick' ? 0.3 : earth ? 1.1 : 0.7, b: w.material === 'brick' ? 0.6 : earth ? 3 : 1.4 }
+    const aurelian = /aurelian/i.test(`${w.id} ${w.name ?? ''}`)
     for (let i = 1; i < samples.length; i++) {
       const a = samples[i - 1], b = samples[i]
       const mid: V2 = [(a.p[0] + b.p[0]) / 2, (a.p[1] + b.p[1]) / 2]
@@ -592,10 +606,26 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       const len = dist(a.p, b.p)
       const rot = Math.atan2(b.p[1] - a.p[1], b.p[0] - a.p[0])
       const y = Math.min(ground.height(a.p[0], a.p[1]), ground.height(b.p[0], b.p[1])) - 1
-      parts.push({ t: 'box', x: mid[0], y, z: mid[1], w: len + 0.4, d: T, h: H + 1, rot, c: low && earth ? '#c8ad84' : pal.stone, surf: masonry, g: y })
+      const wallC = aurelian ? shade('#aa7357', wrng.range(0.96, 1.045)) : low && earth ? '#c8ad84' : pal.stone
+      if (aurelian) {
+        parts.push({ t: 'box', x: mid[0], y, z: mid[1], w: len + 0.45, d: T + 0.7, h: 1.15, rot, c: shade(wallC, 0.82), surf: masonry, g: y })
+        parts.push({ t: 'frustum', x: mid[0], y: y + 0.45, z: mid[1], w: len + 0.4, d: T + 0.45, w2: len + 0.4, d2: T, h: H + 0.55, rot, c: wallC, surf: masonry, g: y })
+        parts.push({ t: 'box', x: mid[0], y: y + H * 0.68, z: mid[1], w: len + 0.42, d: T + 0.18, h: 0.22, rot, c: '#c49a7a', g: y, detail: true })
+      } else {
+        parts.push({ t: 'box', x: mid[0], y, z: mid[1], w: len + 0.4, d: T, h: H + 1, rot, c: wallC, surf: masonry, g: y })
+      }
       if (!low) {
-        // crenellations along the top
-        parts.push({ t: 'box', x: mid[0], y: y + H + 1, z: mid[1], w: len * 0.5, d: T * 0.35, h: 1, rot, c: shade(pal.stone, 0.97), g: y })
+        if (aurelian) {
+          parts.push({ t: 'box', x: mid[0], y: y + H + 1, z: mid[1], w: len + 0.45, d: T + 0.35, h: 0.24, rot, c: shade(wallC, 1.08), g: y })
+          const n = Math.max(2, Math.round(len / 2.2))
+          for (let k = 0; k < n; k++) {
+            const q = rotateV([-len / 2 + (k + 0.5) * len / n, 0], rot)
+            parts.push({ t: 'box', x: mid[0] + q[0], y: y + H + 1.24, z: mid[1] + q[1], w: len / n * 0.55, d: T * 0.72, h: 1.05, rot, c: shade(wallC, 1.03), surf: masonry, g: y })
+          }
+        } else {
+          // crenellations along the top
+          parts.push({ t: 'box', x: mid[0], y: y + H + 1, z: mid[1], w: len * 0.5, d: T * 0.35, h: 1, rot, c: shade(pal.stone, 0.97), g: y })
+        }
       } else {
         // a low wall (a ward's, a garden's, a precinct's) has a coping, not battlements: in China a ridge of grey tile
         parts.push({ t: 'box', x: mid[0], y: y + H + 1, z: mid[1], w: len + 0.4, d: T + 0.5, h: 0.35, rot, c: culture === 'east_asian' ? pal.roofs[0] : shade(pal.stone, 0.9), g: y })
@@ -603,7 +633,18 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       sinceTower += len
       if (sinceTower >= every && !low) {
         sinceTower = 0
-        parts.push({ t: 'box', x: mid[0], y, z: mid[1], w: T * 2.2, d: T * 2.2, h: H * 1.35 + 1, rot, c: shade(pal.stone, 0.96), surf: masonry, g: y })
+        if (aurelian) {
+          const th = H * 1.35 + 1
+          parts.push({ t: 'box', x: mid[0], y, z: mid[1], w: T * 2.55, d: T * 2.55, h: 1.3, rot, c: shade(wallC, 0.84), surf: masonry, g: y })
+          parts.push({ t: 'frustum', x: mid[0], y: y + 0.55, z: mid[1], w: T * 2.45, d: T * 2.45, w2: T * 2.15, d2: T * 2.15, h: th - 0.55, rot, c: shade(wallC, 0.98), surf: masonry, g: y })
+          parts.push({ t: 'box', x: mid[0], y: y + th, z: mid[1], w: T * 2.35, d: T * 2.35, h: 0.28, rot, c: shade(wallC, 1.08), g: y })
+          for (const u of [-0.7, 0, 0.7]) for (const v of [-0.82, 0.82]) {
+            const q = rotateV([u * T, v * T], rot)
+            parts.push({ t: 'box', x: mid[0] + q[0], y: y + th + 0.28, z: mid[1] + q[1], w: T * 0.42, d: T * 0.42, h: 1.15, rot, c: shade(wallC, 1.02), surf: masonry, g: y })
+          }
+        } else {
+          parts.push({ t: 'box', x: mid[0], y, z: mid[1], w: T * 2.2, d: T * 2.2, h: H * 1.35 + 1, rot, c: shade(pal.stone, 0.96), surf: masonry, g: y })
+        }
       }
     }
     for (const s of parts) { s.life = life }
@@ -632,22 +673,34 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       field: '#c9b062', vineyard: mix(biome.soil, biome.grass, 0.35), orchard: shade(biome.grass, 0.97), meadow: shade(biome.grass, 1.04),
       pasture: biome.grass, marsh: biome.marsh, forest: biome.forestFloor, scrub: mix(biome.dry, biome.grass, 0.5), cemetery: shade(biome.grass, 0.92),
     }
-    cover.coverPoly(pts, colors[g.kind] ?? shade(biome.grass, 0.95), life, 4, 0.05)
+    const greenSurface = g.kind === 'field' || g.kind === 'vineyard' ? GroundSurface.Field
+      : g.kind === 'forest' ? GroundSurface.Forest
+      : ['park', 'garden', 'orchard', 'cemetery'].includes(g.kind) ? GroundSurface.Garden
+      : GroundSurface.Meadow
+    cover.coverPoly(pts, colors[g.kind] ?? shade(biome.grass, 0.95), life, 4, 0.05, greenSurface)
     const area = polygonArea(pts)
     const density = ({ forest: 1 / 140, grove: 1 / 150, park: 1 / 300, garden: 1 / 280, orchard: 1 / 90, vineyard: 0, field: 0, meadow: 1 / 2500, pasture: 1 / 3000, marsh: 1 / 900, scrub: 1 / 500, cemetery: 1 / 200 } as Record<string, number>)[g.kind] ?? 1 / 400
     const kinds: TreeKind[] = g.trees?.length ? g.trees : g.kind === 'vineyard' ? ['shrub'] : g.kind === 'cemetery' ? ['cypress', 'stone_pine'] : (era.trees?.length ? era.trees : biome.trees)
     const n = Math.min(3000, Math.round(area * density))
     const box = orientedBox(pts)
     if (g.kind === 'vineyard') {
-      // rows of vines across the vineyard
+      // Viticulture stays in rows, but each vine strip has a lobed silhouette, uneven foliage and the odd chestnut stake.
       const cs = Math.cos(box.rot), sn = Math.sin(box.rot)
-      for (let v = -box.W / 2 + 2; v < box.W / 2 - 1; v += 3.2) {
+      for (let v = -box.W / 2 + 2; v < box.W / 2 - 1; v += grng.range(2.9, 3.5)) {
+        const row = v + grng.range(-0.3, 0.3)
         for (let u = -box.L / 2 + 2; u < box.L / 2 - 2; u += 24) {
-          const len = Math.min(22, box.L / 2 - 2 - u)
-          const x = box.c[0] + (u + len / 2) * cs - v * sn, z = box.c[1] + (u + len / 2) * sn + v * cs
+          const len = Math.min(grng.range(19, 22), box.L / 2 - 2 - u)
+          const x = box.c[0] + (u + len / 2) * cs - row * sn, z = box.c[1] + (u + len / 2) * sn + row * cs
           if (len < 4 || !pointInPolygon([x, z], pts)) continue
-          const yy = ground.height(x, z)
-          solids.push({ t: 'box', x, y: yy - 0.1, z, w: len, d: 0.9, h: 1.3, rot: box.rot, c: shade('#6f8a3e', grng.range(0.92, 1.06)), surf: { k: SURF.foliage }, life, g: yy })
+          const yy = ground.height(x, z), rot = box.rot + grng.range(-0.025, 0.025)
+          const half = len / 2, width = grng.range(0.48, 0.72)
+          const outline: V2[] = [[-half, -0.25], [-half * 0.65, -width], [-half * 0.1, -width * 0.75], [half * 0.55, -width], [half, -0.2], [half * 0.72, width * 0.8], [half * 0.05, width], [-half * 0.7, width * 0.72]]
+            .map(([du, dv]) => { const q = rotateV([du, dv], rot); return [x + q[0], z + q[1]] as V2 })
+          solids.push({ t: 'ext', pts: outline, y: yy + grng.range(-0.12, 0.04), h: grng.range(1.05, 1.4), c: shade(grng.pick(['#627d3f', '#6f8746', '#7c8e4b']), grng.range(0.94, 1.05)), surf: { k: SURF.foliage }, life, g: yy })
+          if (grng.chance(0.42)) for (const side of [-1, 1]) {
+            const q = rotateV([side * half * 0.82, 0], rot)
+            solids.push({ t: 'box', x: x + q[0], y: yy - 0.1, z: z + q[1], w: 0.12, d: 0.12, h: 1.65, rot, c: '#72563b', surf: { k: SURF.wood }, life, g: yy, detail: true })
+          }
         }
       }
     }
@@ -729,7 +782,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
         if (kd === 2) {
           if (paveMonuments && !ground.wet(p[0], p[1]) && !obstacles.at(p).some(o => (o.kind === 'water' || o.kind === 'green') && o.life.begun < w1 && o.life.to > w0)) {
             const sq: V2[] = [[i * C, j * C], [(i + 1) * C, j * C], [(i + 1) * C, (j + 1) * C], [i * C, (j + 1) * C]]
-            cover.coverPoly(sq, mix(eraPal.plaza, eraPal.dirt, 0.45), { begun: -ALWAYS, from: -ALWAYS, to: ALWAYS }, 1.5, 0.05)
+            cover.coverPoly(sq, mix(eraPal.plaza, eraPal.dirt, 0.45), { begun: -ALWAYS, from: -ALWAYS, to: ALWAYS }, 1.5, 0.05, GroundSurface.Flagstones)
           }
           continue
         }
@@ -793,12 +846,30 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
   const lotDistrict: number[] = []
   const propSpots: PropSpot[] = []
   const smokeList: number[] = []
-  // when the era's quarters would hold more houses than the scene can, every quarter keeps the same share of them
-  // rather than the last ones laid out going empty: an estimate from area and density (about 260 m2 a house), corrected
-  // as the quarters are laid out by how many houses they actually took
+  // Estimate every quarter before laying any out, including the masked infill tiles. Their nominal area is infinite so
+  // they yield to named quarters in overlaps; a small sampled area gives them a fair share of the building budget.
+  const effectiveAreas = new Map<DistrictCtx, number>()
+  const effectiveArea = (ctx: DistrictCtx) => {
+    const cached = effectiveAreas.get(ctx)
+    if (cached !== undefined) return cached
+    let area = ctx.area
+    if (!Number.isFinite(area)) {
+      area = ctx.mask ? 0 : Math.abs(polygonArea(ctx.poly))
+      if (ctx.mask) {
+        const [x0, z0, x1, z1] = bbox(ctx.poly)
+        const step = 40
+        for (let x = x0 + step / 2; x < x1; x += step) for (let z = z0 + step / 2; z < z1; z += step) {
+          const p: V2 = [x, z]
+          if (pointInPolygon(p, ctx.poly) && ctx.mask(p)) area += step * step
+        }
+      }
+    }
+    effectiveAreas.set(ctx, area)
+    return area
+  }
   const estimate = (ctx: DistrictCtx) => {
     const stands = ctx.life.begun < w1 && ctx.life.to > w0 && !['garden', 'farmland'].includes(ctx.d.use ?? '')
-    if (!stands || !Number.isFinite(ctx.area)) return 0
+    if (!stands) return 0
     // a lot of the culture's frontage and depth (wider for the rich), with its share of the lanes
     const lot = ((ctx.pal.frontage[0] + ctx.pal.frontage[1]) / 2) * ((ctx.pal.depth[0] + ctx.pal.depth[1]) / 2) * ((ctx.d.wealth ?? 0) > 0.7 ? 1.5 : 1)
     // a district rebuilt during the era holds its old houses and their successors
@@ -816,7 +887,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       const late = handEnd > hand ? Math.min(1, Math.max(0, (handEnd - w0) / (handEnd - hand))) : 0
       mappedShare = Math.max(0.05, standingShare(ctx, 0.12 + 0.88 * late))
     }
-    return (mappedShare * twice * ctx.area * Math.pow(ctx.d.density ?? 0.85, DENSITY_POWER)) / (lot * LOT_SHARE)
+    return (mappedShare * twice * effectiveArea(ctx) * Math.pow(ctx.d.density ?? 0.85, DENSITY_POWER)) / (lot * LOT_SHARE)
   }
   const shares = new Map<DistrictCtx, number>()
   const standingShare = (ctx: DistrictCtx, unknown: number) => {
@@ -869,32 +940,37 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       return best
     }
   }
-  let demandLeft = districts.reduce((sum, ctx) => sum + estimate(ctx), 0)
-  let placedSoFar = 0, expectedSoFar = 0
-  let coreFloor = 0.2
-  // a city bigger than the scene can hold spends its houses on its core first: full density out to a radius, then
-  // thinning to a floor, the radius chosen so the whole fits (see keepShare in houses.ts)
-  const coreR = (() => {
-    const room0 = MAX_BUILDINGS * 0.97 - (buildingCount - footprintCount * 0.5)
-    if (demandLeft <= room0) return Infinity
-    const items = districts.map(ctx => ({ e: estimate(ctx), r: Math.hypot(...centroid(ctx.poly)) / Math.max(500, plan.radius_m) }))
-    // the outskirts' floor comes down until the core is whole out to some half the plan's radius (where the views and the
-    // life of the city are; a metropolis many times the budget keeps only a sprinkling of its villages outside)
-    let best = { floor: 0.2, r: -1 }
-    for (const floor of [0.2, 0.1, 0.05, 0.02]) {
-      const fits = (r0: number) => items.reduce((sum, it) => sum + it.e * keepAtRadius(it.r, r0, floor), 0) <= room0
-      if (!fits(0)) continue
-      let lo = 0, hi = 2
-      for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid }
-      if (lo > best.r) best = { floor, r: lo }
-      if (lo >= 0.55) break
+  const estimates = new Map(districts.map(ctx => [ctx, estimate(ctx)]))
+  const demand = [...estimates.values()].reduce((sum, e) => sum + e, 0)
+  const roomForDistricts = Math.max(0, MAX_BUILDINGS - (buildingCount - footprintCount * 0.5))
+  const constrained = demand > roomForDistricts
+  const quotas = new Map<DistrictCtx, number>()
+  if (!constrained) {
+    for (const [ctx, e] of estimates) quotas.set(ctx, e)
+  } else {
+    // First reserve a connected neighbourhood in every standing quarter, scaled to its size. Only the remaining room is
+    // divided by unmet demand: no radial core can consume the whole cap while outer quarters stay empty.
+    const bases = districts.map(ctx => {
+      const e = estimates.get(ctx) ?? 0
+      const reserve = Math.max(48, Math.min(160, Math.sqrt(effectiveArea(ctx)) * 0.18))
+      return { ctx, e, base: Math.min(e, reserve) }
+    })
+    const baseTotal = bases.reduce((sum, it) => sum + it.base, 0)
+    const baseScale = baseTotal > 0 ? Math.min(1, roomForDistricts / baseTotal) : 0
+    let reserved = 0, unmet = 0
+    for (const it of bases) {
+      const q = it.base * baseScale
+      quotas.set(it.ctx, q)
+      reserved += q
+      unmet += Math.max(0, it.e - q)
     }
-    if (best.r < 0) return 0
-    coreFloor = best.floor
-    return Math.max(best.r, 1e-6)
-  })()
-  // laid out in order of importance and then of nearness to the centre, so that when the scene's budget runs short it is
-  // the outskirts that go without, never a palace city or the core (Chang'an's Palace City was laid out last and empty)
+    const extra = Math.max(0, roomForDistricts - reserved)
+    for (const it of bases) {
+      const q = quotas.get(it.ctx) ?? 0
+      quotas.set(it.ctx, q + (unmet > 0 ? extra * Math.max(0, it.e - q) / unmet : 0))
+    }
+  }
+  // Importance and centrality make generation order stable; each quarter's reserved quota, not this order, sets its share.
   const RANK: Record<string, number> = { palace: 0, civic: 0, religious: 0, market: 1, commercial: 1 }
   const order = [...districts.entries()].sort(([, a], [, b]) => {
     const ra = RANK[a.d.use ?? ''] ?? 2, rb = RANK[b.d.use ?? ''] ?? 2
@@ -914,16 +990,19 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       const spacing = d.street_spacing_m ?? ctx.pal.streetSpacing * (d.use === 'slum' ? 0.7 : d.use === 'palace' ? 1.6 : 1)
       const organic = (d.street_pattern ?? ctx.pal.pattern) === 'organic'
       mine = gridStreets(`d:${d.id}`, ctx.poly, ctx.angle, spacing, organic, drng, ctx.life, obstacles, owns, organic ? 4.5 : 5.5)
-      for (const s of mine) s.surface = d.street_surface ?? LANE_SURFACE[ctx.culture] ?? 'cobble'
-      pushAll(streets, mine)
+      for (const s of mine) {
+        const planned = d.street_surface ?? LANE_SURFACE[ctx.culture] ?? 'cobble'
+        const ordinaryRomanLane = ctx.culture === 'roman' && !d.street_surface && !['civic', 'religious', 'market'].includes(d.use ?? '')
+        s.surface = ordinaryRomanLane ? (hashString(`lane-surface:${s.id}`) % 5 === 0 ? 'basalt' : 'dirt') : planned
+      }
     }
     // plan streets that run through the district while it stands
     const through = planStreets.filter(s => s.life.begun < ctx.life.to && s.life.to > ctx.life.begun && s.pts.some(p => pointInPolygon(p, ctx.poly)))
-    const est = estimate(ctx)
-    const ratio = expectedSoFar > 500 ? Math.min(1.6, Math.max(0.6, placedSoFar / expectedSoFar)) : 1
-    const room = MAX_BUILDINGS * 0.97 - (buildingCount - footprintCount * 0.5)
-    // with a core radius the share is by place (keepShare); without one (a tiny budget), the same share everywhere
-    const keep = demandLeft * ratio > room ? (coreR > 0 ? 0.999 : Math.max(0.02, room / (demandLeft * ratio))) : 1
+    const quota = quotas.get(ctx) ?? 0
+    const room = Math.max(0, MAX_BUILDINGS - (buildingCount - footprintCount * 0.5))
+    const budget = Math.min(quota, room)
+    // Keep a substantial interior allowance: perimeter buildings and their courts make occupied blocks, not just street strips.
+    const frontageBudget = constrained ? Math.min(budget, Math.ceil(quota * 0.62)) : budget
     // the quarter as it is rebuilt after the hand-over, where today's map has no footprints
     let later: DistrictCtx | undefined
     const handover = d.osm_from ?? plan.osm_from
@@ -940,9 +1019,9 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       return { from: rb.from, to: rb.to, ctx: { ...ctx, d: dd, culture: c, pal: palOf(c, eraOf((rb.from + rb.to) / 2)) } }
     })() : undefined
     // (with no footprints loaded, nothing takes the houses' places: they stay)
-    const out = districtHouses(ctx, [...through, ...mine], obstacles, ground, drng, owns, Math.max(0, MAX_BUILDINGS - (buildingCount - footprintCount * 0.5)), mapped ? handover : undefined, keep, mapped, later, plan.radius_m, Number.isFinite(coreR) && coreR > 0 ? coreR : undefined, renew, coreFloor)
-    demandLeft -= est
-    if (est > 0) { placedSoFar += out.count; expectedSoFar += est * keep }
+    const out = districtHouses(ctx, [...through, ...mine], obstacles, ground, drng, owns, budget, mapped ? handover : undefined, mapped, later, renew, frontageBudget)
+    const connectedAutoStreets = ctx.culture === 'roman' || ctx.culture === 'byzantine'
+    pushAll(streets, constrained && !connectedAutoStreets ? mine.filter(s => out.streetIds.has(s.id)) : mine)
     pushAll(solids, out.solids)
     pushAll(lots, out.lots)
     for (const l of out.lots) lotIndex.add(l)
@@ -957,27 +1036,29 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     }
     for (let i = 0; i < out.lots.length; i++) lotDistrict.push(di)
     buildingCount += out.count
-    // built-up ground: beaten earth, or paved in the richer and later cities
-    // (the comparanda's cities stand on green: the yards and gardens behind the houses carry the rest)
+    // Urban ground is warm dirt, stone or paving. Green belongs to the named gardens and the small planted plots,
+    // not to a universal meadow beneath the city; a building cap never changes the ground's material.
     const dens = d.density ?? 0.5
-    // (the Mexica's sacred precinct was paved in stone and white stucco, as were the courts of the Near East's temples)
     const pavedPrecinct = (d.use === 'religious' || d.use === 'civic') && ['mesoamerican', 'andean', 'mesopotamian', 'egyptian', 'levantine'].includes(ctx.culture)
-    const groundColor = pavedPrecinct ? mix(ctx.pal.plaza, '#e8e2d4', 0.4)
-      : d.use === 'garden' || d.use === 'farmland' ? shade(biome.grass, 0.95)
-      : ctx.culture === 'modern' || ctx.culture === 'future' || ((era.culture === 'modern' || era.culture === 'future' || w0 >= 1900) && dens >= 0.6) ? mix(biome.grass, '#b4b0a6', dens >= 0.6 ? 0.9 : 0.5)
-        // the setts and flagged yards of a trading quarter, built over
-        : (ctx.culture === 'early_modern' || ctx.culture === 'industrial') && dens >= 0.8 && ['commercial', 'market', 'port', 'industrial'].includes(d.use ?? '') ? mix(biome.grass, '#a39a8a', 0.88)
-        // the trodden ground and setts of a Georgian or Victorian city, greener away from its core
-        : ctx.culture === 'early_modern' || ctx.culture === 'industrial' ? mix(biome.grass, '#a9a090', dens >= 0.8 ? 0.72 : dens >= 0.6 ? 0.55 : 0.38)
-          // a crowded medieval town is trodden mud and paving between its houses, not grass
-          : (ctx.culture === 'medieval' || ctx.culture === 'renaissance') && dens >= 0.6 ? mix(biome.grass, '#a59b88', 0.68)
-            // the dense quarters of the ancient and southern city: trodden earth and paving between the houses
-            : dens >= 0.7 && biomeName !== 'temperate' && biomeName !== 'continental' ? mix(ctx.pal.dirt, ctx.pal.plaza, 0.35)
-              // a Chinese ward: its lanes of beaten loess are the streets; between the compounds, their kitchen gardens,
-              // orchards and the ward's trees (the open ground reads green, as in the comparanda)
-              : ctx.culture === 'east_asian' && dens >= 0.4 ? mix(ctx.pal.dirt, biome.grass, dens >= 0.85 ? 0.62 : 0.72)
-              : mix(biome.grass, ctx.pal.dirt, dens >= 0.7 ? 0.45 : 0.3)
-    cover.coverPoly(ctx.poly, groundColor, { begun: ctx.life.begun, from: ctx.life.begun, to: d.to ?? ALWAYS }, 2, 0.04)
+    const roman = ctx.culture === 'roman' || ctx.culture === 'byzantine'
+    const groundColor = d.use === 'garden' || d.use === 'farmland' ? shade(biome.grass, 0.95)
+      : pavedPrecinct || (roman && ['religious', 'civic', 'palace'].includes(d.use ?? '')) ? mix(ctx.pal.plaza, '#e8e2d4', 0.4)
+      : roman && ['port', 'industrial'].includes(d.use ?? '') ? mix(ctx.pal.dirt, '#a89b88', 0.48)
+      : roman && ['market', 'commercial'].includes(d.use ?? '') ? mix('#b79b73', ctx.pal.dirt, 0.20)
+      : roman ? mix('#b5986f', ctx.pal.dirt, 0.16 + dens * 0.08)
+      : ctx.culture === 'modern' || ctx.culture === 'future' || era.culture === 'modern' || era.culture === 'future' || w0 >= 1900 ? mix('#b4b0a6', ctx.pal.plaza, 0.35)
+      : (ctx.culture === 'early_modern' || ctx.culture === 'industrial') && ['commercial', 'market', 'port', 'industrial'].includes(d.use ?? '') ? mix(ctx.pal.dirt, '#a39a8a', 0.82)
+      : ctx.culture === 'early_modern' || ctx.culture === 'industrial' ? mix(ctx.pal.dirt, '#a9a090', 0.62)
+      : ctx.culture === 'medieval' || ctx.culture === 'renaissance' ? mix(ctx.pal.dirt, '#a59b88', 0.58)
+      : ctx.culture === 'east_asian' ? mix(ctx.pal.dirt, '#b6a27e', 0.25)
+      : mix(ctx.pal.dirt, ctx.pal.plaza, dens >= 0.7 ? 0.35 : 0.18)
+    const groundSurface = d.use === 'farmland' ? GroundSurface.Field
+      : d.use === 'garden' ? GroundSurface.Garden
+      : pavedPrecinct || (roman && ['religious', 'civic', 'palace'].includes(d.use ?? '')) ? GroundSurface.Flagstones
+      : ['port', 'industrial'].includes(d.use ?? '') ? GroundSurface.Gravel
+      : d.use === 'market' && !['modern', 'future'].includes(ctx.culture) ? GroundSurface.Cobbles
+      : GroundSurface.Earth
+    cover.coverPoly(ctx.poly, groundColor, { begun: ctx.life.begun, from: ctx.life.begun, to: d.to ?? ALWAYS }, 2, 0.07, groundSurface)
     // courtyard and garden trees
     const trees = d.trees ?? (d.wealth ?? 0.4) * (ctx.culture === 'east_asian' ? 0.65 : 0.4)
     if (trees > 0.02) {
@@ -1076,16 +1157,18 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     // grey-tan, earth and gravel a pale tan)
     const color = s.surface === 'asphalt' ? '#55636a' : s.surface === 'basalt' ? '#786b63' : s.surface === 'cobble' ? '#a7957f' : s.surface === 'dirt' || s.surface === 'gravel' ? '#d2b591' : s.major ? pal.streetMajor : pal.streetMinor
     const rs = resampleWithNormals(s.pts, 8)
-    // raised footways of flagstones along the main streets of the later city (London's from the Westminster Paving Act of
-    // 1762, Paris's from the 1820s, New York's)
-    const footways = s.width >= 9 && s.surface !== 'dirt' && s.surface !== 'gravel'
-      && (['industrial', 'modern', 'future'].includes(era.culture) || (era.culture === 'early_modern' && w1 > 1765))
-    const fw = footways ? Math.min(3.2, s.width * 0.18) : 0
+    // Rome's raised stone footways run along its lanes as well as its avenues; the later city's wider flagged sidewalks
+    // follow the main streets (London's Westminster Paving Act of 1762, Paris's from the 1820s, New York's).
+    const romanFootways = ['roman', 'byzantine'].includes(era.culture) && w0 < 700 && s.width >= 4.5
+    const footways = s.surface !== 'dirt' && s.surface !== 'gravel' && (romanFootways || (s.width >= 9
+      && (['industrial', 'modern', 'future'].includes(era.culture) || (era.culture === 'early_modern' && w1 > 1765))))
+    const fw = footways ? Math.min(romanFootways ? 1.6 : 3.2, s.width * (romanFootways ? 0.2 : 0.18)) : 0
     for (let i = 1; i < rs.length; i++) {
       const a = rs[i - 1], b = rs[i]
       const q: V2[] = [add(a.p, scale(a.n, s.width / 2 - fw)), add(b.p, scale(b.n, s.width / 2 - fw)), add(b.p, scale(b.n, -s.width / 2 + fw)), add(a.p, scale(a.n, -s.width / 2 + fw))]
       flatQuads.push({ pts: q, c: color, life: s.life, paving: SURFACE_PAVING[s.surface ?? ''] ?? (s.major ? PAVING.marble : PAVING.earth) })
-      if (voxelMode) cover.coverPoly(q, color, s.life, 5)
+      const groundSurface = SURFACE_GROUND[s.surface ?? ''] ?? (s.major ? GroundSurface.Flagstones : GroundSurface.Earth)
+      cover.coverPoly(q, color, s.life, 5, 0, groundSurface)
       if (fw) for (const side of [1, -1]) {
         const m0 = add(a.p, scale(a.n, side * (s.width / 2 - fw / 2))), m1 = add(b.p, scale(b.n, side * (s.width / 2 - fw / 2)))
         const mid: V2 = [(m0[0] + m1[0]) / 2, (m0[1] + m1[1]) / 2], len = dist(m0, m1)
@@ -1152,6 +1235,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
   // --- mesh everything ---------------------------------------------------------------------------------
   const chunks = new Map<string, MeshBuilder>()
   const farChunks = new Map<string, MeshBuilder>()
+  const detailChunks = new Map<string, Solid[]>()
   const chunkFor = (x: number, z: number, far = false) => {
     const key = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`
     const map = far ? farChunks : chunks
@@ -1171,7 +1255,14 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
   } else {
     for (const s of solids) {
       const [x, z] = solidCenter(s)
-      meshSolid(chunkFor(x, z), s)
+      if (s.detail) {
+        const key = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`
+        const details = detailChunks.get(key)
+        if (details) details.push(s)
+        else detailChunks.set(key, [s])
+      } else {
+        meshSolid(chunkFor(x, z), s)
+      }
       meshSolid(chunkFor(x, z, true), s, 1)
     }
     for (const q of flatQuads) {
@@ -1228,10 +1319,35 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
 
   const groundData = groundMesh(cover)
   const far = farLand(ground, biome, era, rng, seaLevel, plan.far_terrain)
-  const builtChunks = [...chunks.entries()].filter(([, m]) => m.vertexCount > 0).map(([key, m]) => {
+  const reliefChunks = new Map<string, GroundReliefQuad[]>()
+  for (const q of flatQuads) {
+    const xs = q.pts.map(p => p[0]), zs = q.pts.map(p => p[1])
+    const i0 = Math.floor(Math.min(...xs) / CHUNK), i1 = Math.floor(Math.max(...xs) / CHUNK)
+    const j0 = Math.floor(Math.min(...zs) / CHUNK), j1 = Math.floor(Math.max(...zs) / CHUNK)
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const key = `${i},${j}`
+      const relief = reliefChunks.get(key)
+      if (relief) relief.push(q)
+      else reliefChunks.set(key, [q])
+    }
+  }
+  const groundRelief = Object.fromEntries(reliefChunks)
+  const surfaceReliefChunks = new Set<string>()
+  const groundPaving = [GroundSurface.Basalt, GroundSurface.Cobbles, GroundSurface.Flagstones]
+  for (let k = 0; k < groundData.sBase.length; k++) {
+    if (!groundPaving.includes(groundData.sBase[k]) && !groundPaving.includes(groundData.s1[k]) && !groundPaving.includes(groundData.s2[k])) continue
+    surfaceReliefChunks.add(`${Math.floor(groundData.positions[k * 3] / CHUNK)},${Math.floor(groundData.positions[k * 3 + 2] / CHUNK)}`)
+  }
+  const chunkKeys = new Set([...chunks.keys(), ...surfaceReliefChunks])
+  const builtChunks = [...chunkKeys].filter(key => {
+    const m = chunks.get(key)
+    return !!m && (m.vertexCount > 0 || detailChunks.has(key) || reliefChunks.has(key)) || surfaceReliefChunks.has(key)
+  }).map(key => {
+    const [i, j] = key.split(',').map(Number)
+    const m = chunks.get(key) ?? chunkFor(i * CHUNK, j * CHUNK)
     const mesh = m.build()
     const f = farChunks.get(key)
-    return { key, mesh, far: f && f.vertexCount > 0 ? f.build() : mesh }
+    return { key, mesh, far: f && f.vertexCount > 0 ? f.build() : mesh, detailSolids: detailChunks.get(key), groundRelief: reliefChunks.get(key), groundSurfaceRelief: surfaceReliefChunks.has(key) }
   })
   const triangles = builtChunks.reduce((n, c) => n + c.mesh.indices.length / 3, 0) + groundData.indices.length / 3
   return {
@@ -1240,7 +1356,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     districts: districts.map(c => ({ id: c.d.id, name: c.d.name ?? '', use: c.d.use ?? 'residential', wealth: c.d.wealth ?? 0.4, culture: c.culture, own: !!c.d.culture, from: c.life.from, to: c.life.to })),
     streetNames: planStreets.map(s => ({ id: s.id, name: s.name ?? '' })),
     sites,
-    chunks: builtChunks, chunkSize: CHUNK, ground: groundData, far, water: waterMesh.build(), lifeTable: lifeTable.done(), trees, props, smoke: new Float32Array(smokeList), nav, pois, homes, gates, gateList, labels,
+    chunks: builtChunks, chunkSize: CHUNK, ground: groundData, groundRelief, wetAt, far, water: waterMesh.build(), lifeTable: lifeTable.done(), trees, props, smoke: new Float32Array(smokeList), nav, pois, homes, gates, gateList, labels,
     extent, voxel: VOXEL, seaLevel, biome: biomeName,
     stats: { buildings: buildingCount, landmarks: landmarkCount, streetsKm: Math.round(streetLen / 100) / 10, triangles, trees: treeList.length, props: propList.length, gaps: gaps.cells, ms: Date.now() - t0 },
   }

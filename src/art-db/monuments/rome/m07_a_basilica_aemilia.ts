@@ -899,22 +899,40 @@ function buildBasilicaJulia(ctx: MonumentBuildCtx): Solid[] {
     quoins: true,
   });
 
-  // Radial Diocletianic brick-and-travertine buttress arches spanning from outer terrace to inner aisle
+  // Radial Diocletianic brick-and-travertine buttress piers support continuous inner-aisle eave beams
+  const aisleRoofY = topY + midH;
+  const eaveEntablatureH = Math.min(0.48, (aisleRoofY - terraceY) * 0.24);
+  const buttressH = aisleRoofY - terraceY - eaveEntablatureH;
   const buttressN = 6;
   for (let i = 0; i < buttressN; i++) {
     const bu = platU - midL * 0.4 + (i * (midL * 0.8)) / Math.max(1, buttressN - 1);
     for (const sv of [-1, 1] as const) {
       const spanV = (outerW - midW) * 0.44;
       const bv = platV + sv * (midW * 0.5 + spanV * 0.5);
-      k.box(bu, bv, terraceY, 0.95, spanV, Math.max(0.8, midH - (tier1H + tier2H)) * 0.78, brickDark, TG_SURF.opusTestaceum, undefined, 0, true);
+      k.box(bu, bv, terraceY, 0.95, spanV, buttressH, brickDark, TG_SURF.opusTestaceum, undefined, 0, true);
     }
+  }
+  for (const sv of [-1, 1] as const) {
+    const spanV = (outerW - midW) * 0.44;
+    const bv = platV + sv * (midW * 0.5 + spanV * 0.5);
+    k.box(
+      platU,
+      bv,
+      aisleRoofY - eaveEntablatureH,
+      midL * 0.8 + 0.95,
+      spanV,
+      eaveEntablatureH,
+      shade(marble, 1.03),
+      TG_SURF.grandAshlar,
+      TG_SURF.marblePaving
+    );
   }
 
   // Inner aisle hipped terracotta roof skirt
   k.hip(
     platU,
     platV,
-    topY + midH,
+    aisleRoofY,
     midL + 0.7,
     midW + 0.7,
     Math.max(1.3, midW * 0.1),

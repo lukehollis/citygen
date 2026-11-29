@@ -38,12 +38,18 @@ function buildSolidsPreviewMesh(solids: Solid[]): THREE.Mesh {
   }
   const meshData = mb.build();
   const geo = meshDataToGeometry(meshData);
-  cityUniforms.uLifeTex.value = lifeTexture(lt.done());
+  const previewLifeTexture = lifeTexture(lt.done());
+  cityUniforms.uLifeTex.value = previewLifeTexture;
   cityUniforms.uYear.value = 120;
   const mat = cityMaterial(0);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
+  mesh.userData.previewDispose = () => {
+    geo.dispose();
+    mat.dispose();
+    previewLifeTexture.dispose();
+  };
   return mesh;
 }
 
@@ -89,8 +95,10 @@ export default function ArtDatabaseApp() {
   const previewTargetRef = useRef<{
     loadAsset: (meta: TinyGladeArtAssetMeta | null) => void;
   } | null>(null);
+  const selectedMetaRef = useRef(selectedMeta);
 
   useEffect(() => {
+    selectedMetaRef.current = selectedMeta;
     previewTargetRef.current?.loadAsset(selectedMeta);
   }, [selectedMeta]);
 
@@ -113,7 +121,7 @@ export default function ArtDatabaseApp() {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -154,6 +162,10 @@ export default function ArtDatabaseApp() {
       while (assetRoot.children.length > 0) {
         const child = assetRoot.children[0];
         assetRoot.remove(child);
+        child.traverse((obj) => {
+          const disposePreview = obj.userData.previewDispose as (() => void) | undefined;
+          disposePreview?.();
+        });
       }
     };
 
@@ -241,6 +253,10 @@ export default function ArtDatabaseApp() {
           const m = new THREE.Mesh(geo, mat);
           m.castShadow = true;
           m.receiveShadow = true;
+          m.userData.previewDispose = () => {
+            geo.dispose();
+            mat.dispose();
+          };
           assetRoot.add(m);
         }
       } else if (meta.category === "flora") {
@@ -255,6 +271,10 @@ export default function ArtDatabaseApp() {
           });
           const m = new THREE.Mesh(geo, mat);
           m.castShadow = true;
+          m.userData.previewDispose = () => {
+            geo.dispose();
+            mat.dispose();
+          };
           assetRoot.add(m);
         }
       } else if (meta.category === "character") {
@@ -271,16 +291,27 @@ export default function ArtDatabaseApp() {
         assetRoot.add(actor.root);
       }
 
-      const span = Math.max(4, L, W, H);
-      plinth.scale.setScalar(Math.max(0.25, Math.min(4.5, (span * 0.72) / 28)));
-      const dist = Math.max(5.5, span * 1.38);
-      camera.position.set(dist * 0.78, Math.max(2.4, H * 0.75 + dist * 0.35), dist * 0.88);
-      controls.target.set(0, Math.max(0.8, H * 0.35), 0);
+      assetRoot.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(assetRoot);
+      const center = bounds.getCenter(new THREE.Vector3());
+      const size = bounds.getSize(new THREE.Vector3());
+      const span = Math.max(4, size.x, size.z, size.y);
+      const plinthScale = Math.max(0.25, Math.min(4.5, (span * 0.78) / 28));
+      plinth.scale.set(plinthScale, 1, plinthScale);
+      plinth.position.set(center.x, -0.7, center.z);
+      const dist = Math.max(5.5, span * 1.58);
+      const targetY = bounds.min.y + size.y * 0.38;
+      controls.target.set(center.x, targetY, center.z);
+      camera.position.set(
+        center.x + dist * 0.45,
+        targetY + Math.max(2.4, size.y * 0.25 + dist * 0.18),
+        center.z + dist * 1.05
+      );
       controls.update();
     };
 
     previewTargetRef.current = { loadAsset };
-    if (selectedMeta) loadAsset(selectedMeta);
+    loadAsset(selectedMetaRef.current);
 
     const onResize = () => {
       if (!host) return;
@@ -307,6 +338,8 @@ export default function ArtDatabaseApp() {
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", onResize);
       controls.dispose();
+      clearRoot();
+      previewTargetRef.current = null;
       rigFactory.dispose();
       plinthGeo.dispose();
       plinthMat.dispose();
@@ -315,7 +348,7 @@ export default function ArtDatabaseApp() {
         host.removeChild(renderer.domElement);
       }
     };
-  }, [selectedMeta]);
+  }, []);
 
   return (
     <main className="glade-artdb-shell" aria-label="Central Tiny Glade Art Database">
@@ -392,29 +425,35 @@ export default function ArtDatabaseApp() {
       <section className="glade-artdb-stage" aria-label="Live 3D turntable and dossier">
         <div ref={canvasHostRef} className="glade-artdb-canvas" />
         {selectedMeta && (
-          <aside className="glade-artdb-dossier" aria-label="Selected asset historical dossier">
-            <h2>
-              {selectedMeta.title} (<em>{selectedMeta.latinName}</em>)
-            </h2>
-            <p>
-              <strong>District:</strong> {selectedMeta.districtTag} ·{" "}
-              <strong>Envelope:</strong> {selectedMeta.dimensionsM.join(" × ")} m ·{" "}
-              <strong>Materials:</strong> {selectedMeta.materials.join(", ")}
-            </p>
-            <p>
-              <strong>Tiny Glade Craft:</strong> {selectedMeta.tinyGladeDetails.join(" · ")}
-            </p>
-            <p>
-              <strong>Sources:</strong> {selectedMeta.historicalSources.join("; ")}
-            </p>
-            {selectedMeta.audit && (
+          <details className="glade-artdb-dossier">
+            <summary aria-label="Toggle selected asset historical dossier">
+              <strong>{selectedMeta.title}</strong>
+              <span>Historical dossier</span>
+            </summary>
+            <div>
+              <h2>
+                {selectedMeta.title} (<em>{selectedMeta.latinName}</em>)
+              </h2>
               <p>
-                <strong>Critic Review ({selectedMeta.audit.tinyGladeScore}/10):</strong>{" "}
-                {selectedMeta.audit.passed ? "PASSED" : "NEEDS FIX"} —{" "}
-                {selectedMeta.audit.notes}
+                <strong>District:</strong> {selectedMeta.districtTag} ·{" "}
+                <strong>Envelope:</strong> {selectedMeta.dimensionsM.join(" × ")} m ·{" "}
+                <strong>Materials:</strong> {selectedMeta.materials.join(", ")}
               </p>
-            )}
-          </aside>
+              <p>
+                <strong>Tiny Glade Craft:</strong> {selectedMeta.tinyGladeDetails.join(" · ")}
+              </p>
+              <p>
+                <strong>Sources:</strong> {selectedMeta.historicalSources.join("; ")}
+              </p>
+              {selectedMeta.audit && (
+                <p>
+                  <strong>Critic Review ({selectedMeta.audit.tinyGladeScore}/10):</strong>{" "}
+                  {selectedMeta.audit.passed ? "PASSED" : "NEEDS FIX"} —{" "}
+                  {selectedMeta.audit.notes}
+                </p>
+              )}
+            </div>
+          </details>
         )}
       </section>
     </main>
