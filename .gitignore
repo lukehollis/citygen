@@ -1,7 +1,7 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
+node_modules/
 /.pnp
 .pnp.*
 .pnpm-store/
@@ -17,6 +17,10 @@
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+.eslintcache
+
+# local research dumps (comparanda boards, dossiers, headless audits)
+/scratch/
 
 # next.js & build outputs
 /.next/
@@ -29,11 +33,15 @@
 *.tsbuildinfo
 next-env.d.ts
 
-# blender backups & scratch renders
+# blender backups, crash recovery & scratch renders
 *.blend1
 *.blend2
 *.blend[0-9]*
 *.blend@
+quit.blend
+*_autosave.blend
+blendcache_*/
+*.bphys
 /blender/renders/
 /blender/tmp/
 
