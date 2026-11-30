@@ -24,12 +24,15 @@ import {
 } from 'three'
 import { characterIndex, charactersFor, crowdTime, loadCharacter, type CharacterAsset } from './characters'
 import { Crowd, type Society } from './crowd'
+import type { DayPlanStop } from './dayPlan'
 import { buildFlows, type Flow } from './economy'
 import { flowMesh, pickFlow } from './flowmap'
 import { generateCity, type GenerateOptions, type GeneratedCity, type GroundMesh, type MeshData } from './generate'
 import { makeFrame, toLocal, type Frame } from './geo'
 import type { Ground } from './ground'
 import { groundReliefForChunk, meshGroundRelief, type GroundReliefQuad, type GroundReliefSurface } from './groundRelief'
+import { RomanInteriorLibrary } from './interiorLibrary'
+import { validateRomanInterior, type InteriorDestination, type RomanInterior } from './interiors'
 import { cityMaterial, cityUniforms, farMaterial, groundMaterial, lifeDepthMaterial, lifeTexture, waterMaterial } from './materials'
 import { paletteFor } from './palette'
 import { Places, type LotInfo } from './places'
@@ -47,6 +50,8 @@ export interface MusedCityCameraSpec {
   lng?: number
   x?: number
   z?: number
+  /** Absolute target elevation, used by elevated interior floors */
+  targetY?: number
   /** Meters from target (default 320) */
   distance?: number
   /** Compass bearing in degrees (0 north, 90 east) */
@@ -56,10 +61,24 @@ export interface MusedCityCameraSpec {
 }
 
 export type MusedCitySelection =
-  | { kind: 'person'; index: number; person: Person; activity: string; activityShown: string; carrying: string | null; x: number; y: number; z: number }
+  | { kind: 'person'; index: number; person: Person; activity: string; activityShown: string; carrying: string | null; schedule: DayPlanStop[]; inside?: InteriorDestination; x: number; y: number; z: number }
   | { kind: 'lot'; index: number; lot: LotInfo; x: number; z: number }
   | { kind: 'site'; index: number; site: GeneratedCity['sites'][number] }
   | { kind: 'flow'; index: number; flow: Flow }
+
+export interface MusedInteriorView {
+  key: string
+  lot?: number
+  siteId?: string
+  center: [number, number]
+  w: number
+  d: number
+  rot: number
+  activeFloor: number
+  floors: { index: number; y: number; rooms: { name: string; nameShown: string; kind: string }[] }[]
+}
+
+const INTERIOR_WATER_COLORS = new Set(['#4b91a6', '#669ca0', '#477f9c'])
 
 export interface BuildMusedCitySceneOptions extends GenerateOptions {
   /** Initial simulated hour of day [0..24), default 15.25 (golden late afternoon) */
@@ -106,6 +125,10 @@ export interface MusedCitySceneController {
   readonly hour: number
   /** Ground elevation at local meters (x east, z south) */
   heightAt: (x: number, z: number) => number
+  readonly interior: MusedInteriorView | null
+  openInterior: (lotOrSite: number | string) => MusedInteriorView | null
+  setInteriorFloor: (floor: number) => void
+  closeInterior: () => void
   /** Recommended initial RTS camera target & position over the city's civic heart */
   initialCameraPlacement: () => { position: Vector3; target: Vector3; maxDistance: number }
   /** Position any Three.js Camera (and optional Orbit/MapControls target) from lat/lng or local x/z */
@@ -114,6 +137,8 @@ export interface MusedCitySceneController {
   setYear: (year: number) => void
   /** Set time of day [0..24) */
   setHour: (hour: number) => void
+  /** Render selected agents through an external high-quality R15 rig instead of the crowd mesh */
+  setHeroAgents: (indices: Iterable<number>) => void
   /** Toggle animated supply-chain goods ribbons */
   setShowGoodsFlows: (visible: boolean, pickedFlowIndex?: number) => void
   /** Per-frame simulation, shader uniform, LOD chunk culling, sun/sky, and crowd update */
@@ -238,6 +263,7 @@ interface EraRuntime {
   props: PropLayer | null
   smoke: SmokeLayer
   places: Places
+  interiors: RomanInteriorLibrary
   flows: Flow[]
   society: Society
   crowd: Crowd
@@ -258,6 +284,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
   const timed = hasTimeline(plan)
   const clampYear = (y: number) => (timed ? Math.max(timeline.start, Math.min(timeline.end, y)) : y)
   let currentYear = clampYear(options.year ?? timeline.default)
+  const heroAgentIndices = new Set<number>()
   let currentHour = options.hour ?? 15.25
   let showGoods = options.showGoodsFlows ?? false
   let pickedFlow = -1
@@ -393,13 +420,16 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       if (m > 0) peakPopInEra = m
     }
 
+    const heightAt = createGroundHeightSampler(city.ground)
     const places = new Places(city, plan.name, region)
+    const interiors = new RomanInteriorLibrary(city, heightAt)
     const flowYear = Math.max(city.window[0], Math.min(city.window[1] - 1, Math.round(atYear)))
     const flows = buildFlows(city, flowYear, city.era.culture, i => places.tradeOfLot(i, flowYear))
-    const society: Society = { flows, places, culture: city.era.culture, region, cityName: plan.name }
+    const society: Society = { flows, places, culture: city.era.culture, region, cityName: plan.name, interiors }
 
     // Start immediately with procedural low-poly crowd figures so there is zero pop-in delay
     const crowd = new Crowd(city, plan, pal, voxel, maxPeople, [], peakPopInEra, atYear, society)
+    crowd.setHeroAgents(heroAgentIndices)
     eraGroup.add(crowd.group)
 
     const rt: EraRuntime = {
@@ -420,11 +450,12 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       props,
       smoke,
       places,
+      interiors,
       flows,
       society,
       crowd,
       peakPopInEra,
-      heightAt: createGroundHeightSampler(city.ground),
+      heightAt,
       flowOverlay: null,
       flowsRouted: 0,
       detailMeshesBuilt: 0,
@@ -444,6 +475,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
         farMat.dispose()
         waterMat.dispose()
         lifeTex.dispose()
+        interiors.clear()
         trees.dispose()
         props?.dispose()
         smoke.dispose()
@@ -465,6 +497,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
         eraGroup.remove(rt.crowd.group)
         rt.crowd.dispose()
         const upgraded = new Crowd(city, plan, pal, voxel, maxPeople, assets, peakPopInEra, currentYear, rt.society)
+        upgraded.setHeroAgents(heroAgentIndices)
         rt.crowd = upgraded
         eraGroup.add(upgraded.group)
       }).catch(() => {})
@@ -593,7 +626,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
   const rebuildFlowsForYear = (yr: number) => {
     const flowYear = Math.max(runtime.city.window[0], Math.min(runtime.city.window[1] - 1, Math.round(yr)))
     runtime.flows = buildFlows(runtime.city, flowYear, runtime.city.era.culture, i => runtime.places.tradeOfLot(i, flowYear))
-    runtime.society = { flows: runtime.flows, places: runtime.places, culture: runtime.city.era.culture, region, cityName: plan.name }
+    runtime.society = { flows: runtime.flows, places: runtime.places, culture: runtime.city.era.culture, region, cityName: plan.name, interiors: runtime.interiors }
     runtime.crowd.setSociety(runtime.society, flowYear)
     runtime.flowsRouted = 0
     if (runtime.flowOverlay) {
@@ -619,6 +652,84 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     runtime.detailGeometries = runtime.detailGeometries.filter(g => !stale.has(g))
   }
 
+  let activeInterior: { plan: RomanInterior; group: Group; activeFloor: number } | null = null
+
+  const interiorView = (): MusedInteriorView | null => {
+    if (!activeInterior) return null
+    const { plan, activeFloor } = activeInterior
+    return {
+      key: plan.key, lot: plan.lot, siteId: plan.siteId, center: [...plan.center], w: plan.w, d: plan.d, rot: plan.rot, activeFloor,
+      floors: plan.floors.map(floor => ({ index: floor.index, y: floor.y, rooms: floor.rooms.map(room => ({ name: room.name, nameShown: room.nameShown, kind: room.kind })) })),
+    }
+  }
+
+  const closeInterior = () => {
+    if (!activeInterior) return
+    runtime.eraGroup.remove(activeInterior.group)
+    activeInterior.group.traverse(obj => {
+      if ((obj as Mesh).isMesh) (obj as Mesh).geometry.dispose()
+    })
+    activeInterior = null
+    runtime.chunksGroup.visible = true
+    if (runtime.props) runtime.props.group.visible = true
+    runtime.crowd.setInteriorLocation(null)
+  }
+
+  const openInterior = (lotOrSite: number | string): MusedInteriorView | null => {
+    closeInterior()
+    const plan = typeof lotOrSite === 'number' ? runtime.interiors.lot(lotOrSite) : runtime.interiors.site(lotOrSite)
+    const issues = validateRomanInterior(plan)
+    if (issues.length) throw new Error(`Invalid Roman interior ${plan.key}: ${issues.join('; ')}`)
+    const group = new Group()
+    group.name = `Interior_${plan.key}`
+    for (const floor of plan.floors) {
+      const floorGroup = new Group()
+      floorGroup.name = `Floor_${floor.index}`
+      floorGroup.visible = floor.index === 0
+      const builder = new MeshBuilder()
+      const waterBuilder = new MeshBuilder()
+      for (const room of floor.rooms) for (const solid of room.solids) {
+        meshSolid(INTERIOR_WATER_COLORS.has(solid.c) ? waterBuilder : builder, solid)
+      }
+      let visibleLifeId = 0
+      for (let k = 0; k < runtime.city.lifeTable.length; k += 4) {
+        if (currentYear >= runtime.city.lifeTable[k + 1] && currentYear < runtime.city.lifeTable[k + 2]) {
+          visibleLifeId = k / 4
+          break
+        }
+      }
+      const data = builder.build()
+      data.lifeId.fill(visibleLifeId)
+      const mesh = new Mesh(meshDataToGeometry(data), runtime.cityMat)
+      mesh.customDepthMaterial = runtime.depthMat
+      mesh.receiveShadow = true
+      mesh.frustumCulled = false
+      floorGroup.add(mesh)
+      const waterData = waterBuilder.build()
+      if (waterData.positions.length) {
+        waterData.lifeId.fill(visibleLifeId)
+        const water = new Mesh(meshDataToGeometry(waterData), runtime.waterMat)
+        water.frustumCulled = false
+        water.renderOrder = 2
+        floorGroup.add(water)
+      }
+      group.add(floorGroup)
+    }
+    runtime.eraGroup.add(group)
+    runtime.chunksGroup.visible = false
+    if (runtime.props) runtime.props.group.visible = false
+    runtime.crowd.setInteriorLocation(plan.key, 0)
+    activeInterior = { plan, group, activeFloor: 0 }
+    return interiorView()
+  }
+
+  const setInteriorFloor = (floor: number) => {
+    if (!activeInterior || !activeInterior.plan.floors.some(candidate => candidate.index === floor)) return
+    activeInterior.activeFloor = floor
+    for (const child of activeInterior.group.children) child.visible = child.name === `Floor_${floor}`
+    runtime.crowd.setInteriorLocation(activeInterior.plan.key, floor)
+  }
+
   const setYear = (year: number) => {
     const clamped = clampYear(year)
     if (clamped === currentYear) return
@@ -626,6 +737,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     currentYear = clamped
     const targetEra = eraAt(timeline, currentYear)
     if (timed && targetEra.id !== runtime.city.era.id) {
+      closeInterior()
       root.remove(runtime.eraGroup)
       runtime.dispose()
       runtime = buildEraRuntime(currentYear)
@@ -784,7 +896,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       spec.lat !== undefined && spec.lng !== undefined
         ? toLocal(frame, [spec.lat, spec.lng])
         : [spec.x ?? 0, spec.z ?? 0]
-    const ty = runtime.heightAt(tx, tz)
+    const ty = spec.targetY ?? runtime.heightAt(tx, tz)
     const d = spec.distance ?? 320
     const pitch = (Math.min(-5, Math.max(-89, spec.pitch ?? -48)) * Math.PI) / 180
     const heading = ((spec.heading ?? 28) * Math.PI) / 180
@@ -856,6 +968,8 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
           activity: info.activity,
           activityShown: info.activityShown,
           carrying: info.carrying,
+          schedule: info.schedule,
+          inside: info.inside,
           x: info.x,
           y: info.y,
           z: info.z,
@@ -885,6 +999,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
 
   const dispose = () => {
     disposed = true
+    closeInterior()
     runtime.dispose()
     if (skyDome) {
       skyDome.geometry.dispose()
@@ -935,6 +1050,12 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     get crowd() {
       return runtime.crowd
     },
+    get interior() {
+      return interiorView()
+    },
+    openInterior,
+    setInteriorFloor,
+    closeInterior,
     get year() {
       return currentYear
     },
@@ -946,6 +1067,11 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     placeCamera,
     setYear,
     setHour,
+    setHeroAgents: indices => {
+      heroAgentIndices.clear()
+      for (const index of indices) heroAgentIndices.add(index)
+      runtime.crowd.setHeroAgents(heroAgentIndices)
+    },
     setShowGoodsFlows,
     update,
     pick,

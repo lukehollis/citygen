@@ -7,7 +7,7 @@
 
 import { makeFacadeSurf, TG_ROMAN_PALETTE, TG_SURF, TgCityKit } from "@/art-db/kit/tgCityKit";
 import type { VernacularBlueprint, VernacularBuildCtx } from "@/art-db/types";
-import { FACADE, mix, shade, type Solid } from "@/worlds/cities/engine/solids";
+import { FACADE, mix, shade, SURF, type Solid } from "@/worlds/cities/engine/solids";
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -183,7 +183,7 @@ function buildPatricianPeristyleDomus(ctx: VernacularBuildCtx): {
   const domusSurf = makeFacadeSurf(FACADE.domus, atriumH / nFloors, floorY, 3.6, true);
 
   // --- 3. Austere Limewash Street Front, Flanking Alae Wings & Axial Tablinum ----------------------
-  k.quoinedWallBox(0, vOf(frontWingD / 2), floorY, wEnv, frontWingD, atriumH, { wallColor, quoinColor: stone, surf: domusSurf, floors: nFloors, quoins: false });
+  k.quoinedWallBox(0, vOf(frontWingD / 2), floorY, wEnv, frontWingD, atriumH, { wallColor, quoinColor: stone, surf: { k: SURF.plain }, floors: nFloors, quoins: false });
   for (const su of [-1, 1]) {
     k.quoinedWallBox(su * (halfU - sideWingW / 2), vOf(atriumCenterS), floorY, sideWingW, atriumCourtD, atriumH, { wallColor: shade(wallColor, 0.985), quoinColor: stone, surf: domusSurf, floors: nFloors, quoins: false });
     addCornerQuoins(k, su * halfU, vOf(0), su, fv, floorY, atriumH, stone);

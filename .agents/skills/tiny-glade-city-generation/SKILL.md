@@ -10,7 +10,9 @@ Build a connected inhabited place, not isolated asset previews. Apply the other 
 ## Hard visual rules
 
 - Buildings form contiguous blocks, shared frontages, courts, alleys, and squares. Do not place repeated standalone boxes on universal green ground.
-- Vary massing before surface detail: interlocking wings, stepped attics, courtyards, lightwells, terraces, and supported roof-height changes.
+- Vary massing before surface detail: interlocking wings, stepped attics, courtyards, lightwells, terraces, and supported roof-height changes. Dense Roman frontage uses connected, deep insula runs with shared party-wall planes, not shallow independent towers.
+- Build actual openings, not dark rectangles on intact walls. Split masonry into piers and spandrels around voids; retain thick jambs, soffits, recessed leaves, and selective lintels/sills. Do not combine authored openings with uncoordinated automatic shader windows on the same face.
+- Preserve structural LOD: shop piers, major openings, balcony decks, primary brackets, eave fascia, roof silhouette, and chimney stacks remain in normal near/far meshes. Stream balusters, blossoms, mortar chips, moss, and other small ornament instead of deleting load-bearing architecture at distance.
 - Ground is constructed differently by use: packed earth, gravel, basalt, cobbles, flagstones, planted soil, cultivated ground, and riverbanks must not be interchangeable tints. Packed earth is the urban default; reserve continuous paving for plazas, markets, thresholds, drains, and heavily trafficked streets.
 - Add irregular raised masonry, edge wear, drains, curbs, and planted seams where people walk. Avoid checkerboards, unmodulated black road ribbons, rectangular yard pads, and uniform high-frequency noise. Use irregular compacted-earth courts and feathered transitions unless a physical curb justifies a hard edge.
 - Concentrate vegetation in broken wall-foot, curb, corner, and tree-base clusters. Suppress planting in door approaches, plaza centers, and traffic desire lines; never distribute isolated tufts uniformly.
@@ -20,10 +22,14 @@ Build a connected inhabited place, not isolated asset previews. Apply the other 
 ## Shared implementation contracts
 
 - Use `CityPlan`, `DistrictCtx`, `Ground`, `StreetLine`, `Solid`, and the Central Art DB registries as the source of truth. Do not create a parallel placement coordinate system.
-- `src/art-db/quality/romanVernacularQuality.ts` validates actual emitted Roman/Byzantine geometry. Call `assertRomanVernacularQuality` on complete matched outputs and fix the generator when it fails; never weaken the gate to make a case pass.
+- `src/art-db/quality/romanVernacularQuality.ts` validates actual emitted Roman/Byzantine geometry. Call `assertRomanVernacularQuality` on complete matched outputs and fix the generator when it fails; never weaken the gate to make a case pass. Registry selection also filters each blueprint's `eraSpan` against the individual building's construction year.
+- `src/art-db/kit/windowedWall.ts` assembles Boolean-free walls around real apertures and returns façade anchors. Validate non-overlapping openings and use these anchors for attached architecture rather than guessing from nominal lot bounds.
 - `GroundSurface` and `GroundCover` in `src/worlds/cities/engine/land.ts` carry surface types and lifetimes independently of palette. Preserve both lifetime layers.
 - `groundReliefForChunk` in `src/worlds/cities/engine/groundRelief.ts` creates clipped, irregular raised stones only inside a bounded focus-centered patch of the chunk being meshed. Keep large-area relief out of the initial citywide allocation, use the typed `GroundMesh` cover and current year, and deduplicate street quads against typed surfaces.
-- `placeProps` in `src/worlds/cities/engine/props.ts` places historical assets with terrain, obstacle, date, and spacing checks. Reuse Art DB dimensions and date spans; do not substitute modern props or unrelated research hits.
+- `placeProps` in `src/worlds/cities/engine/props.ts` places historical assets with terrain, obstacle, date, and spacing checks. Reuse Art DB dimensions and date spans; do not substitute modern props or unrelated research hits. Match shop goods to the lot's actual trade and run public monuments and furniture through the same clearance checks as street props.
+- `buildDailyPlan` in `src/worlds/cities/engine/dayPlan.ts` gives every resident a deterministic individual 24-hour itinerary with no gaps or overlaps. Drive actual routes from those plans and preserve freight/patrol hours. Bind high-quality R15 actors to real crowd agents with `setHeroAgents`; never run a separate decorative orbit system or draw duplicate bodies.
+- `src/worlds/cities/engine/interiors.ts` and `interiorLibrary.ts` lazily build every lot's floors and trade-specific rooms, with deterministic home/work/gym anchors. Inspect one cutaway floor at a time, filter NPC visibility by both building key and active floor, restore the exterior on close, and dispose every interior geometry. Same-node arrivals must enter scheduled rooms rather than discarding a one-node route. Do not allocate all city interiors at startup or call a street node an NPC's interior location.
+- Cutaways retain rear and side structural walls near full height while camera-facing walls stay low. Use real floor-height-derived wall masses, door lintels, thick reveals, supporting cores, and retained vault fragments. Upper-floor cameras target the absolute floor elevation, not the terrain.
 
 ## Detail streaming
 

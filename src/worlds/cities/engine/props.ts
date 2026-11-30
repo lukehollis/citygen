@@ -280,6 +280,15 @@ export function placeProps(inp: PropInput): PropInstance[] {
   }
   const romanCargo: Option[] = [{ id: 'amphorae', from: -193, to: 476, w: 2.6 }, { id: 'jars', w: 1.2 }, { id: 'sacks', w: 1.4 }, { id: 'logs', w: 0.25 }]
   const romanShopGoods: Option[] = [{ id: 'amphorae', from: -193, to: 476, w: 1.4 }, { id: 'jars', w: 1.6 }, { id: 'sacks', w: 1.2 }, { id: 'goods-table', w: 1.4 }]
+  const romanGoodsForTrade = (trade?: string): Option[] => {
+    if (trade === 'pistrinum') return [{ id: 'sacks', w: 2.2 }, { id: 'goods-table', w: 1.5 }]
+    if (trade === 'thermopolium' || trade === 'caupona' || trade === 'vinarius' || trade === 'olearius') return [{ id: 'amphorae', from: -193, to: 476, w: 2.4 }, { id: 'jars', w: 1.4 }]
+    if (trade === 'faber' || trade === 'lignarius') return [{ id: 'logs', w: 2 }, { id: 'goods-table', w: 0.7 }]
+    if (trade === 'figulus') return [{ id: 'jars', w: 2 }, { id: 'amphorae', from: -193, to: 476, w: 0.8 }]
+    if (trade === 'holitor' || trade === 'piscarius' || trade === 'lanius') return [{ id: 'goods-table', w: 2.2 }, { id: 'sacks', w: 0.7 }]
+    if (trade === 'fullonica' || trade === 'lanarius' || trade === 'sutor') return [{ id: 'sacks', w: 1.6 }, { id: 'goods-table', w: 1.2 }]
+    return romanShopGoods
+  }
 
   // --- boats -------------------------------------------------------------------------------------------------------
   // the small boats of the place: a Mexica acalli on the lake, a sampan on the Wei's canals, a quffa on the Euphrates
@@ -748,14 +757,49 @@ export function placeProps(inp: PropInput): PropInstance[] {
   // rather than filling every crossing and exhausting the furniture budget.
   if (culture === 'roman' && furn.n < LIMIT.furniture) {
     const crossings: { p: V2; dir: V2; width: number; life: Life; key: string }[] = []
+    const CELL = 64
+    const key = (x: number, z: number) => (x + 32768) * 65536 + (z + 32768)
+    const segmentCells = new Map<number, { street: number; segment: number }[]>()
+    const eachCell = (a: V2, b: V2, visit: (k: number) => void) => {
+      const minX = Math.min(a[0], b[0]), maxX = Math.max(a[0], b[0]), minZ = Math.min(a[1], b[1]), maxZ = Math.max(a[1], b[1])
+      for (let x = Math.floor(minX / CELL); x <= Math.floor(maxX / CELL); x++) {
+        for (let z = Math.floor(minZ / CELL); z <= Math.floor(maxZ / CELL); z++) visit(key(x, z))
+      }
+    }
+    for (const [oi, o] of ordered.entries()) {
+      if (o.width < 4) continue
+      for (let j = 1; j < o.pts.length; j++) {
+        const segment = { street: oi, segment: j }
+        eachCell(o.pts[j - 1], o.pts[j], k => {
+          const segments = segmentCells.get(k)
+          if (segments) segments.push(segment)
+          else segmentCells.set(k, [segment])
+        })
+      }
+    }
     for (const [si, s] of ordered.entries()) {
       if (s.width < 4) continue
-      for (const [oi, o] of ordered.entries()) {
-        if (oi <= si || o.life.to <= s.life.from || s.life.to <= o.life.from) continue
-        for (let i = 1; i < s.pts.length; i++) {
+      const candidates = new Map<number, Map<number, Set<number>>>()
+      for (let i = 1; i < s.pts.length; i++) {
+        eachCell(s.pts[i - 1], s.pts[i], k => {
+          for (const candidate of segmentCells.get(k) ?? []) {
+            if (candidate.street <= si) continue
+            let segments = candidates.get(candidate.street)
+            if (!segments) candidates.set(candidate.street, (segments = new Map()))
+            let matches = segments.get(i)
+            if (!matches) segments.set(i, (matches = new Set()))
+            matches.add(candidate.segment)
+          }
+        })
+      }
+      const pairs = [...candidates].sort(([a], [b]) => a - b)
+      for (const [oi, segments] of pairs) {
+        const o = ordered[oi]
+        if (o.life.to <= s.life.from || s.life.to <= o.life.from) continue
+        for (const [i, matches] of [...segments].sort(([a], [b]) => a - b)) {
           const a = s.pts[i - 1], b = s.pts[i]
           const minX = Math.min(a[0], b[0]), maxX = Math.max(a[0], b[0]), minZ = Math.min(a[1], b[1]), maxZ = Math.max(a[1], b[1])
-          for (let j = 1; j < o.pts.length; j++) {
+          for (const j of [...matches].sort((a, b) => a - b)) {
             const c = o.pts[j - 1], d = o.pts[j]
             if (Math.max(c[0], d[0]) < minX || Math.min(c[0], d[0]) > maxX || Math.max(c[1], d[1]) < minZ || Math.min(c[1], d[1]) > maxZ) continue
             const hit = segmentIntersection(a, b, c, d)
@@ -792,7 +836,7 @@ export function placeProps(inp: PropInput): PropInstance[] {
     if (l.trade && !l.works) {
       // a shop's wares outside its door: jars and sacks in the ancient and Islamic city, barrels and crates in the later
       if (!lr.chance(lc === 'roman' ? (use === 'market' || use === 'commercial' ? 0.9 : 0.68) : use === 'market' || use === 'commercial' ? 0.75 : 0.5)) continue
-      const opts: Option[] = lc === 'roman' ? romanShopGoods
+      const opts: Option[] = lc === 'roman' ? romanGoodsForTrade(l.trade)
         : ancient ? [{ id: 'jars', w: 2 }, { id: 'sacks' }, { id: 'goods-table', w: 1.2 }, { id: 'amphorae', w: ['greek', 'byzantine'].includes(lc) ? 0.8 : 0 }]
         : [{ id: 'barrels' }, { id: 'sacks' }, { id: 'crates' }, { id: 'goods-table', w: 0.6, to: 1900 }]
       const u = lr.range(-Math.max(0, l.w / 2 - 1.2), Math.max(0, l.w / 2 - 1.2))
@@ -803,7 +847,7 @@ export function placeProps(inp: PropInput): PropInstance[] {
         : put(opts, l.life, p, ground.height(p[0], p[1]) + 0.18, r, 1, `${inp.seed}|g${i}`)
     } else if (l.works || use === 'port' || use === 'industrial') {
       if (!lr.chance(lc === 'roman' ? 0.72 : 0.45)) continue
-      const opts: Option[] = lc === 'roman' ? romanCargo
+      const opts: Option[] = lc === 'roman' ? romanGoodsForTrade(l.trade)
         : ancient ? [{ id: 'jars' }, { id: 'sacks' }, { id: 'logs', w: 0.5 }] : [{ id: 'barrels' }, { id: 'crates', w: 1.5 }, { id: 'sacks' }, { id: 'logs', w: 0.5 }]
       const u = lr.range(-Math.max(0, l.w / 2 - 1.2), Math.max(0, l.w / 2 - 1.2))
       const p = at(u, l.d / 2 + 0.9)
@@ -899,10 +943,20 @@ export function placeProps(inp: PropInput): PropInstance[] {
     if (classical) {
       // along the edges, facing in
       const n = sq.type === 'forum' ? qr.int(8, 16) : qr.int(3, 7)
+      const benches = sq.type === 'forum' ? qr.int(1, 3) : qr.int(0, 1)
+      for (let i = 0; i < benches; i++) {
+        const side = i % 2 ? -1 : 1
+        const p = at(qr.range(-sq.L / 2 + 10, sq.L / 2 - 10), side * (sq.W / 2 - 5.5))
+        putGround([{ id: 'bench', from: -150, to: 476 }], sq.life, p, ground.height(p[0], p[1]) + 0.18,
+          turn(side > 0 ? [-across[0], -across[1]] : across), 0.82, `${inp.seed}|forum-bench|${sq.c.join(',')}|${i}`,
+          [4.8, 3.4], ['landmark', 'street'], 0.14)
+      }
       for (let i = 0; i < n; i++) {
         const side = qr() < 0.5 ? -1 : 1
         const p = at(qr.range(-sq.L / 2 + 8, sq.L / 2 - 8), side * (sq.W / 2 - qr.range(6, 10)))
-        put([{ id: 'statue-bronze', w: 2 }, { id: 'statue-marble' }, { id: 'statue-equestrian', w: sq.type === 'forum' ? 0.4 : 0.1 }], sq.life, p, ground.height(p[0], p[1]) + 0.3, turn(side > 0 ? [-across[0], -across[1]] : across), 1)
+        putGround([{ id: 'statue-bronze', w: 2 }, { id: 'statue-marble' }, { id: 'statue-equestrian', w: sq.type === 'forum' ? 0.4 : 0.1 }], sq.life,
+          p, ground.height(p[0], p[1]) + 0.3, turn(side > 0 ? [-across[0], -across[1]] : across), 1,
+          `${inp.seed}|forum-statue|${sq.c.join(',')}|${i}|${side}`, [2.6, 2.6], ['landmark', 'street'], 0.16)
       }
     } else if (/royal|royale|place des|square|charing|vend[oô]me|victoires|concorde/i.test(sq.name ?? '')) {
       // a king on horseback in the middle of a royal square (the Place Royale's Louis XIII of 1639, Charles I at Charing Cross)

@@ -67,7 +67,7 @@ function buildScholaCollegii(ctx: VernacularBuildCtx) {
   // Lateral u dimensions: preserve flank margin for quoins, eaves & 3D climbing ivy
   const shallowLot = d < 7;
   const hallWRatio = shallowLot ? 0.86 : 0.74;
-  const hallW = Math.min(w - 1.64, Math.max(4.4, Math.min(w * hallWRatio, shallowLot ? 15.8 : 12.2)));
+  const hallW = Math.min(w - 1.64, Math.max(4.4, Math.min(w * hallWRatio, shallowLot ? 15.8 : 13.0)));
   const porchW = Math.max(3.8, Math.min(hallW * 0.9, 9.6));
   const sideSpace = (courtW - hallW) / 2;
 

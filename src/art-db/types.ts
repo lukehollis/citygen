@@ -126,6 +126,8 @@ export interface VernacularBuildCtx {
   rot: number;
   front: V2;
   y: number;
+  /** Construction year of this specific building, used for historical eligibility. */
+  year: number;
   floors: number;
   floorH: number;
   wealth: number;

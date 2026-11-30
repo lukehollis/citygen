@@ -163,6 +163,51 @@ export class TgCityKit {
     );
   }
 
+  chamferedBlock(
+    u: number,
+    v: number,
+    y: number,
+    w: number,
+    d: number,
+    h: number,
+    c: string,
+    opts: {
+      bevel?: number;
+      surf?: Surface;
+      top?: Surface;
+      turn?: number;
+      detail?: boolean;
+    } = {}
+  ): Solid {
+    const bevel = Math.max(0.001, Math.min(opts.bevel ?? 0.035, w * 0.22, d * 0.22));
+    const hw = w / 2;
+    const hd = d / 2;
+    const ct = Math.cos(opts.turn ?? 0);
+    const st = Math.sin(opts.turn ?? 0);
+    const footprint: V2[] = [
+      [-hw + bevel, -hd],
+      [hw - bevel, -hd],
+      [hw, -hd + bevel],
+      [hw, hd - bevel],
+      [hw - bevel, hd],
+      [-hw + bevel, hd],
+      [-hw, hd - bevel],
+      [-hw, -hd + bevel],
+    ];
+    return this.push(
+      {
+        t: "ext",
+        pts: footprint.map(([x, z]) => this.at(u + x * ct - z * st, v + x * st + z * ct)),
+        y,
+        h,
+        c,
+        surf: opts.surf,
+        top: opts.top,
+      },
+      opts.detail ?? false
+    );
+  }
+
   frustum(
     u: number,
     v: number,
@@ -457,6 +502,90 @@ export class TgCityKit {
 
   // --- High-Craft Tiny Glade Architectural Composites -----------------------------------------------
 
+  eaveCourse(
+    u: number,
+    v: number,
+    y: number,
+    length: number,
+    color: string,
+    turn = 0
+  ): void {
+    this.chamferedBlock(u, v, y, length, 0.18, 0.12, color, {
+      bevel: 0.025,
+      surf: TG_SURF.terracottaRoof,
+      top: TG_SURF.terracottaRoof,
+      turn,
+      detail: true,
+    });
+  }
+
+  ridgeTiles(
+    u: number,
+    v: number,
+    y: number,
+    length: number,
+    color: string,
+    turn = 0
+  ): void {
+    const count = Math.max(1, Math.min(24, Math.ceil(length / 0.84)));
+    const tileW = length / count;
+    const ct = Math.cos(turn);
+    const st = Math.sin(turn);
+    for (let i = 0; i < count; i++) {
+      const offset = -length / 2 + (i + 0.5) * tileW;
+      this.vault(
+        u + offset * ct,
+        v + offset * st,
+        y,
+        tileW + 0.025,
+        0.34,
+        0.17,
+        shade(color, 0.96 + (i % 3) * 0.025),
+        turn,
+        TG_SURF.terracottaRoof,
+        6,
+        true
+      );
+    }
+  }
+
+  hippedTileRoof(
+    u: number,
+    v: number,
+    y: number,
+    w: number,
+    d: number,
+    h: number,
+    color: string,
+    turn = 0
+  ): void {
+    const ct = Math.cos(turn);
+    const st = Math.sin(turn);
+    this.box(
+      u,
+      v,
+      y - 0.14,
+      w - 0.08,
+      d - 0.04,
+      0.16,
+      TG_ROMAN_PALETTE.agedOak,
+      TG_SURF.timberGrain,
+      undefined,
+      turn,
+      true
+    );
+    this.hip(u, v, y, w, d, h, color, TG_SURF.terracottaRoof, turn);
+    for (const side of [-1, 1]) {
+      const eaveV = side * (d / 2 - 0.09);
+      this.eaveCourse(u - eaveV * st, v + eaveV * ct, y - 0.02, w, shade(color, side > 0 ? 1.03 : 0.94), turn);
+      const eaveU = side * (w / 2 - 0.09);
+      this.eaveCourse(u + eaveU * ct, v + eaveU * st, y - 0.02, d - 0.18, shade(color, side > 0 ? 0.98 : 0.92), turn + Math.PI / 2);
+    }
+    if (w > d + 0.3) {
+      this.ridgeTiles(u, v, y + h - 0.05, w - d + 0.28, shade(color, 0.9), turn);
+    }
+  }
+
   /**
    * Sculpted Tiny Glade sagging terracotta gable roof: splits the ridge into `segments` spans with
    * subtle quadratic mid-ridge sag, wide overhanging eaves with exposed oak rafter-tail fascia,
@@ -527,20 +656,19 @@ export class TgCityKit {
       );
     }
 
-    // Plump terracotta ridge imbrex spine
-    this.box(
-      u,
-      v,
-      y + h - sag * 0.65 - 0.1,
-      totalW + 0.12,
-      0.38,
-      0.24,
-      shade(baseColor, 0.88),
-      TG_SURF.terracottaRoof,
-      undefined,
-      turn,
-      true
-    );
+    // Individual half-round imbrices and thick tegula lips make the silhouette readable up close.
+    this.ridgeTiles(u, v, y + h - sag * 0.65 - 0.04, totalW + 0.1, shade(baseColor, 0.88), turn);
+    for (const side of [-1, 1]) {
+      const eaveV = side * (totalD / 2 - 0.09);
+      this.eaveCourse(
+        u - eaveV * st,
+        v + eaveV * ct,
+        y - 0.02,
+        totalW,
+        shade(baseColor, side > 0 ? 1.03 : 0.94),
+        turn
+      );
+    }
 
     if (opts.antefixes) {
       const nAnt = Math.max(3, Math.min(14, Math.floor(totalW / 2.2)));
@@ -1171,6 +1299,378 @@ export class TgCityKit {
     this.dome(u + h * 0.12, v - h * 0.08, y + h * 0.65, h * 0.24, h * 0.18, "#617d44", 8, TG_SURF.pineCanopy, true);
   }
 
+  layeredCornice(
+    u: number,
+    v: number,
+    y: number,
+    w: number,
+    d: number,
+    h: number,
+    color: string,
+    opts: {
+      projection?: number;
+      turn?: number;
+      surf?: Surface;
+      modillions?: boolean;
+    } = {}
+  ): void {
+    const projection = opts.projection ?? 0.12;
+    const turn = opts.turn ?? 0;
+    const surf = opts.surf ?? TG_SURF.travertineAshlar;
+    const courseH = [0.22, 0.2, 0.25, 0.33];
+    const courseProjection = [0.2, 0.02, 0.58, 1];
+    let courseY = y;
+    for (let i = 0; i < courseH.length; i++) {
+      const height = h * courseH[i];
+      const offset = projection * courseProjection[i];
+      this.chamferedBlock(u, v, courseY, w + offset * 2, d + offset * 2, height, shade(color, 0.96 + i * 0.025), {
+        bevel: Math.min(0.035, height * 0.18),
+        surf,
+        top: surf,
+        turn,
+        detail: true,
+      });
+      courseY += height;
+    }
+    if (opts.modillions) {
+      const ct = Math.cos(turn);
+      const st = Math.sin(turn);
+      const count = Math.max(2, Math.min(24, Math.floor(w / 0.62)));
+      for (let i = 0; i < count; i++) {
+        const lx = -w / 2 + ((i + 0.5) * w) / count;
+        const lz = d / 2 + projection * 0.5;
+        this.chamferedBlock(
+          u + lx * ct - lz * st,
+          v + lx * st + lz * ct,
+          y + h * 0.3,
+          0.16,
+          projection * 0.75 + 0.12,
+          h * 0.3,
+          shade(color, 0.93),
+          { bevel: 0.018, surf, turn, detail: true }
+        );
+      }
+    }
+  }
+
+  articulatedPier(
+    u: number,
+    v: number,
+    y: number,
+    w: number,
+    d: number,
+    h: number,
+    color: string,
+    opts: {
+      turn?: number;
+      surf?: Surface;
+      baseH?: number;
+      capH?: number;
+      detail?: boolean;
+    } = {}
+  ): void {
+    const turn = opts.turn ?? 0;
+    const surf = opts.surf ?? TG_SURF.travertineAshlar;
+    const baseH = Math.min(opts.baseH ?? 0.24, h * 0.18);
+    const capH = Math.min(opts.capH ?? 0.22, h * 0.16);
+    const shaftH = Math.max(0.08, h - baseH - capH);
+    this.chamferedBlock(u, v, y, w + 0.14, d + 0.14, baseH, shade(color, 0.94), {
+      bevel: 0.035,
+      surf,
+      top: surf,
+      turn,
+      detail: true,
+    });
+    this.chamferedBlock(u, v, y + baseH, w, d, shaftH, color, {
+      bevel: Math.min(0.04, w * 0.12, d * 0.12),
+      surf,
+      turn,
+      detail: opts.detail ?? false,
+    });
+    this.chamferedBlock(u, v, y + baseH + shaftH, w + 0.18, d + 0.16, capH, shade(color, 1.04), {
+      bevel: 0.035,
+      surf,
+      top: surf,
+      turn,
+      detail: true,
+    });
+  }
+
+  romanOpening(
+    u: number,
+    v: number,
+    y: number,
+    w: number,
+    h: number,
+    opts: {
+      turn?: number;
+      depth?: number;
+      frameWidth?: number;
+      frameColor?: string;
+      recessColor?: string;
+      shutterColor?: string;
+      relievingColor?: string;
+      arched?: boolean;
+      door?: boolean;
+      mullion?: boolean;
+      shutters?: "none" | "open" | "half" | "closed";
+    } = {}
+  ): void {
+    const turn = opts.turn ?? 0;
+    const ct = Math.cos(turn);
+    const st = Math.sin(turn);
+    const atFace = (lx: number, lz: number): V2 => [u + lx * ct - lz * st, v + lx * st + lz * ct];
+    const depth = Math.max(0.12, Math.min(0.32, opts.depth ?? 0.2));
+    const frameW = Math.max(0.08, Math.min(0.28, opts.frameWidth ?? 0.14));
+    const frameC = opts.frameColor ?? TG_ROMAN_PALETTE.travertine;
+    const recessC = opts.recessColor ?? (opts.door ? TG_ROMAN_PALETTE.darkTimber : "#302a30");
+    const shutterC = opts.shutterColor ?? TG_ROMAN_PALETTE.agedOak;
+    const [pu, pv] = atFace(0, 0.025);
+    this.box(pu, pv, y, w, 0.06, h, recessC, opts.door ? TG_SURF.timberGrain : undefined, undefined, turn, true);
+
+    const roundHead = opts.arched === true && h > w / 2 + 0.35;
+    if (roundHead) {
+      const [au, av] = atFace(0, depth * 0.48);
+      const springH = h - w / 2;
+      this.arcade(au, av, y, w + frameW * 2, depth, h + 0.3, 1, w, springH, frameC, turn, TG_SURF.travertineAshlar, true);
+      for (const side of [-1, 1]) {
+        const [iu, iv] = atFace(side * (w / 2 + frameW / 2), depth * 0.52);
+        this.chamferedBlock(iu, iv, y + springH - 0.05, frameW + 0.12, depth + 0.08, 0.11, shade(frameC, 1.04), {
+          bevel: 0.018,
+          surf: TG_SURF.travertineAshlar,
+          turn,
+          detail: true,
+        });
+      }
+      const [ku, kv] = atFace(0, depth * 0.56);
+      this.chamferedBlock(ku, kv, y + h - 0.07, frameW * 0.92, depth + 0.1, 0.24, shade(frameC, 1.06), {
+        bevel: 0.025,
+        surf: TG_SURF.travertineAshlar,
+        turn,
+        detail: true,
+      });
+    } else {
+      for (const side of [-1, 1]) {
+        const [ju, jv] = atFace(side * (w / 2 + frameW / 2), depth * 0.5);
+        this.chamferedBlock(ju, jv, y, frameW, depth, h + 0.06, frameC, {
+          bevel: 0.022,
+          surf: TG_SURF.travertineAshlar,
+          turn,
+          detail: true,
+        });
+      }
+      const [lu, lv] = atFace(0, depth * 0.52);
+      this.chamferedBlock(lu, lv, y + h, w + frameW * 2 + 0.14, depth + 0.06, 0.17, shade(frameC, 1.03), {
+        bevel: 0.025,
+        surf: TG_SURF.travertineAshlar,
+        turn,
+        detail: true,
+      });
+      if (opts.relievingColor) {
+        const [bu, bv] = atFace(0, depth * 0.44);
+        this.chamferedBlock(bu, bv, y + h + 0.17, w + frameW * 2 + 0.2, depth * 0.9, 0.12, opts.relievingColor, {
+          bevel: 0.018,
+          surf: TG_SURF.opusTestaceum,
+          turn,
+          detail: true,
+        });
+      }
+    }
+
+    const sillH = opts.door ? 0.08 : 0.12;
+    const [su, sv] = atFace(0, depth * 0.52 + 0.03);
+    this.chamferedBlock(su, sv, y - (opts.door ? 0.04 : 0.1), w + frameW * 2 + 0.18, depth + 0.12, sillH, shade(frameC, 0.98), {
+      bevel: 0.025,
+      surf: TG_SURF.travertineAshlar,
+      top: TG_SURF.marblePaving,
+      turn,
+      detail: true,
+    });
+
+    if (opts.mullion && w > 0.42 && h > 0.42) {
+      const [mu, mv] = atFace(0, 0.085);
+      this.box(mu, mv, y + 0.02, 0.055, 0.07, h - 0.04, TG_ROMAN_PALETTE.agedOak, TG_SURF.timberGrain, undefined, turn, true);
+    }
+
+    const shutters = opts.shutters ?? "none";
+    if (shutters !== "none" && h > 0.32) {
+      const halfSide = this.rng.chance(0.5) ? -1 : 1;
+      const shutterW = Math.min(0.42, w * (shutters === "closed" ? 0.48 : 0.42));
+      for (const side of [-1, 1]) {
+        if (shutters === "half" && side !== halfSide) continue;
+        const lx = shutters === "closed"
+          ? side * w * 0.25
+          : side * (w / 2 + frameW + shutterW / 2 + 0.035);
+        const [shu, shv] = atFace(lx, shutters === "closed" ? 0.09 : depth * 0.35);
+        this.chamferedBlock(shu, shv, y + 0.025, shutterW, 0.075, h - 0.05, shade(shutterC, side > 0 ? 1.03 : 0.96), {
+          bevel: 0.015,
+          surf: TG_SURF.timberGrain,
+          turn,
+          detail: true,
+        });
+        if (shutters === "closed") {
+          const [bu, bv] = atFace(lx, 0.135);
+          this.box(bu, bv, y + h * 0.68, shutterW * 0.88, 0.035, 0.045, TG_ROMAN_PALETTE.darkTimber, TG_SURF.timberGrain, undefined, turn, true);
+        }
+      }
+    }
+
+    if (opts.door) {
+      const [du, dv] = atFace(0, 0.065);
+      this.box(du, dv, y + 0.05, 0.025, 0.025, h - 0.1, "#211b19", undefined, undefined, turn, true);
+      for (const side of [-1, 1]) {
+        const [hu, hv] = atFace(side * Math.min(0.12, w * 0.12), 0.09);
+        this.box(hu, hv, y + h * 0.48, 0.07, 0.05, 0.09, TG_ROMAN_PALETTE.agedBronze, undefined, undefined, turn, true);
+      }
+    }
+  }
+
+  supportedSteps(
+    u: number,
+    v: number,
+    y: number,
+    width: number,
+    rise: number,
+    run: number,
+    opts: {
+      turn?: number;
+      color?: string;
+      steps?: number;
+      cheeks?: boolean;
+      detail?: boolean;
+    } = {}
+  ): void {
+    const turn = opts.turn ?? 0;
+    const ct = Math.cos(turn);
+    const st = Math.sin(turn);
+    const color = opts.color ?? TG_ROMAN_PALETTE.travertine;
+    const count = Math.max(1, Math.min(18, opts.steps ?? Math.round(rise / 0.16)));
+    const stepD = run / count;
+    for (let i = 0; i < count; i++) {
+      const lz = run / 2 - (i + 0.5) * stepD;
+      const stepH = (rise * (i + 1)) / count;
+      this.chamferedBlock(u - lz * st, v + lz * ct, y, width, stepD + 0.025, stepH, shade(color, 0.95 + i * 0.012), {
+        bevel: 0.025,
+        surf: TG_SURF.travertineAshlar,
+        top: TG_SURF.marblePaving,
+        turn,
+        detail: opts.detail ?? false,
+      });
+      if (opts.cheeks) {
+        for (const side of [-1, 1]) {
+          const lx = side * (width / 2 + 0.09);
+          this.chamferedBlock(u + lx * ct - lz * st, v + lx * st + lz * ct, y, 0.18, stepD + 0.03, stepH + 0.12, color, {
+            bevel: 0.025,
+            surf: TG_SURF.travertineAshlar,
+            turn,
+            detail: true,
+          });
+        }
+      }
+    }
+  }
+
+  groundContact(
+    u: number,
+    v: number,
+    y: number,
+    length: number,
+    opts: {
+      turn?: number;
+      color?: string;
+      drain?: boolean;
+      depth?: number;
+    } = {}
+  ): void {
+    const turn = opts.turn ?? 0;
+    const ct = Math.cos(turn);
+    const st = Math.sin(turn);
+    const color = opts.color ?? TG_ROMAN_PALETTE.travertineWarm;
+    const depth = Math.max(0.16, Math.min(0.34, opts.depth ?? 0.24));
+    this.chamferedBlock(u, v, y, length, depth, 0.14, shade(color, 0.9), {
+      bevel: 0.03,
+      surf: TG_SURF.rusticAshlar,
+      top: TG_SURF.cobbleCourt,
+      turn,
+      detail: true,
+    });
+    if (opts.drain !== false) {
+      const offset = depth / 2 + 0.065;
+      this.box(u - offset * st, v + offset * ct, y + 0.015, Math.max(0.2, length - 0.12), 0.11, 0.035, TG_ROMAN_PALETTE.silexBasalt, TG_SURF.silexBasalt, undefined, turn, true);
+    }
+    const count = Math.max(2, Math.min(8, Math.floor(length / 1.7)));
+    for (let i = 0; i < count; i++) {
+      const lx = -length / 2 + ((i + 0.5) * length) / count + this.rng.range(-0.12, 0.12);
+      const lz = -depth * 0.28;
+      const patchW = Math.min(length / count * 0.68, this.rng.range(0.28, 0.58));
+      this.chamferedBlock(u + lx * ct - lz * st, v + lx * st + lz * ct, y + 0.08, patchW, 0.09, this.rng.range(0.09, 0.2), shade(color, this.rng.range(0.84, 1.01)), {
+        bevel: 0.018,
+        surf: TG_SURF.rusticAshlar,
+        turn,
+        detail: true,
+      });
+    }
+  }
+
+  windowBox(
+    u: number,
+    v: number,
+    y: number,
+    width: number,
+    opts: {
+      turn?: number;
+      color?: string;
+      blossomColors?: readonly string[];
+    } = {}
+  ): void {
+    const turn = opts.turn ?? 0;
+    const ct = Math.cos(turn);
+    const st = Math.sin(turn);
+    const color = opts.color ?? TG_ROMAN_PALETTE.opusBrick;
+    this.chamferedBlock(u, v, y, width, 0.28, 0.22, color, {
+      bevel: 0.025,
+      surf: TG_SURF.opusTestaceum,
+      turn,
+      detail: true,
+    });
+    this.chamferedBlock(u, v, y + 0.2, width + 0.06, 0.32, 0.055, shade(color, 1.08), {
+      bevel: 0.018,
+      turn,
+      detail: true,
+    });
+    this.box(u, v, y + 0.21, width - 0.08, 0.22, 0.035, "#403426", undefined, undefined, turn, true);
+    const count = Math.max(2, Math.min(5, Math.floor(width / 0.22)));
+    for (let i = 0; i < count; i++) {
+      const lx = -width / 2 + ((i + 0.5) * width) / count + this.rng.range(-0.035, 0.035);
+      const lz = this.rng.range(-0.04, 0.04);
+      const radius = this.rng.range(0.11, 0.16);
+      this.dome(
+        u + lx * ct - lz * st,
+        v + lx * st + lz * ct,
+        y + 0.23,
+        radius,
+        radius * 1.25,
+        i % 2 === 0 ? TG_ROMAN_PALETTE.mossVelvet : TG_ROMAN_PALETTE.ivyLeaf,
+        7,
+        TG_SURF.shrubFoliage,
+        true
+      );
+      if (opts.blossomColors && (i + count) % 2 === 0) {
+        this.dome(
+          u + lx * ct - lz * st,
+          v + lx * st + lz * ct,
+          y + 0.23 + radius,
+          radius * 0.43,
+          radius * 0.36,
+          this.rng.pick(opts.blossomColors),
+          6,
+          TG_SURF.shrubFoliage,
+          true
+        );
+      }
+    }
+  }
+
   /**
    * Cantilevered Roman wooden balcony (*maenianum*) with oak brackets, timber balustrade, and terracotta flowerbox.
    */
@@ -1180,38 +1680,81 @@ export class TgCityKit {
     y: number,
     width: number,
     depth = 1.25,
-    turn = 0
+    turn = 0,
+    opts: {
+      planter?: boolean;
+      planterOffset?: number;
+      blossomColors?: readonly string[];
+    } = {}
   ): void {
     const ct = Math.cos(turn);
     const st = Math.sin(turn);
-    // Floor deck
-    this.box(u, v, y, width, depth, 0.2, TG_ROMAN_PALETTE.agedOak, TG_SURF.timberGrain, undefined, turn, true);
-    // Supporting knee-brace corbels
-    const nBr = Math.max(2, Math.round(width / 2.2));
+    const atBalcony = (lx: number, lz: number): V2 => [u + lx * ct - lz * st, v + lx * st + lz * ct];
+    this.chamferedBlock(u, v, y, width, depth, 0.2, TG_ROMAN_PALETTE.agedOak, {
+      bevel: 0.035,
+      surf: TG_SURF.timberGrain,
+      turn,
+    });
+
+    const nBr = Math.max(2, Math.min(8, Math.round(width / 2.2)));
     for (let i = 0; i < nBr; i++) {
       const lx = -width / 2 + 0.35 + ((width - 0.7) * i) / Math.max(1, nBr - 1);
-      this.box(
-        u + lx * ct,
-        v + lx * st,
-        y - 0.42,
-        0.16,
-        depth * 0.78,
-        0.42,
-        TG_ROMAN_PALETTE.darkTimber,
-        TG_SURF.timberGrain,
-        undefined,
+      const [bu, bv] = atBalcony(lx, -depth * 0.04);
+      this.box(bu, bv, y - 0.16, 0.16, depth * 0.92, 0.16, TG_ROMAN_PALETTE.darkTimber, TG_SURF.timberGrain, undefined, turn);
+      for (let step = 0; step < 2; step++) {
+        const bracketD = depth * (0.44 + step * 0.2);
+        const lz = -depth / 2 + bracketD / 2 + 0.04;
+        const [ku, kv] = atBalcony(lx, lz);
+        this.chamferedBlock(ku, kv, y - 0.44 + step * 0.15, 0.18, bracketD, 0.16, TG_ROMAN_PALETTE.darkTimber, {
+          bevel: 0.022,
+          surf: TG_SURF.timberGrain,
+          turn,
+          detail: true,
+        });
+      }
+      const [pu, pv] = atBalcony(lx, -depth / 2 + 0.08);
+      this.chamferedBlock(pu, pv, y - 0.52, 0.28, 0.26, 0.16, TG_ROMAN_PALETTE.travertine, {
+        bevel: 0.025,
+        surf: TG_SURF.travertineAshlar,
         turn,
-        true
-      );
+        detail: true,
+      });
     }
-    // Front railing + flowerbox
-    const fz = depth / 2 - 0.06;
-    const rx = u - fz * st;
-    const rz = v + fz * ct;
-    this.box(rx, rz, y + 0.2, width, 0.1, 0.88, TG_ROMAN_PALETTE.agedOak, TG_SURF.timberGrain, undefined, turn, true);
-    if (width >= 2.2) {
-      this.box(rx, rz, y + 0.88, Math.min(1.6, width * 0.45), 0.26, 0.24, TG_ROMAN_PALETTE.opusBrick, undefined, undefined, turn, true);
-      this.box(rx, rz, y + 1.1, Math.min(1.5, width * 0.42), 0.24, 0.18, TG_ROMAN_PALETTE.mossVelvet, TG_SURF.shrubFoliage, undefined, turn, true);
+
+    const frontZ = depth / 2 - 0.06;
+    const [rx, rz] = atBalcony(0, frontZ);
+    for (const railY of [y + 0.34, y + 0.94]) {
+      this.chamferedBlock(rx, rz, railY, width, 0.11, 0.09, TG_ROMAN_PALETTE.agedOak, {
+        bevel: 0.018,
+        surf: TG_SURF.timberGrain,
+        turn,
+        detail: true,
+      });
+    }
+    const balusters = Math.max(3, Math.min(14, Math.round(width / 0.48)));
+    for (let i = 0; i < balusters; i++) {
+      const lx = -width / 2 + (width * i) / Math.max(1, balusters - 1);
+      const [pu, pv] = atBalcony(lx, frontZ);
+      const post = i === 0 || i === balusters - 1;
+      this.box(pu, pv, y + 0.2, post ? 0.12 : 0.055, post ? 0.12 : 0.065, 0.8, TG_ROMAN_PALETTE.agedOak, TG_SURF.timberGrain, undefined, turn, true);
+    }
+    for (const side of [-1, 1]) {
+      const [su, sv] = atBalcony(side * (width / 2 - 0.055), 0);
+      this.chamferedBlock(su, sv, y + 0.94, 0.11, depth - 0.08, 0.09, TG_ROMAN_PALETTE.agedOak, {
+        bevel: 0.018,
+        surf: TG_SURF.timberGrain,
+        turn,
+        detail: true,
+      });
+      this.box(su, sv, y + 0.2, 0.1, 0.1, 0.8, TG_ROMAN_PALETTE.agedOak, TG_SURF.timberGrain, undefined, turn, true);
+    }
+
+    if ((opts.planter ?? true) && width >= 2.2) {
+      const [fu, fv] = atBalcony(opts.planterOffset ?? 0, frontZ - 0.07);
+      this.windowBox(fu, fv, y + 0.78, Math.min(1.6, width * 0.45), {
+        turn,
+        blossomColors: opts.blossomColors,
+      });
     }
   }
 }

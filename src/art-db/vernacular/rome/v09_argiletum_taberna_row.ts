@@ -431,7 +431,7 @@ export const VERNACULAR_SHARD_V09: VernacularBlueprint[] = [
       latinName: "Porticus cum Tabernis et Pergulis",
       category: "vernacular",
       culture: "roman",
-      eraSpan: [-46, 476],
+      eraSpan: [64, 476],
       dimensionsM: [14, 11, 13],
       materials: [
         "Tivoli travertine ashlar piers",

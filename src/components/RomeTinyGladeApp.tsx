@@ -9,6 +9,8 @@ import {
   tinyGladeArtDB,
 } from "@/art-db";
 import WorldNavPill from "@/components/WorldNavPill";
+import RomeTalkPanel from "@/components/RomeTalkPanel";
+import type { TalkPersona } from "@/worlds/cities/api/musedClient";
 import {
   createRomanCharacterRigFactory,
   type CharacterAnimState,
@@ -19,6 +21,7 @@ import {
   buildMusedCityScene,
   loadMusedCityPlan,
   type MusedCityCameraSpec,
+  type MusedInteriorView,
   type MusedCitySceneController,
   type MusedCitySelection,
 } from "@/worlds/cities/engine";
@@ -31,6 +34,7 @@ interface RomeDistrictPreset {
 }
 
 const ROME_PLAN_RADIUS = 4500;
+const ROME_CITY_ID = "cXNFjbGOE44r";
 
 const ROME_PRESETS: RomeDistrictPreset[] = [
   {
@@ -56,6 +60,12 @@ const ROME_PRESETS: RomeDistrictPreset[] = [
     label: "Trajan",
     landmarkId: "a3-forum-trajan",
     spec: { distance: 210, pitch: -38, heading: -28 },
+  },
+  {
+    id: "baths",
+    label: "Baths",
+    landmarkId: "a3-baths-trajan",
+    spec: { distance: 250, pitch: -38, heading: 24 },
   },
   {
     id: "circus",
@@ -142,9 +152,7 @@ interface GuidedTourData {
 interface HeroCitizenInstance {
   actor: RomanCharacterActor;
   anim: CharacterAnimState;
-  homeOffsetX: number;
-  homeOffsetZ: number;
-  orbitR: number;
+  agentIndex: number;
   speed: number;
   phase: number;
 }
@@ -200,13 +208,15 @@ export default function RomeTinyGladeApp() {
     eraName: string;
   }>({ buildings: 0, landmarks: 0, artDbCount: 0, eraName: "Constantinian Rome" });
   const [selection, setSelection] = useState<MusedCitySelection | null>(null);
+  const [talkPersona, setTalkPersona] = useState<TalkPersona | null>(null);
+  const [interiorView, setInteriorView] = useState<MusedInteriorView | null>(null);
+  const [interiorError, setInteriorError] = useState<string | null>(null);
   const [tour, setTour] = useState<GuidedTourData | null>(null);
   const [tourStopIdx, setTourStopIdx] = useState(0);
 
   const controllerRef = useRef<MusedCitySceneController | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<MapControls | null>(null);
-  const heroClusterCenterRef = useRef(new THREE.Vector2(0, 0));
 
   const liveRef = useRef({
     year: 320,
@@ -272,7 +282,56 @@ export default function RomeTinyGladeApp() {
     liveRef.current.desiredPos.copy(tempCam.position);
     liveRef.current.desiredTarget.copy(targetOut);
     liveRef.current.animatingCam = true;
-    heroClusterCenterRef.current.set(targetOut.x, targetOut.z);
+  };
+
+  const openLotInterior = (lot: number) => {
+    const ctrl = controllerRef.current;
+    if (!ctrl) return;
+    const data = ctrl.city.lots.f;
+    const x = data[lot * 8], z = data[lot * 8 + 1];
+    const w = data[lot * 8 + 3], d = data[lot * 8 + 4];
+    flyToSpec({ x, z, targetY: ctrl.heightAt(x, z) + 1.1, distance: Math.max(26, Math.max(w, d) * 1.85 + 12), pitch: -48, heading: 24 + data[lot * 8 + 2] * 180 / Math.PI });
+    setInteriorError(null);
+    try {
+      setInteriorView(ctrl.openInterior(lot));
+    } catch (error) {
+      setInteriorError(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const openSiteInterior = (siteId: string) => {
+    const ctrl = controllerRef.current;
+    const site = ctrl?.city.sites.find(candidate => candidate.id === siteId);
+    if (!ctrl || !site) return;
+    const interiorSpan = Math.min(48, Math.max(site.L, site.W));
+    flyToSpec({ x: site.x, z: site.z, targetY: ctrl.heightAt(site.x, site.z) + 1.25, distance: Math.max(34, interiorSpan * 1.75 + 12), pitch: -47, heading: 24 + site.rot * 180 / Math.PI });
+    setInteriorError(null);
+    try {
+      setInteriorView(ctrl.openInterior(siteId));
+    } catch (error) {
+      setInteriorError(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const closeLotInterior = () => {
+    controllerRef.current?.closeInterior();
+    setInteriorView(null);
+    setInteriorError(null);
+  };
+
+  const chooseInteriorFloor = (floor: number) => {
+    const ctrl = controllerRef.current;
+    if (!ctrl) return;
+    ctrl.setInteriorFloor(floor);
+    const view = ctrl.interior;
+    setInteriorView(view);
+    const selectedFloor = view?.floors.find(candidate => candidate.index === floor);
+    if (view && selectedFloor) {
+      flyToSpec({
+        x: view.center[0], z: view.center[1], targetY: selectedFloor.y + 1.1,
+        distance: Math.max(26, Math.max(view.w, view.d) * 1.85 + 12), pitch: -48, heading: 24 + view.rot * 180 / Math.PI,
+      });
+    }
   };
 
   useEffect(() => {
@@ -324,22 +383,18 @@ export default function RomeTinyGladeApp() {
       dpr
     );
 
-    // Build Roblox-x-Tiny-Glade R15 Hero Roman Citizens Group (strolling around the active square/street!)
+    // High-quality R15 bodies are bound to actual simulated crowd agents after the city is built.
     const rigFactory = createRomanCharacterRigFactory();
     const heroGroup = new THREE.Group();
     heroGroup.name = "Rome_R15_Hero_Citizens";
     scene.add(heroGroup);
     const heroCitizens: HeroCitizenInstance[] = HERO_ROLES.map((spec, idx) => {
       const actor = rigFactory.createActor(spec.role, 300 + idx * 17);
-      const ringA = (idx / HERO_ROLES.length) * Math.PI * 2;
-      const rad = 8 + (idx % 4) * 6.5;
       heroGroup.add(actor.root);
       return {
         actor,
         anim: spec.anim,
-        homeOffsetX: Math.cos(ringA) * rad,
-        homeOffsetZ: Math.sin(ringA) * rad,
-        orbitR: 3.5 + (idx % 3) * 2.2,
+        agentIndex: -1,
         speed: spec.speed,
         phase: idx * 0.85,
       };
@@ -367,7 +422,10 @@ export default function RomeTinyGladeApp() {
         rect.width,
         rect.height
       );
+      cityCtrl.closeInterior();
+      setInteriorView(null);
       setSelection(picked);
+      setTalkPersona(null);
     };
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
     renderer.domElement.addEventListener("pointerup", onPointerUp);
@@ -402,7 +460,16 @@ export default function RomeTinyGladeApp() {
       );
       controls.target.copy(initTarget);
       controls.update();
-      heroClusterCenterRef.current.set(initTarget.x, initTarget.z);
+      const heroAgents = new Set<number>();
+      heroCitizens.forEach((hero, index) => {
+        const angle = (index / heroCitizens.length) * Math.PI * 2;
+        const radius = 18 + (index % 4) * 16;
+        const x = initTarget.x + Math.cos(angle) * radius, z = initTarget.z + Math.sin(angle) * radius;
+        hero.agentIndex = cityCtrl!.crowd.nearest(x, z, 1200, heroAgents);
+        hero.actor.root.visible = hero.agentIndex >= 0;
+        if (hero.agentIndex >= 0) heroAgents.add(hero.agentIndex);
+      });
+      cityCtrl.setHeroAgents(heroAgents);
 
       setCityStats({
         ...activeCityCounts(cityCtrl.city, cityCtrl.year),
@@ -476,31 +543,19 @@ export default function RomeTinyGladeApp() {
           }
           rigFactory.sharedUniforms.uFogColor.value.copy(cityCtrl.horizonColor);
 
-          const cx = heroClusterCenterRef.current.x;
-          const cz = heroClusterCenterRef.current.y;
           for (const hc of heroCitizens) {
-            const ang = simElapsed * (hc.speed / Math.max(2.0, hc.orbitR)) + hc.phase;
-            const wx =
-              cx +
-              hc.homeOffsetX +
-              (hc.speed > 0 ? Math.cos(ang) * hc.orbitR : 0);
-            const wz =
-              cz +
-              hc.homeOffsetZ +
-              (hc.speed > 0 ? Math.sin(ang) * hc.orbitR : 0);
-            const wy = cityCtrl.heightAt(wx, wz);
-            hc.actor.root.position.set(wx, wy, wz);
-            if (hc.speed > 0) {
-              const tx = -Math.sin(ang);
-              const tz = Math.cos(ang);
-              hc.actor.root.rotation.y = Math.atan2(tx, tz);
-            } else {
-              hc.actor.root.rotation.y = hc.phase;
+            const info = cityCtrl.crowd.agentInfo(hc.agentIndex);
+            if (!info || !info.active) {
+              hc.actor.root.visible = false;
+              continue;
             }
+            hc.actor.root.visible = true;
+            hc.actor.root.position.set(info.x, info.y, info.z);
+            hc.actor.root.rotation.y = info.heading;
             hc.actor.applyPose(dt, {
-              anim: hc.anim,
-              time: simElapsed,
-              moveSpeed: hc.speed,
+              anim: info.walking ? "walk" : hc.anim,
+              time: simElapsed + hc.phase,
+              moveSpeed: info.walking ? hc.speed : 0,
               lookYaw: Math.sin(simElapsed * 0.7 + hc.phase) * 0.22,
               lookPitch: 0,
               phase: hc.phase,
@@ -542,6 +597,11 @@ export default function RomeTinyGladeApp() {
 
   const formatYear = (y: number) =>
     y < 0 ? `${Math.abs(Math.round(y))} BCE` : `${Math.round(y)} CE`;
+  const formatHour = (h: number) => {
+    const hour = Math.floor(h) % 24;
+    const minutes = Math.round((h - Math.floor(h)) * 60);
+    return `${String(hour).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+  };
 
   const goToTourStop = (idx: number) => {
     if (!tour) return;
@@ -617,31 +677,80 @@ export default function RomeTinyGladeApp() {
             <button
               type="button"
               className="glade-btn"
-              onClick={() => setSelection(null)}
+              onClick={() => { setSelection(null); setTalkPersona(null); }}
               aria-label="Close feature card"
             >
               Close
             </button>
           </div>
           {selection.kind === "site" && (
-            <p className="glade-inspect-body">
-              <strong>{selection.site.type.replace(/_/g, " ")}</strong> (
-              {formatYear(selection.site.built)} –{" "}
-              {selection.site.to > 2050 ? "present" : formatYear(selection.site.to)}
-              ). {selection.site.description ?? "Monumental Roman landmark on the Seven Hills."}
-            </p>
+            <div className="glade-inspect-body">
+              <p>
+                <strong>{selection.site.type.replace(/_/g, " ")}</strong> (
+                {formatYear(selection.site.built)} –{" "}
+                {selection.site.to > 2050 ? "present" : formatYear(selection.site.to)}
+                ). {selection.site.description ?? "Monumental Roman landmark on the Seven Hills."}
+              </p>
+              {["baths", "gymnasium"].includes(selection.site.type) && (
+                <button type="button" className="glade-btn glade-btn-accent" onClick={() => openSiteInterior(selection.site.id)}>
+                  Explore baths and palaestra
+                </button>
+              )}
+            </div>
           )}
           {selection.kind === "person" && (
-            <p className="glade-inspect-body">
-              <strong>{selection.person.occupation}</strong> · {selection.activityShown}. Home:{" "}
-              {selection.person.homeShown ?? selection.person.home}.
-            </p>
+            <div className="glade-inspect-body">
+              <p>
+                <strong>{selection.person.occupation}</strong> · {selection.activityShown}. Home:{" "}
+                {selection.person.homeShown ?? selection.person.home}.
+                {selection.inside && ` Inside: ${selection.inside.roomShown}, floor ${selection.inside.floor + 1}.`}
+              </p>
+              <details className="glade-day-plan" open>
+                <summary>Individual full-day plan</summary>
+                <ol>
+                  {selection.schedule.map((stop, index) => (
+                    <li key={`${stop.from}-${stop.node}-${index}`}>
+                      <time>{formatHour(stop.from)}–{formatHour(stop.to)}</time>
+                      <span>{stop.interior ? `${stop.labelShown} · ${stop.interior.roomShown} (floor ${stop.interior.floor + 1})` : stop.labelShown}</span>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+              <button
+                type="button"
+                className="glade-btn glade-btn-accent"
+                onClick={() => setTalkPersona({
+                  name: selection.person.name,
+                  age: selection.person.age,
+                  sex: selection.person.sex,
+                  occupation: selection.person.occupation,
+                  social_class: selection.person.status,
+                  home: selection.person.home,
+                  workplace: selection.person.work,
+                  family: selection.person.family,
+                  activity_now: selection.activity,
+                  carrying: selection.carrying ?? undefined,
+                  year,
+                  era_name: cityStats.eraName,
+                  culture: "roman",
+                  city_name: "Rome",
+                  facts: selection.schedule.map((stop) => `${formatHour(stop.from)}–${formatHour(stop.to)}: ${stop.label}`),
+                })}
+              >
+                Talk to this resident
+              </button>
+            </div>
           )}
           {selection.kind === "lot" && (
-            <p className="glade-inspect-body">
-              {selection.lot.titleShown} · {selection.lot.floors} storeys in{" "}
-              {selection.lot.district ?? "Rome"}.
-            </p>
+            <div className="glade-inspect-body">
+              <p>
+                {selection.lot.titleShown} · {selection.lot.floors} storeys in{" "}
+                {selection.lot.district ?? "Rome"}.
+              </p>
+              <button type="button" className="glade-btn glade-btn-accent" onClick={() => openLotInterior(selection.index)}>
+                Explore all {selection.lot.floors} {selection.lot.floors === 1 ? "floor" : "floors"}
+              </button>
+            </div>
           )}
           {selection.kind === "flow" && (
             <p className="glade-inspect-body">
@@ -650,6 +759,33 @@ export default function RomeTinyGladeApp() {
             </p>
           )}
         </aside>
+      )}
+
+      {(interiorView || interiorError) && (
+        <aside className="glade-interior-panel" aria-label="Procedural Roman interior">
+          <div className="glade-popover-head">
+            <h2>Cutaway interior</h2>
+            <button type="button" className="glade-btn" onClick={closeLotInterior}>Return outside</button>
+          </div>
+          {interiorError && <p role="alert">{interiorError}</p>}
+          {interiorView && <div className="glade-interior-floors" role="group" aria-label="Interior floors">
+            {interiorView.floors.map((floor) => (
+              <button key={floor.index} type="button" className="glade-btn" aria-pressed={interiorView.activeFloor === floor.index} onClick={() => chooseInteriorFloor(floor.index)}>
+                Floor {floor.index + 1}
+              </button>
+            ))}
+          </div>}
+          {interiorView && <ul className="glade-interior-rooms">
+            {interiorView.floors[interiorView.activeFloor]?.rooms.map((room, index) => (
+              <li key={`${room.name}-${index}`}><strong>{room.nameShown}</strong><span>{room.kind}</span></li>
+            ))}
+          </ul>}
+          <small>Procedural rooms, furniture, and NPC activity anchors for this actual building.</small>
+        </aside>
+      )}
+
+      {talkPersona && (
+        <RomeTalkPanel cityId={ROME_CITY_ID} persona={talkPersona} onClose={() => setTalkPersona(null)} />
       )}
 
       {/* Persistent bottom toolbar with scrollable camera views on compact screens */}
@@ -666,6 +802,9 @@ export default function RomeTinyGladeApp() {
               aria-pressed={activePresetId === p.id}
               onClick={() => {
                 setActivePresetId(p.id);
+                setSelection(null);
+                setTalkPersona(null);
+                closeLotInterior();
                 flyToSpec(p.spec, p.landmarkId);
               }}
               className="glade-btn"

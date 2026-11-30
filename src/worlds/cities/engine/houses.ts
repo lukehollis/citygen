@@ -63,11 +63,12 @@ export interface HouseInfo {
   wall?: string
   /** ground-floor trade id (`baker`, `cookshop`, `smith`, etc.) */
   trade?: string
+  /** Construction year of this particular building, rather than the era's end */
+  year?: number
 }
 
-/** cultures whose town houses stand in terraces with their ridges along the street (Georgian and Victorian London and
- * New York, the Paris of Louis XIV's builders) */
-const TERRACED: Culture[] = ['early_modern', 'industrial', 'renaissance']
+/** Street-wall traditions whose adjoining lots share party-wall planes and coordinated runs. */
+const TERRACED: Culture[] = ['roman', 'byzantine', 'early_modern', 'industrial', 'renaissance']
 
 /** how tall a house of this district is */
 export function floorsFor(ctx: DistrictCtx, rng: Rng): number {
@@ -131,20 +132,33 @@ export function districtHouses(
   if (['garden', 'farmland'].includes(d.use ?? '')) return out
   const density = d.density ?? 0.85
   if (d.use === 'religious' && density <= 0.1) return out
-  // lots already taken in this district, so its houses don't overlap each other: whole rectangles, so
+  // lots already taken in this district, so houses standing together don't overlap: whole rectangles, so
   // neighbours along a street can share a party wall (a test by distance between centres kept every other
   // narrow, deep lot empty)
   const taken = new Map<number, Lot[]>()
   const CELL = 40
   const key = (x: number, z: number) => (Math.floor(x / CELL) + 32768) * 65536 + (Math.floor(z / CELL) + 32768)
-  const overlapsTaken = (c: V2, w: number, dd: number, rot: number) => {
+  const overlapsTaken = (c: V2, w: number, dd: number, rot: number, life?: Life) => {
     const reach = Math.ceil(Math.hypot(w, dd) / CELL)
     for (let dx = -reach; dx <= reach; dx++) for (let dz = -reach; dz <= reach; dz++) {
       for (const l of taken.get(key(c[0] + dx * CELL, c[1] + dz * CELL)) ?? []) {
-        if (rectsOverlap(l.c, l.w, l.d, l.rot, c, w, dd, rot, 0.3)) return true
+        if (rectsOverlap(l.c, l.w, l.d, l.rot, c, w, dd, rot, life ? 0 : 0.3)
+          && (!life || l.life.begun < life.to && life.begun < l.life.to)) return true
       }
     }
     return false
+  }
+  const infillSuccessorStart = (c: V2, w: number, dd: number, rot: number, life: Life): number | null => {
+    let at = life.begun
+    const reach = Math.ceil(Math.hypot(w, dd) / CELL)
+    for (let dx = -reach; dx <= reach; dx++) for (let dz = -reach; dz <= reach; dz++) {
+      for (const l of taken.get(key(c[0] + dx * CELL, c[1] + dz * CELL)) ?? []) {
+        if (!rectsOverlap(l.c, l.w, l.d, l.rot, c, w, dd, rot) || l.life.to <= at) continue
+        if (l.life.to >= life.to) return null
+        at = l.life.to
+      }
+    }
+    return at
   }
   const take = (l: Lot) => {
     const k = key(l.c[0], l.c[1])
@@ -166,13 +180,17 @@ export function districtHouses(
   // frontage can cover a crossing, while a lot may still front its own street.
   const autoStreets = new Obstacles()
   for (const s of streets) if (s.auto) autoStreets.add({ life: s.life, line: s.pts, width: s.width + 0.8, kind: 'street', id: s.id })
+  // Keep cleared infill in the historical record without letting it consume the quarter's standing-house allowance.
+  const maskedInfill = !!ctx.mask && !Number.isFinite(ctx.area)
+  let eraEndLots = 0
+  const budgetReached = () => maskedInfill ? eraEndLots >= budget : out.count >= budget
 
   // 'ok' once a house stands; 'blocked' when the lot runs into another house, a street or a monument (a shallower lot
   // may fit); 'no' otherwise
   const place = (c: V2, w: number, dd: number, rot: number, front: V2, street?: StreetLine, run?: { floors: number; wall: string }): 'ok' | 'blocked' | 'no' => {
-    if (out.count >= budget) return 'no'
+    if (budgetReached()) return 'no'
     if (!pointInPolygon(c, ctx.poly) || !owns(c)) return 'no'
-    if (overlapsTaken(c, w, dd, rot)) return 'blocked'
+    if (!maskedInfill && overlapsTaken(c, w, dd, rot)) return 'blocked'
     // The district's frontage and interior quotas bound generation without rejecting isolated cells or favouring the core.
     const lives = houseLife(ctx, rng)
     const life = lives.life
@@ -216,6 +234,17 @@ export function districtHouses(
         laterCtx = renew.ctx
       }
     }
+    // Cleared infill may succeed its neighbours on the part of their plots left free by a later street or monument.
+    if (maskedInfill) {
+      const at = infillSuccessorStart(c, w, dd, rot, life)
+      if (at === null) return 'blocked'
+      if (at > life.begun) {
+        const build = Math.max(1, life.from - life.begun)
+        life.begun = at
+        life.from = at + build
+        if (life.from >= (ctx.until ?? ALWAYS)) return 'no'
+      }
+    }
     // a lot along a street exists while the street does
     if (street && (street.life.begun > life.from || street.life.to <= life.from)) return 'no'
     // it goes up once whatever stood on the lot has gone, and gives way to whatever is built there later
@@ -232,7 +261,8 @@ export function districtHouses(
     }
     const end = free.to
     const lifeNow: Life = { ...life, to: Math.min(life.to, end) }
-    if (lifeNow.to - lifeNow.from < 1) return 'no'
+    if (lifeNow.to - lifeNow.from < 1 || maskedInfill && lifeNow.from >= (ctx.until ?? ALWAYS)) return 'no'
+    if (maskedInfill && overlapsTaken(c, w, dd, rot, lifeNow)) return 'blocked'
     // a shop on the ground floor along a street: busier streets and market quarters have more
     const floors = run?.floors ?? floorsFor(ctx, rng)
     let trade: Trade | null = null, works = false
@@ -261,7 +291,8 @@ export function districtHouses(
     take({ ...lot, c, d: dd })
     out.lots.push(lot)
     chimneyTops.length = 0
-    const parts = house(hc, run ? w : w - 0.15, hd - 0.4, rot, front, ctx, ground, rng, { floors, shop: !!trade && !works, terrace: !!run, wall: run?.wall, trade: trade?.id })
+    const romanRun = !!run && (ctx.culture === 'roman' || ctx.culture === 'byzantine')
+    const parts = house(hc, run ? w : w - 0.15, romanRun ? hd : hd - 0.4, rot, front, ctx, ground, rng, { floors, shop: !!trade && !works, terrace: !!run, wall: run?.wall, trade: trade?.id, year: lifeNow.from })
     takeSmoke(lifeNow)
     // a tree in a Chinese compound's court (the pagoda tree and the elm of Chang'an's courts)
     if (ctx.culture === 'east_asian' && hd >= 10 && w >= 10 && rng.chance(0.84)) out.trees.push({ x: hc[0], z: hc[1], s: rng.range(0.68, 0.95), from: lifeNow.from, to: lifeNow.to, fruit: false })
@@ -276,6 +307,7 @@ export function districtHouses(
       out.solids.push(...stamp(ruinify(parts.map(p => ({ ...p })), rng, y, 0.4), r, y))
     }
     out.count++
+    if (lifeNow.to > (ctx.until ?? ALWAYS)) eraEndLots++
     if (rebuild && laterCtx && rebuild.begun < end) {
       const lifeR: Life = { ...rebuild, to: Math.min(rebuild.to, end) }
       if (lifeR.to - lifeR.from >= 1) {
@@ -289,10 +321,11 @@ export function districtHouses(
         const cR: V2 = grow > 1 ? c : hc
         const lotR2: Lot = { ...lotR, c: cR, d: grow > 1 ? lotR.d : hd }
         out.lots[out.lots.length - 1] = lotR2
-        const partsR = house(cR, lotR2.w - 0.15, lotR2.d - 0.4, rot, front, laterCtx, ground, rng, { floors: floorsR, shop: !!trade && !works })
+        const partsR = house(cR, lotR2.w - 0.15, lotR2.d - 0.4, rot, front, laterCtx, ground, rng, { floors: floorsR, shop: !!trade && !works, year: lifeR.from })
         takeSmoke(lifeR)
         out.solids.push(...stamp(partsR, lifeR, partsR.length ? partsR[0].g ?? y : y))
         out.count++
+        if (lifeR.to > (ctx.until ?? ALWAYS)) eraEndLots++
       }
     }
     if (street) out.streetIds.add(street.id)
@@ -325,7 +358,7 @@ export function districtHouses(
   let frontageLeft = frontageAllowance
   let runsLeft = frontages.length
   for (const { s, total, inside, weight, capacity } of frontages) {
-    if (frontageLeft <= 0 || out.count >= budget || runsLeft <= 0) break
+    if (frontageLeft <= 0 || budgetReached() || runsLeft <= 0) break
     const proportional = Math.ceil(capacity * Math.min(1, frontageAllowance / totalCapacity))
     const allowance = Math.min(frontageLeft, runsLeft === 1 ? frontageLeft : proportional)
     frontageLeft -= allowance
@@ -336,11 +369,11 @@ export function districtHouses(
     const end = start + runLength
     for (const side of [1, -1]) {
       const sideAllowance = side === 1 ? Math.ceil(allowance / 2) : Math.floor(allowance / 2)
-      const streetLimit = out.count + sideAllowance
+      const streetLimit = (maskedInfill ? eraEndLots : out.count) + sideAllowance
       let along = start + rng.range(0, 4)
       // a terrace is built a run of houses at a time, alike in height and brick
       let run: { floors: number; wall: string } | undefined, runLeft = 0
-      while (along < end && out.count < streetLimit) {
+      while (along < end && (maskedInfill ? !budgetReached() && eraEndLots < streetLimit : out.count < streetLimit)) {
         const front = rng.range(pal.frontage[0], pal.frontage[1]) * (d.wealth && d.wealth > 0.7 ? 1.25 : 1)
           * ((ctx.culture === 'roman' || ctx.culture === 'byzantine') && density >= 0.75 && d.use !== 'palace' ? 1.6 : 1)
         // an urban quarter's houses stand wall to wall along the street (excavated towns, from Olynthus to
@@ -349,12 +382,16 @@ export function districtHouses(
         const urban = density >= 0.5 && !['palace', 'religious', 'garden', 'farmland', 'military'].includes(d.use ?? '')
         if (rng() > density) { along += urban && rng() > 0.25 ? rng.range(0.6, 1.8) : front; runLeft = 0; continue }
         const terraced = urban && TERRACED.includes(ctx.culture) && density >= 0.7
-        if (terraced && runLeft <= 0) { run = { floors: floorsFor(ctx, rng), wall: rng.pick(pal.walls) }; runLeft = rng.int(4, 9) }
+        if (terraced && runLeft <= 0) {
+          run = { floors: floorsFor(ctx, rng), wall: rng.pick(pal.walls) }
+          runLeft = ctx.culture === 'roman' || ctx.culture === 'byzantine' ? rng.int(2, 5) : rng.int(4, 9)
+        }
         const at = pointAlong(s.pts, Math.min(total, along + front / 2))
         along += front
-        // lots reach back to the middle of the block (the row behind fronts the next street)
-        const blockDepth = (d.street_spacing_m ?? pal.streetSpacing) * 0.42
-        const depth = urban ? Math.max(4.5, Math.min(pal.depth[1] * 1.6, blockDepth * rng.range(0.85, 1)))
+        // Dense Roman frontage is a deep insula wing, not a narrow freestanding tower on a shallow plot.
+        const romanBlock = (ctx.culture === 'roman' || ctx.culture === 'byzantine') && density >= 0.75
+        const blockDepth = (d.street_spacing_m ?? pal.streetSpacing) * (romanBlock ? 0.95 : 0.42)
+        const depth = urban ? Math.max(4.5, Math.min(pal.depth[1] * (romanBlock ? 1.9 : 1.6), blockDepth * rng.range(0.85, 1)))
           : Math.min(rng.range(pal.depth[0], pal.depth[1]) * (d.use === 'palace' ? 1.6 : 1), Math.max(6, blockDepth * 1.2))
         const n: V2 = [-at.dir[1] * side, at.dir[0] * side]
         // in a tight block (a medieval City lane, a court) a shallower lot may fit where a deep one meets the next street
@@ -400,10 +437,24 @@ export function districtHouses(
     for (const pass of [0, 1, 2, 3]) {
       const scale = pass === 0 ? 1 : pass === 1 ? 0.84 : pass === 2 ? 0.68 : 0.54
       for (const { c, w, d: dd } of candidates) {
-        if (out.count >= budget) break
+        if (budgetReached()) break
         if (pass === 0 && rng() > density * (eastWard ? 0.98 : 0.94)) continue
         if (out.count > 0 && occupiedNear(c, step * (1.5 + pass * 0.25)) < (pass === 0 ? 2 : 1)) continue
         place(c, w * scale, dd * scale, ctx.angle, [-Math.sin(ctx.angle), Math.cos(ctx.angle)])
+      }
+    }
+    // Where clearance fragmented a masked infill block, recover its small remnants without loosening the global grid.
+    if (maskedInfill && !budgetReached()) {
+      const fine = step / 2
+      for (let u = -box.L / 2 + fine / 2; u < box.L / 2 && !budgetReached(); u += fine) {
+        for (let v = -box.W / 2 + fine / 2; v < box.W / 2 && !budgetReached(); v += fine) {
+          const q = rotate([u, v], box.rot)
+          const c: V2 = [box.c[0] + q[0], box.c[1] + q[1]]
+          if (!pointInPolygon(c, ctx.poly) || !owns(c) || occupiedNear(c, step * 1.5) < 1) continue
+          for (const scale of [1, 0.75]) {
+            if (place(c, step * 0.52 * scale, step * 0.72 * scale, ctx.angle, [-Math.sin(ctx.angle), Math.cos(ctx.angle)]) !== 'blocked') break
+          }
+        }
       }
     }
   }
@@ -590,6 +641,7 @@ export function house(c: V2, w: number, d: number, rot: number, front: V2, ctx: 
       rot,
       front,
       y,
+      year: info.year ?? ctx.until ?? ctx.d.from ?? 0,
       floors,
       floorH: fh,
       wealth,

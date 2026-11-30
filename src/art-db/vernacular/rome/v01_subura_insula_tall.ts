@@ -13,8 +13,12 @@ import {
   TG_SURF,
   TgCityKit,
 } from "@/art-db/kit/tgCityKit";
+import {
+  buildRomanWindowedWall,
+  type RomanWallOpening,
+} from "@/art-db/kit/windowedWall";
 import type { VernacularBlueprint, VernacularBuildCtx } from "@/art-db/types";
-import { FACADE, mix, shade, type Solid } from "@/worlds/cities/engine/solids";
+import { FACADE, mix, shade, SURF, type Solid, type Surface } from "@/worlds/cities/engine/solids";
 
 const LIMEWASH_TONES = [
   TG_ROMAN_PALETTE.limewashCream,
@@ -37,6 +41,98 @@ const AWNING_TONES = [
 ] as const;
 
 const BLOSSOM_TONES = ["#d96c5a", "#e8c45e", "#e69a74", "#c95848"] as const;
+const PLASTER_SURF = { k: SURF.plain } as Surface;
+const SHUTTER_MODES = ["open", "half", "closed"] as const;
+
+interface LocalRomanAnchor {
+  u: number;
+  v: number;
+  y: number;
+  width: number;
+  height: number;
+  turn: number;
+  front: [number, number];
+}
+
+function emitRomanWall(
+  k: TgCityKit,
+  u: number,
+  v: number,
+  y: number,
+  width: number,
+  height: number,
+  thickness: number,
+  turn: number,
+  front: 1 | -1,
+  color: string,
+  surf: Surface,
+  openings: RomanWallOpening[]
+): LocalRomanAnchor[] {
+  const result = buildRomanWindowedWall({
+    c: k.at(u, v),
+    y,
+    width,
+    height,
+    thickness,
+    rot: k.p.rot + turn,
+    front,
+    color,
+    surf,
+    openings,
+  });
+  k.out.push(...result.solids);
+  const cs = Math.cos(k.p.rot);
+  const sn = Math.sin(k.p.rot);
+  return result.anchors.map(anchor => {
+    const dx = anchor.c[0] - k.p.c[0];
+    const dz = anchor.c[1] - k.p.c[1];
+    return {
+      u: dx * cs + dz * sn,
+      v: -dx * sn + dz * cs,
+      y: anchor.y,
+      width: anchor.width,
+      height: anchor.height,
+      turn: anchor.rot - k.p.rot,
+      front: [
+        anchor.front[0] * cs + anchor.front[1] * sn,
+        -anchor.front[0] * sn + anchor.front[1] * cs,
+      ],
+    };
+  });
+}
+
+function frontAnchor(anchors: LocalRomanAnchor[], u: number, y: number): LocalRomanAnchor {
+  const anchor = anchors.find(candidate => Math.abs(candidate.u - u) < 0.01 && Math.abs(candidate.y - y) < 0.01);
+  if (!anchor) throw new Error("Missing authored Roman opening anchor");
+  return anchor;
+}
+
+function emitAnchoredShutters(
+  k: TgCityKit,
+  anchor: LocalRomanAnchor,
+  mode: "open" | "half" | "closed",
+  color: string,
+  halfSide: -1 | 1 = 1
+): void {
+  if (mode === "closed") return;
+  const leafW = Math.min(0.34, anchor.width * 0.38);
+  const cs = Math.cos(anchor.turn);
+  const sn = Math.sin(anchor.turn);
+  for (const side of [-1, 1] as const) {
+    if (mode === "half" && side !== halfSide) continue;
+    const offset = side * (anchor.width / 2 + leafW / 2 + 0.1);
+    k.chamferedBlock(
+      anchor.u + offset * cs + anchor.front[0] * 0.035,
+      anchor.v + offset * sn + anchor.front[1] * 0.035,
+      anchor.y + 0.025,
+      leafW,
+      0.07,
+      anchor.height - 0.05,
+      shade(color, side > 0 ? 1.03 : 0.96),
+      { bevel: 0.015, surf: TG_SURF.timberGrain, turn: anchor.turn, detail: true }
+    );
+  }
+}
 
 /** Alternating long-and-short travertine corner quoins locking all four exterior building angles. */
 function emitExteriorQuoins(
@@ -60,7 +156,11 @@ function emitExteriorQuoins(
         const qu = sx * (bodyW / 2 - qw / 2 + 0.045);
         const qv = bodyV + sz * (bodyD / 2 - qd / 2 + 0.045);
         const qc = shade(quoinColor, 0.94 + ((idx * 7 + sx + sz + 4) % 5) * 0.024);
-        k.box(qu, qv, baseY + 0.08 + idx * courseH, qw, qd, courseH - 0.05, qc, TG_SURF.travertineAshlar, undefined, 0, true);
+        k.chamferedBlock(qu, qv, baseY + 0.08 + idx * courseH, qw, qd, courseH - 0.05, qc, {
+          bevel: 0.035,
+          surf: TG_SURF.travertineAshlar,
+          detail: true,
+        });
       }
     }
   }
@@ -75,19 +175,31 @@ function emitPerimeterBand(
   y: number,
   bandH: number,
   stoneColor: string,
-  hasCortile: boolean
+  hasCortile: boolean,
+  articulated = false
 ): void {
   const pad = 0.18;
+  const emit = (u: number, v: number, w: number, d: number): void => {
+    if (articulated) {
+      k.layeredCornice(u, v, y, w, d, bandH, stoneColor, { projection: 0.1 });
+    } else {
+      k.chamferedBlock(u, v, y, w, d, bandH, stoneColor, {
+        bevel: 0.025,
+        surf: TG_SURF.travertineAshlar,
+        detail: true,
+      });
+    }
+  };
   if (!hasCortile) {
-    k.box(0, bodyV, y, bodyW + pad, bodyD + pad, bandH, stoneColor, TG_SURF.travertineAshlar, undefined, 0, true);
+    emit(0, bodyV, bodyW + pad, bodyD + pad);
     return;
   }
   const stripT = 0.36;
   for (const sv of [-1, 1]) {
-    k.box(0, bodyV + sv * (bodyD / 2 + pad * 0.5 - stripT / 2), y, bodyW + pad, stripT, bandH, stoneColor, TG_SURF.travertineAshlar, undefined, 0, true);
+    emit(0, bodyV + sv * (bodyD / 2 + pad * 0.5 - stripT / 2), bodyW + pad, stripT);
   }
   for (const su of [-1, 1]) {
-    k.box(su * (bodyW / 2 + pad * 0.5 - stripT / 2), bodyV, y, stripT, Math.max(0.5, bodyD + pad - stripT * 2), bandH, stoneColor, TG_SURF.travertineAshlar, undefined, 0, true);
+    emit(su * (bodyW / 2 + pad * 0.5 - stripT / 2), bodyV, stripT, Math.max(0.5, bodyD + pad - stripT * 2));
   }
 }
 
@@ -179,6 +291,7 @@ function buildSuburaTallInsula(ctx: VernacularBuildCtx): {
   const dadoC = k.rng.pick(DADO_TONES);
   const roofBaseC = mix(TG_ROMAN_PALETTE.kilnTiles[roofTone], ctx.roofColor, variant === 1 ? 0.16 : 0.24);
   const awningC = k.rng.pick(AWNING_TONES);
+  const shutterC = mix(TG_ROMAN_PALETTE.agedOak, TG_ROMAN_PALETTE.darkTimber, k.rng.range(0.15, 0.65));
 
   // Strict lot-bounded setbacks keeping eaves, quoins, pent roof & maeniana inside [-L/2, +L/2] x [-W/2, +W/2]
   const eavePadU = Math.min(0.46, L * 0.065);
@@ -236,9 +349,8 @@ function buildSuburaTallInsula(ctx: VernacularBuildCtx): {
       [-(bodyW / 2 - wingT / 2), bodyV, wingT, sideD],
       [bodyW / 2 - wingT / 2, bodyV, wingT, sideD],
     ];
-    for (const [wu, wv, ww, wd] of wings) {
-      k.box(wu, wv, y0, ww, wd, groundH, brickC, TG_SURF.opusTestaceum);
-      k.box(wu, wv, yGroundTop, ww, wd, midTotalH, upperWallC, midSurf);
+    for (const [wingIndex, [wu, wv, ww, wd]] of wings.entries()) {
+      if (wingIndex !== 0) k.box(wu, wv, y0, ww, wd, groundH, brickC, TG_SURF.opusTestaceum);
       if (hasSteppedAttic) {
         k.box(wu, wv, yMidTop, ww - 0.08, wd - 0.08, 0.14, mix(roofBaseC, travertineC, 0.42), TG_SURF.brickHerringbone, TG_SURF.brickHerringbone);
       }
@@ -256,14 +368,6 @@ function buildSuburaTallInsula(ctx: VernacularBuildCtx): {
       k.box(wu, wv, yMidTop, ww, wd, atticH, atticWallC, atticSurf);
     }
   } else {
-    k.box(0, bodyV, y0, bodyW, bodyD, groundH, brickC, TG_SURF.opusTestaceum);
-    k.quoinedWallBox(0, bodyV, yGroundTop, bodyW, bodyD, midTotalH, {
-      wallColor: upperWallC,
-      quoinColor: travertineC,
-      surf: midSurf,
-      floors: midFloors,
-      quoins: true,
-    });
     if (hasSteppedAttic) {
       k.box(0, bodyV, yMidTop, bodyW - 0.08, bodyD - 0.08, 0.14, mix(roofBaseC, travertineC, 0.42), TG_SURF.brickHerringbone, TG_SURF.brickHerringbone);
     }
@@ -290,16 +394,26 @@ function buildSuburaTallInsula(ctx: VernacularBuildCtx): {
 
   // Exterior Pompeian dado on flank/rear walls (never obstructing the central cortile) & travertine quoins
   emitExteriorDado(k, bodyV, bodyW, bodyD, vRear, fv, y0 + 0.34, Math.min(1.02, groundH * 0.26), dadoC);
-  emitExteriorQuoins(k, bodyV, bodyW, bodyD, y0 + 0.34, hasCortile ? groundH + midTotalH - 0.34 : groundH - 0.34, travertineC);
+  emitExteriorQuoins(k, bodyV, bodyW, bodyD, y0 + 0.34, variant === 0 ? groundH + midTotalH - 0.34 : groundH - 0.34, travertineC);
 
   // Projecting travertine belt cornice above ground tabernae, mid-floor stringcourses, and attic belt
-  emitPerimeterBand(k, bodyV, bodyW, bodyD, yGroundTop - 0.18, 0.24, travertineC, hasCortile);
-  if (hasCortile) {
+  emitPerimeterBand(k, bodyV, bodyW, bodyD, yGroundTop - 0.18, 0.3, travertineC, hasCortile, variant === 0);
+  if (hasCortile && variant === 0) {
     for (let fl = 1; fl < midFloors; fl++) {
       emitPerimeterBand(k, bodyV, bodyW, bodyD, yGroundTop + fl * midFloorH - 0.08, 0.18, travertineC, true);
     }
   }
-  emitPerimeterBand(k, bodyV, bodyW, bodyD, yMidTop - 0.1, 0.2, shade(travertineC, 0.96), hasCortile);
+  emitPerimeterBand(
+    k,
+    bodyV,
+    bodyW,
+    bodyD,
+    yMidTop - 0.12,
+    variant === 0 ? 0.32 : 0.18,
+    variant === 0 ? shade(travertineC, 0.96) : mix(travertineC, upperWallC, 0.42),
+    hasCortile,
+    variant === 0
+  );
 
   // Exposed dark-oak rafter-tail corbels running beneath the front & rear eaves
   const nRafters = Math.max(4, Math.min(14, Math.round(atticW / 1.35)));
@@ -308,6 +422,15 @@ function buildSuburaTallInsula(ctx: VernacularBuildCtx): {
     for (const side of [-1, 1]) {
       k.box(ru, atticV + side * (atticD / 2 + 0.04), yTop - 0.2, 0.14, 0.3, 0.16, TG_ROMAN_PALETTE.darkTimber, TG_SURF.timberGrain, undefined, 0, true);
     }
+  }
+  for (const side of [-1, 1]) {
+    k.layeredCornice(atticU, atticV + side * (atticD / 2 + 0.02), yTop - 0.38, atticW + 0.08, 0.16, 0.36, travertineC, {
+      projection: 0.1,
+      modillions: variant === 0 && side === fv,
+    });
+    k.layeredCornice(atticU + side * (atticW / 2 + 0.02), atticV, yTop - 0.38, 0.16, atticD - 0.12, 0.36, travertineC, {
+      projection: 0.08,
+    });
   }
 
   // 2. Central Cortile Lightwell (paved court, brick rear loggia arcade, travertine cistern puteal, moss & ivy)
@@ -349,33 +472,108 @@ function buildSuburaTallInsula(ctx: VernacularBuildCtx): {
     ctx.trade === "tavern" ||
     k.rng.chance(0.45);
 
+  const wallT = 0.44;
+  const frontWallV = vFront - fv * wallT / 2;
+  const stairU = stairSide < 0 ? -bodyW / 2 + 0.34 + stairBayW * 0.5 : bodyW / 2 - 0.34 - stairBayW * 0.5;
+  const stairDoorW = 1.02;
+  const stairDoorH = Math.min(2.25, shopH * 0.92);
+  const lowerOpenings: RomanWallOpening[] = [];
+  const mezzanineOpenings: RomanWallOpening[] = [];
+  const pergulaY = pentY + pentH + 0.08;
+  const pergulaH = Math.min(0.54, yGroundTop - 0.26 - pergulaY);
+  for (let i = 0; i < nShops; i++) {
+    const bu = shopStartU + (i + 0.5) * shopBayW;
+    const openW = Math.max(1.1, shopBayW - 0.48);
+    lowerOpenings.push({
+      u: bu,
+      width: openW,
+      bottom: 0.26,
+      height: shopH - 0.24,
+      frame: true,
+      leafColor: "#291e1a",
+    });
+    if (pergulaH >= 0.28) {
+      mezzanineOpenings.push({
+        u: bu,
+        width: openW * 0.54,
+        bottom: pergulaY - pentY,
+        height: pergulaH,
+        frame: true,
+        leafColor: "#302830",
+      });
+    }
+  }
+  if (stairBayW > 0) {
+    lowerOpenings.push({
+      u: stairU,
+      width: stairDoorW,
+      bottom: 0.28,
+      height: stairDoorH,
+      frame: true,
+      leafColor: TG_ROMAN_PALETTE.darkTimber,
+    });
+  }
+  const lowerAnchors = emitRomanWall(k, 0, frontWallV, y0, bodyW, pentY - y0, wallT, 0, fv, brickC, TG_SURF.opusTestaceum, lowerOpenings);
+  const mezzanineAnchors = emitRomanWall(k, 0, frontWallV, pentY, bodyW, yGroundTop - pentY, wallT, 0, fv, brickC, TG_SURF.opusTestaceum, mezzanineOpenings);
+
+  // Thick inner/rear walls, end walls, and floor plates preserve the building's structural volume.
+  if (hasCortile) {
+    const frontWingV = vFront - fv * wingT / 2;
+    k.box(0, vFront - fv * (wingT - 0.17), y0, bodyW, 0.34, groundH, brickC, TG_SURF.opusTestaceum);
+    for (const side of [-1, 1]) {
+      k.box(side * (bodyW / 2 - wallT / 2), frontWingV, y0, wallT, wingT, groundH, brickC, TG_SURF.opusTestaceum);
+    }
+    k.box(0, frontWingV, yGroundTop - 0.18, bodyW, wingT, 0.18, brickC, TG_SURF.opusTestaceum);
+  } else {
+    k.box(0, vRear + fv * wallT / 2, y0, bodyW, wallT, groundH, brickC, TG_SURF.opusTestaceum);
+    for (const side of [-1, 1]) {
+      k.box(side * (bodyW / 2 - wallT / 2), bodyV, y0, wallT, bodyD - wallT * 2, groundH, brickC, TG_SURF.opusTestaceum);
+    }
+    k.box(0, bodyV, yGroundTop - 0.18, bodyW, bodyD, 0.18, brickC, TG_SURF.opusTestaceum);
+  }
+
   for (let i = 0; i < nShops; i++) {
     const bu = shopStartU + (i + 0.5) * shopBayW;
     const openW = Math.max(1.1, shopBayW - 0.48);
 
-    // Dark recessed shop interior, travertine sill, and architrave lintel
-    k.box(bu, vFront + fv * 0.04, y0 + 0.26, openW, 0.08, shopH - 0.24, "#291e1a", undefined, undefined, 0, true);
-    k.box(bu, vFront + fv * 0.22, y0, openW + 0.18, 0.42, 0.28, shade(travertineC, 0.96), TG_SURF.travertineAshlar, undefined, 0, true);
-    k.box(bu, pierCenterV, y0 + shopH, openW + 0.22, pierD + 0.04, 0.22, travertineC, TG_SURF.travertineAshlar, undefined, 0, true);
+    const shopAnchor = frontAnchor(lowerAnchors, bu, y0 + 0.26);
+    emitAnchoredShutters(k, shopAnchor, "open", shutterC, i % 2 === 0 ? -1 : 1);
+    k.chamferedBlock(shopAnchor.u, shopAnchor.v + shopAnchor.front[1] * 0.22, y0, openW + 0.18, 0.42, 0.28, shade(travertineC, 0.96), {
+      bevel: 0.035,
+      surf: TG_SURF.travertineAshlar,
+      detail: true,
+    });
 
-    // Mezzanine pergula loft window cleanly seated above the terracotta pent roof ridge & below the 1st-floor cornice
-    const pergulaY = pentY + pentH + 0.08;
-    const pergulaH = Math.min(0.54, yGroundTop - 0.26 - pergulaY);
     if (pergulaH >= 0.28) {
-      k.box(bu, vFront + fv * 0.05, pergulaY, openW * 0.54, 0.1, pergulaH, "#302830", undefined, undefined, 0, true);
-      k.box(bu, vFront + fv * 0.07, pergulaY - 0.06, openW * 0.62, 0.14, 0.07, travertineC, undefined, undefined, 0, true);
-      k.box(bu, vFront + fv * 0.07, pergulaY + pergulaH, openW * 0.6, 0.14, 0.08, shade(brickC, 0.84), undefined, undefined, 0, true);
+      const pergulaAnchor = frontAnchor(mezzanineAnchors, bu, pergulaY);
+      if ((i + variant) % 3 === 0) {
+        emitAnchoredShutters(k, pergulaAnchor, "half", shutterC, i % 2 === 0 ? -1 : 1);
+      }
+      k.box(
+        pergulaAnchor.u + pergulaAnchor.front[0] * 0.025,
+        pergulaAnchor.v + pergulaAnchor.front[1] * 0.025,
+        pergulaAnchor.y + 0.02,
+        0.055,
+        0.06,
+        pergulaAnchor.height - 0.04,
+        TG_ROMAN_PALETTE.agedOak,
+        TG_SURF.timberGrain,
+        undefined,
+        pergulaAnchor.turn,
+        true
+      );
     }
 
-    // Folded timber shop shutters, thermopolium marble counter, and clustered terracotta amphorae
-    for (const sSide of [-1, 1]) {
-      k.box(bu + sSide * (openW / 2 - 0.13), vFront + fv * 0.12, y0 + 0.28, 0.22, 0.1, shopH - 0.34, TG_ROMAN_PALETTE.darkTimber, TG_SURF.timberGrain, undefined, 0, true);
-    }
+    // Thermopolium marble counter and clustered terracotta amphorae.
     const foodBay = stairSide < 0 ? 0 : nShops - 1;
     if ((hasFoodShop && i === foodBay) || (nShops >= 3 && i === nShops - 1 - foodBay && k.rng.chance(0.55))) {
       const cntW = Math.min(1.65, openW * 0.56);
-      k.box(bu - 0.12, vFront + fv * 0.22, y0 + 0.26, cntW, 0.34, 0.84, dadoC, undefined, undefined, 0, true);
-      k.box(bu - 0.12, vFront + fv * 0.23, y0 + 1.1, cntW + 0.08, 0.4, 0.09, TG_ROMAN_PALETTE.carraraMarble, undefined, undefined, 0, true);
+      k.chamferedBlock(shopAnchor.u - 0.12, shopAnchor.v + shopAnchor.front[1] * 0.22, y0 + 0.26, cntW, 0.34, 0.84, dadoC, { bevel: 0.045, detail: true });
+      k.chamferedBlock(shopAnchor.u - 0.12, shopAnchor.v + shopAnchor.front[1] * 0.23, y0 + 1.1, cntW + 0.08, 0.4, 0.09, TG_ROMAN_PALETTE.carraraMarble, {
+        bevel: 0.025,
+        top: TG_SURF.marblePaving,
+        detail: true,
+      });
     }
     if (k.rng.chance(0.52) && frontSetback >= 0.72) {
       const sideSign = i % 2 === 0 ? 1 : -1;
@@ -386,25 +584,24 @@ function buildSuburaTallInsula(ctx: VernacularBuildCtx): {
     }
   }
 
-  // Travertine jamb piers with molded bases & impost capitals dividing the ground-floor tabernae
+  // Chamfered plinths, substantial shafts, and impost caps divide the ground-floor tabernae.
   for (let i = 0; i <= nShops; i++) {
     const pu = shopStartU + i * shopBayW;
-    k.box(pu, pierCenterV, y0, 0.44, pierD, shopH + 0.22, travertineC, TG_SURF.travertineAshlar);
-    k.box(pu, pierCenterV + fv * 0.03, y0, 0.54, pierD + 0.08, 0.34, shade(travertineC, 0.94), TG_SURF.travertineAshlar, undefined, 0, true);
-    k.box(pu, pierCenterV + fv * 0.04, y0 + shopH - 0.14, 0.56, pierD + 0.1, 0.17, shade(travertineC, 1.04), TG_SURF.travertineAshlar, undefined, 0, true);
+    k.articulatedPier(pu, pierCenterV, y0, 0.44, pierD, shopH + 0.22, travertineC, {
+      baseH: 0.32,
+      capH: 0.2,
+    });
   }
 
   // Dedicated street stairwell ostium entrance to the upper tenement flats
   if (stairBayW > 0) {
-    const su = stairSide < 0 ? -bodyW / 2 + 0.34 + stairBayW * 0.5 : bodyW / 2 - 0.34 - stairBayW * 0.5;
-    const doorW = 1.02;
-    const doorH = Math.min(2.25, shopH * 0.92);
-    k.box(su, vFront + fv * 0.05, y0 + 0.28, doorW, 0.09, doorH, TG_ROMAN_PALETTE.darkTimber, TG_SURF.timberGrain, undefined, 0, true);
-    for (const sSide of [-1, 1]) {
-      k.box(su + sSide * (doorW / 2 + 0.12), vFront + fv * 0.1, y0, 0.24, 0.22, doorH + 0.32, travertineC, TG_SURF.travertineAshlar, undefined, 0, true);
-    }
-    k.box(su, vFront + fv * 0.12, y0 + doorH + 0.28, doorW + 0.58, 0.28, 0.22, shade(travertineC, 1.04), TG_SURF.travertineAshlar, undefined, 0, true);
-    k.box(su, vFront + fv * 0.26, y0, doorW + 0.46, 0.5, 0.28, shade(travertineC, 0.95), TG_SURF.travertineAshlar, undefined, 0, true);
+    const anchor = frontAnchor(lowerAnchors, stairU, y0 + 0.28);
+    k.supportedSteps(anchor.u + anchor.front[0] * 0.25, anchor.v + anchor.front[1] * 0.25, y0, stairDoorW + 0.38, 0.28, 0.5, {
+      turn: anchor.turn,
+      color: travertineC,
+      steps: 2,
+      cheeks: frontSetback >= 0.9,
+    });
   }
 
   // 4. Terracotta Pent Roof (Protectum) on Oak Knee-Braces + Sun-Bleached Striped Linen Shop Awning
@@ -423,7 +620,9 @@ function buildSuburaTallInsula(ctx: VernacularBuildCtx): {
   for (let s = 0; s < pentSegs; s++) {
     const segU = pentU + (s - (pentSegs - 1) / 2) * pentSegW;
     k.gable(segU, pentV, pentY + 0.02, pentSegW + 0.03, pentD, pentH, mix(roofBaseC, k.pickKilnTile(), 0.35), TG_SURF.terracottaRoof, travertineC, 0, true);
+    k.ridgeTiles(segU, pentV, pentY + pentH - 0.01, pentSegW, shade(roofBaseC, 0.9), 0);
   }
+  k.eaveCourse(pentU, vFront + fv * (pentD - 0.09), pentY, pentW, shade(roofBaseC, 0.96), frontTurn);
   if (ctx.shop || k.rng.chance(0.65)) {
     const awBay = Math.min(nShops - 1, k.rng.int(0, Math.max(0, nShops - 1)));
     const awU = shopStartU + (awBay + 0.5) * shopBayW;
@@ -438,16 +637,136 @@ function buildSuburaTallInsula(ctx: VernacularBuildCtx): {
   const balc2W = Math.max(2.3, Math.min(bodyW * 0.62, shopSpanW * 0.82));
   const balc2U = Math.max(-bodyW / 2 + balc2W / 2 + 0.25, Math.min(bodyW / 2 - balc2W / 2 - 0.25, pentU));
   const balc2Y = yGroundTop + 0.14;
-  k.maenianum(balc2U, balcV, balc2Y, balc2W, balcD, frontTurn);
-  const nPad2 = Math.max(2, Math.round(balc2W / 2.2));
-  for (let i = 0; i < nPad2; i++) {
-    const pu = balc2U - balc2W / 2 + 0.35 + ((balc2W - 0.7) * i) / Math.max(1, nPad2 - 1);
-    k.box(pu, vFront + fv * 0.14, balc2Y - 0.44, 0.24, 0.28, 0.16, travertineC, TG_SURF.travertineAshlar, undefined, 0, true);
-  }
-  k.box(balc2U, vFront + fv * 0.04, balc2Y + 0.18, 0.96, 0.08, Math.min(1.92, midFloorH * 0.66), TG_ROMAN_PALETTE.darkTimber, TG_SURF.timberGrain, undefined, 0, true);
-  k.dome(balc2U - 0.36, balcV + fv * (balcD * 0.5 - 0.06), balc2Y + 1.24, 0.15, 0.13, k.rng.pick(BLOSSOM_TONES), 6, TG_SURF.shrubFoliage, true);
-  k.dome(balc2U + 0.38, balcV + fv * (balcD * 0.5 - 0.06), balc2Y + 1.22, 0.14, 0.12, k.rng.pick(BLOSSOM_TONES), 6, TG_SURF.shrubFoliage, true);
 
+  const facadeBays = Math.max(2, Math.min(3, nShops));
+  const facadeSpan = bodyW - 1.2;
+  const outerSideD = hasCortile ? Math.max(0.6, bodyD - 2 * wingT + 0.08) : bodyD - wallT * 2;
+  for (let fl = 0; fl < midFloors; fl++) {
+    const floorY = yGroundTop + fl * midFloorH;
+    const winH = Math.min(1.28, midFloorH * 0.42);
+    const winBottom = Math.min(0.88, midFloorH * 0.27);
+    const frontSpecs: {
+      opening: RomanWallOpening;
+      mode: "open" | "half" | "closed";
+      planter: boolean;
+    }[] = [];
+    if (fl === 0) {
+      frontSpecs.push({
+        opening: {
+          u: balc2U,
+          width: 0.96,
+          bottom: balc2Y + 0.2 - floorY,
+          height: Math.min(1.92, midFloorH * 0.66),
+          frame: true,
+          leafColor: TG_ROMAN_PALETTE.darkTimber,
+        },
+        mode: "closed",
+        planter: false,
+      });
+    }
+    for (let i = 0; i < facadeBays; i++) {
+      const wu = -facadeSpan / 2 + (facadeSpan * (i + 0.5)) / facadeBays;
+      if (fl === 0 && Math.abs(wu - balc2U) < balc2W / 2 + 0.42) continue;
+      const mode = SHUTTER_MODES[(i + fl + variant) % SHUTTER_MODES.length];
+      frontSpecs.push({
+        opening: {
+          u: wu,
+          width: Math.min(0.88, facadeSpan / facadeBays * 0.38),
+          bottom: winBottom,
+          height: winH,
+          frame: true,
+          leafColor: mode === "closed" ? shutterC : "#302a30",
+        },
+        mode,
+        planter: (i + fl * 2 + variant) % 5 === 1,
+      });
+    }
+    const frontAnchors = emitRomanWall(k, 0, frontWallV, floorY, bodyW, midFloorH, wallT, 0, fv, upperWallC, PLASTER_SURF, frontSpecs.map(spec => spec.opening));
+    for (const spec of frontSpecs) {
+      const anchor = frontAnchor(frontAnchors, spec.opening.u, floorY + spec.opening.bottom);
+      emitAnchoredShutters(k, anchor, spec.mode, shutterC, variant % 2 === 0 ? -1 : 1);
+      if (spec.planter) {
+        k.windowBox(
+          anchor.u + anchor.front[0] * 0.16,
+          anchor.v + anchor.front[1] * 0.16,
+          anchor.y - 0.22,
+          Math.min(0.82, anchor.width * 1.05),
+          { turn: anchor.turn, blossomColors: BLOSSOM_TONES }
+        );
+      }
+    }
+
+    const rearSpecs: { opening: RomanWallOpening; mode: "open" | "half" | "closed" }[] = [];
+    if (fl === 0 || fl === midFloors - 1) {
+      for (let i = 0; i < 2; i++) {
+        const mode = SHUTTER_MODES[(i + fl + variant + 1) % SHUTTER_MODES.length];
+        rearSpecs.push({
+          opening: {
+            u: -bodyW * 0.32 + bodyW * 0.64 * i,
+            width: 0.74,
+            bottom: winBottom,
+            height: winH * 0.92,
+            frame: true,
+            leafColor: mode === "closed" ? shutterC : "#302a30",
+          },
+          mode,
+        });
+      }
+    }
+    const rearAnchors = emitRomanWall(k, 0, vRear + fv * wallT / 2, floorY, bodyW, midFloorH, wallT, 0, fv > 0 ? -1 : 1, upperWallC, PLASTER_SURF, rearSpecs.map(spec => spec.opening));
+    rearSpecs.forEach((spec, index) => emitAnchoredShutters(k, rearAnchors[index], spec.mode, shutterC, index % 2 === 0 ? -1 : 1));
+
+    for (const side of [-1, 1] as const) {
+      const selected = (fl + variant) % 2 === 0 && side === (fl % 2 === 0 ? -1 : 1);
+      const mode = fl % 2 === 0 ? "open" : "half";
+      const sideOffset = (fl % 2 === 0 ? -1 : 1) * outerSideD * 0.18;
+      const openings: RomanWallOpening[] = selected ? [{
+        u: sideOffset,
+        width: 0.72,
+        bottom: winBottom,
+        height: winH * 0.9,
+        frame: true,
+        leafColor: "#302a30",
+      }] : [];
+      const anchors = emitRomanWall(
+        k,
+        side * (bodyW / 2 - wallT / 2),
+        bodyV,
+        floorY,
+        outerSideD,
+        midFloorH,
+        wallT,
+        Math.PI / 2,
+        side > 0 ? -1 : 1,
+        upperWallC,
+        PLASTER_SURF,
+        openings
+      );
+      if (selected) emitAnchoredShutters(k, anchors[0], mode, shutterC, side);
+    }
+
+    if (hasCortile) {
+      const frontWingV = vFront - fv * wingT / 2;
+      const rearWingV = vRear + fv * wingT / 2;
+      k.box(0, vFront - fv * (wingT - 0.16), floorY, bodyW, 0.32, midFloorH, upperWallC, midSurf);
+      k.box(0, vRear + fv * (wingT - 0.16), floorY, bodyW, 0.32, midFloorH, upperWallC, midSurf);
+      for (const side of [-1, 1]) {
+        k.box(side * (courtW / 2 + 0.16), bodyV, floorY, 0.32, outerSideD, midFloorH, upperWallC, midSurf);
+        k.box(side * (bodyW / 2 - wallT / 2), frontWingV, floorY, wallT, wingT, midFloorH, brickC, TG_SURF.opusTestaceum);
+        k.box(side * (bodyW / 2 - wallT / 2), rearWingV, floorY, wallT, wingT, midFloorH, brickC, TG_SURF.opusTestaceum);
+        k.box(side * (bodyW / 2 - wingT / 2), bodyV, floorY - 0.14, wingT, outerSideD, 0.14, upperWallC, PLASTER_SURF);
+      }
+      k.box(0, frontWingV, floorY - 0.14, bodyW, wingT, 0.14, upperWallC, PLASTER_SURF);
+      k.box(0, rearWingV, floorY - 0.14, bodyW, wingT, 0.14, upperWallC, PLASTER_SURF);
+    } else {
+      k.box(0, bodyV, floorY - 0.14, bodyW, bodyD, 0.14, upperWallC, PLASTER_SURF);
+    }
+  }
+
+  k.maenianum(balc2U, balcV, balc2Y, balc2W, balcD, frontTurn, {
+    planterOffset: variant % 2 === 0 ? -balc2W * 0.18 : balc2W * 0.18,
+    blossomColors: BLOSSOM_TONES,
+  });
   if (midFloors >= 2) {
     const balc3Y = yGroundTop + midFloorH + 0.1;
     const balc3D = balcD * 0.9;
@@ -456,13 +775,18 @@ function buildSuburaTallInsula(ctx: VernacularBuildCtx): {
       const twinW = Math.max(2.3, Math.min(3.6, bodyW * 0.25));
       for (const side of [-1, 1]) {
         const tu = side * (bodyW * 0.29);
-        k.maenianum(tu, balc3V, balc3Y, twinW, balc3D, frontTurn);
-        k.dome(tu, balc3V + fv * (balc3D * 0.5 - 0.06), balc3Y + 1.23, 0.14, 0.12, k.rng.pick(BLOSSOM_TONES), 6, TG_SURF.shrubFoliage, true);
+        k.maenianum(tu, balc3V, balc3Y, twinW, balc3D, frontTurn, {
+          planterOffset: side * twinW * 0.18,
+          blossomColors: BLOSSOM_TONES,
+        });
       }
     } else {
       const offW = Math.max(2.2, Math.min(3.8, bodyW * 0.44));
       const offU = stairSide * Math.min(bodyW * 0.22, Math.max(0, bodyW / 2 - offW / 2 - 0.3));
-      k.maenianum(offU, balc3V, balc3Y, offW, balc3D, frontTurn);
+      k.maenianum(offU, balc3V, balc3Y, offW, balc3D, frontTurn, {
+        planter: (variant + midFloors) % 2 === 0,
+        blossomColors: BLOSSOM_TONES,
+      });
     }
   }
 
@@ -472,8 +796,26 @@ function buildSuburaTallInsula(ctx: VernacularBuildCtx): {
     const balc4D = balcD * 0.8;
     const balc4V = vFront + fv * (balc4D * 0.5 - 0.04);
     const balc4U = -stairSide * Math.min(bodyW * 0.14, Math.max(0, bodyW / 2 - balc4W / 2 - 0.4));
-    k.maenianum(balc4U, balc4V, balc4Y, balc4W, balc4D, frontTurn);
+    k.maenianum(balc4U, balc4V, balc4Y, balc4W, balc4D, frontTurn, {
+      planterOffset: -stairSide * balc4W * 0.16,
+      blossomColors: BLOSSOM_TONES,
+    });
   }
+
+  // Ground-contact wear and narrow drains follow the masonry feet without crossing door approaches.
+  for (const side of [-1, 1]) {
+    k.groundContact(side * (bodyW / 2 + 0.04), bodyV, y0 + 0.02, Math.max(1.2, bodyD - 0.7), {
+      turn: side > 0 ? -Math.PI / 2 : Math.PI / 2,
+      color: travertineC,
+      depth: 0.2,
+      drain: side === stairSide,
+    });
+  }
+  k.groundContact(0, vRear - fv * 0.04, y0 + 0.02, Math.max(1.4, bodyW - 0.9), {
+    turn: frontTurn + Math.PI,
+    color: travertineC,
+    depth: 0.18,
+  });
 
   // 6. Full gables, hipped crowns, or smaller attic roofs above exposed solarium terraces
   let mainRoofH: number;
@@ -490,10 +832,7 @@ function buildSuburaTallInsula(ctx: VernacularBuildCtx): {
     antefixes: boolean
   ): void => {
     if (hippedCrown) {
-      const totalW = len + roofOverhang * 2;
-      const totalD = span + roofOverhang * 2;
-      k.box(u, v, roofY - 0.14, totalW - 0.08, totalD - 0.04, 0.16, TG_ROMAN_PALETTE.agedOak, TG_SURF.timberGrain, undefined, turn, true);
-      k.hip(u, v, roofY, totalW, totalD, roofH, roofC, TG_SURF.terracottaRoof, turn);
+      k.hippedTileRoof(u, v, roofY, len + roofOverhang * 2, span + roofOverhang * 2, roofH, roofC, turn);
       return;
     }
     k.saggingGableRoof(u, v, roofY, len, span, roofH, {
@@ -521,18 +860,6 @@ function buildSuburaTallInsula(ctx: VernacularBuildCtx): {
     const len = alongStreet ? atticW : atticD;
     mainRoofH = Math.max(1.15, Math.min(2.45, span * (variant === 1 ? 0.23 : 0.28)));
     emitMainRoof(atticU, atticV, yTop, len, span, mainRoofH, alongStreet ? 0 : Math.PI / 2, roofBaseC, true);
-  }
-
-  // Attic rooftop pigeon-cote dormer on the front roof slope (Juvenal Sat. 3.201-202)
-  if (bodyW >= 8.2) {
-    const dormU = atticU + stairSide * Math.min(atticW * 0.2, Math.max(0.2, atticW / 2 - 1.25));
-    const dormV = hasCortile ? atticFront - fv * (atticWingT * 0.46) : atticV + fv * Math.min(atticD * 0.22, atticD / 2 - 1.0);
-    const dormW = Math.min(1.65, atticW * 0.3);
-    const dormD = Math.min(1.35, atticD * 0.32);
-    const dormH = Math.max(0.95, mainRoofH * 0.72);
-    k.box(dormU, dormV, yTop + 0.08, dormW, dormD, dormH, atticWallC, undefined, undefined, 0, true);
-    k.box(dormU, dormV + fv * (dormD / 2 + 0.02), yTop + 0.34, 0.72, 0.06, Math.max(0.42, dormH * 0.48), "#2d2630", undefined, undefined, 0, true);
-    k.gable(dormU, dormV, yTop + 0.08 + dormH, dormD + 0.24, dormW + 0.28, 0.48, k.pickKilnTile(), TG_SURF.terracottaRoof, atticWallC, Math.PI / 2, true);
   }
 
   // 7. Terracotta Kitchen Flue Chimney(s) & Rising Smoke Emission Coordinates
@@ -576,12 +903,13 @@ export const VERNACULAR_SHARD_V01: VernacularBlueprint[] = [
         "Sun-bleached plant-dyed striped linen shop awnings (vela)",
       ],
       tinyGladeDetails: [
-        "Opus testaceum ground-floor tabernae with recessed dark interiors, travertine jamb piers, and mezzanine pergula loft windows",
-        "Sloped kiln-terracotta pent roof (protectum) on oak knee-braces with striped linen awnings, thermopolium counters, and terracotta amphorae",
-        "Staggered cantilevered oak maenianum balconies with travertine corbel pads, railings, and blooming terracotta flowerboxes (hortuli)",
-        "Alternating long-and-short travertine corner quoins, Pompeian exterior dado, and horizontal storey stringcourse belts",
+        "Opus testaceum ground-floor tabernae with deep framed reveals, folded shutters, chamfered travertine piers, and mezzanine pergula loft windows",
+        "Sloped kiln-terracotta pent roof (protectum) on oak knee-braces with discrete ridge imbrices, striped linen awnings, marble-topped counters, and terracotta amphorae",
+        "Staggered cantilevered oak maenianum balconies with stepped corbels, open balustrades, and blooming terracotta herb boxes (hortuli)",
+        "Ground-storey travertine corner quoins, Pompeian exterior dado, and quiet floor belts; full-height dressed masonry is reserved for the richer variant",
         "Four deterministic silhouettes: sagging street gables, hipped crowns, centered recessed attics, and offset attic steps with tiled solarium terraces",
-        "Exposed oak rafter tails, antefixes, terracotta-capped parapets, and a rooftop attic columbarium dormer",
+        "Layered eave cornices, exposed oak rafter tails, antefixes, individual ridge tiles, and terracotta-capped parapets without a generic roof dormer",
+        "Small shuttered cenacula windows assembled as true masonry apertures with anchored leaves and plant boxes, grounded stair thresholds, worn socles, and narrow runoff drains",
         "Central cobble-paved cortile lightwell with brick loggia arcade and travertine rainwater cistern wellhead (on lots >= 13m)",
         "Opus testaceum kitchen flue chimney with flared terracotta fumarium pot and hooded rain cap emitting rising smoke",
         "3D bryophyte moss cushions on damp travertine ledges and climbing Hedera ivy flanking the stairwell entrance",

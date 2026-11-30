@@ -245,7 +245,8 @@ class TinyGladeArtDatabase {
   ): { solids: Solid[]; chimneys?: [number, number, number][]; blueprintId?: string } | null {
     if (!this.vernacularList.length) return null;
     const eligible = this.vernacularList.filter(
-      (v) => v.cultures.includes(ctx.culture) && v.matches(ctx)
+      (v) => v.cultures.includes(ctx.culture) &&
+        ctx.year >= v.meta.eraSpan[0] && ctx.year < v.meta.eraSpan[1] && v.matches(ctx)
     );
     if (!eligible.length) return null;
     if (eligible.length === 1) {

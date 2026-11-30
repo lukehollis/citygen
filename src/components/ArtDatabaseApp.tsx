@@ -214,6 +214,7 @@ export default function ArtDatabaseApp() {
             rot: 0,
             front: [0, 1],
             y: 0,
+            year: Math.floor((meta.eraSpan[0] + meta.eraSpan[1]) / 2),
             floors: Math.max(2, Math.round((H || 12) / 3.4)),
             floorH: 3.4,
             wealth: 0.6,

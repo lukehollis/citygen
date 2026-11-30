@@ -321,14 +321,14 @@ const ROMAN_THERMOPOLIUM_CAUPONA_BP: VernacularBlueprint = {
       ctx.use === "market" ||
       ctx.use === "port" ||
       (ctx.use === "residential" && ctx.density >= 0.72);
-    return ctx.shop && busyStreet && ctx.floors >= 2 && ctx.floors <= 5 && ctx.wealth <= 0.78;
+    return ctx.shop && busyStreet && ctx.floors >= 2 && ctx.floors <= 6 && ctx.wealth <= 0.78;
   },
   build: (ctx: VernacularBuildCtx) => {
     const L = Math.max(5.5, ctx.w);
     const W = Math.max(5.0, ctx.d);
     const halfL = L / 2;
     const halfW = W / 2;
-    const floors = Math.max(1, Math.min(5, Math.round(ctx.floors || 3)));
+    const floors = Math.max(1, Math.min(6, Math.round(ctx.floors || 3)));
     const fh = Math.max(2.9, Math.min(3.8, ctx.floorH || 3.4));
     const baseY = ctx.y;
 
@@ -367,7 +367,7 @@ const ROMAN_THERMOPOLIUM_CAUPONA_BP: VernacularBlueprint = {
     // 2. Open Ground-Floor Taberna Shell (Opus Testaceum Walls, Pompeian Dado, Travertine Piers)
     const gfH = fh * 1.06;
     const gfTopY = floorY + gfH;
-    const wallT = 0.44;
+    const wallT = 0.58;
     const brickC = TG_ROMAN_PALETTE.opusBrick;
     const sideSolidD = Math.max(1.2, gfD * 0.45);
     const sideSolidV = rearWallV + fv * (sideSolidD / 2);

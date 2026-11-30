@@ -19,6 +19,10 @@ low-poly or voxel city with people walking its streets. This repo is separate fr
 `?year=<n>` on a city's page opens it in that year; the page keeps the year shown in the URL (replaceState).
 `/city/new/?prompt=<text>` starts that prompt once the person is signed in (the old `/city/?prompt=` redirects there).
 
+### Citygen adapter
+
+Citygen keeps the same session, city-detail, and resident-talk contracts through `src/worlds/cities/api/musedClient.ts` and the restricted Next route `src/app/api/mused/route.ts`. Set `MUSED_ORIGIN` when the account service is not `https://mused.com`; `MUSED_CITY_API_BASE` can override the derived `<origin>/city/api` URL. The route accepts only session exchange, token exchange, a validated city detail read, and resident talk. It forwards cookies or the API token to the appropriate upstream request and never writes them to source or logs. Local procedural Rome remains available signed out; an upstream city detail read and resident talk require Mused sign-in. The proxy's signed-out session and upstream 401 JSON response can be checked without spending a talk credit.
+
 ### Media (nginx)
 
 Thumbnails and uploads live under the backend's `MEDIA_ROOT` (`backend/media/`, gitignored) as

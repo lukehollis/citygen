@@ -8,7 +8,10 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { crowdMesh, type AnimName, type CharacterAsset } from './characters'
 import type { Flow } from './economy'
+import { buildDailyPlan, dayPlanStopAt, type DayPlanStop, type PlanPlace } from './dayPlan'
 import type { Places } from './places'
+import type { InteriorDestination } from './interiors'
+import type { RomanInteriorLibrary } from './interiorLibrary'
 import { mark, t } from './i18n'
 import { GOODS, phrase, seedOf, type Region } from './society'
 import type { GeneratedCity } from './generate'
@@ -64,6 +67,10 @@ interface Agent {
   flow: number
   leg: 0 | 1
   carrying: string | null
+  /** the room and floor occupied after arriving at an interior destination */
+  inside?: InteriorDestination
+  /** their stable, individual 24-hour itinerary */
+  schedule: DayPlanStop[]
   /** what they are doing now, in words: in English (it goes to civs when they're talked to) and for the screen */
   activity: string
   activityShown: string
@@ -76,6 +83,7 @@ export interface Society {
   culture: Culture
   region: Region
   cityName: string
+  interiors?: RomanInteriorLibrary
 }
 
 /** roles whose people work in shops and carry goods */
@@ -236,6 +244,9 @@ export class Crowd {
   private share = 1
 
   private society: Society | null = null
+  private heroAgents = new Set<number>()
+  private interiorKey: string | null = null
+  private interiorFloor: number | null = null
   private city: GeneratedCity
   /** shops standing in the year: lot, nearest street node, what it sells */
   private shops: { lot: number; node: number; x: number; z: number; sells: string[]; label: string; labelShown: string }[] = []
@@ -287,7 +298,7 @@ export class Crowd {
         phase: rng() * 10, walking: false, offset: rng.range(-1.6, 1.6), hidden: false,
         char: -1, variant: rng.int(0, 3), animPhase: rng() * 10,
         homeFrom: homeRec.from, homeTo: homeRec.to, rank: rng(), absent: false,
-        seed: seedOf(plan.name, city.era.id, i), lot: homeRec.lot, work: null, flow: -1, leg: 0, carrying: null, activity: 'out in the city', activityShown: t('out in the city'),
+        seed: seedOf(plan.name, city.era.id, i), lot: homeRec.lot, work: null, flow: -1, leg: 0, carrying: null, schedule: [], activity: 'out in the city', activityShown: t('out in the city'),
         stroll: atPoi && OPEN_PLACES.has(atPoi.type) ? this.strollIn(atPoi, rng.int(2, 6)) : null, goingHome: false, patrol: !!look.patrol, colors,
       })
     }
@@ -350,6 +361,39 @@ export class Crowd {
 
   /** Each frame, every character's InstancedMesh gets just the people in view, packed at the front, so the
    * GPU skins only those */
+  setHeroAgents(indices: Iterable<number>) {
+    this.heroAgents = new Set(indices)
+  }
+
+  setInteriorLocation(key: string | null, floor: number | null = null) {
+    this.interiorKey = key
+    this.interiorFloor = floor
+  }
+
+  private hiddenFromView(a: Agent): boolean {
+    if (!a.inside) return false
+    const key = a.inside.lot !== undefined ? `lot:${a.inside.lot}` : `site:${a.inside.siteId ?? ''}`
+    return this.interiorKey !== key || this.interiorFloor !== a.inside.floor
+  }
+
+  private arriveAtDestination(a: Agent, hour: number, node: number) {
+    a.node = node
+    a.path = null
+    const scheduled = dayPlanStopAt(a.schedule, hour)
+    if (scheduled?.interior && scheduled.node === node) {
+      a.inside = scheduled.interior
+      a.stroll = null
+      a.x = scheduled.interior.x; a.y = scheduled.interior.y; a.z = scheduled.interior.z
+      a.hidden = false
+      a.wait = this.rng.range(60, 180)
+      return
+    }
+    if (a.goingHome && node === a.home && !a.patrol) a.hidden = true
+    a.wait = this.rng.range(8, 60)
+    const poi = this.pois.find(p => p.node === node)
+    if (poi && OPEN_PLACES.has(poi.type) && !a.goingHome) { a.stroll = this.strollIn(poi, this.rng.int(2, 6)); a.wait = 0 }
+  }
+
   private drawCharacters(cam: Vector3, camera?: Camera) {
     const up = new Vector3(0, 1, 0)
     const pos = new Vector3(), scl = new Vector3()
@@ -361,7 +405,8 @@ export class Crowd {
     const n = new Array(this.charMeshes.length).fill(0)
     const anims = this.charMeshes.map(m => m.geometry.getAttribute('aAnim') as InstancedBufferAttribute)
     const uvs = this.charMeshes.map(m => m.geometry.getAttribute('aUvOffset') as InstancedBufferAttribute)
-    for (const a of this.agents) {
+    for (const [agentIndex, a] of this.agents.entries()) {
+      if (this.heroAgents.has(agentIndex) || this.hiddenFromView(a)) continue
       const walking = !!a.path || (!!a.stroll && a.walking)
       a.walking = false
       if (a.hidden || a.absent || (a.x - cam.x) ** 2 + (a.z - cam.z) ** 2 > r2) continue
@@ -485,6 +530,32 @@ export class Crowd {
         a.work = { node: sh.node, lot: sh.lot, label: sh.label, labelShown: sh.labelShown, occupation: trade?.worker ?? mark('shop worker') }
       }
     }
+    this.assignDayPlans()
+  }
+
+  private assignDayPlans() {
+    const culture = this.society?.culture ?? this.city.era.culture
+    for (const a of this.agents) {
+      const homeLabel = this.society?.places.homeLabel(a.lot, this.year, culture) ?? 'home'
+      const homeLabelShown = this.society?.places.homeLabelShown(a.lot, this.year, culture) ?? t('home')
+      const home: PlanPlace = { node: a.home, activity: 'home', label: homeLabel, labelShown: homeLabelShown, interior: this.society?.interiors?.lotDestination(a.lot, 'home', a.seed) }
+      const hx = this.graph.nodes[a.home * 3], hz = this.graph.nodes[a.home * 3 + 2]
+      const shopping = this.shops
+        .filter(sh => Math.hypot(sh.x - hx, sh.z - hz) < 900)
+        .sort((p, q) => Math.hypot(p.x - hx, p.z - hz) - Math.hypot(q.x - hx, q.z - hz))
+        .slice(0, 8)
+        .map(sh => ({ node: sh.node, activity: 'market' as const, label: sh.label, labelShown: sh.labelShown }))
+      const leisure = this.pois
+        .filter(p => this.year >= p.from && this.year < p.to)
+        .sort((p, q) => Math.hypot(p.x - hx, p.z - hz) - Math.hypot(q.x - hx, q.z - hz))
+        .slice(0, 8)
+        .map(p => ({ node: p.node, activity: 'leisure' as const, label: p.name, labelShown: p.name, interior: this.society?.interiors?.siteDestination(p.id, a.seed) }))
+      const patrol = a.patrol ? this.gates.map(node => ({ node, activity: 'patrol' as const, label: 'the city gate on watch', labelShown: t('the city gate on watch') })) : undefined
+      const work = a.work ? { node: a.work.node, activity: a.patrol ? 'patrol' as const : 'work' as const, label: a.work.label, labelShown: a.work.labelShown, interior: this.society?.interiors?.lotDestination(a.work.lot, 'work', a.seed) } : undefined
+      const flow = a.flow >= 0 ? this.society?.flows[a.flow] : undefined
+      const nightWork = flow ? flow.hours[0] > flow.hours[1] : a.patrol && a.seed % 3 !== 0
+      a.schedule = buildDailyPlan({ seed: seedOf(a.seed, 'individual-day', this.city.era.id), home, work, shopping, leisure, patrol, nightWork })
+    }
   }
 
   private doing(a: Agent, p: { en: string; shown: string }) {
@@ -494,6 +565,7 @@ export class Crowd {
 
   /** where this person heads next, given the hour */
   private pickDestination(a: Agent, hour: number): number {
+    a.inside = undefined
     const rng = this.rng
     const night = hour < 5.5 || hour >= 21.5
     const soc = this.society
@@ -522,6 +594,20 @@ export class Crowd {
         return f.from.node
       }
       a.carrying = null
+    }
+    const scheduled = dayPlanStopAt(a.schedule, hour)
+    if (scheduled) {
+      a.goingHome = scheduled.activity === 'home'
+      if (scheduled.activity === 'home') {
+        this.doing(a, phrase(night ? mark('going home for the night') : mark('going home')))
+      } else if (scheduled.activity === 'work' || scheduled.activity === 'patrol') {
+        this.doing(a, a.node === scheduled.node && a.work
+          ? phrase(mark('at work: {occupation} at {place}'), { occupation: a.work.occupation, place: scheduled.label }, { occupation: t(a.work.occupation), place: scheduled.labelShown })
+          : phrase(scheduled.activity === 'patrol' ? mark('going on watch at {place}') : mark('going to work at {place}'), { place: scheduled.label }, { place: scheduled.labelShown }))
+      } else {
+        this.doing(a, phrase(mark('going to the {place}'), { place: scheduled.label }, { place: scheduled.labelShown }))
+      }
+      return scheduled.node
     }
     if (night && !a.patrol) { a.goingHome = true; this.doing(a, phrase(mark('going home for the night'))); return a.home }
     // shopkeepers and workers keep to their shop or workshop through the working day
@@ -603,7 +689,8 @@ export class Crowd {
       const dest = this.pickDestination(a, hour)
       a.path = this.graph.path(a.node, dest)
       a.seg = 0; a.segT = 0
-      if (!a.path || a.path.length < 2) { a.path = null; a.wait = this.rng.range(5, 30) }
+      if (a.path?.length === 1) this.arriveAtDestination(a, hour, a.path[0])
+      else if (!a.path || a.path.length < 2) { a.path = null; a.wait = this.rng.range(5, 30) }
     }
     const night = hour < 5.5 || hour >= 21.5
     for (let i = 0; i < this.agents.length; i++) {
@@ -611,6 +698,14 @@ export class Crowd {
       if (a.hidden) {
         // back out in the morning
         if (!night && this.rng.chance(dt * 0.02)) { a.hidden = false; a.goingHome = false; this.pending.push(i) }
+        continue
+      }
+      if (a.inside) {
+        a.wait -= dt
+        if (a.wait <= 0 && !this.pending.includes(i)) {
+          a.wait = 1e9
+          this.pending.push(i)
+        }
         continue
       }
       a.y = a.stroll ? this.graph.nodes[a.node * 3 + 1] : a.y
@@ -647,12 +742,7 @@ export class Crowd {
       while (move > 0 && a.path) {
         const p0 = a.path[a.seg], p1 = a.path[a.seg + 1]
         if (p1 === undefined) {
-          a.node = p0
-          a.path = null
-          if (a.goingHome && a.node === a.home && !a.patrol) a.hidden = true
-          a.wait = this.rng.range(8, 60)
-          const poi = this.pois.find(p => p.node === p0)
-          if (poi && OPEN_PLACES.has(poi.type) && !a.goingHome) { a.stroll = this.strollIn(poi, this.rng.int(2, 6)); a.wait = 0 }
+          this.arriveAtDestination(a, hour, p0)
           break
         }
         const x0 = nodes[p0 * 3], z0 = nodes[p0 * 3 + 2], x1 = nodes[p1 * 3], z1 = nodes[p1 * 3 + 2]
@@ -685,7 +775,7 @@ export class Crowd {
     for (let i = 0; i < this.agents.length; i++) {
       const a = this.agents[i]
       const far = (a.x - cam.x) ** 2 + (a.z - cam.z) ** 2 > r2
-      if (a.hidden || a.absent || far) {
+      if (this.heroAgents.has(i) || this.hiddenFromView(a) || a.hidden || a.absent || far) {
         for (const mesh of this.meshes.values()) mesh.setMatrixAt(i, this.zero)
         continue
       }
@@ -720,7 +810,7 @@ export class Crowd {
     let best = -1, bd = Infinity
     for (let i = 0; i < this.agents.length; i++) {
       const a = this.agents[i]
-      if (a.hidden || a.absent || (a.x - cam.x) ** 2 + (a.z - cam.z) ** 2 > r2) continue
+      if (this.hiddenFromView(a) || a.hidden || a.absent || (a.x - cam.x) ** 2 + (a.z - cam.z) ** 2 > r2) continue
       v.set(a.x, a.y + 0.9 * a.scale, a.z).project(camera)
       if (v.z > 1 || v.z < -1) continue
       const sx = (v.x * 0.5 + 0.5) * width, sy = (-v.y * 0.5 + 0.5) * height
@@ -747,10 +837,10 @@ export class Crowd {
   }
 
   /** the person out nearest a point, within r meters (-1: nobody); the guided tour finds someone to meet with it */
-  nearest(x: number, z: number, r = 250): number {
+  nearest(x: number, z: number, r = 250, exclude?: ReadonlySet<number>): number {
     let best = -1, bd = r * r
     this.agents.forEach((a, i) => {
-      if (a.hidden || a.absent || a.role === 'child') return
+      if (a.hidden || a.absent || a.role === 'child' || exclude?.has(i)) return
       const d = (a.x - x) ** 2 + (a.z - z) ** 2
       if (d < bd) { bd = d; best = i }
     })
@@ -765,6 +855,11 @@ export class Crowd {
     return {
       index: i, role: a.role, body: c?.body ?? (a.role === 'child' ? 'child' : a.role === 'woman' ? 'female' : 'male'), charId: c?.id,
       seed: a.seed, lot: a.lot, work: a.work, carrying: a.carrying, activity: a.activity, activityShown: a.activityShown, x: a.x, y: a.y, z: a.z,
+      schedule: a.schedule.map(stop => ({ ...stop })),
+      heading: a.heading,
+      active: !a.hidden && !a.absent && !this.hiddenFromView(a),
+      walking: a.walking || !!a.path,
+      inside: a.inside,
       flow: a.flow >= 0 && this.society ? this.society.flows[a.flow] : null,
     }
   }

@@ -54,7 +54,7 @@ export interface GeneratedCity {
   /** smoking chimneys: x, y, z, from, to each */
   smoke: Float32Array
   nav: Nav
-  pois: { type: string; name: string; node: number; x: number; z: number; r: number; from: number; to: number }[]
+  pois: { id: string; type: string; name: string; node: number; x: number; z: number; r: number; from: number; to: number }[]
   /** where people live: a street node, the years the house stands, and the house (index into lots) */
   homes: { node: number; from: number; to: number; lot: number }[]
   /** every house: x, z, rot, w, d, from, to, floors per house; its district, plan street (or -1), trade */
@@ -353,7 +353,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     ground.flatten(footprintOf(p, 8), y)
   }
   const pois: GeneratedCity['pois'] = []
-  const poiSites: { type: string; name: string; c: V2; r: number; life: Life }[] = []
+  const poiSites: { id: string; type: string; name: string; c: V2; r: number; life: Life }[] = []
   const sites: GeneratedCity['sites'] = []
   let landmarkCount = 0
   for (const { lm, p, poly, line } of placedLandmarks) {
@@ -417,7 +417,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
               ? towerOnFootprint(poly, y, p.H, lm, culture)
               : generateLandmark(lm.type, p, pal, culture, lm)
         labels.push({ id: lm.id, name: lm.name, type: lm.type, x: p.c[0], y: y + p.H + 8, z: p.c[1], from: life.begun, to: lm.to ?? ALWAYS })
-        poiSites.push({ type: lm.type, name: lm.name, c: p.c, r: Math.min(p.L, p.W) / 2, life: { ...life, to: lm.to ?? ALWAYS } })
+        poiSites.push({ id: lm.id, type: lm.type, name: lm.name, c: p.c, r: Math.min(p.L, p.W) / 2, life: { ...life, to: lm.to ?? ALWAYS } })
         sites.push({ id: lm.id, name: lm.name, type: lm.type, x: p.c[0], z: p.c[1], rot: p.rot, L: p.L, W: p.W, H: p.H, from: life.begun, built: life.from, to: lm.to ?? ALWAYS, ruin: lm.ruin, culture, description: lm.description, dating: lm.dating_note, cite: lm.cite })
         // the ground under a landmark is paved or packed while it stands
         const stonePrecinct = flat || (APRON.has(lm.type) && !['native_american', 'prehistoric'].includes(culture))
@@ -1283,7 +1283,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
   const nearest = nearestNodeFinder(nav.nodes)
   for (const s of poiSites) {
     const node = nearest(s.c[0], s.c[1], s.r + 60)
-    if (node >= 0) pois.push({ type: s.type, name: s.name, node, x: s.c[0], z: s.c[1], r: s.r, from: s.life.from, to: s.life.to })
+    if (node >= 0) pois.push({ id: s.id, type: s.type, name: s.name, node, x: s.c[0], z: s.c[1], r: s.r, from: s.life.from, to: s.life.to })
   }
   const homes: GeneratedCity['homes'] = []
   for (let i = 0; i < lots.length; i += Math.max(1, Math.floor(lots.length / 5000))) {
