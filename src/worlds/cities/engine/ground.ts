@@ -4,6 +4,39 @@ import type { V2 } from './geo'
 import { distToSegment, pointInPolygon } from './geo'
 import type { Terrain } from './types'
 
+class RiverSegmentIndex {
+  private readonly buckets = new Map<string, number[]>()
+  private readonly cell: number
+
+  constructor(private readonly line: V2[], private readonly reach: number) {
+    this.cell = Math.max(1, reach)
+    for (let k = 1; k < line.length; k++) {
+      const a = line[k - 1], b = line[k]
+      const i0 = this.index(Math.min(a[0], b[0]) - reach), i1 = this.index(Math.max(a[0], b[0]) + reach)
+      const j0 = this.index(Math.min(a[1], b[1]) - reach), j1 = this.index(Math.max(a[1], b[1]) + reach)
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const key = `${i},${j}`
+        const bucket = this.buckets.get(key)
+        if (bucket) bucket.push(k)
+        else this.buckets.set(key, [k])
+      }
+    }
+  }
+
+  private index(v: number) {
+    return Math.floor(v / this.cell)
+  }
+
+  distance(x: number, z: number): number {
+    const candidates = this.buckets.get(`${this.index(x)},${this.index(z)}`)
+    if (!candidates) return Infinity
+    let d = Infinity
+    const p: V2 = [x, z]
+    for (const k of candidates) d = Math.min(d, distToSegment(p, this.line[k - 1], this.line[k]))
+    return d
+  }
+}
+
 export class Ground {
   readonly size: number
   readonly n: number
@@ -110,14 +143,29 @@ export class Ground {
   /** Raise the ground under a footprint to at least a level (a quay or platform standing where the sea is now) */
   raise(poly: V2[], level: number) {
     const xs = poly.map(p => p[0]), zs = poly.map(p => p[1])
+    const pad = Math.max(this.cell * 1.2, 6)
     const cell = (v: number) => Math.round((v + this.size / 2) / this.cell)
-    const i0 = Math.max(0, cell(Math.min(...xs)) - 1), i1 = Math.min(this.n - 1, cell(Math.max(...xs)) + 1)
-    const j0 = Math.max(0, cell(Math.min(...zs)) - 1), j1 = Math.min(this.n - 1, cell(Math.max(...zs)) + 1)
+    const i0 = Math.max(0, cell(Math.min(...xs) - pad) - 1), i1 = Math.min(this.n - 1, cell(Math.max(...xs) + pad) + 1)
+    const j0 = Math.max(0, cell(Math.min(...zs) - pad) - 1), j1 = Math.min(this.n - 1, cell(Math.max(...zs) + pad) + 1)
     for (let j = j0; j <= j1; j++) {
       for (let i = i0; i <= i1; i++) {
         const x = -this.size / 2 + i * this.cell, z = -this.size / 2 + j * this.cell
         const k = j * this.n + i
-        if (this.h[k] < level && pointInPolygon([x, z], poly)) this.h[k] = level
+        if (pointInPolygon([x, z], poly)) {
+          if (this.h[k] < level) this.h[k] = level
+          if (this.wetLevel) this.wetLevel[k] = NaN
+        } else {
+          let d = Infinity
+          for (let e = 0; e < poly.length; e++) {
+            d = Math.min(d, distToSegment([x, z], poly[e], poly[(e + 1) % poly.length]))
+          }
+          if (d < pad) {
+            const t = 1 - d / pad
+            const shoulder = this.h[k] + (level - this.h[k]) * t * t
+            if (shoulder > this.h[k]) this.h[k] = shoulder
+            if (d < this.cell * 0.55 && this.wetLevel) this.wetLevel[k] = NaN
+          }
+        }
       }
     }
   }
@@ -153,21 +201,38 @@ export class Ground {
     return m
   }
 
-  /** Cut a river channel along a centerline; returns the water level */
-  carveRiver(line: V2[], width: number): number {
+  /** Cut a river channel along a centerline; `at` gives every section of one body the same water level. */
+  carveRiver(line: V2[], width: number, at?: number): number {
     const samples: number[] = []
     for (const p of line) samples.push(this.height(p[0], p[1]))
     samples.sort((a, b) => a - b)
-    const level = samples[Math.floor(samples.length * 0.15)] ?? 0
-    const half = width / 2, bank = Math.max(12, width * 0.35)
-    for (let j = 0; j < this.n; j++) {
-      for (let i = 0; i < this.n; i++) {
+    const sampled = samples[Math.floor(samples.length * 0.15)] ?? 0
+    const level = at !== undefined && Number.isFinite(at) ? at : sampled
+    if (line.length < 2 || !Number.isFinite(width) || width <= 0) return level
+    const half = width / 2, bank = Math.max(12, width * 0.35), reach = half + bank
+    const index = new RiverSegmentIndex(line, reach)
+    const grid = (v: number) => (v + this.size / 2) / this.cell
+    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity
+    for (const [x, z] of line) {
+      minX = Math.min(minX, x)
+      maxX = Math.max(maxX, x)
+      minZ = Math.min(minZ, z)
+      maxZ = Math.max(maxZ, z)
+    }
+    const i0 = Math.max(0, Math.ceil(grid(minX - reach))), i1 = Math.min(this.n - 1, Math.floor(grid(maxX + reach)))
+    const j0 = Math.max(0, Math.ceil(grid(minZ - reach))), j1 = Math.min(this.n - 1, Math.floor(grid(maxZ + reach)))
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
         const x = -this.size / 2 + i * this.cell, z = -this.size / 2 + j * this.cell
-        let d = Infinity
-        for (let k = 1; k < line.length; k++) d = Math.min(d, distToSegment([x, z], line[k - 1], line[k]))
+        const d = index.distance(x, z)
+        if (d >= reach) continue
         const idx = j * this.n + i
-        if (d < half) this.h[idx] = Math.min(this.h[idx], level - 2.5)
-        else if (d < half + bank) {
+        if (d < half) {
+          this.h[idx] = Math.min(this.h[idx], level - 2.5)
+          if (!this.wetLevel) this.wetLevel = new Float32Array(this.n * this.n).fill(NaN)
+          const had = this.wetLevel[idx]
+          this.wetLevel[idx] = Number.isNaN(had) ? level : Math.min(had, level)
+        } else {
           const t = (d - half) / bank
           this.h[idx] = Math.min(this.h[idx], level + 0.6 + (this.h[idx] - level - 0.6) * t * t)
         }

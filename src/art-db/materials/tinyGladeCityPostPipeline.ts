@@ -1,8 +1,8 @@
 // City-Scale Tiny Glade Post-Processing Pipeline (`/rome` & Mused Historical Cities)
 // Separates offscreen `RGBA16F` `sceneTarget` + `DepthTexture` (zero WebGL2 FBO feedback loops!),
-// applies scale-adaptive `#3b263e` lavender-plum Screen-Space Contact AO (respecting `base.a >= 0.6`),
+// applies scale-adaptive warm-plum Screen-Space Contact AO (respecting `base.a >= 0.6`),
 // composites half-res `sunLight.shadow.map` crepuscular sunbeam shafts around the camera focus target,
-// adds restrained highlight bloom (`threshold = 0.94`), and finishes with miniature tilt-shift + filmic grading.
+// adds restrained highlight bloom (`threshold = 1.05`), and finishes with focus/depth separation + filmic grading.
 
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
@@ -140,8 +140,8 @@ const CITY_VOL_FRAG = /* glsl */ `
       vec4 sClip = uShadowViewProj * vec4(P, 1.0);
       vec3 sUvZ = (sClip.xyz / max(sClip.w, 1e-6)) * 0.5 + 0.5;
       float frustumMask =
-        smoothstep(0.98, 0.84, max(abs(sUvZ.x * 2.0 - 1.0), abs(sUvZ.y * 2.0 - 1.0))) *
-        smoothstep(0.995, 0.90, sUvZ.z) *
+        (1.0 - smoothstep(0.84, 0.98, max(abs(sUvZ.x * 2.0 - 1.0), abs(sUvZ.y * 2.0 - 1.0)))) *
+        (1.0 - smoothstep(0.90, 0.995, sUvZ.z)) *
         smoothstep(0.002, 0.04, sUvZ.z);
       float sh = frustumMask > 0.001 ? sampleSunShadow(sUvZ) : 1.0;
       float shadowVis = mix(0.38, sh, frustumMask);
@@ -163,7 +163,7 @@ const CityContactAOAndVolShader = {
     uVolTexel: { value: new THREE.Vector2(1 / 960, 1 / 540) },
     uNear: { value: 1.5 },
     uFar: { value: 9000.0 },
-    uAoStrength: { value: 0.44 },
+    uAoStrength: { value: 0.48 },
     uAoColor: { value: new THREE.Color("#3b263e") },
     uVolEnabled: { value: 1.0 },
   },
@@ -203,7 +203,7 @@ const CityContactAOAndVolShader = {
       float centerD = readLinearDepth(vUv);
       vec3 col = base.rgb;
 
-      // Scale-adaptive lavender-plum (#3b263e) Contact AO across both street-level (30m) and aerial (600m) views!
+      // Scale-adaptive warm-plum Contact AO across both street-level (30m) and aerial (600m) views.
       if (centerD <= uFar * 0.78 && base.a >= 0.6) {
         vec2 texel = 1.0 / uResolution;
         float rot = ign(gl_FragCoord.xy) * 6.2831853;
@@ -221,12 +221,12 @@ const CityContactAOAndVolShader = {
           float dB = readLinearDepth(vUv - off);
           float pairDiff = ((centerD - dA) + (centerD - dB)) / max(0.8, centerD * 0.022);
           float rangeCheck =
-            smoothstep(depthTol, depthTol * 0.08, abs(centerD - dA)) *
-            smoothstep(depthTol, depthTol * 0.08, abs(centerD - dB));
+            (1.0 - smoothstep(depthTol * 0.08, depthTol, abs(centerD - dA))) *
+            (1.0 - smoothstep(depthTol * 0.08, depthTol, abs(centerD - dB)));
           occ += clamp(pairDiff * 0.85 - 0.04, 0.0, 1.0) * rangeCheck;
         }
-        occ = clamp((occ / float(SAMPLES)) * uAoStrength * 1.75, 0.0, 0.50);
-        col = mix(base.rgb, base.rgb * uAoColor * 1.55, occ);
+        occ = clamp((occ / float(SAMPLES)) * uAoStrength * 1.75, 0.0, 0.48);
+        col = mix(base.rgb, base.rgb * uAoColor * 1.40, occ);
       }
 
       if (uVolEnabled > 0.5) {
@@ -256,7 +256,12 @@ const CityContactAOAndVolShader = {
 const CityDioramaFinishShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
+    tDepth: { value: null as THREE.DepthTexture | null },
     uResolution: { value: new THREE.Vector2(1920, 1080) },
+    uNear: { value: 1.5 },
+    uFar: { value: 9000.0 },
+    uFocusDistance: { value: 90.0 },
+    uDayFactor: { value: 1.0 },
     uTiltShift: { value: 0.34 },
   },
   vertexShader: /* glsl */ `
@@ -267,30 +272,63 @@ const CityDioramaFinishShader = {
     }
   `,
   fragmentShader: /* glsl */ `
+    #include <packing>
     uniform sampler2D tDiffuse;
+    uniform sampler2D tDepth;
     uniform vec2 uResolution;
+    uniform float uNear;
+    uniform float uFar;
+    uniform float uFocusDistance;
+    uniform float uDayFactor;
     uniform float uTiltShift;
     varying vec2 vUv;
 
-    vec3 filmicTinyGlade(vec3 x) {
-      x = max(vec3(0.0), x) * 1.05;
+    float readLinearDepth(vec2 coord) {
+      float fragCoordZ = texture2D(tDepth, coord).x;
+      return -perspectiveDepthToViewZ(fragCoordZ, uNear, uFar);
+    }
+
+    vec3 filmicTinyGlade(vec3 x, float dayWeight, float dayFactor) {
+      // Villa Rustica-calibrated luminous exposure (never crushed to muddy 0.62 in golden hour!)
+      float exposure = mix(2.35, 1.06, smoothstep(0.05, 0.55, dayFactor));
+      exposure = mix(exposure, 0.92, smoothstep(0.75, 1.0, dayFactor));
+      x = max(vec3(0.0), x) * exposure;
       const float a = 2.42;
-      const float b = 0.035;
+      const float b = 0.032;
       const float c = 2.36;
       const float d = 0.58;
       const float e = 0.14;
       vec3 mapped = clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+
+      // Gentle luminance shoulder preserves warm terracotta & sunlit cream hues without dulling highlights
+      float sourceLuma = dot(x, vec3(0.2126, 0.7152, 0.0722));
+      float mappedLuma = (sourceLuma * (a * sourceLuma + b)) /
+        (sourceLuma * (c * sourceLuma + d) + e);
+      vec3 hueMapped = x * (mappedLuma / max(sourceLuma, 1e-5));
+      hueMapped /= max(1.0, max(hueMapped.r, max(hueMapped.g, hueMapped.b)));
+      mapped = mix(mapped, clamp(hueMapped, 0.0, 1.0), dayWeight * 0.34);
+
+      float contrast = mix(0.08, 0.13, dayWeight);
+      mapped = mix(mapped, mapped * mapped * (3.0 - 2.0 * mapped), contrast);
       float luma = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
-      mapped = mix(vec3(luma), mapped, 1.11);
-      return pow(clamp(mapped, 0.0, 1.0), vec3(1.0 / 2.2));
+      mapped = mix(vec3(luma), mapped, mix(1.02, 1.14, dayWeight));
+      // Villa Rustica lavender-plum shadows vs warm sunlit honey-apricot highlights
+      vec3 shadowTone = mix(vec3(0.955, 0.945, 1.085), vec3(0.980, 0.960, 1.035), dayWeight);
+      vec3 highlightTone = mix(vec3(1.020, 1.005, 0.985), vec3(1.050, 0.990, 0.895), dayWeight);
+      vec3 splitTone = mix(shadowTone, highlightTone, smoothstep(0.10, 0.72, luma));
+      return pow(max(vec3(1e-5), clamp(mapped * splitTone, 0.0, 1.0)), vec3(1.0 / 2.2));
     }
 
     void main() {
+      float centerD = readLinearDepth(vUv);
       float bandDist = abs(vUv.y - 0.50);
-      float blurFactor = smoothstep(0.24, 0.52, bandDist) * uTiltShift;
+      float bandBlur = smoothstep(0.24, 0.52, bandDist);
+      float relativeDefocus = abs(centerD - uFocusDistance) / max(24.0, uFocusDistance * 0.72);
+      float depthBlur = smoothstep(0.55, 1.60, relativeDefocus) * 0.72;
+      float blurFactor = max(bandBlur, depthBlur) * uTiltShift;
       vec3 col = texture2D(tDiffuse, vUv).rgb;
       if (blurFactor > 0.005) {
-        vec2 texel = (1.0 / uResolution) * blurFactor * 4.6;
+        vec2 texel = (1.0 / uResolution) * blurFactor * 4.8;
         vec3 acc = col * 1.6;
         float wSum = 1.6;
         for (int i = 0; i < 12; i++) {
@@ -299,13 +337,23 @@ const CityDioramaFinishShader = {
           float r = sqrt((fi + 1.0) / 12.0);
           vec2 uvOff = vUv + vec2(cos(ang), sin(ang)) * r * texel;
           vec3 s = texture2D(tDiffuse, clamp(uvOff, 0.001, 0.999)).rgb;
-          float w = 1.0 + dot(s, vec3(0.333)) * 0.42;
-          acc += s * w;
-          wSum += w;
+          acc += s;
+          wSum += 1.0;
         }
         col = acc / wSum;
       }
-      vec3 graded = filmicTinyGlade(col);
+
+      float isSky = step(uFar * 0.82, centerD);
+      float dayWeight = smoothstep(0.05, 0.62, uDayFactor);
+      float nightWeight = 1.0 - dayWeight;
+      col += nightWeight * (1.0 - isSky) * vec3(0.006, 0.009, 0.018);
+      float hazeNear = max(90.0, uFocusDistance * 1.4);
+      float hazeFar = max(260.0, uFocusDistance * 4.5);
+      float haze = smoothstep(hazeNear, hazeFar, centerD) * 0.13 * (1.0 - isSky);
+      vec3 hazeColor = mix(vec3(0.025, 0.035, 0.065), vec3(0.48, 0.39, 0.31), dayWeight);
+      col = mix(col, hazeColor, haze);
+
+      vec3 graded = filmicTinyGlade(col, dayWeight, uDayFactor);
       vec2 centered = vUv - 0.5;
       graded *= clamp(1.0 - dot(centered, centered) * 0.28, 0.78, 1.0);
       gl_FragColor = vec4(graded, 1.0);
@@ -408,17 +456,19 @@ export function createTinyGladeCityPostPipeline(
 
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(effW, effH),
-    0.20,
-    0.45,
-    0.94
+    0.13,
+    0.44,
+    0.98
   );
   composer.addPass(bloomPass);
 
   const finishPass = new ShaderPass(CityDioramaFinishShader);
+  finishPass.uniforms.tDepth.value = depthTexture;
   finishPass.uniforms.uResolution.value.set(effW, effH);
   composer.addPass(finishPass);
 
   const shadowViewProj = new THREE.Matrix4();
+  const focusViewPos = new THREE.Vector3();
   const beamWarm = new THREE.Color("#ffdcae");
   const beamNight = new THREE.Color("#6f82b8");
   const beamOut = new THREE.Color();
@@ -453,7 +503,13 @@ export function createTinyGladeCityPostPipeline(
 
       aoPass.uniforms.uNear.value = camera.near;
       aoPass.uniforms.uFar.value = camera.far;
+      focusViewPos.copy(focusTarget).applyMatrix4(camera.matrixWorldInverse);
+      finishPass.uniforms.uNear.value = camera.near;
+      finishPass.uniforms.uFar.value = camera.far;
+      finishPass.uniforms.uFocusDistance.value = Math.max(camera.near, -focusViewPos.z);
+      finishPass.uniforms.uDayFactor.value = THREE.MathUtils.clamp(dayFactor, 0, 1);
       finishPass.uniforms.uTiltShift.value = tiltShift;
+      aoPass.uniforms.uAoStrength.value = THREE.MathUtils.lerp(0.32, 0.56, dayFactor);
 
       // 1. Render city into dedicated RGBA16F target with depth
       const prevTarget = renderer.getRenderTarget();

@@ -23,9 +23,14 @@ export interface Surface {
   stoneBase?: boolean
   /** box facades: which side faces the street (0 local -z, 1 +x, 2 +z, 3 -x), where the door goes */
   front?: number
+  /** plaster walls (SURF.plaster) on boxes: which of the box's ends along its local x are a building's corners (1 the
+   * -x end, 2 the +x end; default both), where the shader wears the render back to the stone */
+  corners?: number
 }
 
-export const SURF = { plain: 0, facade: 1, roof: 2, paving: 3, masonry: 4, ground: 5, glass: 6, wood: 7, foliage: 8, cloth: 9 } as const
+// plaster: lime render over a wall with real openings (the vernacular blueprints' walls); the shader weathers it and
+// wears it back at its corners and foot. Its faces carry their own extent (see MeshBuilder.vert)
+export const SURF = { plain: 0, facade: 1, roof: 2, paving: 3, masonry: 4, ground: 5, glass: 6, wood: 7, foliage: 8, cloth: 9, plaster: 10 } as const
 // facade styles
 export const FACADE = { insula: 0, domus: 1, greek: 2, timber: 3, townhouse: 4, office: 5, tower: 6, mudbrick: 7, lattice: 8, temple: 9 } as const
 // roof styles
@@ -34,10 +39,17 @@ export const ROOF = { terracotta: 0, slate: 1, thatch: 2, metal: 3, flatTiles: 4
 export const PAVING = { basalt: 0, marble: 1, cobbles: 2, asphalt: 3, earth: 4, brick: 5, pattern: 6 } as const
 // masonry styles
 export const MASONRY = { ashlar: 0, brick: 1, rustic: 2, reticulate: 3 } as const
+// plaster styles: lime intonaco, a coarser tufa-grey render, and render over a brick ground floor (spalls show brick)
+export const PLASTER = { limewash: 0, tufaRender: 1, overBrick: 2 } as const
 
 /** life: when it stands (rising from begun, gone at to); the shader shows it only then. g: the ground it
  * rises from (the foot of the whole building, not of this part). detail: only drawn up close */
-type Base = { c: string; surf?: Surface; top?: Surface; life?: Life; g?: number; detail?: boolean }
+type Base = {
+  c: string; surf?: Surface; top?: Surface; life?: Life; g?: number; detail?: boolean
+  /** near: structure meshed only once its chunk is close to the camera (streamed, never at load); far: the stand-in
+   * hull drawn in its place at distance. Unset: in both the near and the far mesh, built at load */
+  lod?: 'near' | 'far'
+}
 
 /** Give every part of one building its lifetime and the ground it rises from */
 export function stamp<T extends Solid>(solids: T[], life: Life, ground: number): T[] {
@@ -45,9 +57,15 @@ export function stamp<T extends Solid>(solids: T[], life: Life, ground: number):
   return solids
 }
 
+export type BevelSolid = Base & {
+  /** center x,z, base y, full size w,d,h, yaw rot, and requested edge bevel in meters */
+  t: 'bevel'; x: number; y: number; z: number; w: number; d: number; h: number; rot?: number; bevel: number
+}
+
 export type Solid = Base & (
   // a block: center x,z, base y, w along its local x, d along its local z, turned by rot (radians)
   | { t: 'box'; x: number; y: number; z: number; w: number; d: number; h: number; rot?: number }
+  | BevelSolid
   // a cylinder, or a cone/frustum when r2 is set (top radius)
   | { t: 'cyl'; x: number; y: number; z: number; r: number; h: number; r2?: number; seg?: number }
   // a gabled roof with its ridge along local x; c2 colors its two end triangles (a pediment)
@@ -70,6 +88,12 @@ export type Solid = Base & (
   // a classical column: base, tapering shaft and capital of its order; paint colors the foot of the shaft
   | { t: 'column'; x: number; y: number; z: number; r: number; h: number; order: 'doric' | 'ionic' | 'corinthian' | 'tuscan' | 'egyptian' | 'plain'; paint?: string }
 )
+
+/** Clamp the requested bevel so every loft ring remains convex, including thin furniture. */
+export function bevelSize(s: Pick<BevelSolid, 'w' | 'd' | 'h' | 'bevel'>): number {
+  if (!Number.isFinite(s.w) || !Number.isFinite(s.d) || !Number.isFinite(s.h) || !Number.isFinite(s.bevel) || s.w <= 0 || s.d <= 0 || s.h <= 0) return 0
+  return Math.min(Math.max(0, s.bevel), s.w * 0.18, s.d * 0.18, s.h * 0.18)
+}
 
 // --- colors ---------------------------------------------------------------------------------------
 
@@ -124,7 +148,10 @@ class Grow<T extends Float32Array | Uint8Array | Uint32Array> {
 export interface MeshData {
   positions: Float32Array
   colors: Uint8Array
-  /** per vertex: surface kind*10+style, a*25, b*25, flags (1 stone base, 2 street front) */
+  /** per vertex: surface kind*10+style, a*25, b*25, flags (1 stone base, 2 street front). Plaster faces: width*5,
+   * 0, flags (4 its first end is a building corner, 8 its last end is), and base holds the along-face coordinate of
+   * its first end (so the shader knows how far a point is from the corners). Roofs: base is the eave's height and b
+   * the roof's rise, so the shader grades the tiles from eave to ridge */
   surf: Uint8Array
   /** per vertex: height of the wall's foot (facades), and where a rising building grows from */
   base: Float32Array
@@ -160,10 +187,25 @@ export class LifeTable {
   done(): Float32Array { return this.data.done() }
 }
 let lifeTable = new LifeTable()
+/** Enter a lifetime in the current table without meshing anything: streamed solids find their entry there later. */
+export function registerLife(life: Life | undefined, ground: number): number {
+  return lifeTable.id(life ?? FOREVER, ground)
+}
+
 /** start a fresh life table for the city about to be generated */
 export function beginLifeTable(): LifeTable {
   lifeTable = new LifeTable()
   return lifeTable
+}
+
+/** rehydrate the active life table from a pre-baked era so streamed canonical solids match GPU lifeIds */
+export function hydrateLifeTable(table: Float32Array): LifeTable {
+  const next = new LifeTable()
+  for (let i = 0; i < table.length; i += 4) {
+    next.id({ begun: table[i], from: table[i + 1], to: table[i + 2] }, table[i + 3])
+  }
+  lifeTable = next
+  return next
 }
 
 /** the angle of a face's horizontal tangent (-n.z, n.x), from three of its corners in order */
@@ -189,6 +231,8 @@ export class MeshBuilder {
   surface: Surface = { k: 0 }
   /** set by the wall builder for the face being written: it faces the street */
   front = false
+  /** set by the wall builder for a plaster face: its width, its first end's along-face coordinate, and corner flags */
+  plasterFace: { width: number; x0: number; corners: number } | null = null
   life: Life = FOREVER
   /** the ground the current feature rises from */
   ground = 0
@@ -200,8 +244,14 @@ export class MeshBuilder {
     this.pos.push3(p[0], p[1], p[2])
     this.wdr.push(dir)
     this.col.push3(c[0], c[1], c[2])
-    this.srf.push4(s.k * 10 + (s.s ?? 0), Math.min(255, Math.round((s.a ?? 0) * 25)), Math.min(255, Math.round((s.b ?? 0) * 25)), (s.stoneBase ? 1 : 0) | (this.front ? 2 : 0))
-    this.bas.push(s.base ?? 0)
+    const pf = this.plasterFace
+    if (pf) {
+      this.srf.push4(s.k * 10 + (s.s ?? 0), Math.min(255, Math.round(pf.width * 5)), 0, (s.stoneBase ? 1 : 0) | (this.front ? 2 : 0) | pf.corners)
+      this.bas.push(pf.x0)
+    } else {
+      this.srf.push4(s.k * 10 + (s.s ?? 0), Math.min(255, Math.round((s.a ?? 0) * 25)), Math.min(255, Math.round((s.b ?? 0) * 25)), (s.stoneBase ? 1 : 0) | (this.front ? 2 : 0))
+      this.bas.push(s.base ?? 0)
+    }
     if (this.life !== this.lastLife || this.ground !== this.lastGround) {
       this.lastId = lifeTable.id(this.life, this.ground)
       this.lastLife = this.life
@@ -269,17 +319,35 @@ function signedArea(pts: V2[]) {
   return a / 2
 }
 
-/** Walls around a closed outline, from y0 to y1 */
-function walls(m: MeshBuilder, pts: V2[], y0: number, y1: number, hex: string) {
+/**
+ * Walls around a closed outline, from y0 to y1. corner(i) says whether the outline's point i is a corner of the
+ * building (plaster walls wear back there); without it every point is
+ */
+function walls(m: MeshBuilder, pts: V2[], y0: number, y1: number, hex: string, corner?: (i: number) => boolean) {
   const ccw = signedArea(pts) > 0
   const front = m.surface.front
+  const plaster = m.surface.k === SURF.plaster
   for (let i = 0; i < pts.length; i++) {
-    let a = pts[i], b = pts[(i + 1) % pts.length]
-    if (!ccw) [a, b] = [b, a]
+    const j = (i + 1) % pts.length
+    let a = pts[i], b = pts[j]
+    let ia = i, ib = j
+    if (!ccw) { [a, b] = [b, a]; [ia, ib] = [ib, ia] }
     m.front = front === i
+    if (plaster) {
+      // the face runs a -> b: its tangent is the direction faceDir gives it (the shader's along-face axis)
+      const dx = b[0] - a[0], dz = b[1] - a[1]
+      const width = Math.hypot(dx, dz)
+      const t = Math.fround(Math.atan2(dz, dx))
+      m.plasterFace = {
+        width,
+        x0: a[0] * Math.cos(t) + a[1] * Math.sin(t),
+        corners: (!corner || corner(ia) ? 4 : 0) | (!corner || corner(ib) ? 8 : 0),
+      }
+    }
     m.quad([a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]], [b[0], y0, b[1]], faceColor(hex, faceSeed++))
   }
   m.front = false
+  m.plasterFace = null
 }
 
 function capTop(m: MeshBuilder, pts: V2[], y: number, hex: string) {
@@ -301,6 +369,65 @@ function capTop(m: MeshBuilder, pts: V2[], y: number, hex: string) {
 
 const PLAIN: Surface = { k: SURF.plain }
 
+/** a roof surface that knows its eave height and rise, so the shader grades its tiles from eave to ridge */
+function roofGrade(side: Surface, y: number, h: number): Surface {
+  return { ...side, base: y, b: h }
+}
+
+function bevelRing(s: BevelSolid, y: number, inset: number, cut: number): number[][] {
+  const hw = s.w / 2 - inset, hd = s.d / 2 - inset
+  const rot = s.rot ?? 0, c = Math.cos(rot), sn = Math.sin(rot)
+  const pts: V2[] = [
+    [-hw + cut, -hd], [hw - cut, -hd], [hw, -hd + cut], [hw, hd - cut],
+    [hw - cut, hd], [-hw + cut, hd], [-hw, hd - cut], [-hw, -hd + cut],
+  ]
+  return pts.map(([u, v]) => [s.x + u * c - v * sn, y, s.z + u * sn + v * c])
+}
+
+function bevelFront(front: number | undefined, edge: number): boolean {
+  return (front === 0 && edge === 0) || (front === 1 && edge === 2) ||
+    (front === 2 && edge === 4) || (front === 3 && edge === 6)
+}
+
+function capFan(m: MeshBuilder, ring: number[][], center: number[], up: boolean, hex: string) {
+  const color = faceColor(hex, faceSeed++)
+  for (let i = 0; i < ring.length; i++) {
+    const j = (i + 1) % ring.length
+    if (up) m.tri(center, ring[j], ring[i], color)
+    else m.tri(center, ring[i], ring[j], color)
+  }
+}
+
+function meshBevel(m: MeshBuilder, s: BevelSolid, top: Surface, lod: number) {
+  const b = bevelSize(s)
+  if (b < 1e-6) {
+    const pts = corners(s.x, s.z, s.w, s.d, s.rot)
+    walls(m, pts, s.y, s.y + s.h, s.c)
+    m.surface = top
+    capTop(m, pts, s.y + s.h, s.c)
+    return
+  }
+
+  // The far mesh retains the clipped plan but collapses the two arris bands into vertical sides.
+  const levels = lod
+    ? [[s.y, 0, b], [s.y + s.h, 0, b]]
+    : [[s.y, b, b * 0.65], [s.y + b, 0, b], [s.y + s.h - b, 0, b], [s.y + s.h, b, b * 0.65]]
+  const rings = levels.map(([y, inset, cut]) => bevelRing(s, y, inset, cut))
+  for (let level = 0; level < rings.length - 1; level++) {
+    const lo = rings[level], hi = rings[level + 1]
+    for (let i = 0; i < 8; i++) {
+      const j = (i + 1) % 8
+      m.front = bevelFront(m.surface.front, i)
+      m.quad(lo[i], hi[i], hi[j], lo[j], faceColor(s.c, faceSeed++))
+    }
+  }
+  m.front = false
+  m.surface = top
+  capFan(m, rings[rings.length - 1], [s.x, s.y + s.h, s.z], true, shade(s.c, 1.03))
+  m.surface = PLAIN
+  capFan(m, rings[0], [s.x, s.y, s.z], false, shade(s.c, 0.92))
+}
+
 /**
  * Mesh a solid. lod 1 is for distant chunks: details are left out, columns become plain shafts, and
  * round things have fewer sides
@@ -318,14 +445,20 @@ export function meshSolid(m: MeshBuilder, s: Solid, lod = 0) {
   m.life = s.life ?? FOREVER
   m.ground = s.g ?? ('y' in s ? s.y : 0)
   const side = s.surf ?? PLAIN
-  const top = s.top ?? (s.surf && s.surf.k !== SURF.facade ? s.surf : PLAIN)
+  const top = s.top ?? (s.surf && s.surf.k !== SURF.facade && s.surf.k !== SURF.plaster ? s.surf : PLAIN)
   m.surface = side
   switch (s.t) {
     case 'box': {
       const pts = corners(s.x, s.z, s.w, s.d, s.rot)
-      walls(m, pts, s.y, s.y + s.h, s.c)
+      // corners() runs -x,-z / +x,-z / +x,+z / -x,+z: points 0 and 3 are the box's -x end, 1 and 2 its +x end
+      const ends = side.k === SURF.plaster ? side.corners ?? 3 : 3
+      walls(m, pts, s.y, s.y + s.h, s.c, ends === 3 ? undefined : i => (i === 0 || i === 3 ? (ends & 1) > 0 : (ends & 2) > 0))
       m.surface = top
       capTop(m, pts, s.y + s.h, s.c)
+      return
+    }
+    case 'bevel': {
+      meshBevel(m, s, top, lod)
       return
     }
     case 'ext': {
@@ -358,6 +491,7 @@ export function meshSolid(m: MeshBuilder, s: Solid, lod = 0) {
       return
     }
     case 'gable': {
+      if (side.k === SURF.roof) m.surface = roofGrade(side, s.y, s.h)
       const p = corners(s.x, s.z, s.w, s.d, s.rot)
       const y0 = s.y, y1 = s.y + s.h
       const rot = s.rot ?? 0
@@ -387,6 +521,7 @@ export function meshSolid(m: MeshBuilder, s: Solid, lod = 0) {
     }
     case 'hip':
     case 'pyr': {
+      if (side.k === SURF.roof) m.surface = roofGrade(side, s.y, s.h)
       const p = corners(s.x, s.z, s.w, s.d, s.rot)
       const y0 = s.y, y1 = s.y + s.h
       const rot = s.rot ?? 0
@@ -648,6 +783,7 @@ export class VoxelGrid {
         return
       }
       case 'box':
+      case 'bevel':
       case 'gable':
       case 'hip':
       case 'pyr':
@@ -660,6 +796,10 @@ export class VoxelGrid {
           const dx = cx - s.x, dz = cz - s.z
           const u = dx * c + dz * sn, w = -dx * sn + dz * c
           if (Math.abs(u) > hw || Math.abs(w) > hd) return
+          if (s.t === 'bevel') {
+            const b = bevelSize(s)
+            if (b > 0 && Math.abs(u) + Math.abs(w) > hw + hd - b) return
+          }
           if (s.t === 'arcade') {
             // under an arch the column starts at the arch's crown line
             const bay = s.w / s.n
@@ -801,4 +941,181 @@ function inPoly(x: number, z: number, poly: V2[]) {
     if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside
   }
   return inside
+}
+
+// --- direct bevel probes ---------------------------------------------------------------------------
+
+export const BEVEL_SOLID_EXAMPLES: Record<'tinyFurniture' | 'thickWall', BevelSolid> = {
+  tinyFurniture: {
+    t: 'bevel', x: 0.3, y: 0.43, z: -0.2, w: 0.34, d: 0.24, h: 0.075, rot: 0.41, bevel: 0.025,
+    c: '#8a6746', surf: { k: SURF.wood }, top: { k: SURF.wood }, g: 0.4, detail: true,
+    life: { begun: -80, from: -75, to: 500 },
+  },
+  thickWall: {
+    t: 'bevel', x: -2, y: 0.12, z: 1, w: 6.4, d: 0.72, h: 3.1, rot: -0.18, bevel: 0.09,
+    c: '#b7a58b', surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.28, b: 0.62, base: 0.12, stoneBase: true },
+    g: 0, life: { begun: -120, from: -110, to: 640 },
+  },
+}
+
+export interface BevelSolidProbeCase {
+  name: string
+  nearTriangles: number
+  farTriangles: number
+  voxelColumns: number
+}
+
+export interface BevelSolidProbeReport {
+  passed: boolean
+  failures: string[]
+  cases: BevelSolidProbeCase[]
+}
+
+function probeMesh(s: Solid, lod: number): MeshData {
+  const previousSeed = faceSeed, previousLifeTable = lifeTable
+  faceSeed = 1
+  lifeTable = new LifeTable()
+  try {
+    const m = new MeshBuilder()
+    meshSolid(m, s, lod)
+    return m.build()
+  } finally {
+    faceSeed = previousSeed
+    lifeTable = previousLifeTable
+  }
+}
+
+function sameMesh(a: MeshData, b: MeshData): boolean {
+  const keys = ['positions', 'colors', 'surf', 'base', 'lifeId', 'wdir', 'indices'] as const
+  return keys.every(key => {
+    const aa = a[key], bb = b[key]
+    if (!aa || !bb || aa.length !== bb.length) return aa === bb
+    for (let i = 0; i < aa.length; i++) if (aa[i] !== bb[i]) return false
+    return true
+  })
+}
+
+function meshBounds(mesh: MeshData): number[] {
+  if (mesh.positions.length === 0) return []
+  const out = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]
+  for (let i = 0; i < mesh.positions.length; i += 3) {
+    for (let axis = 0; axis < 3; axis++) {
+      const v = mesh.positions[i + axis]
+      out[axis] = Math.min(out[axis], v)
+      out[axis + 3] = Math.max(out[axis + 3], v)
+    }
+  }
+  return out
+}
+
+function expectedBevelBounds(s: BevelSolid): number[] {
+  const b = bevelSize(s), hw = s.w / 2, hd = s.d / 2
+  const pts: V2[] = [
+    [-hw + b, -hd], [hw - b, -hd], [hw, -hd + b], [hw, hd - b],
+    [hw - b, hd], [-hw + b, hd], [-hw, hd - b], [-hw, -hd + b],
+  ]
+  const rot = s.rot ?? 0, c = Math.cos(rot), sn = Math.sin(rot)
+  const world = pts.map(([u, v]) => [s.x + u * c - v * sn, s.z + u * sn + v * c])
+  return [
+    Math.min(...world.map(p => p[0])), s.y, Math.min(...world.map(p => p[1])),
+    Math.max(...world.map(p => p[0])), s.y + s.h, Math.max(...world.map(p => p[1])),
+  ]
+}
+
+function expectedBoxBounds(s: BevelSolid): number[] {
+  const pts = corners(s.x, s.z, s.w, s.d, s.rot)
+  return [
+    Math.min(...pts.map(p => p[0])), s.y, Math.min(...pts.map(p => p[1])),
+    Math.max(...pts.map(p => p[0])), s.y + s.h, Math.max(...pts.map(p => p[1])),
+  ]
+}
+
+function auditProbeMesh(label: string, mesh: MeshData, requireBottom: boolean, failures: string[], center?: number[]) {
+  if (mesh.positions.length % 3 !== 0 || mesh.indices.length % 3 !== 0) {
+    failures.push(`${label}: malformed position or index array`)
+    return
+  }
+  const vertexCount = mesh.positions.length / 3
+  for (const key of ['positions', 'base', 'lifeId', 'wdir'] as const) {
+    const values = mesh[key]
+    if (values && !values.every(Number.isFinite)) failures.push(`${label}: non-finite ${key}`)
+  }
+  if (![...mesh.indices].every(index => Number.isInteger(index) && index >= 0 && index < vertexCount)) {
+    failures.push(`${label}: non-finite or out-of-range index`)
+  }
+  let topCaps = 0, bottomCaps = 0
+  const y = meshBounds(mesh)[1], topY = meshBounds(mesh)[4]
+  for (let i = 0; i < mesh.indices.length; i += 3) {
+    const ia = mesh.indices[i] * 3, ib = mesh.indices[i + 1] * 3, ic = mesh.indices[i + 2] * 3
+    const ax = mesh.positions[ia], ay = mesh.positions[ia + 1], az = mesh.positions[ia + 2]
+    const ux = mesh.positions[ib] - ax, uy = mesh.positions[ib + 1] - ay, uz = mesh.positions[ib + 2] - az
+    const vx = mesh.positions[ic] - ax, vy = mesh.positions[ic + 1] - ay, vz = mesh.positions[ic + 2] - az
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx
+    if (nx * nx + ny * ny + nz * nz <= 1e-20) failures.push(`${label}: degenerate triangle ${i / 3}`)
+    if (center) {
+      const cx = (ax + mesh.positions[ib] + mesh.positions[ic]) / 3 - center[0]
+      const cy = (ay + mesh.positions[ib + 1] + mesh.positions[ic + 1]) / 3 - center[1]
+      const cz = (az + mesh.positions[ib + 2] + mesh.positions[ic + 2]) / 3 - center[2]
+      if (nx * cx + ny * cy + nz * cz <= 0) failures.push(`${label}: inward triangle ${i / 3}`)
+    }
+    const top = Math.abs(ay - topY) < 1e-5 && Math.abs(mesh.positions[ib + 1] - topY) < 1e-5 && Math.abs(mesh.positions[ic + 1] - topY) < 1e-5
+    const bottom = Math.abs(ay - y) < 1e-5 && Math.abs(mesh.positions[ib + 1] - y) < 1e-5 && Math.abs(mesh.positions[ic + 1] - y) < 1e-5
+    if (top) {
+      topCaps++
+      if (ny <= 0) failures.push(`${label}: top cap normal points inward`)
+    } else if (bottom) {
+      bottomCaps++
+      if (ny >= 0) failures.push(`${label}: bottom cap normal points inward`)
+    }
+  }
+  if (topCaps === 0) failures.push(`${label}: missing top cap`)
+  if (requireBottom && bottomCaps === 0) failures.push(`${label}: missing bottom cap`)
+}
+
+/** Direct deterministic geometry probes; no scene assets use these fixtures. */
+export function probeBevelSolids(): BevelSolidProbeReport {
+  const failures: string[] = []
+  const cases: BevelSolidProbeCase[] = []
+  for (const [name, s] of Object.entries(BEVEL_SOLID_EXAMPLES)) {
+    const box: Solid = {
+      t: 'box', x: s.x, y: s.y, z: s.z, w: s.w, d: s.d, h: s.h, rot: s.rot,
+      c: s.c, surf: s.surf, top: s.top, life: s.life, g: s.g, detail: s.detail,
+    }
+    let nearTriangles = 0, farTriangles = 0
+    for (const lod of [0, 1]) {
+      const label = `${name} lod ${lod}`
+      const bevel = probeMesh(s, lod), bevelAgain = probeMesh(s, lod)
+      const plainBox = probeMesh(box, lod), boxAgain = probeMesh(box, lod)
+      if (!sameMesh(bevel, bevelAgain)) failures.push(`${label}: non-deterministic bevel output`)
+      if (!sameMesh(plainBox, boxAgain)) failures.push(`${label}: non-deterministic box output`)
+      if (lod === 0) nearTriangles = bevel.indices.length / 3
+      else farTriangles = bevel.indices.length / 3
+      if (lod && s.detail) {
+        if (bevel.indices.length !== 0 || plainBox.indices.length !== 0) failures.push(`${label}: detail was not skipped`)
+        continue
+      }
+      const center = [s.x, s.y + s.h / 2, s.z]
+      auditProbeMesh(`${label} bevel`, bevel, true, failures, center)
+      auditProbeMesh(`${label} box`, plainBox, false, failures, center)
+      const expected = expectedBevelBounds(s), expectedBox = expectedBoxBounds(s)
+      const bevelBounds = meshBounds(bevel), boxBounds = meshBounds(plainBox)
+      const tolerance = 1e-5 * Math.max(1, s.w, s.d, s.h)
+      for (let i = 0; i < expected.length; i++) {
+        if (Math.abs(bevelBounds[i] - expected[i]) > tolerance) failures.push(`${label}: incorrect bevel bounds`)
+        if (Math.abs(boxBounds[i] - expectedBox[i]) > tolerance) failures.push(`${label}: incorrect box bounds`)
+        if (i < 3 ? bevelBounds[i] < boxBounds[i] - tolerance : bevelBounds[i] > boxBounds[i] + tolerance) {
+          failures.push(`${label}: bevel exceeds box bounds`)
+        }
+      }
+      if (lod && bevel.indices.length >= nearTriangles * 3) failures.push(`${label}: far LOD did not reduce triangles`)
+    }
+    const grid = new VoxelGrid(name === 'tinyFurniture' ? 0.01 : 0.1)
+    grid.add(s)
+    if (grid.cols.size === 0) failures.push(`${name}: voxel footprint is empty`)
+    for (const [key, builder] of grid.mesh(16)) {
+      auditProbeMesh(`${name} voxel ${key}`, builder.build(), false, failures)
+    }
+    cases.push({ name, nearTriangles, farTriangles, voxelColumns: grid.cols.size })
+  }
+  return { passed: failures.length === 0, failures, cases }
 }

@@ -11,7 +11,52 @@ import {
   TgCityKit,
 } from "@/art-db/kit/tgCityKit";
 import type { MonumentBlueprint, MonumentBuildCtx } from "@/art-db/types";
-import { mix, shade, type Solid } from "@/worlds/cities/engine/solids";
+import {
+  beginLifeTable,
+  MeshBuilder,
+  meshSolid,
+  mix,
+  shade,
+  type Solid,
+} from "@/worlds/cities/engine/solids";
+
+type LocalPoint = [number, number];
+
+interface RostraAuditParts {
+  platform: Solid[];
+  core: Solid[];
+  curved: Solid[];
+  contacts: { label: string; part: Solid; support: Solid }[];
+}
+
+function addLocalPrism(
+  k: TgCityKit,
+  points: LocalPoint[],
+  y: number,
+  h: number,
+  c: string,
+  surf: Solid["surf"],
+  top?: Solid["top"]
+): Solid {
+  return k.push({
+    t: "ext",
+    pts: points.map(([u, v]) => k.at(u, v)),
+    y,
+    h,
+    c,
+    surf,
+    top,
+  });
+}
+
+function collectContact(
+  parts: RostraAuditParts | undefined,
+  label: string,
+  part: Solid,
+  support: Solid
+): void {
+  parts?.contacts.push({ label, part, support });
+}
 
 /**
  * Adds alternating long-and-short stone corner quoins (`detail: true`) scaled cleanly to any podium,
@@ -176,7 +221,7 @@ function sculptNavalRostrum(
 // 1. ROSTRA VETERA — Republican Speakers' Platform & Graecostasis (-338..-44)
 // ============================================================================
 
-function buildRostraVetera(ctx: MonumentBuildCtx): Solid[] {
+function buildRostraVetera(ctx: MonumentBuildCtx, auditParts?: RostraAuditParts): Solid[] {
   const k = new TgCityKit(ctx.p, ctx.rng);
   const { L, W, H, y } = ctx.p;
 
@@ -206,65 +251,69 @@ function buildRostraVetera(ctx: MonumentBuildCtx): Solid[] {
     0,
     spanV * 0.02,
     y + socleH * 0.58,
-    spanU * 0.9,
-    spanV * 0.8,
+    spanU * 0.98,
+    spanV * 0.94,
     socleH * 0.42,
     tufaDark,
     TG_SURF.travertineAshlar,
     TG_SURF.marblePaving
   );
 
-  // 2. Concave Rear Comitium Steps (Gradus Comitii on -v facing the Curia Hostilia)
-  const stairSteps = 6;
-  const stairBaseY = y + socleH * 0.58;
-  const stairRiseTotal = podH - socleH * 0.58;
-  const centralSpanU = spanU * 0.56;
-  const arcSagV = spanV * 0.11;
-  const nArcSegs = 5;
-
-  for (let sIdx = 0; sIdx < stairSteps; sIdx++) {
-    const frac = (sIdx + 1) / Math.max(1, stairSteps);
-    const stepTopH = stairRiseTotal * frac;
-    const stepD = spanV * 0.34 * (1 - sIdx / Math.max(1, stairSteps + 1));
-    for (let aIdx = 0; aIdx < nArcSegs; aIdx++) {
-      const t0 = aIdx / Math.max(1, nArcSegs) - 0.5;
-      const t1 = (aIdx + 1) / Math.max(1, nArcSegs) - 0.5;
-      const tm = (t0 + t1) * 0.5;
-      const uMid = tm * centralSpanU;
-      const bow0 = arcSagV * (1 - 4 * t0 * t0);
-      const bow1 = arcSagV * (1 - 4 * t1 * t1);
-      const bowMid = (bow0 + bow1) * 0.5;
-      const segLen = Math.hypot(
-        (t1 - t0) * centralSpanU,
-        bow1 - bow0
-      );
-      const turn = Math.atan2(bow1 - bow0, (t1 - t0) * centralSpanU);
-      const vMid = -spanV * 0.22 + bowMid + (sIdx * spanV * 0.032);
-      k.box(
-        uMid,
-        vMid,
-        stairBaseY,
-        segLen + 0.08,
-        Math.max(0.38, stepD),
-        stepTopH,
-        shade(peperino, 0.95 + sIdx * 0.015),
-        TG_SURF.travertineAshlar,
-        TG_SURF.marblePaving,
-        turn
-      );
-    }
-  }
-
-  // 3. Arcuate Central Tribunal (5 Palikanus arches + 6 Antiate bronze warship rams on +v Forum face)
+  // 2–3. Concave Comitium stairs and the arcuate tribunal share edges, never overlapping deck volumes.
   const dieY = y + socleH;
   const dieH = podH * 0.7;
   const corniceH = podH * 0.14;
   const deckY = y + podH;
-  const ramScale = Math.min(1.0, Math.max(0.58, spanV / 10));
+  const centralSpanU = spanU * 0.4;
+  const arcSagV = Math.min(spanV * 0.11, centralSpanU * 0.18);
+  const nArcSegs = 5;
+  const bodyDepth = Math.max(1.6, Math.min(spanV * 0.34, centralSpanU * 0.45));
+  const deckDepth = bodyDepth + 0.24;
+  const arcPoint = (t: number): LocalPoint => [
+    t * centralSpanU,
+    spanV * 0.06 + arcSagV * (1 - 4 * t * t),
+  ];
+  const arcOffset = (t: number, offset: number): LocalPoint => {
+    const slope = (-8 * arcSagV * t) / centralSpanU;
+    const length = Math.hypot(1, slope);
+    const [u, v] = arcPoint(t);
+    return [u - (slope / length) * offset, v + offset / length];
+  };
 
+  const stairSteps = 6;
+  const arcRadius = (centralSpanU * centralSpanU) / Math.max(0.001, 8 * arcSagV);
+  const stairRun = Math.min(
+    (spanV * 0.34) / stairSteps,
+    Math.max(0.12, (arcRadius - deckDepth * 0.5) * 0.12)
+  );
+  const stairRise = (deckY - dieY) / stairSteps;
+  for (let sIdx = 0; sIdx < stairSteps; sIdx++) {
+    const frontOffset = -deckDepth * 0.5 - (stairSteps - 1 - sIdx) * stairRun;
+    for (let aIdx = 0; aIdx < nArcSegs; aIdx++) {
+      const t0 = aIdx / nArcSegs - 0.5;
+      const t1 = (aIdx + 1) / nArcSegs - 0.5;
+      const step = addLocalPrism(
+        k,
+        [
+          arcOffset(t0, frontOffset),
+          arcOffset(t1, frontOffset),
+          arcOffset(t1, frontOffset - stairRun),
+          arcOffset(t0, frontOffset - stairRun),
+        ],
+        dieY,
+        stairRise * (sIdx + 1),
+        shade(peperino, 0.95 + sIdx * 0.015),
+        TG_SURF.travertineAshlar,
+        TG_SURF.marblePaving
+      );
+      auditParts?.curved.push(step);
+    }
+  }
+
+  const ramScale = Math.min(1.0, Math.max(0.58, spanV / 10));
   for (let aIdx = 0; aIdx < nArcSegs; aIdx++) {
-    const t0 = aIdx / Math.max(1, nArcSegs) - 0.5;
-    const t1 = (aIdx + 1) / Math.max(1, nArcSegs) - 0.5;
+    const t0 = aIdx / nArcSegs - 0.5;
+    const t1 = (aIdx + 1) / nArcSegs - 0.5;
     const u0 = t0 * centralSpanU;
     const u1 = t1 * centralSpanU;
     const v0 = spanV * 0.06 + arcSagV * (1 - 4 * t0 * t0);
@@ -273,23 +322,22 @@ function buildRostraVetera(ctx: MonumentBuildCtx): Solid[] {
     const vMid = (v0 + v1) * 0.5;
     const segLen = Math.hypot(u1 - u0, v1 - v0);
     const turn = Math.atan2(v1 - v0, u1 - u0);
-    const bodyDepth = Math.max(1.6, spanV * 0.34);
 
-    // Core tufa ashlar backing drum
-    k.box(
-      uMid,
-      vMid - Math.cos(turn) * 0.18,
+    const core = addLocalPrism(
+      k,
+      [
+        arcOffset(t0, -bodyDepth * 0.41),
+        arcOffset(t1, -bodyDepth * 0.41),
+        arcOffset(t1, bodyDepth * 0.23),
+        arcOffset(t0, bodyDepth * 0.23),
+      ],
       dieY,
-      segLen + 0.14,
-      bodyDepth * 0.82,
       dieH,
       shade(tufa, 0.92),
-      TG_SURF.grandAshlar,
-      undefined,
-      turn
+      TG_SURF.grandAshlar
     );
+    auditParts?.core.push(core);
 
-    // Blind/recessed tufa arch bay facing +v (per Lollius Palikanus denarius, 45 BCE)
     const archW = Math.max(0.45, Math.min(segLen * 0.54, (dieH - 0.7) * 1.1));
     const archSpring = Math.max(0.3, Math.min(dieH * 0.44, dieH - archW * 0.5 - 0.38));
     if (dieH >= archW * 0.5 + 0.68 && segLen >= archW * 1.22) {
@@ -298,7 +346,7 @@ function buildRostraVetera(ctx: MonumentBuildCtx): Solid[] {
         uMid - Math.sin(turn) * fOff,
         vMid + Math.cos(turn) * fOff,
         dieY,
-        segLen + 0.08,
+        segLen * 0.985,
         Math.max(0.42, bodyDepth * 0.26),
         dieH,
         1,
@@ -310,33 +358,36 @@ function buildRostraVetera(ctx: MonumentBuildCtx): Solid[] {
       );
     }
 
-    // Projecting peperino cyma cornice & speaker's flagstone deck
-    k.box(
-      uMid,
-      vMid,
+    const coping = addLocalPrism(
+      k,
+      [
+        arcOffset(t0, -deckDepth * 0.5),
+        arcOffset(t1, -deckDepth * 0.5),
+        arcOffset(t1, deckDepth * 0.5),
+        arcOffset(t0, deckDepth * 0.5),
+      ],
       dieY + dieH,
-      segLen + 0.34,
-      bodyDepth + 0.36,
       corniceH,
       mix(peperino, travertine, 0.38),
       TG_SURF.travertineAshlar,
-      TG_SURF.marblePaving,
-      turn
+      TG_SURF.marblePaving
     );
+    auditParts?.platform.push(coping);
   }
 
   // Six captured Antiate bronze warship rams (338 BCE) mounted on the 6 pier joints along the convex +v face
   for (let pIdx = 0; pIdx <= nArcSegs; pIdx++) {
-    const t = pIdx / Math.max(1, nArcSegs) - 0.5;
-    const pu = t * centralSpanU;
-    const pv = spanV * 0.06 + arcSagV * (1 - 4 * t * t) + spanV * 0.17;
-    const tangentSlope = -8 * arcSagV * t / Math.max(1, centralSpanU);
+    const t = pIdx / nArcSegs - 0.5;
+    const [pu, pv] = arcOffset(t, bodyDepth * 0.49);
+    const tangentSlope = (-8 * arcSagV * t) / centralSpanU;
     const normalAng = Math.atan2(1, -tangentSlope);
+    const nx = Math.cos(normalAng);
+    const nz = Math.sin(normalAng);
 
-    // Engaged peperino pier pilaster behind the ram
+    // The pier and ram share the same local normal, so the bronze boss is mortised into stone.
     k.box(
-      pu,
-      pv - 0.12,
+      pu - nx * 0.12,
+      pv - nz * 0.12,
       dieY,
       0.46,
       0.38,
@@ -354,8 +405,8 @@ function buildRostraVetera(ctx: MonumentBuildCtx): Solid[] {
         : mix(TG_ROMAN_PALETTE.giltBronze, TG_ROMAN_PALETTE.agedBronze, 0.38);
     sculptNavalRostrum(
       k,
-      pu,
-      pv,
+      pu + nx * 0.07,
+      pv + nz * 0.07,
       dieY + dieH * 0.52,
       normalAng,
       ramScale,
@@ -370,19 +421,21 @@ function buildRostraVetera(ctx: MonumentBuildCtx): Solid[] {
   for (const side of [-1, 1] as const) {
     const wu = side * (spanU * 0.37);
     const wv = -spanV * 0.02;
-    k.box(wu, wv, dieY, wingW, wingD, dieH, tufa, TG_SURF.grandAshlar);
+    const wing = k.box(wu, wv, dieY, wingW, wingD, dieH, tufa, TG_SURF.grandAshlar);
+    auditParts?.platform.push(wing);
     addCornerQuoins(k, wu, wv, dieY, wingW, wingD, dieH, peperino, 0.36);
-    k.box(
+    const wingCoping = k.box(
       wu,
       wv,
       dieY + dieH,
-      wingW + 0.32,
-      wingD + 0.32,
+      wingW + 0.12,
+      wingD + 0.12,
       corniceH,
       mix(peperino, travertine, 0.42),
       TG_SURF.travertineAshlar,
       TG_SURF.marblePaving
     );
+    auditParts?.platform.push(wingCoping);
   }
 
   // 5. West Wing (-u): Raised Graecostasis & Cn. Flavius' Aedicula Concordiae Pavilion (Varro LL 5.155; Pliny NH 33.19)
@@ -391,7 +444,7 @@ function buildRostraVetera(ctx: MonumentBuildCtx): Solid[] {
   const graecoStepH = 0.24;
   const pavW = Math.max(2.2, wingW * 0.84);
   const pavD = Math.max(2.2, wingD * 0.72);
-  k.box(
+  const graecoStep = k.box(
     graecoU,
     graecoV,
     deckY,
@@ -427,12 +480,12 @@ function buildRostraVetera(ctx: MonumentBuildCtx): Solid[] {
     0,
     true
   );
-  // Four Tuscan columns carrying a 6-swatch sagging kiln-terracotta gable roof
+  // Four Tuscan columns carry one continuous terracotta gable without overlapping roof shells.
   const pavColH = Math.max(1.55, podH * 0.58);
   const pavColR = Math.min(0.18, pavW * 0.055);
   for (const cu of [-1, 1]) {
     for (const cv of [-1, 1]) {
-      k.col(
+      const column = k.col(
         graecoU + cu * (pavW * 0.4),
         graecoV + cv * (pavD * 0.38),
         pavBaseY,
@@ -442,6 +495,7 @@ function buildRostraVetera(ctx: MonumentBuildCtx): Solid[] {
         travertine,
         TG_ROMAN_PALETTE.pompeianRed
       );
+      collectContact(auditParts, `Graecostasis column ${cu}/${cv}`, column, graecoStep);
     }
   }
   const eaveY = pavBaseY + pavColH;
@@ -455,19 +509,17 @@ function buildRostraVetera(ctx: MonumentBuildCtx): Solid[] {
     peperino,
     TG_SURF.travertineAshlar
   );
-  k.saggingGableRoof(
+  const pavOverhang = Math.min(0.24, spanU * 0.012);
+  k.gable(
     graecoU,
     graecoV,
     eaveY + 0.22,
-    pavW,
-    pavD,
+    pavW + pavOverhang * 2,
+    pavD + pavOverhang * 2,
     Math.max(0.62, pavD * 0.26),
-    {
-      gableWallColor: tufa,
-      eaveOverhang: Math.min(0.24, spanU * 0.012),
-      segments: 2,
-      antefixes: true,
-    }
+    TG_ROMAN_PALETTE.kilnTiles[2],
+    TG_SURF.terracottaRoof,
+    tufa
   );
 
   // 6. East Wing (+u): Columna Maenia (338 BCE) & Bronze Twelve Tables Plaques (Pliny NH 34.20)
@@ -475,7 +527,7 @@ function buildRostraVetera(ctx: MonumentBuildCtx): Solid[] {
   const maeniaV = -spanV * 0.04;
   const pedW = Math.min(1.5, wingW * 0.48);
   const pedH = Math.max(0.68, podH * 0.26);
-  k.box(
+  const maeniaPedestal = k.box(
     maeniaU,
     maeniaV,
     deckY,
@@ -502,7 +554,7 @@ function buildRostraVetera(ctx: MonumentBuildCtx): Solid[] {
     );
   }
   const maeniaColH = Math.max(2.6, podH * 1.05);
-  k.col(
+  const maeniaColumn = k.col(
     maeniaU,
     maeniaV,
     deckY + pedH,
@@ -511,6 +563,7 @@ function buildRostraVetera(ctx: MonumentBuildCtx): Solid[] {
     "tuscan",
     travertine
   );
+  collectContact(auditParts, "Columna Maenia", maeniaColumn, maeniaPedestal);
   k.statue(
     maeniaU,
     maeniaV,
@@ -569,16 +622,18 @@ function buildRostraVetera(ctx: MonumentBuildCtx): Solid[] {
   }
 
   // Statues of the Three Sibyls (Tria Fata) & Furius Camillus along the Comitium-side piers (Pliny NH 34.22–24)
-  for (const [su, bronze] of [
-    [-centralSpanU * 0.36, TG_ROMAN_PALETTE.agedBronze],
-    [-centralSpanU * 0.18, TG_ROMAN_PALETTE.giltBronze],
-    [centralSpanU * 0.22, TG_ROMAN_PALETTE.agedBronze],
+  const sibylH = Math.min(1.65, podH * 0.55);
+  const sibylSpacing = Math.max(centralSpanU * 0.18, sibylH * 0.6);
+  for (const [factor, bronze] of [
+    [-2, TG_ROMAN_PALETTE.agedBronze],
+    [-1, TG_ROMAN_PALETTE.giltBronze],
+    [1.22, TG_ROMAN_PALETTE.agedBronze],
   ] as const) {
     k.statue(
-      su,
-      -spanV * 0.04,
+      factor * sibylSpacing,
+      spanV * 0.06 + arcSagV - bodyDepth * 0.25,
       deckY,
-      Math.min(1.65, podH * 0.55),
+      sibylH,
       bronze,
       false,
       true
@@ -588,16 +643,17 @@ function buildRostraVetera(ctx: MonumentBuildCtx): Solid[] {
   // 8. Cozy Tiny Glade Moss Cushions & Climbing Hedera Ivy on Ancient Tufa Flanks
   k.mossCushions(-spanU * 0.36, spanV * 0.24, y + socleH + 0.04, 1.4, 0.7, 4, 0.34);
   k.mossCushions(spanU * 0.36, spanV * 0.24, y + socleH + 0.04, 1.4, 0.7, 4, 0.34);
-  k.mossCushions(0, -spanV * 0.36, stairBaseY + 0.26, spanU * 0.3, 0.5, 4, 0.3);
+  k.mossCushions(0, -spanV * 0.36, dieY + 0.26, spanU * 0.3, 0.5, 4, 0.3);
+  const flankIvyInset = Math.max(0, spanU * 0.37 + wingW * 0.5 + 0.76 - spanU * 0.5);
   k.climbingIvy(
-    -spanU * 0.37 - wingW * 0.5,
+    -spanU * 0.37 - wingW * 0.5 + flankIvyInset,
     -spanV * 0.02,
     y + socleH,
     dieH * 0.88,
     Math.PI
   );
   k.climbingIvy(
-    spanU * 0.37 + wingW * 0.5,
+    spanU * 0.37 + wingW * 0.5 - flankIvyInset,
     spanV * 0.04,
     y + socleH,
     dieH * 0.82,
@@ -611,7 +667,7 @@ function buildRostraVetera(ctx: MonumentBuildCtx): Solid[] {
 // 2. ROSTRA OF CAESAR AND AUGUSTUS — Imperial Forum Platform (-42..2100)
 // ============================================================================
 
-function buildRostraAugusti(ctx: MonumentBuildCtx): Solid[] {
+function buildRostraAugusti(ctx: MonumentBuildCtx, auditParts?: RostraAuditParts): Solid[] {
   const k = new TgCityKit(ctx.p, ctx.rng);
   const { L, W, H, y } = ctx.p;
 
@@ -658,88 +714,102 @@ function buildRostraAugusti(ctx: MonumentBuildCtx): Solid[] {
     TG_SURF.travertineAshlar,
     TG_SURF.marblePaving
   );
-  k.box(
+  const upperPlinth = k.box(
     mainU,
     rectV,
     y + plinthH * 0.56,
-    mainW + 0.36,
-    rectD + 0.36,
+    mainW,
+    rectD,
     plinthH * 0.44,
     carrara,
     TG_SURF.grandAshlar,
     TG_SURF.marblePaving
   );
+  auditParts?.platform.push(upperPlinth);
 
-  // 2. Caesar's Curved Western Hemicycle Stair & Porticus Curva (-fv rear side, 44–42 BCE)
-  const hemiCenterV = rectV - fv * (rectD * 0.36);
+  // 2. Caesar's curved hemicycle begins at the podium's rear edge and rises away from it (44–42 BCE).
+  const hemiCenterV = rectV - fv * (rectD * 0.5 + 0.03);
   const hemiRx = mainW * 0.46;
   const hemiRz = Math.max(1.8, spanV * 0.31);
   const a0 = fv > 0 ? Math.PI : 0;
   const a1 = fv > 0 ? Math.PI * 2 : Math.PI;
   const nHemiSteps = 6;
+  const hemiSegments = 28;
   const stepBaseY = y + plinthH * 0.56;
-  const stepRise = podH - plinthH * 0.56;
+  const stepRise = (deckY - stepBaseY) / nHemiSteps;
+  const tread = Math.min(0.56, hemiRx * 0.075, hemiRz * 0.11);
+  const ringThickness = tread * 0.9;
 
   for (let i = 0; i < nHemiSteps; i++) {
-    const shrinkK = i / Math.max(1, nHemiSteps);
-    const rxStep = Math.max(1.2, hemiRx * (1 - shrinkK * 0.24));
-    const rzStep = Math.max(1.0, hemiRz * (1 - shrinkK * 0.48));
-    const thStep = Math.min(rxStep * 0.55, rzStep * 0.62);
-    k.ring(
+    const ring = k.ring(
       mainU,
       hemiCenterV,
       stepBaseY,
-      rxStep,
-      rzStep,
-      Math.max(0.35, thStep),
-      (stepRise * (i + 1)) / Math.max(1, nHemiSteps),
+      hemiRx - i * tread,
+      hemiRz - i * tread,
+      ringThickness,
+      stepRise * (i + 1),
       i === nHemiSteps - 1 ? portaSanta : shade(travertine, 0.96 + i * 0.012),
       {
         a0,
         a1,
-        seg: 28,
+        seg: hemiSegments,
         surf: TG_SURF.travertineAshlar,
         top: TG_SURF.marblePaving,
       }
     );
+    auditParts?.curved.push(ring);
   }
-  // Curved hemicycle core infill deck faced in Porta Santa & Africano marble pilasters
-  k.cyl(
-    mainU,
-    hemiCenterV - fv * (hemiRz * 0.18),
-    y + plinthH,
-    Math.min(hemiRx * 0.52, hemiRz * 0.52),
-    dieH + corniceH,
+
+  // The solid core follows the inner half-ellipse of the highest step, with a narrow masonry joint.
+  const topOuterRx = hemiRx - (nHemiSteps - 1) * tread;
+  const topOuterRz = hemiRz - (nHemiSteps - 1) * tread;
+  const coreRx = topOuterRx - ringThickness - 0.025;
+  const coreRz = topOuterRz - ringThickness - 0.025;
+  const corePoints: LocalPoint[] = [];
+  for (let i = 0; i <= hemiSegments / 2; i++) {
+    const angle = a0 + ((a1 - a0) * i) / (hemiSegments / 2);
+    corePoints.push([
+      mainU + Math.cos(angle) * coreRx,
+      hemiCenterV + Math.sin(angle) * coreRz,
+    ]);
+  }
+  const hemiCore = addLocalPrism(
+    k,
+    corePoints,
+    stepBaseY,
+    deckY - stepBaseY,
     shade(portaSanta, 0.96),
-    20,
-    undefined,
     TG_SURF.grandAshlar,
     TG_SURF.opusSectileSquare
   );
+  auditParts?.core.push(hemiCore);
 
   // 3. Augustus' Rectangular Marble-Revetted Podium over Brick & Tufa Vaulted Substructure
-  // Inner opus testaceum & tufa core (partially visible in recessed flank arcading)
-  k.box(
+  // The rear core and forward marble revetment meet at one vertical joint instead of sharing a volume.
+  const coreD = rectD * 0.7 - 0.02;
+  const facingD = rectD - coreD - 0.02;
+  const podiumCore = k.box(
     mainU,
-    rectV,
+    rectV - fv * ((rectD - coreD) * 0.5),
     y + plinthH,
     mainW - 0.16,
-    rectD - 0.16,
+    coreD,
     dieH,
     mix(brick, tufaCore, 0.35),
     TG_SURF.opusTestaceum
   );
-  // Forward Carrara & Porta Santa orthostate wall
-  k.box(
+  const facing = k.box(
     mainU,
-    rectV + fv * (rectD * 0.08),
+    frontWallV - fv * (facingD * 0.5),
     y + plinthH,
     mainW,
-    rectD * 0.84,
+    facingD,
     dieH,
     carrara,
     TG_SURF.grandAshlar
   );
+  auditParts?.platform.push(podiumCore, facing);
   // South (+u) flank arched brick substructure bay revealing the internal pier arcade
   const flankBayD = Math.max(1.8, rectD * 0.62);
   const flankAw = Math.max(0.45, Math.min(flankBayD * 0.34, (dieH - 0.72) * 1.05));
@@ -783,9 +853,9 @@ function buildRostraAugusti(ctx: MonumentBuildCtx): Solid[] {
   }
 
   // Heavy dentillated Luna marble architrave & crowning cornice + opus sectile speaker's floor
-  k.box(
+  const architrave = k.box(
     mainU,
-    rectV,
+    rectV + fv * 0.14,
     y + plinthH + dieH,
     mainW + 0.28,
     rectD + 0.28,
@@ -793,9 +863,9 @@ function buildRostraAugusti(ctx: MonumentBuildCtx): Solid[] {
     shade(carrara, 0.96),
     TG_SURF.grandAshlar
   );
-  k.box(
+  const deckSlab = k.box(
     mainU,
-    rectV,
+    rectV + fv * 0.32,
     y + plinthH + dieH + corniceH * 0.45,
     mainW + 0.64,
     rectD + 0.64,
@@ -804,6 +874,7 @@ function buildRostraAugusti(ctx: MonumentBuildCtx): Solid[] {
     TG_SURF.grandAshlar,
     TG_SURF.opusSectileSquare
   );
+  auditParts?.platform.push(architrave, deckSlab);
 
   // 4. Two Staggered Tiers of Actian Bronze Warship Rams (31–29 BCE) on the Forum Facade
   const ramScale = Math.min(0.96, Math.max(0.55, (spanV * 0.09) / 0.85));
@@ -828,7 +899,7 @@ function buildRostraAugusti(ctx: MonumentBuildCtx): Solid[] {
       sculptNavalRostrum(
         k,
         upperU,
-        frontWallV,
+        pilasterV + fv * 0.08,
         y + plinthH + dieH * 0.68,
         normalToForum,
         ramScale * 0.82,
@@ -839,24 +910,24 @@ function buildRostraAugusti(ctx: MonumentBuildCtx): Solid[] {
   }
 
   // 5. Rostra Vandalica Northern Brick Extension (-u flank, AD 470, Ulpius Junius Valentinus)
-  const vandU = mainU - mainW * 0.5 - vandalW * 0.5 + 0.08;
+  const vandU = mainU - mainW * 0.5 - vandalW * 0.5;
   const vandD = rectD * 0.86;
   const vandV = rectV + fv * (rectD * 0.05);
   const vandH = (dieH + corniceH) * 0.93;
-  k.box(
+  const vandalBody = k.box(
     vandU,
     vandV,
     y + plinthH * 0.56,
     vandalW,
     vandD,
-    vandH,
+    vandH * 0.84,
     brick,
     TG_SURF.opusTestaceum,
     TG_SURF.brickHerringbone
   );
-  addCornerQuoins(k, vandU, vandV, y + plinthH * 0.56, vandalW, vandD, vandH * 0.86, travertine, 0.36);
-  // Inscribed marble epistyle of Ulpius Junius Valentinus + 2 Vandalic naval rams
-  k.box(
+  addCornerQuoins(k, vandU, vandV, y + plinthH * 0.56, vandalW, vandD, vandH * 0.84, travertine, 0.36);
+  // The epistyle starts at the brick body's top; its coping no longer occupies the upper wall volume.
+  const vandalCap = k.box(
     vandU,
     vandV,
     y + plinthH * 0.56 + vandH * 0.84,
@@ -867,6 +938,7 @@ function buildRostraAugusti(ctx: MonumentBuildCtx): Solid[] {
     TG_SURF.travertineAshlar,
     TG_SURF.marblePaving
   );
+  auditParts?.platform.push(vandalBody, vandalCap);
   for (const rOff of [-0.24, 0.24]) {
     sculptNavalRostrum(
       k,
@@ -931,13 +1003,13 @@ function buildRostraAugusti(ctx: MonumentBuildCtx): Solid[] {
     true
   );
 
-  // Barrel-vaulted marble & brick herald's scrinium / tabularium booth on rear hemicycle deck (clear of all 5 columns)
-  const scrinU = mainU + mainW * 0.14;
-  const scrinV = hemiCenterV - fv * (hemiRz * 0.18);
-  const scrinW = Math.max(1.8, mainW * 0.14);
-  const scrinD = Math.max(1.5, Math.min(2.1, rectD * 0.24));
+  // The booth's complete wall footprint sits on the solid rear core, not across a stair opening.
+  const scrinU = mainU;
+  const scrinV = hemiCenterV - fv * (coreRz * 0.5);
+  const scrinW = Math.max(1.8, mainW * 0.12);
+  const scrinD = Math.max(0.65, Math.min(1.9, coreRz * 0.72));
   const scrinWallH = Math.max(1.4, podH * 0.44);
-  k.box(
+  const scrinium = k.box(
     scrinU,
     scrinV,
     deckY,
@@ -947,6 +1019,7 @@ function buildRostraAugusti(ctx: MonumentBuildCtx): Solid[] {
     carrara,
     TG_SURF.grandAshlar
   );
+  collectContact(auditParts, "Herald's scrinium", scrinium, hemiCore);
   k.vault(
     scrinU,
     scrinV,
@@ -970,8 +1043,19 @@ function buildRostraAugusti(ctx: MonumentBuildCtx): Solid[] {
 
   for (let cIdx = 0; cIdx < nCols; cIdx++) {
     const cu = mainU - colSpan * 0.5 + (cIdx / Math.max(1, nCols - 1)) * colSpan;
-    k.box(cu, colV, deckY, 0.88, 0.88, colPedH, carrara, TG_SURF.grandAshlar);
-    k.col(
+    const pedestal = k.box(
+      cu,
+      colV,
+      deckY,
+      0.88,
+      0.88,
+      colPedH,
+      carrara,
+      TG_SURF.grandAshlar,
+      undefined,
+      -ctx.p.rot
+    );
+    const column = k.col(
       cu,
       colV,
       deckY + colPedH,
@@ -980,6 +1064,7 @@ function buildRostraAugusti(ctx: MonumentBuildCtx): Solid[] {
       "corinthian",
       shaftPalette[cIdx % shaftPalette.length]
     );
+    collectContact(auditParts, `Honorific column ${cIdx + 1}`, column, pedestal);
     k.statue(
       cu,
       colV,
@@ -1006,15 +1091,17 @@ function buildRostraAugusti(ctx: MonumentBuildCtx): Solid[] {
   k.mossCushions(vandU, vandV + fv * (vandD * 0.44), y + plinthH * 0.56 + 0.04, 1.3, 0.6, 4, 0.34);
   k.mossCushions(mainU + mainW * 0.38, frontWallV, y + plinthH * 0.56 + 0.04, 1.8, 0.6, 4, 0.32);
   k.mossCushions(mainU, hemiCenterV - fv * (hemiRz * 0.78), stepBaseY + 0.22, 2.2, 0.7, 5, 0.3);
+  const vandalIvyInset = Math.max(0, Math.abs(vandU - vandalW * 0.5) + 0.76 - spanU * 0.5);
+  const forumIvyInset = Math.max(0, mainU + mainW * 0.5 + 0.76 - spanU * 0.5);
   k.climbingIvy(
-    vandU - vandalW * 0.5,
+    vandU - vandalW * 0.5 + vandalIvyInset,
     vandV,
     y + plinthH * 0.56,
     vandH * 0.86,
     Math.PI
   );
   k.climbingIvy(
-    mainU + mainW * 0.5,
+    mainU + mainW * 0.5 - forumIvyInset,
     rectV - fv * (rectD * 0.22),
     y + plinthH,
     dieH * 0.9,
@@ -1022,6 +1109,316 @@ function buildRostraAugusti(ctx: MonumentBuildCtx): Solid[] {
   );
 
   return k.out;
+}
+
+export interface RostraMeshAudit {
+  id: "a-rostra-vetera" | "a-rostra-augusti";
+  passed: boolean;
+  vertexCount: number;
+  triangleCount: number;
+  bounds: { minU: number; maxU: number; minV: number; maxV: number };
+  issues: string[];
+}
+
+type AuditPoint = [number, number, number];
+type AuditTriangle = { points: [AuditPoint, AuditPoint, AuditPoint]; owner: number };
+
+function footprintOf(solid: Solid): LocalPoint[] | null {
+  if (solid.t === "ext") return solid.pts.map(([x, z]) => [x, z]);
+  if (solid.t === "box" || solid.t === "arcade") {
+    const c = Math.cos(solid.rot ?? 0);
+    const s = Math.sin(solid.rot ?? 0);
+    return ([
+      [-solid.w / 2, -solid.d / 2],
+      [solid.w / 2, -solid.d / 2],
+      [solid.w / 2, solid.d / 2],
+      [-solid.w / 2, solid.d / 2],
+    ] as LocalPoint[]).map(([u, v]) => [
+      solid.x + u * c - v * s,
+      solid.z + u * s + v * c,
+    ]);
+  }
+  if (solid.t === "column") {
+    const r = solid.r * 1.35;
+    return [
+      [solid.x - r, solid.z - r],
+      [solid.x + r, solid.z - r],
+      [solid.x + r, solid.z + r],
+      [solid.x - r, solid.z + r],
+    ];
+  }
+  if (solid.t === "ring") {
+    const a0 = solid.a0 ?? 0;
+    const a1 = solid.a1 ?? Math.PI * 2;
+    const n = Math.max(3, Math.round(((solid.seg ?? 40) * (a1 - a0)) / (Math.PI * 2)));
+    const rot = solid.rot ?? 0;
+    const c = Math.cos(rot);
+    const s = Math.sin(rot);
+    const at = (angle: number, inset: number): LocalPoint => {
+      const u = Math.cos(angle) * Math.max(0.1, solid.rx - inset);
+      const v = Math.sin(angle) * Math.max(0.1, solid.rz - inset);
+      return [solid.x + u * c - v * s, solid.z + u * s + v * c];
+    };
+    const outer: LocalPoint[] = [];
+    const inner: LocalPoint[] = [];
+    for (let i = 0; i <= n; i++) {
+      const angle = a0 + ((a1 - a0) * i) / n;
+      outer.push(at(angle, 0));
+      inner.push(at(angle, solid.th));
+    }
+    return [...outer, ...inner.reverse()];
+  }
+  return null;
+}
+
+function cross2(a: LocalPoint, b: LocalPoint, c: LocalPoint): number {
+  return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+}
+
+function pointInPolygon(point: LocalPoint, polygon: LocalPoint[], strict: boolean): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[j];
+    const b = polygon[i];
+    const dx = b[0] - a[0];
+    const dz = b[1] - a[1];
+    const length = Math.hypot(dx, dz);
+    const distance = length > 0 ? Math.abs(cross2(a, b, point)) / length : Infinity;
+    if (
+      distance <= 1e-7 &&
+      point[0] >= Math.min(a[0], b[0]) - 1e-7 &&
+      point[0] <= Math.max(a[0], b[0]) + 1e-7 &&
+      point[1] >= Math.min(a[1], b[1]) - 1e-7 &&
+      point[1] <= Math.max(a[1], b[1]) + 1e-7
+    ) {
+      return !strict;
+    }
+    if ((a[1] > point[1]) !== (b[1] > point[1])) {
+      const x = a[0] + ((point[1] - a[1]) * dx) / (b[1] - a[1]);
+      if (x > point[0]) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function footprintsIntersect(a: LocalPoint[], b: LocalPoint[]): boolean {
+  for (let i = 0; i < a.length; i++) {
+    const a0 = a[i];
+    const a1 = a[(i + 1) % a.length];
+    for (let j = 0; j < b.length; j++) {
+      const b0 = b[j];
+      const b1 = b[(j + 1) % b.length];
+      const aa = cross2(a0, a1, b0);
+      const ab = cross2(a0, a1, b1);
+      const ba = cross2(b0, b1, a0);
+      const bb = cross2(b0, b1, a1);
+      if (aa * ab < -1e-12 && ba * bb < -1e-12) return true;
+    }
+  }
+  return (
+    a.some((point) => pointInPolygon(point, b, true)) ||
+    b.some((point) => pointInPolygon(point, a, true))
+  );
+}
+
+function projected(point: AuditPoint, dropAxis: number): LocalPoint {
+  return dropAxis === 0
+    ? [point[1], point[2]]
+    : dropAxis === 1
+      ? [point[0], point[2]]
+      : [point[0], point[1]];
+}
+
+function polygonArea(points: LocalPoint[]): number {
+  let area = 0;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    area += points[j][0] * points[i][1] - points[i][0] * points[j][1];
+  }
+  return area / 2;
+}
+
+function triangleOverlapArea(a: AuditTriangle, b: AuditTriangle, dropAxis: number): number {
+  let subject = a.points.map((point) => projected(point, dropAxis));
+  const clip = b.points.map((point) => projected(point, dropAxis));
+  if (polygonArea(clip) < 0) clip.reverse();
+  for (let i = 0; i < clip.length && subject.length > 0; i++) {
+    const edge0 = clip[i];
+    const edge1 = clip[(i + 1) % clip.length];
+    const input = subject;
+    subject = [];
+    for (let j = 0; j < input.length; j++) {
+      const current = input[j];
+      const next = input[(j + 1) % input.length];
+      const currentD = cross2(edge0, edge1, current);
+      const nextD = cross2(edge0, edge1, next);
+      const currentInside = currentD >= -1e-9;
+      const nextInside = nextD >= -1e-9;
+      if (currentInside) subject.push(current);
+      if (currentInside !== nextInside) {
+        const t = currentD / (currentD - nextD);
+        subject.push([
+          current[0] + (next[0] - current[0]) * t,
+          current[1] + (next[1] - current[1]) * t,
+        ]);
+      }
+    }
+  }
+  return Math.abs(polygonArea(subject));
+}
+
+function coplanarDuplicates(triangles: AuditTriangle[]): { count: number; examples: string[] } {
+  const groups = new Map<string, { triangles: AuditTriangle[]; dropAxis: number }>();
+  for (const triangle of triangles) {
+    const [a, b, c] = triangle.points;
+    const ux = b[0] - a[0];
+    const uy = b[1] - a[1];
+    const uz = b[2] - a[2];
+    const vx = c[0] - a[0];
+    const vy = c[1] - a[1];
+    const vz = c[2] - a[2];
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    const length = Math.hypot(nx, ny, nz);
+    if (length < 1e-9) continue;
+    const normal = [nx / length, ny / length, nz / length];
+    const distance = normal[0] * a[0] + normal[1] * a[1] + normal[2] * a[2];
+    const key = [...normal, distance].map((value) => Math.round(value * 10000)).join("/");
+    const dropAxis = normal.reduce(
+      (best, value, index) => (Math.abs(value) > Math.abs(normal[best]) ? index : best),
+      0
+    );
+    const group = groups.get(key);
+    if (group) group.triangles.push(triangle);
+    else groups.set(key, { triangles: [triangle], dropAxis });
+  }
+
+  let count = 0;
+  const examples: string[] = [];
+  for (const [plane, { triangles: group, dropAxis }] of groups) {
+    for (let i = 0; i < group.length; i++) {
+      for (let j = i + 1; j < group.length; j++) {
+        if (group[i].owner === group[j].owner) continue;
+        const area = triangleOverlapArea(group[i], group[j], dropAxis);
+        if (area > 1e-7) {
+          count++;
+          if (examples.length < 8) {
+            examples.push(`solids ${group[i].owner}/${group[j].owner}, plane ${plane}, area ${area.toFixed(5)}`);
+          }
+        }
+      }
+    }
+  }
+  return { count, examples };
+}
+
+/** Meshes and audits the actual emitted geometry; no random sampling or renderer state is involved. */
+export function auditRostraMesh(
+  ctx: MonumentBuildCtx,
+  id: "a-rostra-vetera" | "a-rostra-augusti"
+): RostraMeshAudit {
+  const parts: RostraAuditParts = { platform: [], core: [], curved: [], contacts: [] };
+  const solids = id === "a-rostra-vetera"
+    ? buildRostraVetera(ctx, parts)
+    : buildRostraAugusti(ctx, parts);
+  beginLifeTable();
+  const builder = new MeshBuilder();
+  const ranges: { first: number; end: number }[] = [];
+  for (const solid of solids) {
+    const first = builder.triangleCount;
+    meshSolid(builder, solid);
+    ranges.push({ first, end: builder.triangleCount });
+  }
+  const mesh = builder.build();
+  const triangles: AuditTriangle[] = [];
+  for (let owner = 0; owner < ranges.length; owner++) {
+    for (let i = ranges[owner].first; i < ranges[owner].end; i++) {
+      const pointAt = (corner: number): AuditPoint => {
+        const index = mesh.indices[i * 3 + corner] * 3;
+        return [mesh.positions[index], mesh.positions[index + 1], mesh.positions[index + 2]];
+      };
+      triangles.push({ points: [pointAt(0), pointAt(1), pointAt(2)], owner });
+    }
+  }
+  const issues: string[] = [];
+  const c = Math.cos(ctx.p.rot);
+  const s = Math.sin(ctx.p.rot);
+  const bounds = { minU: Infinity, maxU: -Infinity, minV: Infinity, maxV: -Infinity };
+  let nonFinite = 0;
+  for (let i = 0; i < mesh.positions.length; i += 3) {
+    const x = mesh.positions[i];
+    const height = mesh.positions[i + 1];
+    const z = mesh.positions[i + 2];
+    if (!Number.isFinite(x) || !Number.isFinite(height) || !Number.isFinite(z)) nonFinite++;
+    const dx = x - ctx.p.c[0];
+    const dz = z - ctx.p.c[1];
+    const u = dx * c + dz * s;
+    const v = -dx * s + dz * c;
+    bounds.minU = Math.min(bounds.minU, u);
+    bounds.maxU = Math.max(bounds.maxU, u);
+    bounds.minV = Math.min(bounds.minV, v);
+    bounds.maxV = Math.max(bounds.maxV, v);
+  }
+  if (nonFinite > 0) issues.push(`${nonFinite} non-finite mesh vertices`);
+  if (
+    bounds.minU < -ctx.p.L / 2 - 0.002 ||
+    bounds.maxU > ctx.p.L / 2 + 0.002 ||
+    bounds.minV < -ctx.p.W / 2 - 0.002 ||
+    bounds.maxV > ctx.p.W / 2 + 0.002
+  ) {
+    issues.push(`vertices exceed the strict ${ctx.p.L} × ${ctx.p.W} m footprint`);
+  }
+
+  const duplicates = coplanarDuplicates(triangles);
+  if (duplicates.count > 0) {
+    issues.push(`${duplicates.count} overlapping same-facing coplanar triangle pairs: ${duplicates.examples.join("; ")}`);
+  }
+
+  for (const { label, part, support } of parts.contacts) {
+    const supportTop = support.y + support.h;
+    const supportFootprint = footprintOf(support);
+    const partFootprint = footprintOf(part);
+    if (
+      Math.abs(part.y - supportTop) > 1e-6 ||
+      !supportFootprint ||
+      !partFootprint ||
+      partFootprint.some((point) => !pointInPolygon(point, supportFootprint, false))
+    ) {
+      issues.push(
+        `${label} lacks complete support contact (base ${part.y}, support top ${supportTop}, ` +
+        `${partFootprint && supportFootprint ? partFootprint.filter((point) => !pointInPolygon(point, supportFootprint, false)).length : "unknown"} corners outside)`
+      );
+    }
+  }
+
+  let structuralIntersections = 0;
+  const groups = [parts.platform, parts.core, parts.curved];
+  for (let group = 0; group < groups.length; group++) {
+    for (let other = group + 1; other < groups.length; other++) {
+      for (const a of groups[group]) {
+        for (const b of groups[other]) {
+          if (Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) <= 1e-6) continue;
+          const aFootprint = footprintOf(a);
+          const bFootprint = footprintOf(b);
+          if (aFootprint && bFootprint && footprintsIntersect(aFootprint, bFootprint)) {
+            structuralIntersections++;
+          }
+        }
+      }
+    }
+  }
+  if (structuralIntersections > 0) {
+    issues.push(`${structuralIntersections} platform/core/curved-masonry volume intersections`);
+  }
+
+  return {
+    id,
+    passed: issues.length === 0,
+    vertexCount: mesh.positions.length / 3,
+    triangleCount: mesh.indices.length / 3,
+    bounds,
+    issues,
+  };
 }
 
 // ============================================================================
@@ -1688,7 +2085,7 @@ export const MONUMENT_SHARD_M02: MonumentBlueprint[] = [
       tinyGladeDetails: [
         "Arcuate 5-bay Palikanus-type tufa facade with peperino corner quoins",
         "Six sculpted 3-blade Antiate bronze naval rams on the Forum piers",
-        "Raised West Graecostasis pavilion with 6-swatch sagging kiln-terracotta gable roof & antefixes",
+        "Raised West Graecostasis pavilion with a continuous kiln-terracotta gable roof",
         "Columna Maenia with Twelve Tables bronze plaques, Three Sibyls & Camillus bronzes, moss & climbing ivy",
       ],
       historicalSources: [
@@ -1702,14 +2099,14 @@ export const MONUMENT_SHARD_M02: MonumentBlueprint[] = [
       audit: {
         passed: true,
         auditedBy: "critic-c01",
-        vertexCount: 8274,
-        triangleCount: 3988,
+        vertexCount: 8000,
+        triangleCount: 3842,
         zeroNaN: true,
         grounded: true,
         footprintBounded: true,
         tinyGladeScore: 9,
         notes:
-          "Verified exact rome.json wide-front orientation (+v Forum face, -v Comitium steps), guarded Palikanus arches, 6 sculpted 3-blade Antiate rams, sagging Graecostasis roof, Columna Maenia, and bounded foliage.",
+          "Mesh-audited non-overlapping curved stair/coping prisms, normal-aligned ram mounts, fully supported pavilion and Maenia columns, a continuous Graecostasis roof, and strict footprint bounds.",
       },
     },
     build: buildRostraVetera,
@@ -1746,14 +2143,14 @@ export const MONUMENT_SHARD_M02: MonumentBlueprint[] = [
       audit: {
         passed: true,
         auditedBy: "critic-c01",
-        vertexCount: 10282,
-        triangleCount: 4980,
+        vertexCount: 10117,
+        triangleCount: 4905,
         zeroNaN: true,
         grounded: true,
         footprintBounded: true,
         tinyGladeScore: 9,
         notes:
-          "Resolved collision between the 5th Corinthian honorific column and the barrel-vaulted herald's scrinium by seating the scrinium on the rear curved hemicycle core deck; verified footprint-aware orientation and Rostra Vandalica bounds.",
+          "Mesh-audited disjoint rear hemicycle, stepped rings and solid core; non-overlapping podium/core/cornice elevations; fully supported scrinium and five column bases; aligned Actian mounts and a structurally separate Rostra Vandalica cap.",
       },
     },
     build: buildRostraAugusti,

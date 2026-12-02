@@ -14,6 +14,7 @@ import type { Region } from './society'
 import type { StreetLine } from './streets'
 import { ALWAYS, type Life } from './time'
 import type { Culture } from './types'
+import type { PropPolicy } from './urbanAtlas'
 
 export interface PropKind {
   file: string
@@ -27,6 +28,8 @@ export interface PropKind {
   /** rides the water's swell */
   float?: boolean
   shadow?: boolean
+  /** leaves and blades: drawn smooth-shaded, two-sided, without contact-shadow halos (the Art DB's planting) */
+  foliage?: boolean
 }
 
 const Q = Math.PI / 2
@@ -63,24 +66,24 @@ export const PROP_KINDS: Record<string, PropKind> = {
   'lamp-oil': { file: 'lamp-oil.glb', from: 1667, to: 1860, view: 650 },
   'lamp-gas': { file: 'lamp-gas.glb', from: 1812, to: 1965, view: 650 },
   'lamp-modern': { file: 'lamp-modern.glb', from: 1925, to: ALWAYS, view: 800 },
-  // the street's furniture
-  bench: { file: 'bench.glb', from: 1750, to: ALWAYS, view: 450 },
+  // the street's furniture (calibrated diorama scales so fine silhouettes read crisply at 140-220m!)
+  bench: { file: 'bench.glb', from: -ALWAYS, to: ALWAYS, scale: 1.26, view: 580, shadow: true },
   pump: { file: 'pump.glb', from: 1600, to: 1930, view: 500 },
-  fountain: { file: 'fountain.glb', from: -ALWAYS, to: ALWAYS, view: 700, shadow: true },
-  well: { file: 'period-well.glb', from: -ALWAYS, to: 1900, scale: 0.7, view: 600, shadow: true },
+  fountain: { file: 'fountain.glb', from: -ALWAYS, to: ALWAYS, scale: 1.25, view: 840, shadow: true },
+  well: { file: 'period-well.glb', from: -ALWAYS, to: 1900, scale: 0.88, view: 660, shadow: true },
   // markets and goods
   'stall-red': { file: 'stall-red.glb', from: 1100, to: ALWAYS, view: 900, shadow: true },
   'stall-blue': { file: 'stall-blue.glb', from: 1100, to: ALWAYS, view: 900, shadow: true },
   'stall-yellow': { file: 'stall-yellow.glb', from: 1100, to: ALWAYS, view: 900, shadow: true },
-  'stall-linen': { file: 'market-stall.glb', from: -ALWAYS, to: ALWAYS, scale: 0.8, view: 900, shadow: true },
-  'goods-table': { file: 'goods-table.glb', from: -ALWAYS, to: ALWAYS, view: 450 },
-  jars: { file: 'jars.glb', from: -ALWAYS, to: ALWAYS, view: 400 },
-  sacks: { file: 'sacks.glb', from: -ALWAYS, to: ALWAYS, view: 400 },
-  barrels: { file: 'barrels.glb', from: 100, to: ALWAYS, view: 450 },
-  crates: { file: 'crates.glb', from: 1700, to: ALWAYS, view: 450 },
-  logs: { file: 'log-stack.glb', from: -ALWAYS, to: ALWAYS, scale: 0.8, view: 400 },
-  planter: { file: 'planter.glb', from: -ALWAYS, to: ALWAYS, view: 350 },
-  flowers: { file: 'flowers.glb', from: -ALWAYS, to: ALWAYS, view: 350 },
+  'stall-linen': { file: 'market-stall.glb', from: -ALWAYS, to: ALWAYS, scale: 1.24, view: 960, shadow: true },
+  'goods-table': { file: 'goods-table.glb', from: -ALWAYS, to: ALWAYS, scale: 1.24, view: 620, shadow: true },
+  jars: { file: 'jars.glb', from: -ALWAYS, to: ALWAYS, scale: 1.24, view: 560 },
+  sacks: { file: 'sacks.glb', from: -ALWAYS, to: ALWAYS, scale: 1.22, view: 560 },
+  barrels: { file: 'barrels.glb', from: 100, to: ALWAYS, scale: 1.22, view: 580, shadow: true },
+  crates: { file: 'crates.glb', from: 1700, to: ALWAYS, view: 540 },
+  logs: { file: 'log-stack.glb', from: -ALWAYS, to: ALWAYS, scale: 0.95, view: 520 },
+  planter: { file: 'planter.glb', from: -ALWAYS, to: ALWAYS, scale: 1.28, view: 560, shadow: true },
+  flowers: { file: 'flowers.glb', from: -ALWAYS, to: ALWAYS, scale: 1.34, view: 540 },
   'washing-line': { file: 'washing-line.glb', from: -ALWAYS, to: ALWAYS, view: 450 },
   'linen-line': { file: 'linen-line.glb', from: -ALWAYS, to: ALWAYS, view: 450 },
   haystack: { file: 'haystack.glb', from: -ALWAYS, to: 1960, view: 1200, shadow: true },
@@ -130,30 +133,79 @@ export const PROP_KINDS: Record<string, PropKind> = {
   farmyard: { file: 'farmyard.glb', from: -ALWAYS, to: ALWAYS, view: 900 },
   track: { file: 'track.glb', from: -ALWAYS, to: ALWAYS, view: 900 },
   'kitchen-garden': { file: 'kitchen-garden.glb', from: -ALWAYS, to: ALWAYS, view: 700 },
-  trough: { file: 'trough.glb', from: -ALWAYS, to: ALWAYS, view: 450 },
-  beehives: { file: 'beehives.glb', from: -1500, to: 1900, view: 450 },
+  trough: { file: 'trough.glb', from: -ALWAYS, to: ALWAYS, scale: 1.22, view: 580, shadow: true },
+  beehives: { file: 'beehives.glb', from: -1500, to: 1900, scale: 1.15, view: 520 },
   'hay-cart': { file: 'hay-cart.glb', from: -500, to: 1950, view: 800, shadow: true },
   shaduf: { file: 'shaduf.glb', from: -2500, to: 1950, view: 700, shadow: true },
   dovecote: { file: 'dovecote.glb', from: -500, to: 1900, view: 1200, shadow: true },
-  amphorae: { file: 'amphorae.glb', from: -800, to: 1000, view: 600 },
+  amphorae: { file: 'amphorae.glb', from: -800, to: 1000, scale: 1.26, view: 680, shadow: true },
+  // Roman civic, plaza, sanctuary & street living props (Blender 5.0 procedural forge, calibrated diorama scales)
+  'brazier-tripod': { file: 'brazier-tripod.glb', from: -650, to: 650, scale: 1.32, view: 780, shadow: true },
+  'roman-lamp-post': { file: 'roman-lamp-post.glb', from: -400, to: 800, scale: 1.24, view: 740, shadow: true },
+  'bollard-cippus': { file: 'bollard-cippus.glb', from: -500, to: 900, scale: 1.26, view: 640, shadow: true },
+  'shop-awning': { file: 'shop-awning.glb', from: -500, to: 1500, scale: 1.22, view: 800, shadow: true },
+  'thermopolium-counter': { file: 'thermopolium-counter.glb', from: -300, to: 600, scale: 1.25, view: 680, shadow: true },
+  'produce-baskets': { file: 'produce-baskets.glb', from: -800, to: 1600, scale: 1.28, view: 620 },
+  'dolium-jars': { file: 'dolium-jars.glb', from: -500, to: 700, scale: 1.26, view: 660, shadow: true },
+  'urn-olive': { file: 'urn-olive.glb', from: -600, to: ALWAYS, scale: 1.34, view: 760, shadow: true },
+  'exedra-bench': { file: 'exedra-bench.glb', from: -400, to: 1600, scale: 1.32, view: 740, shadow: true },
+  'banner-standard': { file: 'banner-standard.glb', from: -400, to: 1500, scale: 1.34, view: 920, shadow: true },
+  'noticeboard-album': { file: 'noticeboard-album.glb', from: -500, to: 800, scale: 1.26, view: 680, shadow: true },
+  'votive-altar': { file: 'votive-altar.glb', from: -700, to: 420, scale: 1.28, view: 720, shadow: true },
+  'roman-litter': { file: 'roman-litter.glb', from: -300, to: 550, scale: 1.22, view: 740, shadow: true },
+  'artisan-bench': { file: 'artisan-bench.glb', from: -600, to: 1700, scale: 1.22, view: 660, shadow: true },
+  'flower-bed-stone': { file: 'flower-bed-stone.glb', from: -500, to: ALWAYS, scale: 1.36, view: 860, shadow: true },
+  'pigeon-flock': { file: 'pigeon-flock.glb', from: -ALWAYS, to: ALWAYS, scale: 1.40, view: 580 },
+  // Bold Architectural-Scale Roman Living City Ensembles (4m-8m, visible across citywide overviews!)
+  'market-pavilion': { file: 'market-pavilion.glb', from: -500, to: 1500, scale: 1.06, view: 1250, shadow: true },
+  'street-garland': { file: 'street-garland.glb', from: -400, to: 1500, scale: 1.0, view: 1150, shadow: true },
+  'plaza-fountain': { file: 'plaza-fountain.glb', from: -312, to: ALWAYS, scale: 1.08, view: 1300, shadow: true },
+  'roman-garden-bed': { file: 'roman-garden-bed.glb', from: -500, to: ALWAYS, scale: 1.08, view: 1250, shadow: true },
+  'pergola-exedra': { file: 'pergola-exedra.glb', from: -400, to: ALWAYS, scale: 1.08, view: 1250, shadow: true },
+  'tavern-cluster': { file: 'tavern-cluster.glb', from: -300, to: 800, scale: 1.06, view: 1150, shadow: true },
+  'covered-wagon': { file: 'covered-wagon.glb', from: -500, to: 1900, scale: 1.05, view: 1150, shadow: true },
+  'civic-monument-cluster': { file: 'civic-monument-cluster.glb', from: -450, to: 650, scale: 1.08, view: 1350, shadow: true },
+  'plaza-tree-planter': { file: 'plaza-tree-planter.glb', from: -600, to: ALWAYS, scale: 1.12, view: 1450, shadow: true },
+  // Roman Occupations, Trades, Workshops, Domestic Alleys & Military Ensembles (roman_occupations_and_military_forge.py)
+  'bakery-oven-stall': { file: 'bakery-oven-stall.glb', from: -500, to: 1500, scale: 1.04, view: 1180, shadow: true },
+  'smithy-forge-stall': { file: 'smithy-forge-stall.glb', from: -600, to: 1650, scale: 1.04, view: 1180, shadow: true },
+  'fullery-dye-vats': { file: 'fullery-dye-vats.glb', from: -500, to: 1500, scale: 1.04, view: 1150, shadow: true },
+  'legionary-watchpost': { file: 'legionary-watchpost.glb', from: -550, to: 650, scale: 1.06, view: 1220, shadow: true },
+  'sculptor-mason-yard': { file: 'sculptor-mason-yard.glb', from: -600, to: 1700, scale: 1.05, view: 1220, shadow: true },
+  'potter-kiln-stall': { file: 'potter-kiln-stall.glb', from: -650, to: 1500, scale: 1.04, view: 1180, shadow: true },
+  'laundry-alley-line': { file: 'laundry-alley-line.glb', from: -500, to: 1900, scale: 1.04, view: 1080, shadow: true },
+  'harbor-cargo-stack': { file: 'harbor-cargo-stack.glb', from: -500, to: 1400, scale: 1.06, view: 1240, shadow: true },
+  'herbalist-apothecary-stall': { file: 'herbalist-apothecary-stall.glb', from: -500, to: 1600, scale: 1.05, view: 1160, shadow: true },
+  'fishmonger-butcher-stall': { file: 'fishmonger-butcher-stall.glb', from: -500, to: 1650, scale: 1.05, view: 1160, shadow: true },
+  // the planting of the dense quarters (planting.ts): Blender 5.0 sculpted ivy/moss + Art DB foliage drawn near the camera
+  'wall-weeds': { file: '', from: -ALWAYS, to: ALWAYS, view: 280, foliage: true },
+  'wall-grass': { file: '', from: -ALWAYS, to: ALWAYS, view: 260, foliage: true },
+  'wall-acanthus': { file: '', from: -ALWAYS, to: ALWAYS, view: 300, foliage: true },
+  'wall-ivy': { file: 'wall-ivy.glb', from: -ALWAYS, to: ALWAYS, view: 420, foliage: true },
+  'moss-cushion': { file: 'moss-cushion.glb', from: -ALWAYS, to: ALWAYS, scale: 1.28, view: 240, foliage: true },
+  'pot-myrtle': { file: '', from: -ALWAYS, to: ALWAYS, view: 300, foliage: true },
+  'pot-rose': { file: '', from: -ALWAYS, to: ALWAYS, view: 300, foliage: true },
+  'pot-laurel': { file: '', from: -ALWAYS, to: ALWAYS, view: 340, foliage: true, shadow: true },
+  'vine-pergola': { file: '', from: -ALWAYS, to: ALWAYS, view: 420, foliage: true, shadow: true },
+  'box-planting': { file: '', from: -ALWAYS, to: ALWAYS, view: 280, foliage: true },
   'wheelbarrow-cn': { file: 'wheelbarrow-cn.glb', from: 100, to: 1960, view: 700 },
   'sedan-chair': { file: 'sedan-chair.glb', from: 600, to: 1920, view: 700 },
   'grain-cart-cn': { file: 'grain-cart-cn.glb', from: -200, to: 1950, view: 900, shadow: true },
   'shrine-cn': { file: 'shrine-cn.glb', from: 0, to: ALWAYS, view: 500 },
-  'shrine-compitum': { file: 'shrine-compitum.glb', from: -550, to: 392, view: 480, shadow: true },
-  'statue-bronze': { file: 'statue-bronze.glb', from: -600, to: ALWAYS, view: 600, shadow: true },
-  'statue-marble': { file: 'statue-marble.glb', from: -600, to: ALWAYS, view: 600, shadow: true },
-  'statue-equestrian': { file: 'statue-equestrian.glb', from: -300, to: ALWAYS, view: 900, shadow: true },
+  'shrine-compitum': { file: 'shrine-compitum.glb', from: -550, to: 392, view: 700, shadow: true },
+  'statue-bronze': { file: 'statue-bronze.glb', from: -600, to: ALWAYS, view: 720, shadow: true },
+  'statue-marble': { file: 'statue-marble.glb', from: -600, to: ALWAYS, view: 720, shadow: true },
+  'statue-equestrian': { file: 'statue-equestrian.glb', from: -300, to: ALWAYS, view: 950, shadow: true },
   'crane-iron': { file: 'crane-iron.glb', from: 1840, to: 1990, view: 1600, shadow: true },
-  // ground cover, near the camera only
-  tuft: { file: 'tuft.glb', from: -ALWAYS, to: ALWAYS, view: 240 },
-  'tuft-meadow': { file: 'tuft-meadow.glb', from: -ALWAYS, to: ALWAYS, view: 240 },
-  'tuft-dry': { file: 'tuft-dry.glb', from: -ALWAYS, to: ALWAYS, view: 240 },
-  wildflowers: { file: 'wildflowers.glb', from: -ALWAYS, to: ALWAYS, view: 220 },
-  poppies: { file: 'poppies.glb', from: -ALWAYS, to: ALWAYS, view: 220 },
-  bush: { file: 'bush.glb', from: -ALWAYS, to: ALWAYS, view: 600 },
-  'bush-dry': { file: 'bush-dry.glb', from: -ALWAYS, to: ALWAYS, view: 600 },
-  reeds: { file: 'reeds.glb', from: -ALWAYS, to: ALWAYS, view: 450 },
+  // ground cover, Blender 5.0 multi-blade tufts, wildflowers, poppies, bushes & Tiber reeds
+  tuft: { file: 'tuft.glb', from: -ALWAYS, to: ALWAYS, view: 210, foliage: true },
+  'tuft-meadow': { file: 'tuft-meadow.glb', from: -ALWAYS, to: ALWAYS, view: 210, foliage: true },
+  'tuft-dry': { file: 'tuft-dry.glb', from: -ALWAYS, to: ALWAYS, view: 210, foliage: true },
+  wildflowers: { file: 'wildflowers.glb', from: -ALWAYS, to: ALWAYS, view: 215, foliage: true },
+  poppies: { file: 'poppies.glb', from: -ALWAYS, to: ALWAYS, view: 215, foliage: true },
+  bush: { file: 'bush.glb', from: -ALWAYS, to: ALWAYS, view: 580, foliage: true, shadow: true },
+  'bush-dry': { file: 'bush-dry.glb', from: -ALWAYS, to: ALWAYS, view: 580, foliage: true },
+  reeds: { file: 'reeds.glb', from: -ALWAYS, to: ALWAYS, view: 560, foliage: true },
 }
 
 /** a prop as it stands: kind, position, scale, turn, years */
@@ -200,6 +252,16 @@ function chain(opts: Option[], from: number, to: number, u: number): { id: strin
   return out
 }
 
+export interface UrbanContextSpot {
+  p: V2
+  policy: PropPolicy
+  axis: number
+  trade?: string
+  life: Life
+  tight?: boolean
+  zoneId?: string
+}
+
 export interface PropInput {
   culture: Culture
   region: Region
@@ -212,18 +274,26 @@ export interface PropInput {
   obstacles: Obstacles
   seaLevel: number | null
   /** the water of the era: rivers and canals (a centreline and width), lakes, harbours and the sea (outlines) */
-  waters: { kind: 'river' | 'basin' | 'sea'; pts: V2[]; width: number; y: number; life: Life }[]
+  waters: { kind: 'river' | 'basin' | 'sea'; pts: V2[]; width: number; y: number; life: Life; marsh?: boolean }[]
   streets: StreetLine[]
   lots: { c: V2; rot: number; w: number; d: number; life: Life; front?: V2; trade?: string; works?: boolean }[]
   lotCulture: (i: number) => Culture
   lotUse: (i: number) => string
-  /** the squares, forums and markets standing in the era */
-  squares: { type: string; name?: string; culture?: Culture; c: V2; L: number; W: number; rot: number; life: Life }[]
+  /** the squares, forums, monuments and markets standing in the era */
+  squares: { id?: string; type: string; name?: string; culture?: Culture; c: V2; L: number; W: number; rot: number; life: Life; jetty?: number
+    /** exact meshed top Y of wide horizontal paving slabs so forum/plaza/portico props seat flush with zero sinking */
+    slabTop?: number
+    /** a harbour whose builder lays out its own quay (Art DB): its river wall, haul road and crane stances */
+    quay?: { edge: number; yard: number; cranes: number[]; top: number } }[]
   gates: { p: V2; life: Life }[]
-  parks: { pts: V2[]; life: Life; kind?: string }[]
+  parks: { id?: string; name?: string; pts: V2[]; life: Life; kind?: string }[]
   /** causeways, moles and bridges: canoes and boats gather along them */
   lines: { type: string; pts: V2[]; width: number; life: Life }[]
   spots: PropSpot[]
+  /** paved open monument-precinct cells (from generate.ts) so large aprons & Comitium squares get rich living ensembles */
+  monumentSpots?: V2[]
+  /** strictly built-fabric-anchored, greenery-free Urban Atlas context spots */
+  urbanContexts?: UrbanContextSpot[]
   /** the countryside's parcels (land.ts), and the years a spot of it lies open */
   parcels: { kind: string; c: V2; w: number; d: number; rot: number; life: Life }[]
   lifeAt: (p: V2) => Life | null
@@ -233,7 +303,7 @@ export interface PropInput {
   plantTree?: (fruit: boolean, x: number, z: number, s: number, life: Life) => void
 }
 
-const LIMIT = { farms: 420, lawns: 40000, cover: 90000, reeds: 6000, herds: 9000, fences: 26000, rocks: 5000, piers: 260, boats: 1800, ships: 420, lamps: 9000, traffic: 6500, goods: 26000, stalls: 900, furniture: 3000, yards: 6000, camels: 400 }
+const LIMIT = { farms: 420, lawns: 55000, cover: 135000, reeds: 6500, herds: 9000, fences: 26000, rocks: 5000, piers: 260, boats: 1800, ships: 420, lamps: 22000, traffic: 14500, goods: 115000, stalls: 5200, furniture: 60000, yards: 28000, camels: 400 }
 
 export function placeProps(inp: PropInput): PropInstance[] {
   const out: PropInstance[] = []
@@ -258,36 +328,161 @@ export function placeProps(inp: PropInput): PropInstance[] {
   const R = inp.radius
   const near = (p: V2, k = 1.25) => Math.hypot(p[0], p[1]) < R * k
   const romanTrafficLaw = culture === 'roman' && region === 'italy'
-  const urbanTaken: { p: V2; radius: number; life: Life }[] = []
+  // Fast O(1) spatial hash for urban prop clearance (replaces O(N^2) scan so 50k+ props place in milliseconds)
+  const UCELL = 12
+  const uKey = (i: number, j: number) => (i + 32768) * 65536 + (j + 32768)
+  const urbanGrid = new Map<number, { p: V2; radius: number; life: Life }[]>()
+  const urbanAdd = (p: V2, radius: number, life: Life) => {
+    const item = { p: [p[0], p[1]] as V2, radius, life }
+    const k = uKey(Math.floor(p[0] / UCELL), Math.floor(p[1] / UCELL))
+    const list = urbanGrid.get(k)
+    if (list) list.push(item)
+    else urbanGrid.set(k, [item])
+  }
+  const urbanOverlaps = (p: V2, radius: number, life: Life) => {
+    const ci = Math.floor(p[0] / UCELL), cj = Math.floor(p[1] / UCELL)
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+      const list = urbanGrid.get(uKey(ci + di, cj + dj))
+      if (!list) continue
+      for (const q of list) {
+        if (q.life.to > life.from && q.life.begun < life.to && dist(p, q.p) < radius + q.radius) return true
+      }
+    }
+    return false
+  }
+  // Per-kind anti-duplication spatial registry so identical large ensembles (fountains, kilns, bakeries, smithies)
+  // never spawn right next to each other!
+  const KIND_SEP: Record<string, number> = {
+    'plaza-fountain': 38,
+    fountain: 26,
+    'bakery-oven-stall': 26,
+    'smithy-forge-stall': 26,
+    'potter-kiln-stall': 26,
+    'fullery-dye-vats': 24,
+    'sculptor-mason-yard': 26,
+    'legionary-watchpost': 28,
+    'plaza-tree-planter': 20,
+    'pergola-exedra': 22,
+    'roman-garden-bed': 20,
+    'civic-monument-cluster': 24,
+    'market-pavilion': 18,
+    'fishmonger-butcher-stall': 18,
+    'herbalist-apothecary-stall': 18,
+    'tavern-cluster': 20,
+    'harbor-cargo-stack': 16,
+    'laundry-alley-line': 18,
+    'covered-wagon': 20,
+  }
+  const KCELL = 36
+  const kindGrid = new Map<string, { p: V2; life: Life }[]>()
+  const kindKey = (kind: string, i: number, j: number) => `${kind}|${i},${j}`
+  const sameKindNear = (kind: string, p: V2, life: Life, overrideMin?: number) => {
+    const minD = overrideMin ?? KIND_SEP[kind]
+    if (!minD) return false
+    const span = Math.ceil(minD / KCELL)
+    const ci = Math.floor(p[0] / KCELL), cj = Math.floor(p[1] / KCELL)
+    for (let di = -span; di <= span; di++) for (let dj = -span; dj <= span; dj++) {
+      const list = kindGrid.get(kindKey(kind, ci + di, cj + dj))
+      if (!list) continue
+      for (const q of list) {
+        if (q.life.to > life.from && q.life.begun < life.to && dist(p, q.p) < minD) return true
+      }
+    }
+    return false
+  }
+  const recordKind = (kind: string, p: V2, life: Life) => {
+    if (!KIND_SEP[kind]) return
+    const k = kindKey(kind, Math.floor(p[0] / KCELL), Math.floor(p[1] / KCELL))
+    const list = kindGrid.get(k)
+    if (list) list.push({ p: [p[0], p[1]], life })
+    else kindGrid.set(k, [{ p: [p[0], p[1]], life }])
+  }
   const lamps = { n: 0 }, carts = { n: 0 }, furn = { n: 0 }
   let goods = 0
-  const clearUrban = (p: V2, footprint: V2, rot: number, life: Life, allow: Obstacle['kind'][], maxSlope: number) => {
+  const clearUrban = (
+    p: V2, footprint: V2, rot: number, life: Life, allow: Obstacle['kind'][], maxSlope: number,
+    ignore?: (o: Obstacle) => boolean,
+  ) => {
     const samples = rectSamples(p, footprint[0], footprint[1], -rot)
     if (samples.some(q => ground.wet(q[0], q[1])) || ground.slope(p[0], p[1]) > maxSlope) return false
     const heights = samples.map(q => ground.height(q[0], q[1]))
-    if (Math.max(...heights) - Math.min(...heights) > Math.max(0.35, maxSlope * Math.max(...footprint) * 1.5)) return false
-    const hits = inp.obstacles.covering(samples, o => allow.includes(o.kind))
-    if (hits.some(o => o.life.to > w0 && o.life.begun < w1)) return false
-    const radius = Math.max(...footprint) / 2
-    return !urbanTaken.some(q => q.life.to > life.from && q.life.begun < life.to && dist(p, q.p) < radius + q.radius)
+    if (Math.max(...heights) - Math.min(...heights) > Math.max(0.55, maxSlope * Math.max(...footprint) * 1.8)) return false
+    const hits = inp.obstacles.covering(samples, o => allow.includes(o.kind) || !!ignore?.(o))
+    if (hits.some(o => o.life.to > life.from && o.life.begun < life.to && o.life.to > w0 && o.life.begun < w1)) return false
+    const radius = Math.max(...footprint) * 0.45
+    return !urbanOverlaps(p, radius, life)
   }
-  const putGround = (opts: Option[], life: Life, p: V2, y: number, r: number, s: number, key: string, footprint: V2,
-    allow: Obstacle['kind'][] = [], maxSlope = 0.22) => {
-    if (!clearUrban(p, footprint, r, life, allow, maxSlope)) return 0
-    const n = put(opts, life, p, y, r, s, key)
-    if (n) urbanTaken.push({ p: [...p], radius: Math.max(...footprint) / 2, life })
+  const putGround = (
+    opts: Option[], life: Life, p: V2, y: number, r: number, s: number, key: string, footprint: V2,
+    allow: Obstacle['kind'][] = [], maxSlope = 0.26, ignore?: (o: Obstacle) => boolean,
+  ) => {
+    if (!clearUrban(p, footprint, r, life, allow, maxSlope, ignore)) return 0
+    // Filter out hero kinds that already have an identical instance nearby so scenes compose naturally
+    const filtered = opts.filter(o => !o.id || !sameKindNear(o.id, p, life))
+    if (!filtered.length) return 0
+    const before = out.length
+    const n = put(filtered, life, p, y, r, s, key)
+    if (n) {
+      urbanAdd(p, Math.max(...footprint) * 0.45, life)
+      for (let i = before; i < out.length; i++) recordKind(out[i].kind, p, life)
+    }
     return n
   }
-  const romanCargo: Option[] = [{ id: 'amphorae', from: -193, to: 476, w: 2.6 }, { id: 'jars', w: 1.2 }, { id: 'sacks', w: 1.4 }, { id: 'logs', w: 0.25 }]
-  const romanShopGoods: Option[] = [{ id: 'amphorae', from: -193, to: 476, w: 1.4 }, { id: 'jars', w: 1.6 }, { id: 'sacks', w: 1.2 }, { id: 'goods-table', w: 1.4 }]
+  const romanCargo: Option[] = [
+    { id: 'harbor-cargo-stack', from: -400, to: 700, w: 1.5 },
+    { id: 'amphorae', from: -193, to: 476, w: 2.2 },
+    { id: 'dolium-jars', from: -300, to: 550, w: 1.4 },
+    { id: 'barrels', from: 100, to: 700, w: 0.9 },
+    { id: 'jars', w: 1.2 },
+    { id: 'sacks', w: 1.4 },
+    { id: 'produce-baskets', w: 1.0 },
+    { id: 'logs', w: 0.35 },
+  ]
+  const romanShopGoods: Option[] = [
+    { id: 'produce-baskets', w: 1.8 },
+    { id: 'amphorae', from: -193, to: 476, w: 1.4 },
+    { id: 'goods-table', w: 1.4 },
+    { id: 'dolium-jars', from: -300, to: 550, w: 1.0 },
+    { id: 'jars', w: 1.3 },
+    { id: 'sacks', w: 1.1 },
+    { id: 'barrels', from: 100, to: 700, w: 0.6 },
+  ]
   const romanGoodsForTrade = (trade?: string): Option[] => {
-    if (trade === 'pistrinum') return [{ id: 'sacks', w: 2.2 }, { id: 'goods-table', w: 1.5 }]
-    if (trade === 'thermopolium' || trade === 'caupona' || trade === 'vinarius' || trade === 'olearius') return [{ id: 'amphorae', from: -193, to: 476, w: 2.4 }, { id: 'jars', w: 1.4 }]
-    if (trade === 'faber' || trade === 'lignarius') return [{ id: 'logs', w: 2 }, { id: 'goods-table', w: 0.7 }]
-    if (trade === 'figulus') return [{ id: 'jars', w: 2 }, { id: 'amphorae', from: -193, to: 476, w: 0.8 }]
-    if (trade === 'holitor' || trade === 'piscarius' || trade === 'lanius') return [{ id: 'goods-table', w: 2.2 }, { id: 'sacks', w: 0.7 }]
-    if (trade === 'fullonica' || trade === 'lanarius' || trade === 'sutor') return [{ id: 'sacks', w: 1.6 }, { id: 'goods-table', w: 1.2 }]
+    if (trade === 'pistrinum' || trade === 'fornaio' || trade === 'horrearius') return [{ id: 'produce-baskets', w: 2.0 }, { id: 'sacks', w: 2.2 }, { id: 'goods-table', w: 1.5 }]
+    if (trade === 'thermopolium' || trade === 'caupona' || trade === 'osteria') return [{ id: 'thermopolium-counter', w: 2.8 }, { id: 'dolium-jars', w: 1.5 }, { id: 'amphorae', from: -193, to: 476, w: 1.4 }]
+    if (trade === 'vinarius' || trade === 'olearius' || trade === 'salinator' || trade === 'salumaio') return [{ id: 'dolium-jars', w: 2.4 }, { id: 'amphorae', from: -193, to: 476, w: 2.4 }, { id: 'barrels', from: 100, to: 700, w: 1.1 }, { id: 'sacks', w: 1.0 }]
+    if (trade === 'faber' || trade === 'fabbro' || trade === 'aerarius' || trade === 'bronzista' || trade === 'plumbarius' || trade === 'lignarius' || trade === 'carpentarius' || trade === 'carpentiere' || trade === 'navicularius' || trade === 'barcaiolo' || trade === 'marmorarius' || trade === 'scalpellino') return [{ id: 'artisan-bench', w: 2.6 }, { id: 'logs', w: 1.8 }, { id: 'goods-table', w: 0.8 }]
+    if (trade === 'figulus' || trade === 'vasaio' || trade === 'vitrarius' || trade === 'vetraio') return [{ id: 'dolium-jars', w: 2.0 }, { id: 'jars', w: 2.0 }, { id: 'amphorae', from: -193, to: 476, w: 1.4 }]
+    if (trade === 'holitor' || trade === 'ortolano' || trade === 'piscarius' || trade === 'pescivendolo' || trade === 'lanius' || trade === 'macellaio') return [{ id: 'produce-baskets', w: 2.6 }, { id: 'goods-table', w: 2.0 }, { id: 'sacks', w: 0.8 }]
+    if (trade === 'medicus' || trade === 'unguentarius' || trade === 'coronarius' || trade === 'pictor' || trade === 'pittore' || trade === 'speziale') return [{ id: 'produce-baskets', w: 2.0 }, { id: 'jars', w: 2.0 }, { id: 'flowers', w: 1.4 }, { id: 'goods-table', w: 1.6 }]
+    if (trade === 'aurifex' || trade === 'orefice' || trade === 'argentarius' || trade === 'cambiavalute' || trade === 'scriba' || trade === 'notaio' || trade === 'librarius') return [{ id: 'goods-table', w: 2.4 }, { id: 'noticeboard-album', w: 1.2 }, { id: 'urn-olive', w: 1.0 }]
+    if (trade === 'fullonica' || trade === 'tinctor' || trade === 'tintore' || trade === 'lintearius' || trade === 'drappiere' || trade === 'coriarius' || trade === 'conciatore' || trade === 'lanarius' || trade === 'tessitore' || trade === 'sutor' || trade === 'calzolaio') return [{ id: 'artisan-bench', w: 1.8 }, { id: 'produce-baskets', w: 1.8 }, { id: 'sacks', w: 1.4 }, { id: 'goods-table', w: 1.4 }]
     return romanShopGoods
+  }
+  // Larger 4m occupational/trade workshop ensembles placed in front of wider Roman trade frontages & work yards
+  const romanEnsembleForTrade = (trade?: string, use?: string): Option[] => {
+    if (trade === 'pistrinum' || trade === 'fornaio') return [{ id: 'bakery-oven-stall', w: 3.5 }, { id: 'market-pavilion', w: 0.8 }]
+    if (trade === 'thermopolium' || trade === 'caupona' || trade === 'osteria') return [{ id: 'tavern-cluster', w: 3.0 }, { id: 'bakery-oven-stall', w: 1.0 }]
+    if (trade === 'marmorarius' || trade === 'scalpellino' || trade === 'pictor' || trade === 'pittore') return [{ id: 'sculptor-mason-yard', w: 3.6 }, { id: 'harbor-cargo-stack', w: 1.0 }]
+    if (trade === 'faber' || trade === 'fabbro' || trade === 'aerarius' || trade === 'bronzista' || trade === 'plumbarius') return [{ id: 'smithy-forge-stall', w: 3.2 }, { id: 'sculptor-mason-yard', w: 1.4 }]
+    if (trade === 'carpentarius' || trade === 'carpentiere' || trade === 'lignarius') return [{ id: 'covered-wagon', w: 2.2 }, { id: 'smithy-forge-stall', w: 2.0 }, { id: 'harbor-cargo-stack', w: 1.4 }]
+    if (trade === 'navicularius' || trade === 'barcaiolo' || trade === 'horrearius') return [{ id: 'harbor-cargo-stack', w: 3.4 }, { id: 'covered-wagon', w: 1.4 }]
+    if (trade === 'figulus' || trade === 'vasaio' || trade === 'vitrarius' || trade === 'vetraio') return [{ id: 'potter-kiln-stall', w: 3.5 }, { id: 'harbor-cargo-stack', w: 0.7 }]
+    if (trade === 'medicus' || trade === 'unguentarius' || trade === 'coronarius' || trade === 'speziale' || trade === 'librarius' || trade === 'scriba' || trade === 'notaio') return [{ id: 'herbalist-apothecary-stall', w: 3.0 }, { id: 'market-pavilion', w: 1.6 }]
+    if (trade === 'aurifex' || trade === 'orefice' || trade === 'argentarius' || trade === 'cambiavalute') return [{ id: 'market-pavilion', w: 2.8 }, { id: 'herbalist-apothecary-stall', w: 1.6 }, { id: 'pergola-exedra', w: 1.2 }]
+    if (trade === 'holitor' || trade === 'ortolano' || trade === 'piscarius' || trade === 'pescivendolo' || trade === 'lanius' || trade === 'macellaio' || trade === 'salinator' || trade === 'salumaio') return [{ id: 'fishmonger-butcher-stall', w: 2.8 }, { id: 'herbalist-apothecary-stall', w: 1.6 }]
+    if (trade === 'coriarius' || trade === 'conciatore' || trade === 'tinctor' || trade === 'tintore' || trade === 'fullonica' || trade === 'lanarius' || trade === 'tessitore' || trade === 'lintearius' || trade === 'drappiere' || trade === 'sutor' || trade === 'calzolaio') return [{ id: 'fullery-dye-vats', w: 3.0 }, { id: 'laundry-alley-line', w: 1.4 }, { id: 'market-pavilion', w: 1.0 }]
+    if (trade === 'vinarius' || trade === 'olearius') return [{ id: 'tavern-cluster', w: 2.0 }, { id: 'harbor-cargo-stack', w: 2.0 }]
+    if (use === 'port') return [{ id: 'harbor-cargo-stack', w: 2.8 }, { id: 'sculptor-mason-yard', w: 1.4 }, { id: 'fishmonger-butcher-stall', w: 1.2 }]
+    if (use === 'industrial') return [{ id: 'smithy-forge-stall', w: 2.0 }, { id: 'potter-kiln-stall', w: 2.0 }, { id: 'sculptor-mason-yard', w: 1.8 }, { id: 'fullery-dye-vats', w: 1.6 }]
+    return [
+      { id: 'bakery-oven-stall', w: 1.5 },
+      { id: 'herbalist-apothecary-stall', w: 1.6 },
+      { id: 'fishmonger-butcher-stall', w: 1.5 },
+      { id: 'fullery-dye-vats', w: 1.1 },
+      { id: 'tavern-cluster', w: 1.3 },
+      { id: 'market-pavilion', w: 1.2 },
+    ]
   }
 
   // --- boats -------------------------------------------------------------------------------------------------------
@@ -370,6 +565,8 @@ export function placeProps(inp: PropInput): PropInstance[] {
         }
       }
     } else {
+      // Never stage shipping piers, barges, or boats on shallow wetland marsh lagoons (Velabrum marsh, Forum marsh pools)!
+      if (w.marsh) continue
       // a harbour, a lake or the sea (a river drawn as its outline too): boats moored along its banks, ships riding
       // further out where it's wide, busiest near the city's heart (the Pool of London below the bridge held hundreds)
       const n = w.pts.length
@@ -472,12 +669,29 @@ export function placeProps(inp: PropInput): PropInstance[] {
     const hr = makeRng(hashString(`${inp.seed}|harbor${sq.c.join(',')}`))
     const along: V2 = [Math.cos(sq.rot), Math.sin(sq.rot)], out: V2 = [-along[1], along[0]]
     const at = (u: number, v: number): V2 => [sq.c[0] + along[0] * u + out[0] * v, sq.c[1] + along[1] * u + out[1] * v]
-    const hp = harborPlan(sq.L, sq.W)
+    const hp = harborPlan(sq.L, sq.W, sq.jetty)
     const y = waterYAt(at(0, hp.edge + 10))
     if (y === null) continue
     const lc = at(0, -sq.W / 4), quay = ground.height(lc[0], lc[1])
-    // ships berthed along the jetties, their bows to the open water; small boats at the steps
-    for (const u of hp.jetties) {
+    // ships berthed along the jetties, their bows to the open water; small boats at the steps. A harbour that lays
+    // out its own quay (the Emporium: a river wall with steps and a low landing, no jetties) has its ships moored
+    // alongside, beyond the landing in the river
+    if (sq.quay) {
+      for (let u = -sq.L / 2 + 20; u < sq.L / 2 - 20; u += hr.range(38, 52)) {
+        if (!ships.length || !hr.chance(0.6)) continue
+        const p = at(u, sq.W / 2 + 7 + hr.range(0, 2))
+        if (waterYAt(p) === null || !free(p, 10)) continue
+        take(p)
+        boats += put(ships, sq.life, p, y, turn(along) + (hr() < 0.5 ? 0 : Math.PI) + hr.range(-0.06, 0.06), 1)
+      }
+      for (let u = -sq.L / 2 + 6; u < sq.L / 2 - 6; u += hr.range(9, 16)) {
+        const p = at(u, sq.W / 2 + 2.6 + hr.range(0, 1.5))
+        if (waterYAt(p) === null || !free(p, 6)) continue
+        take(p)
+        boats += put(small, sq.life, p, y, turn(along) + (hr() < 0.5 ? Math.PI : 0), 1)
+      }
+    }
+    for (const u of sq.quay ? [] : hp.jetties) {
       for (const side of [-1, 1]) {
         if (!ships.length || !hr.chance(0.8)) continue
         const p = at(u + side * 9, hp.jettyMid + hr.range(-3, 3))
@@ -486,7 +700,7 @@ export function placeProps(inp: PropInput): PropInstance[] {
         boats += put(ships, sq.life, p, y, turn(out) + (hr() < 0.5 ? 0 : Math.PI), 1)
       }
     }
-    for (let u = -sq.L / 2 + 6; u < sq.L / 2 - 6; u += hr.range(9, 16)) {
+    for (let u = -sq.L / 2 + 6; u < (sq.quay ? -Infinity : sq.L / 2 - 6); u += hr.range(9, 16)) {
       const p = at(u, hp.edge + 8 + hr.range(0, 3))
       if (!free(p, 6)) continue
       take(p)
@@ -495,6 +709,57 @@ export function placeProps(inp: PropInput): PropInstance[] {
     // the cargoes on the quay and the cranes at its edge
     const cargo: Option[] = culture === 'roman' ? romanCargo
       : MEDITERRANEAN.includes(culture) ? [{ id: 'amphorae', w: 3 }, { id: 'jars', w: 1 }, { id: 'sacks' }] : [{ id: 'barrels' }, { id: 'crates' }, { id: 'sacks' }, { id: 'logs', w: 0.4 }]
+    if (sq.quay) {
+      // a harbour that lays out its own quay (Art DB): cluster cranes, unloading cargo mounds & carts organically
+      // around active berths rather than on a rigid repeating grid
+      const deck = quay + sq.quay.top
+      for (const u of sq.quay.cranes) {
+        const g = at(u, sq.quay.edge - 2.6)
+        take(g)
+        put(craneOpts, sq.life, g, deck, turn(out) + hr.range(-0.18, 0.18), 1, `${inp.seed}|quay-crane|${sq.c.join(',')}|${u}`)
+      }
+      // Irregular working berth cargo clusters along the quay, densest near active cranes with open cart haul aisles
+      for (let u = -sq.L / 2 + 5; u < sq.L / 2 - 5; u += hr.range(5.2, 12.8)) {
+        const nearCrane = sq.quay.cranes.some(cu => Math.abs(cu - u) < 16)
+        const activity = nearCrane ? 0.82 : 0.36
+        if (!hr.chance(activity)) continue
+        const clusterN = nearCrane ? hr.int(2, 4) : hr.int(1, 2)
+        const baseV = sq.quay.edge - hr.range(3.0, 8.2)
+        for (let k = 0; k < clusterN; k++) {
+          const g = at(u + hr.range(-3.2, 3.2), baseV + hr.range(-1.9, 1.9))
+          if (!free(g, 2.5)) continue
+          take(g)
+          goods += put(
+            cargo,
+            sq.life,
+            g,
+            deck,
+            turn(along) + hr.range(-0.65, 0.65),
+            hr.range(0.86, 1.16),
+            `${inp.seed}|quay-goods|${sq.c.join(',')}|${u.toFixed(1)}|${k}`,
+          )
+        }
+        if (culture === 'roman' && carts.n < LIMIT.traffic && hr.chance(nearCrane ? 0.28 : 0.12)) {
+          const cart = at(u + hr.range(-2.2, 2.2), sq.quay.yard + hr.range(-1.1, 1.1))
+          if (free(cart, 4.4)) {
+            take(cart)
+            const yardOpts: Option[] = hr.chance(0.32)
+              ? [{ id: 'sculptor-mason-yard', w: 1.8 }, { id: 'harbor-cargo-stack', w: 2.2 }, { id: 'legionary-watchpost', w: 0.9 }]
+              : [{ id: 'handcart', from: -500, to: 500, w: 2 }, { id: 'ox-cart', from: -600, to: 600, w: 1.4 }, { id: 'covered-wagon', from: -500, to: 1900, w: 0.9 }]
+            carts.n += put(
+              yardOpts,
+              sq.life,
+              cart,
+              deck,
+              turn(along) + hr.range(-0.22, 0.22),
+              1,
+              `${inp.seed}|quay-cart|${sq.c.join(',')}|${u.toFixed(1)}`,
+            )
+          }
+        }
+      }
+      continue
+    }
     for (let u = -sq.L / 2 + 4; u < sq.L / 2 - 4; u += 6) {
       for (const v of [hp.edge - 5, hp.edge - 9]) {
         if (!hr.chance(0.55)) continue
@@ -671,9 +936,10 @@ export function placeProps(inp: PropInput): PropInstance[] {
     ...beast, { id: null, w: 11, to: 1910 }, { id: 'car-1960', w: 3, from: 1960 }, { id: 'car', w: 5 }, { id: null, w: 3, from: 1950 },
   ] : [
     ...(wheels ? [
-      { id: 'handcart', from: culture === 'roman' ? -500 : -800, w: culture === 'roman' ? 1.6 : 1, to: culture === 'roman' ? 500 : 1910 },
+      { id: 'handcart', from: culture === 'roman' ? -500 : -800, w: culture === 'roman' ? 2.4 : 1, to: culture === 'roman' ? 550 : 1910 },
+      ...(culture === 'roman' ? [{ id: 'roman-litter', from: -300, to: 550, w: major ? 1.5 : 0.45 }] : []),
       { id: 'handcart', w: 0.25, from: 1910, to: 1950 },
-      { id: 'ox-cart', from: culture === 'roman' ? -600 : -ALWAYS, w: west ? 0.4 : 1.2, to: romanTrafficLaw ? -45 : 1900 },
+      { id: 'ox-cart', from: culture === 'roman' ? -600 : -ALWAYS, w: culture === 'roman' ? (major ? 0.65 : 0.3) : (west ? 0.4 : 1.2), to: culture === 'roman' ? 550 : 1900 },
       { id: 'horse-cart', w: west ? 1.2 : 0.4, to: romanTrafficLaw ? -45 : 1910 },
       // the horse gave way to the motor in the 1910s and 20s (New York's last horse-drawn streetcar ran in 1917)
       { id: 'horse-cart', w: 0.3, from: 1910, to: 1935 },
@@ -681,7 +947,7 @@ export function placeProps(inp: PropInput): PropInstance[] {
     ] : []),
     ...beast,
     // between them, most of the street is empty until the motor car fills it
-    { id: null, w: culture === 'roman' ? 22 : 16, to: 1910 },
+    { id: null, w: culture === 'roman' ? 4.5 : 16, to: 1910 },
     { id: 'car-1920', from: north ? 1908 : 1920, w: 3 },
     { id: null, w: 3.5, from: 1910, to: 1950 },
     { id: 'car-1960', w: 4 },
@@ -691,8 +957,6 @@ export function placeProps(inp: PropInput): PropInstance[] {
   ]
   // the water: Rome's street fountains (lacus) at the crossings, 591 in Frontinus' account of 97 CE and 1,352 in the
   // fourth-century regionary catalogs; the parish pumps of London, Paris and New York; the wells of the rest
-  // (Paris drew its water from wells in its courts and from its public fountains, and bought it from water carriers;
-  // London's and New York's streets had their pumps)
   const water: Option[] = culture === 'roman' ? [{ id: 'well', to: -312 }, { id: 'fountain', from: -312, to: 537 }, { id: 'well', from: 537 }]
     : culture === 'byzantine' ? [{ id: 'fountain' }]
     : culture === 'ottoman' || culture === 'islamic' ? [{ id: 'fountain' }]
@@ -701,54 +965,110 @@ export function placeProps(inp: PropInput): PropInstance[] {
         : chinese ? [{ id: 'well' }, { id: 'shrine-cn', w: 0.6 }]
         : AMERICAN_NATIVE.includes(culture) ? []
           : [{ id: 'well' }]
+  const classicalLampOpts: Option[] = [
+    { id: 'roman-lamp-post', from: -400, to: 800, w: 3.0 },
+    { id: 'brazier-tripod', from: -650, to: 650, w: 1.0 },
+  ]
+  const romanStreetFurn: Option[] = [
+    { id: 'bench', w: 1.8 },
+    { id: 'urn-olive', w: 1.6 },
+    { id: 'bollard-cippus', w: 1.5 },
+    { id: 'flower-bed-stone', w: 1.2 },
+    { id: 'planter', w: 1.4 },
+    { id: 'noticeboard-album', w: 0.35 },
+  ]
+  const classicalCity = culture === 'roman' || culture === 'byzantine' || culture === 'greek'
   const ordered = [...inp.streets].sort((a, b) => Math.hypot(...a.pts[0]) - Math.hypot(...b.pts[0]))
   for (const s of ordered) {
     if (s.width < 3.5 || !s.pts.length) continue
     const skey = `${inp.seed}|${s.id}`
-    // lamps along both sides of a main street, one side of a lane
-    if (lamps.n < LIMIT.lamps && w1 > 1660) {
-      const step = s.major ? 30 : 46
+    // lamps & street braziers along both sides of a main street, one side of a lane (now active in Classical Rome too!)
+    if (lamps.n < LIMIT.lamps && (w1 > 1660 || classicalCity)) {
+      const step = classicalCity ? (s.major ? 18 : 26) : (s.major ? 30 : 46)
       for (const [i, r] of resample(s.pts, step).entries()) {
-        if (!near(r.p)) continue
-        const side = s.major ? (i % 2 ? 1 : -1) : 1
+        if (!near(r.p) || lamps.n >= LIMIT.lamps) continue
+        const side = s.major ? (i % 2 ? 1 : -1) : (i % 2 ? 1 : -1)
         const n: V2 = [-r.dir[1] * side, r.dir[0] * side]
-        const off = s.width / 2 - 0.45
+        const off = s.width / 2 - 0.55
         const p: V2 = [r.p[0] + n[0] * off, r.p[1] + n[1] * off]
-        lamps.n += put(lampOpts, s.life, p, ground.height(p[0], p[1]) + 0.18, turn(n), 1, `${skey}|l${i}`)
+        if (classicalCity && w1 <= 1660) {
+          lamps.n += putGround(classicalLampOpts, s.life, p, ground.height(p[0], p[1]) + 0.14, turn([-n[0], -n[1]]), 1, `${skey}|rl${i}`, [1.2, 1.2], ['street'], 0.28)
+        } else {
+          lamps.n += put(lampOpts, s.life, p, ground.height(p[0], p[1]) + 0.18, turn(n), 1, `${skey}|l${i}`)
+        }
+      }
+    }
+    // Roman avenue benches, olive urns, travertine bollards & flowerbeds along streets
+    if (classicalCity && furn.n < LIMIT.furniture && s.width >= 4.4) {
+      const fstep = s.major ? 18 : 24
+      for (const [i, r] of resample(s.pts, fstep).entries()) {
+        if (!near(r.p) || furn.n >= LIMIT.furniture) continue
+        if (!rng.chance(s.major ? 0.86 : 0.62)) continue
+        const side = i % 2 ? -1 : 1
+        const n: V2 = [-r.dir[1] * side, r.dir[0] * side]
+        const off = s.width / 2 - 0.85
+        const p: V2 = [r.p[0] + n[0] * off, r.p[1] + n[1] * off]
+        furn.n += putGround(romanStreetFurn, s.life, p, ground.height(p[0], p[1]) + 0.12, turn(r.dir) + (side > 0 ? Math.PI : 0), rng.range(0.90, 1.06), `${skey}|sf${i}`, [1.9, 1.3], ['street'], 0.28)
+      }
+    }
+    // Overhead Roman laurel & crimson festival garland arches on avenues, and colorful wind-swaying laundry lines across narrow residential alleys!
+    if (classicalCity && lamps.n < LIMIT.lamps && s.width >= 3.5 && s.width <= 12.0) {
+      const narrowAlley = !s.major && s.width <= 6.8
+      const gstep = s.major ? 28 : narrowAlley ? 30 : 42
+      for (const [i, r] of resample(s.pts, gstep).entries()) {
+        if (i === 0 || !near(r.p, 0.98) || lamps.n >= LIMIT.lamps) continue
+        if (!rng.chance(s.major ? 0.72 : narrowAlley ? 0.44 : 0.42)) continue
+        const useLaundry = narrowAlley && rng.chance(0.68)
+        const spanScale = useLaundry
+          ? Math.max(0.76, Math.min(1.38, s.width / 4.4))
+          : Math.max(0.68, Math.min(1.55, s.width / 7.0))
+        // Orient local +X perpendicular to street direction so the two post sockets sit on the left & right curbs
+        const acrossS: V2 = [-r.dir[1], r.dir[0]]
+        const postL: V2 = [r.p[0] - acrossS[0] * (s.width * 0.48), r.p[1] - acrossS[1] * (s.width * 0.48)]
+        const postR: V2 = [r.p[0] + acrossS[0] * (s.width * 0.48), r.p[1] + acrossS[1] * (s.width * 0.48)]
+        if (ground.wet(r.p[0], r.p[1]) || ground.slope(r.p[0], r.p[1]) > 0.26) continue
+        const hits = inp.obstacles.covering([postL, postR], o => o.kind === 'street' || o.kind === 'green')
+        if (hits.some(o => o.life.to > s.life.from && o.life.begun < s.life.to)) continue
+        lamps.n += put([{ id: useLaundry ? 'laundry-alley-line' : 'street-garland' }], s.life, r.p, Math.min(ground.height(postL[0], postL[1]), ground.height(postR[0], postR[1])) + 0.08, turn(acrossS), spanScale, `${skey}|sg${i}`)
       }
     }
     // the traffic: standing at the side or in the way
-    if (carts.n < LIMIT.traffic && s.width >= 5) {
-      const step = s.major ? 11 : 15
+    if (carts.n < LIMIT.traffic && s.width >= 4.5) {
+      const step = s.major ? 12 : 16
       for (const [i, r] of resample(s.pts, step).entries()) {
         if (!near(r.p, 1.1) || carts.n >= LIMIT.traffic) continue
         for (const side of [1, -1]) {
           const n: V2 = [-r.dir[1] * side, r.dir[0] * side]
-          const off = s.width >= 10 ? s.width / 2 - 2.2 : s.width / 2 - 1.3
+          const off = s.width >= 10 ? s.width / 2 - 2.2 : s.width / 2 - 1.35
           const p: V2 = [r.p[0] + n[0] * off + r.dir[0] * rng.range(-2, 2), r.p[1] + n[1] * off + r.dir[1] * rng.range(-2, 2)]
           // on the right-hand side, facing the way it goes (left in England)
           const facing = region === 'england' ? side : -side
           const d: V2 = facing > 0 ? r.dir : [-r.dir[0], -r.dir[1]]
           const yaw = turn(d) + rng.range(-0.04, 0.04)
           carts.n += culture === 'roman'
-            ? putGround(traffic(s.major), s.life, p, ground.height(p[0], p[1]) + 0.18, yaw, 1, `${skey}|t${i}${side}`, [3.7, 1.9], ['street'], 0.16)
+            ? putGround(traffic(s.major), s.life, p, ground.height(p[0], p[1]) + 0.14, yaw, 1, `${skey}|t${i}${side}`, [3.2, 1.7], ['street'], 0.22)
             : put(traffic(s.major), s.life, p, ground.height(p[0], p[1]) + 0.18, yaw, 1, `${skey}|t${i}${side}`)
         }
       }
     }
-    // the water at every few crossings
-    if (water.length && furn.n < LIMIT.furniture && s.width >= 5) {
-      const every = culture === 'roman' ? 65 : 230
+    // the water at every few crossings (+ companion watering trough or moss cushion!)
+    if (water.length && furn.n < LIMIT.furniture && s.width >= 4.5) {
+      const every = culture === 'roman' ? 42 : 230
       for (const [i, r] of resample(s.pts, every).entries()) {
         if (i === 0 || !near(r.p)) continue
-        if (!rng.chance(culture === 'roman' ? 0.82 : 0.35)) continue
+        if (!rng.chance(culture === 'roman' ? 0.86 : 0.35)) continue
         const side = rng() < 0.5 ? 1 : -1
         const n: V2 = [-r.dir[1] * side, r.dir[0] * side]
-        const p: V2 = [r.p[0] + n[0] * (s.width / 2 - 1.5), r.p[1] + n[1] * (s.width / 2 - 1.5)]
+        const p: V2 = [r.p[0] + n[0] * (s.width / 2 - 1.35), r.p[1] + n[1] * (s.width / 2 - 1.35)]
         const rot = culture === 'roman' ? frontTurn([-n[0], -n[1]]) : turn(r.dir)
-        furn.n += culture === 'roman'
-          ? putGround(water, s.life, p, ground.height(p[0], p[1]) + 0.12, rot, 0.9, `${skey}|w${i}`, [2.6, 2.3], ['street'], 0.12)
+        const placed = culture === 'roman'
+          ? putGround(water, s.life, p, ground.height(p[0], p[1]) + 0.10, rot, 0.94, `${skey}|w${i}`, [2.3, 2.0], ['street'], 0.22)
           : put(water, s.life, p, ground.height(p[0], p[1]) + 0.18, rot, 1, `${skey}|w${i}`)
+        furn.n += placed
+        if (placed && culture === 'roman' && rng.chance(0.45)) {
+          const tp: V2 = [p[0] + r.dir[0] * 2.5, p[1] + r.dir[1] * 2.5]
+          furn.n += putGround([{ id: 'trough', w: 1.4 }, { id: 'moss-cushion', w: 1.6 }], s.life, tp, ground.height(tp[0], tp[1]) + 0.06, turn(r.dir), 0.9, `${skey}|wt${i}`, [2.0, 1.1], ['street'], 0.24)
+        }
       }
     }
   }
@@ -815,61 +1135,132 @@ export function placeProps(inp: PropInput): PropInstance[] {
     for (const [i, crossing] of crossings.entries()) {
       if (furn.n >= LIMIT.furniture) break
       const sr = makeRng(hashString(`${inp.seed}|compitum|${crossing.key}`))
-      if (!sr.chance(0.05)) continue
+      if (!sr.chance(0.32)) continue
       const side = sr() < 0.5 ? 1 : -1
       const n: V2 = [-crossing.dir[1] * side, crossing.dir[0] * side]
-      const p: V2 = [crossing.p[0] + n[0] * (crossing.width / 2 + 0.4), crossing.p[1] + n[1] * (crossing.width / 2 + 0.4)]
-      furn.n += putGround([{ id: 'shrine-compitum' }], crossing.life, p, ground.height(p[0], p[1]) + 0.1,
-        frontTurn([-n[0], -n[1]]), 1, `${inp.seed}|compitum${i}`, [2.9, 2.5], ['street'], 0.12)
+      const isVigiles = sr.chance(0.24)
+      const p: V2 = [crossing.p[0] + n[0] * (crossing.width / 2 + (isVigiles ? 1.4 : 0.45)), crossing.p[1] + n[1] * (crossing.width / 2 + (isVigiles ? 1.4 : 0.45))]
+      const placed = isVigiles
+        ? putGround([{ id: 'legionary-watchpost' }], crossing.life, p, ground.height(p[0], p[1]) + 0.08,
+            frontTurn([-n[0], -n[1]]), 0.96, `${inp.seed}|vigiles${i}`, [3.4, 2.4], ['street'], 0.24)
+        : putGround([{ id: 'shrine-compitum' }], crossing.life, p, ground.height(p[0], p[1]) + 0.08,
+            frontTurn([-n[0], -n[1]]), 1, `${inp.seed}|compitum${i}`, [2.2, 2.0], ['street'], 0.24)
+      furn.n += placed
+      if (placed && sr.chance(0.55)) {
+        const bp: V2 = [p[0] + crossing.dir[0] * (isVigiles ? 3.2 : 2.2), p[1] + crossing.dir[1] * (isVigiles ? 3.2 : 2.2)]
+        furn.n += putGround([{ id: 'brazier-tripod', w: 1.5 }, { id: 'urn-olive', w: 1.4 }, { id: 'fountain', w: 1.0 }], crossing.life, bp, ground.height(bp[0], bp[1]) + 0.08,
+          frontTurn([-n[0], -n[1]]), 0.92, `${inp.seed}|comp-extra${i}`, [1.4, 1.4], ['street'], 0.26)
+      }
     }
   }
 
-  // --- the shops' doors and the quays ------------------------------------------------------------------------------
+  // --- the shops' doors and the quays: dense Roman shop awnings, thermopolia, produce baskets, dolia & residential life --
+  const romanSecondaryGoods: Option[] = [
+    { id: 'produce-baskets', w: 1.8 },
+    { id: 'amphorae', from: -193, to: 476, w: 1.6 },
+    { id: 'jars', w: 1.4 },
+    { id: 'sacks', w: 1.2 },
+    { id: 'planter', w: 1.1 },
+    { id: 'bench', w: 0.9 },
+  ]
+  const romanDomusFront: Option[] = [
+    { id: 'planter', w: 2.0 },
+    { id: 'urn-olive', w: 1.5 },
+    { id: 'flowers', w: 1.6 },
+    { id: 'flower-bed-stone', w: 1.1 },
+    { id: 'bench', w: 1.4 },
+    { id: 'jars', w: 1.4 },
+    { id: 'pigeon-flock', w: 0.55 },
+  ]
   for (const [i, l] of inp.lots.entries()) {
-    if (goods >= LIMIT.goods || !l.front || !near(l.c, 1.1)) continue
+    if (goods >= LIMIT.goods || !l.front || !near(l.c, 1.15)) continue
     const lc = inp.lotCulture(i), use = inp.lotUse(i)
     const lr = makeRng(hashString(`${inp.seed}|lot${i}`))
     const along: V2 = [Math.cos(l.rot), Math.sin(l.rot)]
     const at = (u: number, v: number): V2 => [l.c[0] + along[0] * u + l.front![0] * v, l.c[1] + along[1] * u + l.front![1] * v]
-    // (no barrels or crates in the ancient, Asian and American city: jars, baskets and sacks)
     const ancient = MEDITERRANEAN.includes(lc) || lc === 'east_asian' || lc === 'indian' || AMERICAN_NATIVE.includes(lc) || lc === 'greek'
+    const frontYaw = frontTurn(l.front)
     if (l.trade && !l.works) {
-      // a shop's wares outside its door: jars and sacks in the ancient and Islamic city, barrels and crates in the later
-      if (!lr.chance(lc === 'roman' ? (use === 'market' || use === 'commercial' ? 0.9 : 0.68) : use === 'market' || use === 'commercial' ? 0.75 : 0.5)) continue
+      if (!lr.chance(lc === 'roman' ? (use === 'market' || use === 'commercial' ? 0.98 : 0.92) : use === 'market' || use === 'commercial' ? 0.75 : 0.5)) continue
       const opts: Option[] = lc === 'roman' ? romanGoodsForTrade(l.trade)
         : ancient ? [{ id: 'jars', w: 2 }, { id: 'sacks' }, { id: 'goods-table', w: 1.2 }, { id: 'amphorae', w: ['greek', 'byzantine'].includes(lc) ? 0.8 : 0 }]
         : [{ id: 'barrels' }, { id: 'sacks' }, { id: 'crates' }, { id: 'goods-table', w: 0.6, to: 1900 }]
-      const u = lr.range(-Math.max(0, l.w / 2 - 1.2), Math.max(0, l.w / 2 - 1.2))
-      const p = at(u, l.d / 2 + 0.8)
+      const u = lr.range(-Math.max(0, l.w / 2 - 1.4), Math.max(0, l.w / 2 - 1.4))
+      // Projecting striped linen shopfront awning (velum) overhanging the Roman shop doorway
+      if (lc === 'roman' && l.w >= 4.0 && lr.chance(0.68)) {
+        const ap = at(u * 0.35, l.d / 2 + 1.15)
+        if (!ground.wet(ap[0], ap[1]) && ground.slope(ap[0], ap[1]) < 0.32) {
+          const hits = inp.obstacles.covering([ap], o => o.kind === 'street' || o.kind === 'building')
+          if (!hits.some(o => o.life.to > l.life.from && o.life.begun < l.life.to)) {
+            goods += put([{ id: 'shop-awning' }], l.life, ap, ground.height(ap[0], ap[1]) + 0.08, frontYaw, lr.range(0.92, 1.08), `${inp.seed}|awn${i}`)
+          }
+        }
+      }
+      const p = at(u, l.d / 2 + 1.25)
       const r = turn(along) + (lr() < 0.5 ? 0 : Math.PI)
-      goods += lc === 'roman'
-        ? putGround(opts, l.life, p, ground.height(p[0], p[1]) + 0.12, r, 1, `${inp.seed}|g${i}`, [2.7, 1.9], ['street'], 0.2)
-        : put(opts, l.life, p, ground.height(p[0], p[1]) + 0.18, r, 1, `${inp.seed}|g${i}`)
+      // On wider Roman trade frontages with clearance, stage full bakeries, fishmongers, apothecaries, fulleries & kilns!
+      let placedEnsemble = 0
+      if (lc === 'roman' && l.w >= 5.2 && lr.chance(0.42)) {
+        const ep = at(u * 0.4, l.d / 2 + 2.35)
+        placedEnsemble = putGround(romanEnsembleForTrade(l.trade, use), l.life, ep, ground.height(ep[0], ep[1]) + 0.08,
+          frontYaw, lr.range(0.88, 1.02), `${inp.seed}|ens${i}`, [3.6, 2.7], ['street'], 0.28)
+        goods += placedEnsemble
+      }
+      if (!placedEnsemble) {
+        goods += lc === 'roman'
+          ? putGround(opts, l.life, p, ground.height(p[0], p[1]) + 0.10, r, lr.range(0.90, 1.08), `${inp.seed}|g${i}`, [1.8, 1.25], ['street'], 0.30)
+          : put(opts, l.life, p, ground.height(p[0], p[1]) + 0.18, r, 1, `${inp.seed}|g${i}`)
+      }
+      // Secondary companion vignette at the opposite end of wider Roman shopfronts
+      if (lc === 'roman' && l.w >= 4.8 && goods < LIMIT.goods && lr.chance(0.78)) {
+        const u2 = u > 0 ? -Math.min(l.w / 2 - 1.1, 2.3) : Math.min(l.w / 2 - 1.1, 2.3)
+        const p2 = at(u2, l.d / 2 + 1.2)
+        goods += putGround(romanSecondaryGoods, l.life, p2, ground.height(p2[0], p2[1]) + 0.08, r, lr.range(0.86, 1.04), `${inp.seed}|g2_${i}`, [1.5, 1.15], ['street'], 0.30)
+      }
     } else if (l.works || use === 'port' || use === 'industrial') {
-      if (!lr.chance(lc === 'roman' ? 0.72 : 0.45)) continue
+      if (!lr.chance(lc === 'roman' ? 0.94 : 0.45)) continue
       const opts: Option[] = lc === 'roman' ? romanGoodsForTrade(l.trade)
         : ancient ? [{ id: 'jars' }, { id: 'sacks' }, { id: 'logs', w: 0.5 }] : [{ id: 'barrels' }, { id: 'crates', w: 1.5 }, { id: 'sacks' }, { id: 'logs', w: 0.5 }]
-      const u = lr.range(-Math.max(0, l.w / 2 - 1.2), Math.max(0, l.w / 2 - 1.2))
-      const p = at(u, l.d / 2 + 0.9)
-      goods += lc === 'roman'
-        ? putGround(opts, l.life, p, ground.height(p[0], p[1]) + 0.12, turn(along), 1, `${inp.seed}|g${i}`, [2.8, 1.9], ['street'], 0.2)
-        : put(opts, l.life, p, ground.height(p[0], p[1]) + 0.18, turn(along), 1, `${inp.seed}|g${i}`)
-      // A delivery vehicle stands beyond the cargo, leaving the shop door and forecourt usable.
-      if (lc === 'roman' && carts.n < LIMIT.traffic && lr.chance(l.works ? 0.48 : 0.32)) {
-        const cart = at(u, l.d / 2 + 4.1)
+      const u = lr.range(-Math.max(0, l.w / 2 - 1.4), Math.max(0, l.w / 2 - 1.4))
+      let placedWorkEns = 0
+      if (lc === 'roman' && l.w >= 4.8 && lr.chance(0.56)) {
+        const ep = at(u * 0.4, l.d / 2 + 2.45)
+        placedWorkEns = putGround(romanEnsembleForTrade(l.trade, use), l.life, ep, ground.height(ep[0], ep[1]) + 0.08,
+          frontYaw, lr.range(0.90, 1.05), `${inp.seed}|wens${i}`, [3.8, 2.8], ['street'], 0.28)
+        goods += placedWorkEns
+      }
+      if (!placedWorkEns) {
+        const p = at(u, l.d / 2 + 1.3)
+        goods += lc === 'roman'
+          ? putGround(opts, l.life, p, ground.height(p[0], p[1]) + 0.10, turn(along), 1, `${inp.seed}|g${i}`, [1.9, 1.35], ['street'], 0.30)
+          : put(opts, l.life, p, ground.height(p[0], p[1]) + 0.18, turn(along), 1, `${inp.seed}|g${i}`)
+      }
+      if (lc === 'roman' && carts.n < LIMIT.traffic && lr.chance(l.works ? 0.58 : 0.42)) {
+        const cart = at(u, l.d / 2 + 3.8)
         carts.n += putGround([{ id: 'handcart', from: -500, to: 500, w: 2.2 }, { id: 'ox-cart', from: -600, to: 600 }], l.life,
-          cart, ground.height(cart[0], cart[1]) + 0.12, turn(l.front!), 1, `${inp.seed}|work-cart${i}`, [3.7, 1.9], ['street'], 0.16)
+          cart, ground.height(cart[0], cart[1]) + 0.10, turn(l.front!), 1, `${inp.seed}|work-cart${i}`, [2.9, 1.65], ['street'], 0.24)
       }
     } else {
-      // the household's things by the door: storage jars in the south and the East, a barrel or two in the north, pots of
-      // herbs and flowers (as in Pompeii's and Athens' lanes and Paris's balconies)
+      // the household's things by the door: olive urns, stone flowerbeds, benches, jars, planters & patrician litters
       const southern = MEDITERRANEAN.includes(lc) || lc === 'east_asian' || lc === 'indian' || AMERICAN_NATIVE.includes(lc)
-      const r0 = lr()
-      const opts: Option[] | null = r0 < (southern ? 0.32 : 0.2) ? (southern ? [{ id: 'jars' }] : [{ id: 'barrels', from: 100 }])
-        : r0 < (lc === 'modern' ? 0.36 : 0.5) ? [{ id: 'planter' }, { id: 'flowers', w: 0.5 }] : null
-      if (!opts) continue
-      const p = at(lr.range(-l.w / 2 + 0.8, l.w / 2 - 0.8), l.d / 2 + 0.5)
-      goods += put(opts, l.life, p, ground.height(p[0], p[1]) + 0.18, turn(along), southern && opts[0].id === 'jars' ? 0.75 : 0.9, `${inp.seed}|g${i}`)
+      if (lc === 'roman') {
+        if (!lr.chance(0.88)) continue
+        const u = lr.range(-Math.max(0, l.w / 2 - 1.1), Math.max(0, l.w / 2 - 1.1))
+        const p = at(u, l.d / 2 + 1.05)
+        const opts = l.w >= 11 && lr.chance(0.22) ? [{ id: 'roman-litter' }] : romanDomusFront
+        goods += putGround(opts, l.life, p, ground.height(p[0], p[1]) + 0.08, frontYaw, lr.range(0.88, 1.06), `${inp.seed}|dom${i}`, [1.6, 1.15], ['street'], 0.30)
+        if (l.w >= 6 && goods < LIMIT.goods && lr.chance(0.58)) {
+          const p2 = at(-u * 0.85, l.d / 2 + 1.0)
+          goods += putGround([{ id: 'planter', w: 2 }, { id: 'flowers', w: 1.8 }, { id: 'jars', w: 1.4 }, { id: 'bench', w: 1.2 }], l.life, p2, ground.height(p2[0], p2[1]) + 0.08, frontYaw, lr.range(0.85, 1.02), `${inp.seed}|dom2_${i}`, [1.3, 1.1], ['street'], 0.30)
+        }
+      } else {
+        const r0 = lr()
+        const opts: Option[] | null = r0 < (southern ? 0.32 : 0.2) ? (southern ? [{ id: 'jars' }] : [{ id: 'barrels', from: 100 }])
+          : r0 < (lc === 'modern' ? 0.36 : 0.5) ? [{ id: 'planter' }, { id: 'flowers', w: 0.5 }] : null
+        if (!opts) continue
+        const p = at(lr.range(-l.w / 2 + 0.8, l.w / 2 - 0.8), l.d / 2 + 0.5)
+        goods += put(opts, l.life, p, ground.height(p[0], p[1]) + 0.18, turn(along), southern && opts[0].id === 'jars' ? 0.75 : 0.9, `${inp.seed}|g${i}`)
+      }
     }
   }
 
@@ -878,36 +1269,45 @@ export function placeProps(inp: PropInput): PropInstance[] {
   for (const sq of inp.squares) {
     if (stalls >= LIMIT.stalls) break
     if (!['plaza', 'forum', 'agora', 'market'].includes(sq.type)) continue
-    // stalls where there was a market: a market hall or place, a forum on market days, an agora's booths, a square
-    // named for its trade; never on a temple's platform or a sanctuary's court
+    // stalls where there was a market: a market hall or commercial square, never carpeting imperial marble fora
+    // (Trajan, Augustus, Caesar, Nerva, Peace) or temple sanctuaries
     const name = sq.name ?? ''
     if (/temple|mount|sanctuar|precinct|church|cathedral|mosque|xystus|tomb|altar/i.test(name)) continue
-    const marketish = sq.type === 'market' || sq.type === 'forum' || sq.type === 'agora'
+    const imperialForum = /forum of (trajan|augustus|caesar|nerva|peace|transitorium|julius|vespasian)|forum (julium|august|transitorium|pacis|traiani)/i.test(name)
+    if (imperialForum) continue
+    const marketish = sq.type === 'market' || sq.type === 'forum' || sq.type === 'agora' || /circus flaminius/i.test(name)
       || /market|march[eé]|halle|gr[eè]ve|covent|smithfield|cheap|bazaar|[cç]ar[sş][iı]|fair|stalls|emporium|boarium|holitorium|macellum|rialto|campo/i.test(name)
     if (!marketish) continue
     const qr = makeRng(hashString(`${inp.seed}|sq|${sq.c.join(',')}`))
     const sqCulture = sq.culture ?? culture
     const roman = sqCulture === 'roman'
     const striped = !MEDITERRANEAN.includes(sqCulture) && !AMERICAN_NATIVE.includes(sqCulture) && sqCulture !== 'east_asian' && sqCulture !== 'indian'
-    // (a market hall or a market place the landmark draws already has its rows of stalls: goods in its aisles)
     const hall = sq.type === 'market'
-    const opts: Option[] = hall ? (roman ? romanShopGoods : striped ? [{ id: 'barrels' }, { id: 'sacks' }, { id: 'crates' }] : [{ id: 'jars' }, { id: 'sacks' }, { id: 'goods-table', w: 0.5 }])
+    const namedMarket = /market|emporium|boarium|holitorium|macellum|circus flaminius/i.test(name)
+    const opts: Option[] = hall
+      ? (roman
+          ? [{ id: 'fishmonger-butcher-stall', w: 1.9 }, { id: 'herbalist-apothecary-stall', w: 1.8 }, { id: 'bakery-oven-stall', w: 1.5 }, { id: 'stall-linen', from: -600, to: 700, w: 1.8 }, { id: 'produce-baskets', w: 1.6 }, { id: 'goods-table', w: 1.4 }, { id: 'dolium-jars', w: 1.0 }, { id: 'amphorae', w: 1.1 }]
+          : striped ? [{ id: 'barrels' }, { id: 'sacks' }, { id: 'crates' }] : [{ id: 'jars' }, { id: 'sacks' }, { id: 'goods-table', w: 0.5 }])
       : striped ? [{ id: 'stall-red' }, { id: 'stall-blue' }, { id: 'stall-yellow' }, { id: 'stall-linen', w: 0.5 }]
-        : roman ? [{ id: 'stall-linen', from: -600, to: 700, w: 4 }, { id: 'goods-table', w: 0.65 }, { id: 'jars', w: 0.2 }]
+        : roman ? (namedMarket
+          ? [{ id: 'stall-linen', from: -600, to: 700, w: 2.2 }, { id: 'fishmonger-butcher-stall', w: 1.8 }, { id: 'herbalist-apothecary-stall', w: 1.6 }, { id: 'bakery-oven-stall', w: 1.3 }, { id: 'thermopolium-counter', w: 1.0 }, { id: 'produce-baskets', w: 1.4 }, { id: 'goods-table', w: 1.2 }, { id: 'amphorae', w: 0.8 }]
+          : [{ id: 'goods-table', w: 1.5 }, { id: 'stall-linen', from: -600, to: 700, w: 1.0 }, { id: 'herbalist-apothecary-stall', w: 0.8 }, { id: 'produce-baskets', w: 1.0 }])
         : [{ id: 'stall-linen', w: 2 }, { id: 'goods-table' }, { id: 'jars', w: 0.6 }]
     const along: V2 = [Math.cos(sq.rot), Math.sin(sq.rot)], across: V2 = [-along[1], along[0]]
-    // a market hall's rows are in its building; a forum's stalls stand under its porticoes' edge, a square's in rows
-    const inset = sq.type === 'forum' ? (roman ? 9 : 11) : sq.type === 'market' ? 6 : 5
+    const inset = sq.type === 'forum' ? 10 : sq.type === 'market' ? 6 : 6
     if (sq.L < inset * 2 + 6 || sq.W < inset * 2 + 4) continue
     const covent = /covent|halles|smithfield/i.test(name)
-    const rowGap = covent || roman ? 6.2 : 7.5, colGap = covent || roman ? 4.4 : 5
-    const namedMarket = /market|emporium|boarium|holitorium|macellum/i.test(name)
-    const share = hall ? 0.12 : covent ? 0.68 : roman ? (namedMarket ? 0.74 : sq.type === 'forum' ? 0.4 : sq.type === 'agora' ? 0.44 : 0.58)
+    const rowGap = covent ? 6.2 : roman ? (namedMarket ? 8.0 : 9.5) : 7.5
+    const colGap = covent ? 4.4 : roman ? (namedMarket ? 6.5 : 8.0) : 5
+    const share = hall ? 0.28 : covent ? 0.68 : roman ? (namedMarket ? 0.56 : sq.type === 'forum' ? 0.16 : sq.type === 'agora' ? 0.34 : 0.38)
       : sq.type === 'forum' ? 0.22 : sq.type === 'agora' ? 0.3 : 0.5
+    const ownIgnore = (o: Obstacle) => o.kind === 'landmark' && !!sq.id && o.id === sq.id
     for (let v = -sq.W / 2 + inset; v <= sq.W / 2 - inset && stalls < LIMIT.stalls; v += rowGap) {
       for (let u = -sq.L / 2 + inset; u <= sq.L / 2 - inset; u += colGap) {
-        // the middle of a square stays open (its statue or fountain, the crowd)
-        if (Math.abs(u) < sq.L * 0.12 && Math.abs(v) < sq.W * 0.15) continue
+        // Keep the central ceremonial square & monument sightlines open
+        const openU = sq.type === 'forum' && !namedMarket ? sq.L * 0.28 : sq.L * 0.16
+        const openV = sq.type === 'forum' && !namedMarket ? sq.W * 0.28 : sq.W * 0.18
+        if (Math.abs(u) < openU && Math.abs(v) < openV) continue
         if (!qr.chance(share)) continue
         const vv = hall ? v + rowGap / 2 : v
         if (hall && vv > sq.W / 2 - inset) continue
@@ -915,21 +1315,20 @@ export function placeProps(inp: PropInput): PropInstance[] {
         const rot = turn(along) + (qr() < 0.5 ? 0 : Math.PI)
         const key = `${inp.seed}|st${p.join(',')}`
         const n = roman
-          ? putGround(opts, sq.life, p, ground.height(p[0], p[1]) + 0.24, rot, 1, key, [3.7, 2.4], ['landmark', 'street'], 0.16)
+          ? putGround(opts, sq.life, p, ground.height(p[0], p[1]) + 0.18, rot, 1, key, [3.2, 2.2], ['street'], 0.22, ownIgnore)
           : put(opts, sq.life, p, ground.height(p[0], p[1]) + 0.36, rot, 1, key)
         stalls += n
-        if (roman && n && !hall && goods < LIMIT.goods && qr.chance(0.44)) {
+        if (roman && n && goods < LIMIT.goods && qr.chance(0.55)) {
           const inward = vv > 0 ? -1 : 1
-          const g: V2 = [p[0] + across[0] * inward * 3.05, p[1] + across[1] * inward * 3.05]
-          goods += putGround(romanShopGoods, sq.life, g, ground.height(g[0], g[1]) + 0.16, rot, 0.85,
-            `${key}|goods`, [1.8, 1.5], ['landmark', 'street'], 0.16)
+          const g: V2 = [p[0] + across[0] * inward * 2.6, p[1] + across[1] * inward * 2.6]
+          goods += putGround(romanShopGoods, sq.life, g, ground.height(g[0], g[1]) + 0.12, rot, 0.9,
+            `${key}|goods`, [1.6, 1.3], ['street'], 0.22, ownIgnore)
         }
       }
     }
   }
 
-  // --- statues: the honorific statues that crowded the fora and agoras, an equestrian king in a later square --------------
-  // (none where images were not set up: the Jewish city, Islam, China, the Americas)
+  // --- statues, exedrae, braziers, urns, banners & noticeboards in fora and squares ----------------------------------
   for (const sq of inp.squares) {
     const c = sq.culture ?? culture
     const classical = c === 'roman' || c === 'greek' || c === 'byzantine'
@@ -940,32 +1339,727 @@ export function placeProps(inp: PropInput): PropInstance[] {
     const qr = makeRng(hashString(`${inp.seed}|statues|${sq.c.join(',')}`))
     const along: V2 = [Math.cos(sq.rot), Math.sin(sq.rot)], across: V2 = [-along[1], along[0]]
     const at = (u: number, v: number): V2 => [sq.c[0] + along[0] * u + across[0] * v, sq.c[1] + along[1] * u + across[1] * v]
+    const ownIgnore = (o: Obstacle) => o.kind === 'landmark' && !!sq.id && o.id === sq.id
     if (classical) {
-      // along the edges, facing in
-      const n = sq.type === 'forum' ? qr.int(8, 16) : qr.int(3, 7)
-      const benches = sq.type === 'forum' ? qr.int(1, 3) : qr.int(0, 1)
-      for (let i = 0; i < benches; i++) {
-        const side = i % 2 ? -1 : 1
-        const p = at(qr.range(-sq.L / 2 + 10, sq.L / 2 - 10), side * (sq.W / 2 - 5.5))
-        putGround([{ id: 'bench', from: -150, to: 476 }], sq.life, p, ground.height(p[0], p[1]) + 0.18,
-          turn(side > 0 ? [-across[0], -across[1]] : across), 0.82, `${inp.seed}|forum-bench|${sq.c.join(',')}|${i}`,
-          [4.8, 3.4], ['landmark', 'street'], 0.14)
+      // Exact meshed paving slab top Y (eliminates any sinking when neighboring hills/monuments flatten terrain later!)
+      const slabBase = sq.slabTop !== undefined ? sq.slabTop + 0.02 : ground.height(sq.c[0], sq.c[1]) + (sq.id === 'a-forum-square' ? 0.45 : 0.34)
+      const slabY = (p: V2) => Math.max(ground.height(p[0], p[1]) + 0.10, slabBase)
+      const isForumRomanum = sq.id === 'a-forum-square'
+      // Richly composed 2-3 piece clustered civic vignettes along both long edges (keeping central Imperial Fora clear!)
+      const edgeStep = Math.max(8.0, Math.min(11.0, sq.L / 12))
+      let idx = 0
+      for (const side of [-1, 1]) {
+        const inward: V2 = side > 0 ? [-across[0], -across[1]] : across
+        const inRot = frontTurn(inward)
+        const alongRot = turn(along) + (side > 0 ? Math.PI : 0)
+        for (let u = -sq.L / 2 + 6; u <= sq.L / 2 - 6; u += edgeStep) {
+          idx++
+          const vEdge = side * (sq.W / 2 - qr.range(3.6, 5.8))
+          const p = at(u + qr.range(-0.9, 0.9), vEdge)
+          const mod = idx % 6
+          const opts: Option[] = mod === 0 ? [{ id: 'exedra-bench', w: 2.2 }, { id: 'bench', w: 0.9 }]
+            : mod === 1 ? [{ id: 'flower-bed-stone', w: 2.0 }, { id: 'urn-olive', w: 1.8 }]
+            : mod === 2 ? [{ id: 'statue-bronze', w: 1.8 }, { id: 'statue-marble', w: 1.6 }, { id: 'statue-equestrian', w: sq.type === 'forum' ? 0.35 : 0.15 }]
+            : mod === 3 ? [{ id: 'brazier-tripod', w: 2.4 }, { id: 'votive-altar', w: 1.4 }]
+            : mod === 4 ? (isForumRomanum && side < 0
+              ? [{ id: 'stall-linen', from: -600, to: 700, w: 1.8 }, { id: 'noticeboard-album', w: 1.4 }, { id: 'banner-standard', w: 1.4 }]
+              : [{ id: 'banner-standard', w: 1.8 }, { id: 'roman-lamp-post', w: 1.6 }, { id: 'noticeboard-album', w: 1.2 }])
+            : [{ id: 'fountain', w: 1.3 }, { id: 'flower-bed-stone', w: 1.8 }, { id: 'roman-litter', w: 1.1 }]
+          const useRot = mod === 0 || mod === 4 ? inRot : alongRot
+          const placed = putGround(opts, sq.life, p, slabY(p), useRot, qr.range(0.95, 1.12),
+            `${inp.seed}|sq-edge|${sq.c.join(',')}|${side}|${idx}`, [2.2, 1.9], ['street'], 0.26, ownIgnore)
+          // Companion vignette piece tucked right beside primary piece (creates readable 2-3 piece clusters!)
+          if (placed && qr.chance(0.75)) {
+            const p2 = at(u + (idx % 2 ? 2.8 : -2.8), vEdge + (side > 0 ? -1.4 : 1.4))
+            const compOpts: Option[] = mod === 0 ? [{ id: 'urn-olive', w: 2.0 }, { id: 'brazier-tripod', w: 1.6 }, { id: 'planter', w: 1.2 }]
+              : mod === 4 && isForumRomanum ? [{ id: 'produce-baskets', w: 1.8 }, { id: 'goods-table', w: 1.6 }, { id: 'amphorae', w: 1.2 }]
+              : [{ id: 'urn-olive', w: 1.8 }, { id: 'brazier-tripod', w: 1.6 }, { id: 'bollard-cippus', w: 1.2 }, { id: 'flower-bed-stone', w: 1.2 }]
+            putGround(compOpts, sq.life, p2, slabY(p2), inRot, qr.range(0.9, 1.06),
+              `${inp.seed}|sq-comp|${sq.c.join(',')}|${side}|${idx}`, [1.6, 1.5], ['street'], 0.26, ownIgnore)
+          }
+          // Plaza pigeon flocks pecking & fluttering across the sunlit flagstones
+          if (qr.chance(0.38)) {
+            const pp = at(u + qr.range(-3, 3), side * (sq.W / 2 - qr.range(8.0, 12.5)))
+            putGround([{ id: 'pigeon-flock' }], sq.life, pp, slabY(pp), qr() * 6.28, qr.range(0.95, 1.18),
+              `${inp.seed}|sq-pigeon|${sq.c.join(',')}|${side}|${idx}`, [1.3, 1.3], ['street'], 0.26, ownIgnore)
+          }
+        }
       }
-      for (let i = 0; i < n; i++) {
-        const side = qr() < 0.5 ? -1 : 1
-        const p = at(qr.range(-sq.L / 2 + 8, sq.L / 2 - 8), side * (sq.W / 2 - qr.range(6, 10)))
-        putGround([{ id: 'statue-bronze', w: 2 }, { id: 'statue-marble' }, { id: 'statue-equestrian', w: sq.type === 'forum' ? 0.4 : 0.1 }], sq.life,
-          p, ground.height(p[0], p[1]) + 0.3, turn(side > 0 ? [-across[0], -across[1]] : across), 1,
-          `${inp.seed}|forum-statue|${sq.c.join(',')}|${i}|${side}`, [2.6, 2.6], ['landmark', 'street'], 0.16)
+      // Short ends flanking ceremonial entrances with paired braziers, banners, olive urns & seating
+      for (const end of [-1, 1]) {
+        const inward: V2 = end > 0 ? [-along[0], -along[1]] : along
+        for (const v of [-sq.W * 0.34, -sq.W * 0.18, sq.W * 0.18, sq.W * 0.34]) {
+          const p = at(end * (sq.L / 2 - 4.8), v)
+          putGround([{ id: 'brazier-tripod', w: 2.0 }, { id: 'urn-olive', w: 1.8 }, { id: 'banner-standard', w: 1.5 }, { id: 'exedra-bench', w: 1.2 }, { id: 'flower-bed-stone', w: 1.2 }],
+            sq.life, p, slabY(p), frontTurn(inward), 1.04,
+            `${inp.seed}|sq-end|${sq.c.join(',')}|${end}|${v.toFixed(0)}`, [2.0, 1.9], ['street'], 0.26, ownIgnore)
+        }
+      }
+      // BOLD INTERIOR ESPLANADE LIVING ENSEMBLES right ON TOP of Forum Romanum & Imperial Fora marble slabs!
+      // Keeps Imperial Fora strictly ceremonial/garden/fountain/tree/pergola (zero market stall clutter in Trajan/Caesar/Nerva/Augustus),
+      // while Forum Romanum gets lively argentarii pavilions, marble fountains, vine pergolas, formal gardens & plaza trees!
+      const isImperial = /forum of (trajan|augustus|caesar|nerva|peace|transitorium|julius|vespasian)|forum (julium|august|transitorium|pacis|traiani)|templum pacis/i.test(sq.name ?? '')
+      if (sq.L >= 55 && sq.W >= 32) {
+        const innerV = isForumRomanum
+          ? [-13.2, -3.2, 6.2]
+          : sq.W >= 72 ? [-sq.W * 0.25, 0, sq.W * 0.25] : [-Math.max(6.8, sq.W * 0.23), Math.max(6.8, sq.W * 0.23)]
+        const uStep = isForumRomanum ? 13.5 : 17.5
+        let ei = 0
+        for (const vRow of innerV) {
+          for (let u = -sq.L * 0.40; u <= sq.L * 0.40; u += uStep) {
+            ei++
+            // Leave central equestrian statue / main axial processional lane open in Imperial Fora
+            if (isImperial && Math.abs(vRow) < 4 && Math.abs(u) < sq.L * 0.20) continue
+            const p = at(u + qr.range(-1.4, 1.4), vRow + qr.range(-0.9, 0.9))
+            const rot = vRow < 0 ? frontTurn(across) : frontTurn([-across[0], -across[1]])
+            const ensOpts: Option[] = isImperial
+              ? [
+                  { id: 'plaza-tree-planter', w: 2.2 },
+                  { id: 'roman-garden-bed', w: 2.2 },
+                  { id: 'pergola-exedra', w: 1.8 },
+                  { id: 'plaza-fountain', w: 1.6 },
+                  { id: 'civic-monument-cluster', w: 1.5 },
+                  { id: 'exedra-bench', w: 1.2 },
+                ]
+              : vRow < -8
+                ? [
+                    { id: 'market-pavilion', w: 2.2 },
+                    { id: 'tavern-cluster', w: 1.6 },
+                    { id: 'pergola-exedra', w: 1.8 },
+                    { id: 'plaza-tree-planter', w: 1.8 },
+                    { id: 'plaza-fountain', w: 1.2 },
+                  ]
+                : [
+                    { id: 'plaza-fountain', w: 2.0 },
+                    { id: 'roman-garden-bed', w: 2.0 },
+                    { id: 'plaza-tree-planter', w: 2.0 },
+                    { id: 'pergola-exedra', w: 1.8 },
+                    { id: 'civic-monument-cluster', w: 1.6 },
+                    { id: 'market-pavilion', w: 1.0 },
+                  ]
+            const placed = putGround(ensOpts, sq.life, p, slabY(p), rot, qr.range(0.92, 1.08),
+              `${inp.seed}|sq-ens|${sq.id ?? sq.c.join(',')}|${ei}`, [4.6, 3.6], ['street'], 0.26, ownIgnore)
+            if (placed) {
+              // Tuck warm brazier / olive urn / pigeons right beside the ensemble!
+              const sp = at(u + (ei % 2 ? 4.4 : -4.4), vRow + (vRow < 0 ? 2.4 : -2.4))
+              putGround([{ id: 'brazier-tripod', w: 2.2 }, { id: 'urn-olive', w: 1.8 }, { id: 'pigeon-flock', w: 1.6 }, { id: 'roman-litter', w: 1.0 }, { id: 'banner-standard', w: 1.2 }],
+                sq.life, sp, slabY(sp), rot, 1.0, `${inp.seed}|sq-ens-sub|${sq.id ?? sq.c.join(',')}|${ei}`, [1.6, 1.5], ['street'], 0.26, ownIgnore)
+            }
+          }
+        }
       }
     } else if (/royal|royale|place des|square|charing|vend[oô]me|victoires|concorde/i.test(sq.name ?? '')) {
-      // a king on horseback in the middle of a royal square (the Place Royale's Louis XIII of 1639, Charles I at Charing Cross)
       const p = at(0, 0)
       put([{ id: 'statue-equestrian', from: 1600 }], sq.life, p, ground.height(p[0], p[1]) + 0.3, turn(along), 1.2)
     } else {
-      // a fountain in the middle of a later square
       const p = at(0, 0)
       put([{ id: 'fountain' }], sq.life, p, ground.height(p[0], p[1]) + 0.3, turn(along), 1.6)
+    }
+  }
+
+  // --- MONUMENT, TEMPLE, BATH, AMPHITHEATER, BASILICA & PORTICO PERIMETER + COURTYARD LIVING DRESSING -----------------
+  // Dresses all ~150 Roman monuments with clustered vignettes (bollards, braziers, urns, exedra benches, flowerbeds,
+  // banners, fountains, striped awnings, market pavilions, litters, pigeons & ground-hugging moss/wildflowers)!
+  if (classicalCity) {
+    // Strictly ground-hugging flora on monument aprons (NEVER upright wall-ivy sticks detached from curved walls!)
+    const plinthFlora: Option[] = [
+      { id: 'moss-cushion', w: 3.4 },
+      { id: 'wildflowers', w: 1.8 },
+      { id: 'poppies', w: 0.9 },
+      { id: 'bush', w: 0.45 },
+    ]
+    const civicEdgeKit: Option[] = [
+      { id: 'urn-olive', w: 2.2 },
+      { id: 'exedra-bench', w: 2.0 },
+      { id: 'flower-bed-stone', w: 2.0 },
+      { id: 'brazier-tripod', w: 2.0 },
+      { id: 'bollard-cippus', w: 1.5 },
+      { id: 'roman-lamp-post', w: 1.5 },
+      { id: 'statue-marble', w: 1.1 },
+      { id: 'statue-bronze', w: 1.0 },
+      { id: 'fountain', w: 0.95 },
+      { id: 'banner-standard', w: 1.1 },
+      { id: 'noticeboard-album', w: 0.8 },
+      { id: 'roman-litter', w: 0.85 },
+    ]
+    const colonnadeCommerce: Option[] = [
+      { id: 'stall-linen', from: -600, to: 700, w: 2.0 },
+      { id: 'shop-awning', w: 1.6 },
+      { id: 'thermopolium-counter', w: 1.5 },
+      { id: 'produce-baskets', w: 1.6 },
+      { id: 'goods-table', w: 1.3 },
+      { id: 'dolium-jars', w: 1.1 },
+      { id: 'amphorae', from: -193, to: 476, w: 1.1 },
+    ]
+    for (const sq of inp.squares) {
+      if (sq.life.to <= w0 || sq.life.begun >= w1) continue
+      if (sq.L < 10 && sq.W < 10) continue
+      const mr = makeRng(hashString(`${inp.seed}|mon-dress|${sq.id ?? sq.c.join(',')}`))
+      const along: V2 = [Math.cos(sq.rot), Math.sin(sq.rot)], across: V2 = [-along[1], along[0]]
+      const at = (u: number, v: number): V2 => [sq.c[0] + along[0] * u + across[0] * v, sq.c[1] + along[1] * u + across[1] * v]
+      const ownIgnore = (o: Obstacle) => o.kind === 'landmark' && !!sq.id && o.id === sq.id
+      const placePlinthNature = (p: V2, outDir: V2, key: string) => {
+        if (ground.wet(p[0], p[1]) || ground.slope(p[0], p[1]) > 0.34) return
+        const hits = inp.obstacles.covering([p], o => o.kind === 'street' || o.kind === 'green' || ownIgnore(o))
+        if (hits.some(o => o.life.to > sq.life.from && o.life.begun < sq.life.to)) return
+        const yaw = frontTurn(outDir) + mr.range(-0.35, 0.35)
+        put(plinthFlora, sq.life, p, ground.height(p[0], p[1]) + 0.02, yaw, mr.range(0.95, 1.45), key)
+      }
+      // Helper: spawns a readable 2-3 piece clustered vignette (market pavilion OR garden lounge island)
+      const placeCluster = (
+        p: V2, outDir: V2, kind: 'market' | 'lounge' | 'ceremonial', key: string,
+        yFn: (q: V2) => number = q => ground.height(q[0], q[1]) + 0.08,
+        ignore?: (o: Obstacle) => boolean,
+      ) => {
+        const faceRot = frontTurn([-outDir[0], -outDir[1]]) + mr.range(-0.22, 0.22)
+        const sideT: V2 = [-outDir[1], outDir[0]]
+        const leadOpts: Option[] = kind === 'market'
+          ? [
+              { id: 'market-pavilion', w: 2.0 },
+              { id: 'fishmonger-butcher-stall', w: 1.7 },
+              { id: 'herbalist-apothecary-stall', w: 1.7 },
+              { id: 'bakery-oven-stall', w: 1.6 },
+              { id: 'tavern-cluster', w: 1.8 },
+              { id: 'stall-linen', from: -600, to: 700, w: 1.4 },
+              { id: 'covered-wagon', w: 1.1 },
+              { id: 'thermopolium-counter', w: 1.0 },
+            ]
+          : kind === 'lounge'
+            ? [{ id: 'plaza-tree-planter', w: 2.2 }, { id: 'roman-garden-bed', w: 2.0 }, { id: 'pergola-exedra', w: 1.8 }, { id: 'plaza-fountain', w: 1.6 }, { id: 'exedra-bench', w: 1.2 }, { id: 'flower-bed-stone', w: 1.2 }]
+            : [{ id: 'civic-monument-cluster', w: 2.2 }, { id: 'banner-standard', w: 1.6 }, { id: 'brazier-tripod', w: 1.8 }, { id: 'plaza-tree-planter', w: 1.4 }, { id: 'statue-marble', w: 1.2 }]
+        const placed = putGround(leadOpts, sq.life, p, yFn(p), faceRot, mr.range(0.94, 1.10), `${key}|lead`, [3.6, 2.8], ['street'], 0.26, ignore)
+        if (!placed) return
+        const sub1Opts: Option[] = kind === 'market'
+          ? [{ id: 'produce-baskets', w: 2.4 }, { id: 'goods-table', w: 1.8 }, { id: 'dolium-jars', w: 1.4 }, { id: 'amphorae', w: 1.6 }]
+          : kind === 'lounge'
+            ? [{ id: 'urn-olive', w: 2.2 }, { id: 'flower-bed-stone', w: 2.0 }, { id: 'exedra-bench', w: 1.6 }, { id: 'brazier-tripod', w: 1.4 }]
+            : [{ id: 'urn-olive', w: 2.0 }, { id: 'brazier-tripod', w: 2.0 }, { id: 'flower-bed-stone', w: 1.6 }]
+        const sub2Opts: Option[] = kind === 'market'
+          ? [{ id: 'handcart', w: 1.6 }, { id: 'amphorae', w: 1.8 }, { id: 'sacks', w: 1.4 }, { id: 'bench', w: 1.4 }, { id: 'roman-lamp-post', w: 1.2 }]
+          : [{ id: 'roman-lamp-post', w: 1.5 }, { id: 'pigeon-flock', w: 1.8 }, { id: 'roman-litter', w: 1.2 }, { id: 'noticeboard-album', w: 1.0 }, { id: 'bench', w: 1.4 }]
+        for (const [si, dirSign, opts] of [[1, 1, sub1Opts], [2, -1, sub2Opts]] as const) {
+          const sp: V2 = [p[0] + sideT[0] * dirSign * mr.range(2.9, 3.8) + outDir[0] * mr.range(-0.9, 0.9), p[1] + sideT[1] * dirSign * mr.range(2.9, 3.8) + outDir[1] * mr.range(-0.9, 0.9)]
+          putGround(opts, sq.life, sp, yFn(sp), faceRot + mr.range(-0.3, 0.3), mr.range(0.92, 1.08), `${key}|s${si}`, [1.7, 1.5], ['street'], 0.26, ignore)
+        }
+      }
+
+      if (sq.type === 'amphitheater') {
+        // 1. Iconic tight Colosseum / Ludus Magnus elliptical necklace of travertine bollards (every ~5.8m!) + braziers & banners
+        const rx = sq.L / 2 + 9.2, rz = sq.W / 2 + 9.2
+        const perim = Math.PI * (3 * (rx + rz) - Math.sqrt((3 * rx + rz) * (rx + 3 * rz)))
+        const nRing = Math.max(24, Math.round(perim / 5.8))
+        for (let k = 0; k < nRing; k++) {
+          const ang = (k / nRing) * Math.PI * 2
+          const p = at(Math.cos(ang) * rx, Math.sin(ang) * rz)
+          const outDir: V2 = [along[0] * Math.cos(ang) + across[0] * Math.sin(ang), along[1] * Math.cos(ang) + across[1] * Math.sin(ang)]
+          const cardinal = k % Math.max(6, Math.round(nRing / 8)) === 0
+          const opts: Option[] = cardinal
+            ? [{ id: 'banner-standard', w: 2.2 }, { id: 'brazier-tripod', w: 1.8 }]
+            : k % 4 === 2 ? [{ id: 'brazier-tripod', w: 2.0 }, { id: 'urn-olive', w: 2.0 }, { id: 'roman-lamp-post', w: 1.4 }]
+            : [{ id: 'bollard-cippus', w: 3.6 }, { id: 'urn-olive', w: 0.6 }]
+          putGround(opts, sq.life, p, ground.height(p[0], p[1]) + 0.08, frontTurn(outDir), cardinal ? 1.12 : mr.range(0.95, 1.08),
+            `${inp.seed}|amp-ring|${sq.id}|${k}`, [1.6, 1.5], ['street'], 0.26)
+          if (k % 3 === 0) {
+            placePlinthNature(at(Math.cos(ang) * (sq.L / 2 + 1.4), Math.sin(ang) * (sq.W / 2 + 1.4)), outDir, `${inp.seed}|amp-moss|${sq.id}|${k}`)
+          }
+        }
+        // 2. Two rich clustered promenade tiers across the expansive Colosseum travertine piazza!
+        for (const [tier, rMin, rMax, stepM] of [[0, 18.5, 24.5, 13.5], [1, 31.0, 42.5, 16.5]] as const) {
+          const nOuter = Math.max(12, Math.round((perim + tier * 90) / stepM))
+          for (let k = 0; k < nOuter; k++) {
+            const ang = ((k + tier * 0.5) / nOuter) * Math.PI * 2
+            const radPad = mr.range(rMin, rMax)
+            const p = at(Math.cos(ang) * (sq.L / 2 + radPad), Math.sin(ang) * (sq.W / 2 + radPad))
+            const outDir: V2 = [along[0] * Math.cos(ang) + across[0] * Math.sin(ang), along[1] * Math.cos(ang) + across[1] * Math.sin(ang)]
+            const cKind = k % 3 === 0 ? 'market' : k % 3 === 1 ? 'lounge' : 'ceremonial'
+            placeCluster(p, outDir, cKind, `${inp.seed}|amp-t${tier}|${sq.id}|${k}`)
+          }
+        }
+      } else if (sq.type === 'mausoleum') {
+        // Solemn imperial mausoleum ring (Mausoleum of Augustus, Mausoleum of Hadrian): dignified altars, braziers,
+        // olive urns, marble statues & stone exedrae strictly on the stone apron — zero workshops in the sacred grove!
+        const rBase = Math.max(sq.L, sq.W) / 2
+        const rRing = rBase + 5.2
+        const nRing = Math.max(12, Math.round((Math.PI * 2 * rRing) / 14.0))
+        for (let k = 0; k < nRing; k++) {
+          const ang = (k / nRing) * Math.PI * 2
+          const p = at(Math.cos(ang) * rRing, Math.sin(ang) * rRing)
+          const outDir: V2 = [along[0] * Math.cos(ang) + across[0] * Math.sin(ang), along[1] * Math.cos(ang) + across[1] * Math.sin(ang)]
+          const opts: Option[] = k % 4 === 0 ? [{ id: 'exedra-bench', w: 2.2 }, { id: 'urn-olive', w: 1.5 }]
+            : k % 4 === 1 ? [{ id: 'brazier-tripod', w: 2.2 }, { id: 'votive-altar', w: 1.8 }]
+            : k % 4 === 2 ? [{ id: 'statue-marble', w: 2.0 }, { id: 'urn-olive', w: 1.6 }]
+            : [{ id: 'bollard-cippus', w: 2.4 }, { id: 'urn-olive', w: 1.2 }]
+          putGround(opts, sq.life, p, ground.height(p[0], p[1]) + 0.08, frontTurn(outDir), 1.02,
+            `${inp.seed}|maus-ring|${sq.id}|${k}`, [2.0, 1.8], ['street'], 0.24, o => o.kind === 'green')
+          if (k % 2 === 0) {
+            placePlinthNature(at(Math.cos(ang) * (rBase + 1.1), Math.sin(ang) * (rBase + 1.1)), outDir, `${inp.seed}|maus-moss|${sq.id}|${k}`)
+          }
+        }
+      } else if (sq.type === 'round_temple' || sq.id === 'a4-pantheon') {
+        // Pantheon, Temple of Vesta, Hercules Victor: 3 concentric clustered piazza rings + ground-hugging base moss
+        const rBase = sq.id === 'a4-pantheon' ? Math.min(sq.L, sq.W) / 2 + 2.5 : Math.max(sq.L, sq.W) / 2
+        const rInner = rBase + 5.5
+        const nIn = Math.max(14, Math.round((Math.PI * 2 * rInner) / 7.2))
+        for (let k = 0; k < nIn; k++) {
+          const ang = (k / nIn) * Math.PI * 2
+          const p = at(Math.cos(ang) * rInner, Math.sin(ang) * rInner)
+          const outDir: V2 = [along[0] * Math.cos(ang) + across[0] * Math.sin(ang), along[1] * Math.cos(ang) + across[1] * Math.sin(ang)]
+          const opts: Option[] = k % 4 === 0 ? [{ id: 'urn-olive', w: 2.2 }, { id: 'flower-bed-stone', w: 2.0 }]
+            : k % 4 === 1 ? [{ id: 'brazier-tripod', w: 2.2 }, { id: 'votive-altar', w: 1.6 }]
+            : k % 4 === 2 ? [{ id: 'exedra-bench', w: 2.2 }, { id: 'statue-marble', w: 1.4 }]
+            : [{ id: 'bollard-cippus', w: 2.0 }, { id: 'roman-lamp-post', w: 1.6 }, { id: 'fountain', w: 1.2 }]
+          putGround(opts, sq.life, p, ground.height(p[0], p[1]) + 0.10, frontTurn(outDir), mr.range(0.96, 1.10),
+            `${inp.seed}|rt-in|${sq.id}|${k}`, [1.9, 1.8], ['street'], 0.26)
+          if (k % 2 === 0) {
+            placePlinthNature(at(Math.cos(ang) * (rBase + 1.1), Math.sin(ang) * (rBase + 1.1)), outDir, `${inp.seed}|rt-moss|${sq.id}|${k}`)
+          }
+        }
+        // Middle & outer Pantheon piazza clustered islands (garden lounges, incense/bookseller stalls, litters, banners, pigeons)
+        for (const [tier, rAdd, stepM] of [[0, 13.5, 11.5], [1, 22.5, 14.5]] as const) {
+          const rOut = rBase + rAdd
+          const nOut = Math.max(10, Math.round((Math.PI * 2 * rOut) / stepM))
+          for (let k = 0; k < nOut; k++) {
+            const ang = ((k + tier * 0.5) / nOut) * Math.PI * 2
+            const p = at(Math.cos(ang) * rOut, Math.sin(ang) * rOut)
+            const outDir: V2 = [along[0] * Math.cos(ang) + across[0] * Math.sin(ang), along[1] * Math.cos(ang) + across[1] * Math.sin(ang)]
+            const cKind = tier === 1 && k % 3 === 0 ? 'market' : k % 2 === 0 ? 'lounge' : 'ceremonial'
+            placeCluster(p, outDir, cKind, `${inp.seed}|rt-t${tier}|${sq.id}|${k}`)
+          }
+        }
+      } else if (sq.type === 'temple') {
+        // All 37 temples: paired sacrificial braziers, votive altars & olive urns flanking front steps + podium perimeter!
+        for (const end of [1, -1]) {
+          for (const side of [-1, 1]) {
+            const p = at(end * (sq.L / 2 + 4.6), side * Math.max(3.5, sq.W * 0.34))
+            const outDir: V2 = end > 0 ? along : [-along[0], -along[1]]
+            const opts: Option[] = end > 0
+              ? [{ id: 'brazier-tripod', w: 2.4 }, { id: 'votive-altar', w: 1.8 }, { id: 'urn-olive', w: 1.4 }]
+              : [{ id: 'urn-olive', w: 2.0 }, { id: 'flower-bed-stone', w: 1.8 }, { id: 'exedra-bench', w: 1.4 }]
+            putGround(opts, sq.life, p, ground.height(p[0], p[1]) + 0.10, frontTurn(outDir), 1.04,
+              `${inp.seed}|tmp-front|${sq.id}|${end}|${side}`, [1.9, 1.9], ['street'], 0.28)
+            if (end > 0 && sq.L >= 30) {
+              const bp = at(sq.L / 2 + 9.2, side * Math.max(4.5, sq.W * 0.42))
+              putGround([{ id: 'banner-standard', w: 1.8 }, { id: 'statue-bronze', w: 1.4 }, { id: 'statue-marble', w: 1.4 }],
+                sq.life, bp, ground.height(bp[0], bp[1]) + 0.10, frontTurn(outDir), 1.05,
+                `${inp.seed}|tmp-ban|${sq.id}|${side}`, [1.9, 1.9], ['street'], 0.28)
+            }
+          }
+        }
+        const ap = at(sq.L / 2 + 6.5, 0)
+        putGround([{ id: 'votive-altar', w: 2.4 }, { id: 'brazier-tripod', w: 1.4 }], sq.life, ap, ground.height(ap[0], ap[1]) + 0.10, frontTurn(along), 1.06,
+          `${inp.seed}|tmp-altar|${sq.id}`, [2.0, 1.8], ['street'], 0.28)
+        const step = Math.max(8.5, sq.L / 5)
+        for (const side of [-1, 1]) {
+          const outDir: V2 = side > 0 ? across : [-across[0], -across[1]]
+          for (let u = -sq.L / 2 + 4; u <= sq.L / 2 - 4; u += step) {
+            placePlinthNature(at(u, side * (sq.W / 2 + 0.9)), outDir, `${inp.seed}|tmp-moss|${sq.id}|${side}|${u.toFixed(0)}`)
+            if (mr.chance(0.8)) {
+              const fp = at(u, side * (sq.W / 2 + 4.8))
+              putGround([{ id: 'urn-olive', w: 1.8 }, { id: 'exedra-bench', w: 1.6 }, { id: 'flower-bed-stone', w: 1.8 }, { id: 'statue-marble', w: 1.2 }, { id: 'pigeon-flock', w: 1.0 }],
+                sq.life, fp, ground.height(fp[0], fp[1]) + 0.10, frontTurn(outDir), 1.0,
+                `${inp.seed}|tmp-flank|${sq.id}|${side}|${u.toFixed(0)}`, [2.0, 1.8], ['street'], 0.28)
+            }
+          }
+        }
+      } else if (['basilica', 'portico', 'baths', 'palace', 'theater', 'odeon', 'stadium', 'circus', 'market', 'warehouse', 'building'].includes(sq.type)) {
+        // Major civic buildings, basilicas, baths, Saepta Julia, Curia Julia, markets & warehouses!
+        const hasCommerce = ['portico', 'basilica', 'market', 'warehouse'].includes(sq.type)
+        const isWarehouse = sq.type === 'warehouse'
+        const warehouseEdgeKit: Option[] = [
+          { id: 'harbor-cargo-stack', w: 3.0 },
+          { id: 'sculptor-mason-yard', w: 1.6 },
+          { id: 'covered-wagon', w: 1.6 },
+          { id: 'legionary-watchpost', w: 1.2 },
+          { id: 'amphorae', from: -193, to: 476, w: 1.8 },
+          { id: 'dolium-jars', w: 1.4 },
+          { id: 'ox-cart', w: 1.2 },
+        ]
+        const stepL = Math.max(9.0, Math.min(13.5, sq.L / 5))
+        for (const side of [-1, 1]) {
+          const outDir: V2 = side > 0 ? across : [-across[0], -across[1]]
+          const outRot = frontTurn(outDir)
+          for (let u = -sq.L / 2 + 5; u <= sq.L / 2 - 5; u += stepL) {
+            if (mr.chance(0.75)) {
+              placePlinthNature(at(u + mr.range(-1.5, 1.5), side * (sq.W / 2 + 0.85)), outDir, `${inp.seed}|civ-mossL|${sq.id}|${side}|${u.toFixed(0)}`)
+            }
+            const apronDist = mr.range(4.4, 7.2)
+            const fp = at(u + mr.range(-1.1, 1.1), side * (sq.W / 2 + apronDist))
+            const opts = isWarehouse ? warehouseEdgeKit : (hasCommerce && mr.chance(0.46) ? colonnadeCommerce : civicEdgeKit)
+            putGround(opts, sq.life, fp, ground.height(fp[0], fp[1]) + 0.08, outRot, mr.range(0.95, 1.10),
+              `${inp.seed}|civ-L|${sq.id}|${side}|${u.toFixed(0)}`, isWarehouse ? [3.6, 2.8] : [2.2, 1.9], ['street'], 0.26)
+            // Secondary clustered lounge/market island on huge baths/basilicas/porticos (Baths of Agrippa, Baths of Titus, Saepta Julia!)
+            if (Math.max(sq.L, sq.W) >= 55 && mr.chance(0.62)) {
+              const dp = at(u + mr.range(-2.5, 2.5), side * (sq.W / 2 + mr.range(12.0, 18.5)))
+              placeCluster(dp, outDir, hasCommerce && mr.chance(0.45) ? 'market' : 'lounge', `${inp.seed}|civ-D|${sq.id}|${side}|${u.toFixed(0)}`)
+            }
+          }
+        }
+        // Interior Peristyle Garden & Luxury Gallery Promenade inside open `portico` enclosures (Saepta Julia, Porticus Octaviae/Pompeii!)
+        if (sq.type === 'portico' && sq.L >= 42 && sq.W >= 24) {
+          const courtBase = sq.slabTop !== undefined ? sq.slabTop + 0.02 : ground.height(sq.c[0], sq.c[1]) + 0.30
+          const courtY = (p: V2) => Math.max(ground.height(p[0], p[1]) + 0.10, courtBase)
+          const uStep = sq.W >= 70 ? 13.5 : Math.max(11, Math.min(16, sq.L / 10))
+          const vOffsets = sq.W >= 80
+            ? [-sq.W * 0.34, -sq.W * 0.17, 0, sq.W * 0.17, sq.W * 0.34]
+            : sq.W >= 50
+              ? [-sq.W * 0.25, 0, sq.W * 0.25]
+              : [-sq.W * 0.20, sq.W * 0.20]
+          let cIdx = 0
+          for (const vOff of vOffsets) {
+            for (let u = -sq.L * 0.44; u <= sq.L * 0.44; u += uStep) {
+              cIdx++
+              const p = at(u, vOff)
+              const dirIn: V2 = vOff === 0 ? along : (vOff > 0 ? [-across[0], -across[1]] : across)
+              const cKind = vOff === 0 ? (cIdx % 3 === 0 ? 'ceremonial' : 'lounge') : (cIdx % 2 === 0 ? 'market' : 'lounge')
+              placeCluster(p, dirIn, cKind, `${inp.seed}|port-in|${sq.id}|${cIdx}`, courtY, ownIgnore)
+            }
+          }
+        }
+        // Short ends (front/rear facades including Curia Julia's Comitium forecourt & Baths of Titus!)
+        const stepW = Math.max(8.5, Math.min(13, sq.W / 3))
+        for (const end of [-1, 1]) {
+          const outDir: V2 = end > 0 ? along : [-along[0], -along[1]]
+          const outRot = frontTurn(outDir)
+          for (let v = -sq.W / 2 + 4; v <= sq.W / 2 - 4; v += stepW) {
+            if (Math.abs(v) < 3.0 && sq.type === 'building') continue
+            if (mr.chance(0.75)) {
+              placePlinthNature(at(end * (sq.L / 2 + 0.85), v), outDir, `${inp.seed}|civ-mossW|${sq.id}|${end}|${v.toFixed(0)}`)
+            }
+            const fp = at(end * (sq.L / 2 + mr.range(4.8, 7.8)), v)
+            putGround(civicEdgeKit, sq.life, fp, ground.height(fp[0], fp[1]) + 0.08, outRot, mr.range(0.95, 1.10),
+              `${inp.seed}|civ-W|${sq.id}|${end}|${v.toFixed(0)}`, [2.1, 1.9], ['street'], 0.26)
+          }
+          // Comitium / civic forecourt cluster in front of Curia Julia & major civic halls
+          if (sq.type === 'building' && sq.L >= 20) {
+            for (const side of [-1, 1]) {
+              const cp = at(end * (sq.L / 2 + 10.5), side * Math.max(5.5, sq.W * 0.42))
+              placeCluster(cp, outDir, side > 0 ? 'lounge' : 'ceremonial', `${inp.seed}|hall-fc|${sq.id}|${end}|${side}`)
+            }
+          }
+        }
+      } else if (sq.type === 'barracks' || sq.type === 'gate' || sq.id === 'a3-ludus-magnus') {
+        // Castra Praetoria, Castra Peregrina, Ludus Magnus gladiator school & urban military gates:
+        // Perimeter legionary watchposts, armory smithies, eagle standards, braziers, cavalry troughs & supply wagons!
+        const milStep = Math.max(12.0, Math.min(20.0, sq.L / 6))
+        for (const side of [-1, 1]) {
+          const outDir: V2 = side > 0 ? across : [-across[0], -across[1]]
+          const outRot = frontTurn(outDir)
+          for (let u = -sq.L / 2 + 6; u <= sq.L / 2 - 6; u += milStep) {
+            placePlinthNature(at(u, side * (sq.W / 2 + 1.0)), outDir, `${inp.seed}|mil-moss|${sq.id}|${side}|${u.toFixed(0)}`)
+            const fp = at(u + mr.range(-1.2, 1.2), side * (sq.W / 2 + mr.range(5.2, 8.8)))
+            const milOpts: Option[] = mr.chance(0.45)
+              ? [{ id: 'legionary-watchpost', w: 3.0 }, { id: 'smithy-forge-stall', w: 1.5 }]
+              : [{ id: 'covered-wagon', w: 1.6 }, { id: 'harbor-cargo-stack', w: 1.4 }, { id: 'banner-standard', w: 1.8 }, { id: 'brazier-tripod', w: 1.8 }, { id: 'trough', w: 1.1 }, { id: 'horse-grazing', w: 1.0 }]
+            putGround(milOpts, sq.life, fp, ground.height(fp[0], fp[1]) + 0.08, outRot, mr.range(0.95, 1.08),
+              `${inp.seed}|mil-L|${sq.id}|${side}|${u.toFixed(0)}`, [3.6, 2.8], ['street'], 0.28)
+          }
+        }
+        for (const end of [-1, 1]) {
+          const outDir: V2 = end > 0 ? along : [-along[0], -along[1]]
+          const outRot = frontTurn(outDir)
+          for (const v of [-Math.min(sq.W * 0.34, 16), Math.min(sq.W * 0.34, 16)]) {
+            const gp = at(end * (sq.L / 2 + 6.5), v)
+            putGround([{ id: 'legionary-watchpost', w: 3.0 }, { id: 'smithy-forge-stall', w: 1.0 }], sq.life, gp, ground.height(gp[0], gp[1]) + 0.08, outRot, 1.04,
+              `${inp.seed}|mil-gate|${sq.id}|${end}|${v.toFixed(0)}`, [3.6, 2.8], ['street'], 0.28)
+          }
+        }
+      } else if (sq.type === 'triumphal_arch') {
+        // Paired triumphal braziers, vexillum banners, travertine bollards & mossy pier bases flanking every arch!
+        for (const side of [-1, 1]) {
+          const outDir: V2 = side > 0 ? across : [-across[0], -across[1]]
+          placePlinthNature(at(0, side * (sq.W / 2 + 0.8)), outDir, `${inp.seed}|arch-moss|${sq.id}|${side}`)
+          for (const end of [-1, 1]) {
+            const p = at(end * (sq.L / 2 + 3.2), side * (sq.W / 2 + 2.4))
+            putGround([{ id: 'brazier-tripod', w: 2.0 }, { id: 'banner-standard', w: 1.8 }, { id: 'bollard-cippus', w: 1.4 }],
+              sq.life, p, ground.height(p[0], p[1]) + 0.08, frontTurn(end > 0 ? along : [-along[0], -along[1]]), 1.0,
+              `${inp.seed}|arch-p|${sq.id}|${side}|${end}`, [1.6, 1.6], ['street'], 0.28)
+          }
+        }
+      }
+    }
+
+    // --- ATLAS-DRIVEN, BUILT-FABRIC-ANCHORED, GREENERY-FREE URBAN CONTEXT DRESSER ------------------------------------
+    // Replaces blind generic city fill with true historical guild, market, port, military, village & civic curation:
+    // strictly respects parks/horti/groves/cemeteries (never passes 'green' in allow!), aligns every ensemble cleanly
+    // to its street/building/monument axis, enforces per-kind spacing (zero duplicate clumps), pairs craft-matched
+    // companions, and carries multi-century time-phase lifespans!
+    if (inp.urbanContexts?.length) {
+      const policyEnsembles: Record<PropPolicy, Option[]> = {
+        park_serene: [],
+        mausoleum_solemn: [],
+        cemetery_solemn: [],
+        ceremonial_plaza: [
+          { id: 'plaza-tree-planter', w: 2.6 },
+          { id: 'roman-garden-bed', w: 2.4 },
+          { id: 'pergola-exedra', w: 2.2 },
+          { id: 'plaza-fountain', w: 1.6 },
+          { id: 'civic-monument-cluster', w: 1.8 },
+          { id: 'exedra-bench', w: 1.8 },
+          { id: 'flower-bed-stone', w: 1.6 },
+        ],
+        forum_approach: [
+          { id: 'pergola-exedra', w: 2.2 },
+          { id: 'plaza-tree-planter', w: 2.2 },
+          { id: 'plaza-fountain', w: 1.5 },
+          { id: 'roman-garden-bed', w: 1.8 },
+          { id: 'civic-monument-cluster', w: 1.6 },
+          { id: 'market-pavilion', w: 1.5 },
+          { id: 'herbalist-apothecary-stall', w: 1.4 },
+          { id: 'tavern-cluster', w: 1.2 },
+          { id: 'sculptor-mason-yard', w: 0.9 },
+          { id: 'legionary-watchpost', w: 0.9 },
+        ],
+        market_fish: [
+          { id: 'fishmonger-butcher-stall', w: 4.2 },
+          { id: 'market-pavilion', w: 2.2 },
+          { id: 'tavern-cluster', w: 1.4 },
+          { id: 'harbor-cargo-stack', w: 1.2 },
+          { id: 'plaza-fountain', w: 0.8 },
+        ],
+        market_meat_oil: [
+          { id: 'fishmonger-butcher-stall', w: 3.2 },
+          { id: 'market-pavilion', w: 2.4 },
+          { id: 'bakery-oven-stall', w: 1.6 },
+          { id: 'tavern-cluster', w: 1.8 },
+          { id: 'harbor-cargo-stack', w: 1.6 },
+          { id: 'covered-wagon', w: 1.2 },
+        ],
+        market_produce: [
+          { id: 'herbalist-apothecary-stall', w: 3.2 },
+          { id: 'market-pavilion', w: 2.6 },
+          { id: 'bakery-oven-stall', w: 1.6 },
+          { id: 'fishmonger-butcher-stall', w: 1.4 },
+          { id: 'covered-wagon', w: 1.2 },
+          { id: 'plaza-fountain', w: 0.9 },
+        ],
+        market_general: [
+          { id: 'market-pavilion', w: 2.6 },
+          { id: 'fishmonger-butcher-stall', w: 2.0 },
+          { id: 'herbalist-apothecary-stall', w: 2.0 },
+          { id: 'bakery-oven-stall', w: 1.8 },
+          { id: 'tavern-cluster', w: 1.6 },
+          { id: 'covered-wagon', w: 1.1 },
+        ],
+        guild_leather: [
+          { id: 'fullery-dye-vats', w: 3.6 },
+          { id: 'laundry-alley-line', w: 2.2 },
+          { id: 'smithy-forge-stall', w: 1.4 },
+          { id: 'harbor-cargo-stack', w: 1.4 },
+          { id: 'tavern-cluster', w: 1.2 },
+          { id: 'bakery-oven-stall', w: 1.0 },
+        ],
+        guild_books_shoes: [
+          { id: 'herbalist-apothecary-stall', w: 2.6 },
+          { id: 'market-pavilion', w: 2.6 },
+          { id: 'tavern-cluster', w: 1.8 },
+          { id: 'pergola-exedra', w: 1.4 },
+          { id: 'bakery-oven-stall', w: 1.2 },
+          { id: 'fullery-dye-vats', w: 1.0 },
+        ],
+        guild_perfume_silk: [
+          { id: 'herbalist-apothecary-stall', w: 3.6 },
+          { id: 'market-pavilion', w: 2.6 },
+          { id: 'pergola-exedra', w: 1.8 },
+          { id: 'plaza-tree-planter', w: 1.6 },
+          { id: 'roman-garden-bed', w: 1.4 },
+          { id: 'plaza-fountain', w: 1.1 },
+        ],
+        guild_gold_bankers: [
+          { id: 'market-pavilion', w: 2.8 },
+          { id: 'herbalist-apothecary-stall', w: 2.2 },
+          { id: 'civic-monument-cluster', w: 1.8 },
+          { id: 'pergola-exedra', w: 1.8 },
+          { id: 'plaza-tree-planter', w: 1.5 },
+          { id: 'legionary-watchpost', w: 1.2 },
+        ],
+        guild_bronze_crafts: [
+          { id: 'smithy-forge-stall', w: 3.2 },
+          { id: 'sculptor-mason-yard', w: 2.2 },
+          { id: 'harbor-cargo-stack', w: 1.6 },
+          { id: 'market-pavilion', w: 1.6 },
+          { id: 'tavern-cluster', w: 1.2 },
+        ],
+        guild_dyers_textiles: [
+          { id: 'fullery-dye-vats', w: 3.6 },
+          { id: 'laundry-alley-line', w: 2.6 },
+          { id: 'market-pavilion', w: 2.2 },
+          { id: 'herbalist-apothecary-stall', w: 1.4 },
+          { id: 'tavern-cluster', w: 1.2 },
+        ],
+        guild_potters_mills: [
+          { id: 'potter-kiln-stall', w: 4.0 },
+          { id: 'bakery-oven-stall', w: 2.6 },
+          { id: 'fullery-dye-vats', w: 1.6 },
+          { id: 'harbor-cargo-stack', w: 1.4 },
+          { id: 'covered-wagon', w: 1.2 },
+        ],
+        guild_iron_subura: [
+          { id: 'bakery-oven-stall', w: 2.6 },
+          { id: 'smithy-forge-stall', w: 2.4 },
+          { id: 'fullery-dye-vats', w: 2.2 },
+          { id: 'laundry-alley-line', w: 2.4 },
+          { id: 'tavern-cluster', w: 2.0 },
+          { id: 'fishmonger-butcher-stall', w: 1.2 },
+          { id: 'legionary-watchpost', w: 0.9 },
+        ],
+        guild_glass: [
+          { id: 'potter-kiln-stall', w: 3.0 },
+          { id: 'smithy-forge-stall', w: 2.2 },
+          { id: 'herbalist-apothecary-stall', w: 1.8 },
+          { id: 'tavern-cluster', w: 1.8 },
+          { id: 'covered-wagon', w: 1.6 },
+        ],
+        guild_shipyard_navalia: [
+          { id: 'harbor-cargo-stack', w: 3.6 },
+          { id: 'smithy-forge-stall', w: 2.0 },
+          { id: 'sculptor-mason-yard', w: 1.8 },
+          { id: 'covered-wagon', w: 1.8 },
+          { id: 'tavern-cluster', w: 1.4 },
+        ],
+        guild_grain_salt: [
+          { id: 'harbor-cargo-stack', w: 3.8 },
+          { id: 'fishmonger-butcher-stall', w: 2.2 },
+          { id: 'bakery-oven-stall', w: 2.0 },
+          { id: 'covered-wagon', w: 1.8 },
+          { id: 'legionary-watchpost', w: 1.0 },
+        ],
+        guild_wagons_gates: [
+          { id: 'covered-wagon', w: 3.4 },
+          { id: 'smithy-forge-stall', w: 2.6 },
+          { id: 'tavern-cluster', w: 2.2 },
+          { id: 'harbor-cargo-stack', w: 1.8 },
+          { id: 'legionary-watchpost', w: 1.4 },
+          { id: 'trough', w: 1.4 },
+        ],
+        guild_baths_physicians: [
+          { id: 'herbalist-apothecary-stall', w: 3.2 },
+          { id: 'pergola-exedra', w: 2.4 },
+          { id: 'plaza-fountain', w: 1.8 },
+          { id: 'roman-garden-bed', w: 2.0 },
+          { id: 'plaza-tree-planter', w: 1.8 },
+          { id: 'tavern-cluster', w: 1.2 },
+        ],
+        civic_archive_scribes: [
+          { id: 'civic-monument-cluster', w: 2.4 },
+          { id: 'pergola-exedra', w: 2.2 },
+          { id: 'plaza-tree-planter', w: 2.0 },
+          { id: 'herbalist-apothecary-stall', w: 1.6 },
+          { id: 'market-pavilion', w: 1.4 },
+          { id: 'plaza-fountain', w: 1.3 },
+          { id: 'legionary-watchpost', w: 1.2 },
+        ],
+        port_marble_cargo: [
+          { id: 'harbor-cargo-stack', w: 3.8 },
+          { id: 'sculptor-mason-yard', w: 2.8 },
+          { id: 'covered-wagon', w: 1.8 },
+          { id: 'tavern-cluster', w: 1.2 },
+          { id: 'legionary-watchpost', w: 1.1 },
+          { id: 'potter-kiln-stall', w: 1.0 },
+        ],
+        military_castra: [
+          { id: 'legionary-watchpost', w: 3.8 },
+          { id: 'smithy-forge-stall', w: 2.6 },
+          { id: 'covered-wagon', w: 1.8 },
+          { id: 'harbor-cargo-stack', w: 1.5 },
+          { id: 'banner-standard', w: 1.6 },
+          { id: 'brazier-tripod', w: 1.4 },
+          { id: 'trough', w: 1.2 },
+          { id: 'horse-grazing', w: 1.2 },
+        ],
+        residential_elite: [
+          { id: 'roman-garden-bed', w: 2.6 },
+          { id: 'pergola-exedra', w: 2.4 },
+          { id: 'plaza-tree-planter', w: 2.2 },
+          { id: 'plaza-fountain', w: 1.3 },
+          { id: 'exedra-bench', w: 1.8 },
+          { id: 'flower-bed-stone', w: 1.6 },
+          { id: 'herbalist-apothecary-stall', w: 1.0 },
+        ],
+        residential_insula: [
+          { id: 'laundry-alley-line', w: 2.6 },
+          { id: 'bakery-oven-stall', w: 2.0 },
+          { id: 'tavern-cluster', w: 1.8 },
+          { id: 'herbalist-apothecary-stall', w: 1.4 },
+          { id: 'fullery-dye-vats', w: 1.2 },
+          { id: 'pergola-exedra', w: 1.4 },
+          { id: 'plaza-tree-planter', w: 1.4 },
+          { id: 'plaza-fountain', w: 0.9 },
+          { id: 'legionary-watchpost', w: 0.7 },
+        ],
+        village_hamlet: [
+          { id: 'well', w: 2.2 },
+          { id: 'logs', w: 2.0 },
+          { id: 'trough', w: 1.8 },
+          { id: 'handcart', w: 1.6 },
+          { id: 'beehives', w: 1.4 },
+          { id: 'hens', w: 1.6 },
+          { id: 'linen-line', w: 1.6 },
+          { id: 'jars', w: 1.8 },
+          { id: 'sacks', w: 1.4 },
+        ],
+      }
+      const companionsFor = (heroKind: string, policy: PropPolicy): Option[] => {
+        if (heroKind === 'bakery-oven-stall') return [{ id: 'sacks', w: 2.4 }, { id: 'handcart', w: 2.0 }, { id: 'produce-baskets', w: 1.6 }, { id: 'trough', w: 1.0 }]
+        if (heroKind === 'smithy-forge-stall') return [{ id: 'logs', w: 2.2 }, { id: 'artisan-bench', w: 2.2 }, { id: 'trough', w: 1.6 }, { id: 'handcart', w: 1.4 }]
+        if (heroKind === 'potter-kiln-stall') return [{ id: 'amphorae', from: -193, to: 476, w: 2.4 }, { id: 'dolium-jars', w: 2.2 }, { id: 'jars', w: 2.0 }, { id: 'logs', w: 1.4 }]
+        if (heroKind === 'fullery-dye-vats') return [{ id: 'dolium-jars', w: 2.0 }, { id: 'sacks', w: 1.8 }, { id: 'produce-baskets', w: 1.8 }, { id: 'bench', w: 1.4 }]
+        if (heroKind === 'sculptor-mason-yard') return [{ id: 'artisan-bench', w: 2.2 }, { id: 'handcart', w: 1.8 }, { id: 'bollard-cippus', w: 1.6 }, { id: 'logs', w: 1.4 }]
+        if (heroKind === 'harbor-cargo-stack') return [{ id: 'amphorae', from: -193, to: 476, w: 2.4 }, { id: 'barrels', from: 100, to: 700, w: 1.8 }, { id: 'sacks', w: 2.0 }, { id: 'handcart', w: 1.6 }]
+        if (heroKind === 'legionary-watchpost') return [{ id: 'brazier-tripod', w: 2.4 }, { id: 'banner-standard', w: 2.0 }, { id: 'trough', w: 1.4 }, { id: 'bench', w: 1.2 }]
+        if (heroKind === 'laundry-alley-line') return [{ id: 'produce-baskets', w: 2.2 }, { id: 'bench', w: 1.8 }, { id: 'well', w: 1.2 }, { id: 'planter', w: 1.4 }]
+        if (heroKind === 'fishmonger-butcher-stall' || heroKind === 'herbalist-apothecary-stall' || heroKind === 'market-pavilion') {
+          return [{ id: 'produce-baskets', w: 2.4 }, { id: 'amphorae', from: -193, to: 476, w: 1.8 }, { id: 'goods-table', w: 1.8 }, { id: 'handcart', w: 1.4 }]
+        }
+        if (policy === 'ceremonial_plaza' || policy === 'forum_approach' || policy === 'residential_elite') {
+          return [{ id: 'urn-olive', w: 2.2 }, { id: 'brazier-tripod', w: 2.0 }, { id: 'exedra-bench', w: 1.8 }, { id: 'flower-bed-stone', w: 1.8 }, { id: 'pigeon-flock', w: 1.6 }, { id: 'roman-lamp-post', w: 1.5 }]
+        }
+        if (policy === 'village_hamlet') {
+          return [{ id: 'jars', w: 2.0 }, { id: 'logs', w: 1.8 }, { id: 'hens', w: 1.4 }, { id: 'moss-cushion', w: 1.8 }]
+        }
+        return [{ id: 'amphorae', from: -193, to: 476, w: 1.8 }, { id: 'produce-baskets', w: 1.8 }, { id: 'bench', w: 1.6 }, { id: 'brazier-tripod', w: 1.4 }, { id: 'urn-olive', w: 1.4 }, { id: 'moss-cushion', w: 1.6 }]
+      }
+      const orderedCtx = [...inp.urbanContexts].sort((a, b) => Math.hypot(a.p[0], a.p[1]) - Math.hypot(b.p[0], b.p[1]))
+      for (const [ci, spot] of orderedCtx.entries()) {
+        if (goods >= LIMIT.goods && furn.n >= LIMIT.furniture) break
+        const opts = policyEnsembles[spot.policy]
+        if (!opts || !opts.length) continue
+        const cr = makeRng(hashString(`${inp.seed}|uctx|${Math.round(spot.p[0])},${Math.round(spot.p[1])}`))
+        const offsets: [number, number][] = spot.tight ? [[0, 0]] : [[-3.4, -2.6], [3.6, 2.4]]
+        const isSmallPolicy = spot.policy === 'village_hamlet'
+        for (const [si, [ox, oz]] of offsets.entries()) {
+          if (!cr.chance(spot.policy === 'village_hamlet' ? 0.65 : 0.84)) continue
+          // Rotate local offset into the street/building architectural axis so vignettes align cleanly with blocks!
+          const ca = Math.cos(spot.axis), sa = Math.sin(spot.axis)
+          const p: V2 = [spot.p[0] + ox * ca - oz * sa + cr.range(-0.9, 0.9), spot.p[1] + ox * sa + oz * ca + cr.range(-0.9, 0.9)]
+          const yaw = spot.axis + (cr.int(0, 3) * Math.PI) / 2 + cr.range(-0.05, 0.05)
+          const beforeLen = out.length
+          const placed = putGround(
+            opts,
+            spot.life,
+            p,
+            ground.height(p[0], p[1]) + 0.08,
+            yaw,
+            cr.range(0.92, 1.06),
+            `${inp.seed}|uc-ens|${ci}|${si}`,
+            isSmallPolicy ? [2.2, 1.8] : [4.4, 3.6],
+            [],
+            0.28,
+          )
+          if (placed) {
+            goods += placed
+            const heroKind = out[beforeLen]?.kind ?? ''
+            const comps = companionsFor(heroKind, spot.policy)
+            const ang = yaw + (si % 2 ? Math.PI * 0.5 : -Math.PI * 0.5) + cr.range(-0.22, 0.22)
+            const sp: V2 = [p[0] + Math.cos(ang) * cr.range(3.0, 4.2), p[1] + Math.sin(ang) * cr.range(3.0, 4.2)]
+            furn.n += putGround(comps, spot.life, sp, ground.height(sp[0], sp[1]) + 0.06, yaw, cr.range(0.88, 1.06),
+              `${inp.seed}|uc-sub|${ci}|${si}`, [1.6, 1.5], [], 0.30)
+          } else if (cr.chance(0.50)) {
+            const comps = companionsFor('', spot.policy)
+            furn.n += putGround(comps, spot.life, p, ground.height(p[0], p[1]) + 0.06, yaw, cr.range(0.88, 1.06),
+              `${inp.seed}|uc-sm|${ci}|${si}`, [1.6, 1.4], [], 0.30)
+          }
+        }
+      }
     }
   }
 
@@ -978,16 +2072,25 @@ export function placeProps(inp: PropInput): PropInstance[] {
       const outward: V2 = [g.p[0] / length, g.p[1] / length], along: V2 = [-outward[1], outward[0]]
       const gr = makeRng(hashString(`${inp.seed}|roman-gate|${g.p.join(',')}`))
       const at = (out: number, side: number): V2 => [g.p[0] + outward[0] * out + along[0] * side, g.p[1] + outward[1] * out + along[1] * side]
-      for (let k = 0; k < 3 && carts.n < LIMIT.traffic; k++) {
-        const p = at(gr.range(11, 26), (k % 2 ? 1 : -1) * gr.range(3.5, 9))
-        carts.n += putGround([{ id: 'handcart', from: -500, to: 500, w: 1.5 }, { id: 'ox-cart', from: -600, to: 600, w: 1.2 }], g.life,
-          p, ground.height(p[0], p[1]) + 0.1, turn(outward) + gr.range(-0.18, 0.18), 1, `${inp.seed}|gate-cart|${g.p.join(',')}|${k}`,
-          [3.7, 1.9], ['street'], 0.18)
+      for (const side of [-1, 1]) {
+        const bp = at(4.5, side * 7.5)
+        putGround([{ id: 'brazier-tripod', w: 1.8 }, { id: 'banner-standard', w: 1.5 }], g.life, bp, ground.height(bp[0], bp[1]) + 0.1, frontTurn(outward), 1.05,
+          `${inp.seed}|gate-std|${g.p.join(',')}|${side}`, [1.8, 1.8], ['street'], 0.24)
+        // Customs & Legionary gate-guard watchpost flanking every city gate!
+        const gp = at(side > 0 ? 9.5 : -6.5, side * 8.2)
+        putGround([{ id: 'legionary-watchpost', w: 3.0 }, { id: 'smithy-forge-stall', w: 0.6 }], g.life, gp, ground.height(gp[0], gp[1]) + 0.08, frontTurn(outward), 1.04,
+          `${inp.seed}|gate-guard|${g.p.join(',')}|${side}`, [3.6, 2.8], ['street'], 0.26)
       }
-      for (let k = 0; k < 4 && goods < LIMIT.goods; k++) {
-        const p = at(gr.range(8, 24), (k % 2 ? -1 : 1) * gr.range(3, 10))
-        goods += putGround(romanCargo, g.life, p, ground.height(p[0], p[1]) + 0.1, turn(along), gr.range(0.85, 1.05),
-          `${inp.seed}|gate-goods|${g.p.join(',')}|${k}`, [2.8, 1.9], ['street'], 0.2)
+      for (let k = 0; k < 4 && carts.n < LIMIT.traffic; k++) {
+        const p = at(gr.range(10, 28), (k % 2 ? 1 : -1) * gr.range(3.5, 9.5))
+        carts.n += putGround([{ id: 'covered-wagon', from: -500, to: 1900, w: 1.3 }, { id: 'handcart', from: -500, to: 500, w: 1.5 }, { id: 'ox-cart', from: -600, to: 600, w: 1.4 }], g.life,
+          p, ground.height(p[0], p[1]) + 0.1, turn(outward) + gr.range(-0.18, 0.18), 1, `${inp.seed}|gate-cart|${g.p.join(',')}|${k}`,
+          [3.4, 1.8], ['street'], 0.22)
+      }
+      for (let k = 0; k < 5 && goods < LIMIT.goods; k++) {
+        const p = at(gr.range(8, 25), (k % 2 ? -1 : 1) * gr.range(3, 10.5))
+        goods += putGround(romanCargo, g.life, p, ground.height(p[0], p[1]) + 0.1, turn(along), gr.range(0.88, 1.08),
+          `${inp.seed}|gate-goods|${g.p.join(',')}|${k}`, [2.4, 1.7], ['street'], 0.24)
       }
     }
   }
@@ -1004,17 +2107,60 @@ export function placeProps(inp: PropInput): PropInstance[] {
     }
   }
 
-  // --- parks: benches by the paths -----------------------------------------------------------------------------------
+  // --- curated Roman parks, imperial horti, sacred groves & funerary cemeteries ---------------------------------------
+  // Serene, widely spaced classical garden follies & funerary stones strictly avoiding buildings, walls, and mausolea
+  // — NEVER bakeries, potter kilns, smithies, laundries, or commercial stalls!
+  const romanParkFocal: Option[] = [
+    { id: 'exedra-bench', w: 3.0 },
+    { id: 'statue-marble', w: 2.2 },
+    { id: 'pergola-exedra', w: 1.4 },
+    { id: 'urn-olive', w: 2.4 },
+    { id: 'flower-bed-stone', w: 1.8 },
+    { id: 'plaza-fountain', w: 0.7 },
+    { id: 'fountain', w: 0.9 },
+  ]
+  const romanCemeteryOpts: Option[] = [
+    { id: 'votive-altar', w: 2.8 },
+    { id: 'bollard-cippus', w: 2.6 },
+    { id: 'urn-olive', w: 2.2 },
+    { id: 'exedra-bench', w: 1.4 },
+    { id: 'brazier-tripod', w: 1.0 },
+  ]
   for (const pk of inp.parks) {
     if (furn.n >= LIMIT.furniture) break
-    if (pk.kind === 'pasture' || pk.kind === 'meadow') continue
+    if (pk.kind === 'pasture' || pk.kind === 'meadow' || pk.kind === 'field' || pk.kind === 'vineyard' || pk.kind === 'forest') continue
     const box = orientedBox(pk.pts)
-    const n = Math.min(40, Math.round((box.L * box.W) / 2500))
-    for (let i = 0; i < n; i++) {
-      const u = rng.range(-box.L / 2, box.L / 2), v = rng.range(-box.W / 2, box.W / 2)
-      const p: V2 = [box.c[0] + u * Math.cos(box.rot) - v * Math.sin(box.rot), box.c[1] + u * Math.sin(box.rot) + v * Math.cos(box.rot)]
-      if (!near(p) || !pointInPolygon(p, pk.pts)) continue
-      furn.n += put([{ id: 'bench' }], pk.life, p, ground.height(p[0], p[1]), rng() * Math.PI * 2)
+    const pr = makeRng(hashString(`${inp.seed}|park-curate|${pk.id ?? pk.pts[0]?.join(',')}`))
+    const isCemetery = pk.kind === 'cemetery'
+    const step = isCemetery ? 34 : 44
+    const placedHere: V2[] = []
+    for (let u = -box.L / 2 + 16; u <= box.L / 2 - 16 && furn.n < LIMIT.furniture; u += step) {
+      for (let v = -box.W / 2 + 16; v <= box.W / 2 - 16 && furn.n < LIMIT.furniture; v += step) {
+        if (!pr.chance(isCemetery ? 0.52 : 0.46)) continue
+        const uu = u + pr.range(-10, 10), vv = v + pr.range(-10, 10)
+        const p: V2 = [box.c[0] + uu * Math.cos(box.rot) - vv * Math.sin(box.rot), box.c[1] + uu * Math.sin(box.rot) + vv * Math.cos(box.rot)]
+        if (!near(p, 1.35) || !pointInPolygon(p, pk.pts)) continue
+        if (placedHere.some(q => dist(q, p) < (isCemetery ? 26 : 36))) continue
+        const yaw = box.rot + (pr.int(0, 3) * Math.PI) / 2 + pr.range(-0.18, 0.18)
+        const opts = classicalCity ? (isCemetery ? romanCemeteryOpts : romanParkFocal) : [{ id: 'bench' }]
+        const beforeLen = out.length
+        const n = putGround(opts, pk.life, p, ground.height(p[0], p[1]) + 0.04, yaw, pr.range(0.92, 1.08),
+          `${inp.seed}|pk|${pk.id ?? ''}|${Math.round(p[0])},${Math.round(p[1])}`, [3.4, 2.8], [], 0.24, o => o.kind === 'green')
+        if (n) {
+          furn.n += n
+          placedHere.push(p)
+          const mainKind = out[beforeLen]?.kind ?? ''
+          // Quiet companion olive urn or stone bench paired with a focal pergola/fountain/statue
+          if (classicalCity && !isCemetery && (mainKind === 'pergola-exedra' || mainKind === 'plaza-fountain' || mainKind === 'statue-marble')) {
+            const ang = yaw + Math.PI * 0.5
+            const sp: V2 = [p[0] + Math.cos(ang) * 3.8, p[1] + Math.sin(ang) * 3.8]
+            if (pointInPolygon(sp, pk.pts)) {
+              furn.n += putGround([{ id: 'urn-olive', w: 2.2 }, { id: 'bench', w: 1.8 }], pk.life, sp, ground.height(sp[0], sp[1]) + 0.04,
+                yaw + Math.PI, 0.96, `${inp.seed}|pk-sub|${Math.round(sp[0])},${Math.round(sp[1])}`, [1.6, 1.4], [], 0.26, o => o.kind === 'green')
+            }
+          }
+        }
+      }
     }
   }
 
@@ -1043,7 +2189,7 @@ export function placeProps(inp: PropInput): PropInstance[] {
       : region === 'northamerica' ? [{ id: 'fence-rail', from: 1625, w: 3 }, { id: 'wall-stone', from: 1650, w: 1 }]
         : region === 'mexico' ? [{ id: 'wall-stone', from: 1530 }, { id: 'fence-rail', from: 1600, w: 0.5 }]
           : region === 'china' || region === 'japan' ? [{ id: 'fence-wattle', w: 1 }, { id: 'hedge', w: 0.5 }]
-            : [{ id: 'wall-stone', w: 3 }, { id: 'fence-wattle', w: 0.5, to: 1850 }, { id: 'hedge', w: 0.4 }]
+            : [{ id: 'hedge', w: 2.8 }, { id: 'wall-stone', w: 1.4 }, { id: 'fence-wattle', w: 0.3, to: 1850 }]
   let herdN = 0, fenceN = 0
   const parcels = [...inp.parcels].sort((a, b) => Math.hypot(...a.c) - Math.hypot(...b.c))
   for (const [pi, pc] of parcels.entries()) {
@@ -1052,20 +2198,23 @@ export function placeProps(inp: PropInput): PropInstance[] {
     const cs = Math.cos(pc.rot), sn = Math.sin(pc.rot)
     const at = (u: number, v: number): V2 => [pc.c[0] + u * cs - v * sn, pc.c[1] + u * sn + v * cs]
     const corner = (i: number): V2 => at((i === 0 || i === 3 ? -1 : 1) * pc.w / 2, (i < 2 ? -1 : 1) * pc.d / 2)
-    const fenced = pc.kind === 'pasture' ? 0.9 : pc.kind === 'field' ? 0.45 : pc.kind === 'vineyard' || pc.kind === 'olive' || pc.kind === 'orchard' ? 0.5 : 0
+    // Natural Mediterranean hillside borders: soft organic broken hedgerows & occasional low dry-stone wall runs
+    // along 1-2 contour edges — NEVER rigid 4-cornered wireframe rectangles stamped randomly over open hills!
+    const fenced = pc.kind === 'pasture' ? 0.28 : pc.kind === 'olive' || pc.kind === 'orchard' || pc.kind === 'vineyard' ? 0.22 : 0
     if (fenceN < LIMIT.fences && pr.chance(fenced)) {
-      const gate = pr.int(0, 3)
-      for (let e = 0; e < 4; e++) {
+      const startEdge = pr.int(0, 3)
+      const edgeCount = pr.chance(0.55) ? 1 : 2
+      for (let ei = 0; ei < edgeCount; ei++) {
+        const e = (startEdge + ei) % 4
         const a = corner(e), b = corner((e + 1) % 4)
         const len = dist(a, b), d: V2 = [(b[0] - a[0]) / len, (b[1] - a[1]) / len]
-        const n = Math.floor(len / 4)
-        for (let k = 0; k < n; k++) {
-          // a gap for the gate
-          if (e === gate && k === Math.floor(n / 2)) continue
-          const m: V2 = [a[0] + d[0] * (k * 4 + 2), a[1] + d[1] * (k * 4 + 2)]
+        const n = Math.floor(len / 4.4)
+        for (let k = 1; k < n - 1; k++) {
+          if (!pr.chance(0.72)) continue
+          const m: V2 = [a[0] + d[0] * (k * 4.4 + 2.2), a[1] + d[1] * (k * 4.4 + 2.2)]
           const l = inp.lifeAt(m)
           if (!l) continue
-          fenceN += put(fenceOpts, { ...pc.life, to: Math.min(pc.life.to, l.to) }, m, ground.height(m[0], m[1]) - 0.05, turn(d), 1, pkey)
+          fenceN += put(fenceOpts, { ...pc.life, to: Math.min(pc.life.to, l.to) }, m, ground.height(m[0], m[1]) - 0.06, turn(d), pr.range(0.9, 1.1), pkey)
         }
       }
     }
@@ -1101,6 +2250,7 @@ export function placeProps(inp: PropInput): PropInstance[] {
       : dry ? [{ id: 'farmhouse-mud' }]
       : region === 'mexico' ? [{ id: 'farmhouse-mx', to: 1560 }, { id: 'farmhouse-stone', from: 1550 }]
         : region === 'china' || region === 'japan' ? [{ id: 'farmhouse-cn' }]
+        : culture === 'prehistoric' ? [{ id: 'farmhouse-mud' }]
         : [{ id: 'farmhouse-stone' }]
   const barnOpts: Option[] = nordic ? [{ id: 'barn-timber', from: Math.max(preContact, 700) }] : dry ? [{ id: 'hay-shed', w: 0.3 }, { id: null }] : [{ id: 'hay-shed' }]
   let farms = 0
@@ -1111,6 +2261,7 @@ export function placeProps(inp: PropInput): PropInstance[] {
     if (pc.kind !== 'pasture' && pc.kind !== 'meadow' && !(arable && (dry || region === 'china' || region === 'mexico' || region === 'japan'))) continue
     const core = Math.hypot(...pc.c) / R
     if (core > 1.7 || pc.w < 50 || pc.d < 34) continue
+    if (culture === 'prehistoric' && core < 0.22) continue
     const fr = makeRng(hashString(`${inp.seed}|farm${pi}`))
     if (!fr.chance(core < 1.2 ? 0.55 : 0.3)) continue
     const cs = Math.cos(pc.rot), sn = Math.sin(pc.rot)
@@ -1285,35 +2436,45 @@ export function placeProps(inp: PropInput): PropInstance[] {
       }
     }
   }
-  // the parks and gardens: grass, flowers and bushes
+  // the parks, gardens & wetlands: lush Tiny Glade grass tufts/wildflowers in parks, lush reeds/moss cushions/bushes in marshes!
   for (const [i, pk] of inp.parks.entries()) {
     const box = orientedBox(pk.pts)
-    const n = Math.min(300, Math.round((box.L * box.W) / 80))
+    const isMarsh = pk.kind === 'marsh'
+    const n = Math.min(isMarsh ? 260 : 420, Math.round((box.L * box.W) / (isMarsh ? 120 : 54)))
     const cr = makeRng(hashString(`${inp.seed}|park${i}`))
     for (let k = 0; k < n && cover < LIMIT.cover; k++) {
       const u = cr.range(-box.L / 2, box.L / 2), v = cr.range(-box.W / 2, box.W / 2)
       const p: V2 = [box.c[0] + u * Math.cos(box.rot) - v * Math.sin(box.rot), box.c[1] + u * Math.sin(box.rot) + v * Math.cos(box.rot)]
       if (!pointInPolygon(p, pk.pts)) continue
-      const opts = cr.chance(0.12) ? [{ id: bushId }] : cr.chance(0.15) ? flowerOpts : tuftOpts
-      cover += put(opts, pk.life, p, ground.height(p[0], p[1]) - 0.05, cr() * 6.28, cr.range(0.8, 1.3))
+      const opts = isMarsh
+        ? (cr.chance(0.58) ? [{ id: 'reeds' }] : cr.chance(0.55) ? [{ id: 'bush' }] : [{ id: 'moss-cushion' }])
+        : (cr.chance(0.14) ? [{ id: bushId }] : cr.chance(0.24) ? flowerOpts : cr.chance(0.18) ? [{ id: 'moss-cushion' }] : tuftOpts)
+      cover += put(opts, pk.life, p, ground.height(p[0], p[1]) - (isMarsh ? 0.12 : 0.04), cr() * 6.28, cr.range(0.95, 1.55))
     }
   }
-  // reeds along the wild banks of the rivers and lakes, away from the quays of the city's heart
+  // reeds & mossy bank cushions along riverbanks and lakes, skipping busy quays & bridge approaches
   let reeds = 0
   for (const w of inp.waters) {
     if (reeds >= LIMIT.reeds) break
     const pts = w.kind === 'river' ? null : w.pts
     if (w.kind === 'river') {
-      for (const s of resample(w.pts, 7)) {
+      for (const s of resample(w.pts, 6.5)) {
         if (reeds >= LIMIT.reeds) break
         const core = Math.hypot(...s.p) / R
-        if (core < 0.45 || core > 1.6 || !rng.chance(0.35)) continue
+        if (core < 0.22 || core > 1.65 || !rng.chance(0.45)) continue
         const n: V2 = [-s.dir[1], s.dir[0]]
         for (const side of [1, -1]) {
-          if (!rng.chance(0.6)) continue
-          const off = w.width / 2 - rng.range(0.5, 2.5)
+          if (!rng.chance(0.65)) continue
+          const off = w.width / 2 - rng.range(0.4, 2.2)
           const p: V2 = [s.p[0] + n[0] * side * off, s.p[1] + n[1] * side * off]
-          reeds += put([{ id: 'reeds' }], w.life, p, w.y - 0.2, rng() * 6.28, rng.range(0.9, 1.5))
+          if (blocked(p)) continue
+          reeds += put([{ id: 'reeds' }], w.life, p, w.y - 0.18, rng() * 6.28, rng.range(0.95, 1.55))
+          if (rng.chance(0.45)) {
+            const mp: V2 = [s.p[0] + n[0] * side * (w.width / 2 + rng.range(0.6, 2.2)), s.p[1] + n[1] * side * (w.width / 2 + rng.range(0.6, 2.2))]
+            if (!ground.wet(mp[0], mp[1]) && !blocked(mp)) {
+              cover += put([{ id: 'moss-cushion' }], w.life, mp, ground.height(mp[0], mp[1]) - 0.02, rng() * 6.28, rng.range(1.1, 1.8))
+            }
+          }
         }
       }
     } else if (pts) {
@@ -1322,14 +2483,16 @@ export function placeProps(inp: PropInput): PropInstance[] {
         const len = dist(a, b)
         if (len < 1) continue
         const d: V2 = [(b[0] - a[0]) / len, (b[1] - a[1]) / len]
-        for (let t = rng.range(0, 8); t < len; t += 8) {
+        const stepM = w.marsh ? 4.2 : 8
+        for (let t = rng.range(0, stepM); t < len; t += stepM) {
           const p0: V2 = [a[0] + d[0] * t, a[1] + d[1] * t]
           const core = Math.hypot(...p0) / R
-          if (core < 0.45 || core > 1.6 || !rng.chance(0.3)) continue
+          if (!w.marsh && (core < 0.45 || core > 1.6 || !rng.chance(0.3))) continue
+          if (w.marsh && !rng.chance(0.78)) continue
           let inn: V2 = [-d[1], d[0]]
           if (!pointInPolygon([p0[0] + inn[0] * 3, p0[1] + inn[1] * 3], pts)) inn = [d[1], -d[0]]
-          const p: V2 = [p0[0] + inn[0] * rng.range(0.5, 2.5), p0[1] + inn[1] * rng.range(0.5, 2.5)]
-          reeds += put([{ id: 'reeds' }], w.life, p, w.y - 0.2, rng() * 6.28, rng.range(0.9, 1.5))
+          const p: V2 = [p0[0] + inn[0] * rng.range(-1.8, 2.6), p0[1] + inn[1] * rng.range(-1.8, 2.6)]
+          reeds += put([{ id: 'reeds' }], w.life, p, w.y - 0.16, rng() * 6.28, rng.range(1.05, 1.7))
         }
       }
     }
@@ -1368,8 +2531,19 @@ export function placeProps(inp: PropInput): PropInstance[] {
     }
     const opts: Option[] = s.slot === 'hens' ? [{ id: 'hens' }, ...(region === 'mexico' ? [{ id: 'turkeys', w: 1.5 }] : []), { id: 'geese', w: 0.3 }]
       : s.slot === 'woodpile' ? [{ id: 'logs', to: woodTo }]
+      : s.culture === 'roman' ? [
+          { id: 'laundry-alley-line', w: 2.6 },
+          { id: 'pergola-exedra', w: 1.6 },
+          { id: 'roman-garden-bed', w: 1.5 },
+          { id: 'well', w: 1.3 },
+          { id: 'bench', w: 1.4 },
+          { id: 'linen-line', w: 1.4 },
+          { id: 'planter', w: 1.4 },
+        ]
       : MEDITERRANEAN.includes(s.culture) ? [{ id: 'linen-line' }] : [{ id: 'washing-line' }]
-    yards += put(opts, s.life, [s.x, s.z], ground.height(s.x, s.z) + 0.1, s.r, 1, `${inp.seed}|y${s.x.toFixed(1)},${s.z.toFixed(1)}`)
+    yards += s.culture === 'roman' && s.slot === 'yard'
+      ? putGround(opts, s.life, [s.x, s.z], ground.height(s.x, s.z) + 0.08, s.r, 0.96, `${inp.seed}|y${s.x.toFixed(1)},${s.z.toFixed(1)}`, [3.6, 2.8], [], 0.28)
+      : put(opts, s.life, [s.x, s.z], ground.height(s.x, s.z) + 0.1, s.r, 1, `${inp.seed}|y${s.x.toFixed(1)},${s.z.toFixed(1)}`)
   }
   void north
   return out

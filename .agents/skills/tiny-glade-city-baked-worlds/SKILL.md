@@ -1,0 +1,90 @@
+---
+name: tiny-glade-city-baked-worlds
+description: Implement the Schema v2 canonical offline-baked city world pipeline, compact quantized binary serialization, lazy chunk detail streaming, double-gzip-proof Next.js asset routes, fail-loud HTTP 503 checks, bakedOnly browser mode, and shared UTC world-clock synchronization. Use when baking historical cities offline, adding city world API routes, or debugging binary loading and gzip decoding.
+---
+
+# Tiny Glade Canonical Offline-Baked Worlds
+
+Browsers must **never** run procedural city generation (`generateCity()`) at runtime. Bake every historical era once offline into checksummed Schema v2 binary bundles so every visitor sees one canonical, deterministic, time-evolving city with fast HTTP startup and bounded WebGL VRAM.
+
+## 1. Core Architectural Rules
+
+1. **Zero client-side procedural generation**: Instantiate `buildMusedCityScene(plan, { initialCity, bakedOnly: true, loadBakedEra, ... })`. If a requested era is missing, `buildEraRuntime` and `setYearAsync` must **throw loudly** — never fall back silently to `generateCity()`.
+2. **Never pre-mesh `detailSolids` across the whole city**: Pre-meshing millions of close-up shutters, trim moldings, stakes, and brackets bloats a single era beyond **1.6 GB** and exhausts WebGL VRAM. Pack `nearSolids` and `detailSolids` as **palette-indexed compact binary `Solid[]` streams** per `320 m` chunk (`chunks/<i_j>.bin.gz`) and mesh only the active camera focus radius on demand in `scene.ts`.
+3. **Rehydrate `LifeTable` on every era load**: Call `hydrateLifeTable(city.lifeTable)` (`solids.ts`) immediately when mounting a baked era so lazily meshed `nearSolids` and `detailSolids` resolve to the **exact same GPU `lifeId` indices** stored in `cityUniforms.uLifeTex`.
+4. **Serialize `waterMask` explicitly**: Store `{ rivers, basins, raisedLands }` (`SerializedWaterMask`) in `era.meta.json` so `unpackBakedEra` reconstructs exact `wetAt(p)` (respecting raised river islands before checking sea/rivers/basins) without re-running terrain carving.
+5. **Fail loudly on unbaked worlds**: `/api/<city>/world` returns **HTTP 503** (`Cache-Control: no-store`) with an actionable CLI hint (`Run pnpm bake:<city> offline`) whenever `manifest.json` is missing, has an unexpected `schemaVersion`, or has `0` eras. Never serve mock or empty worlds.
+
+## 2. Schema v2 Binary Architecture (`bakedCity.ts`)
+
+Each baked city lives under `public/worlds/cities/baked/<city>/`:
+
+```
+public/worlds/cities/baked/<city>/
+├── manifest.json                      # schemaVersion=2, planHash, defaultYear, eras[] + SHA-256
+└── <era-id>/
+    ├── era.meta.json.gz               # BakedEraMeta (JSON offsets, atlas, sites, stories, waterMask)
+    ├── era.bin.gz                     # Magic 'TGCB' (0x54474342) + aligned typed buffers
+    └── chunks/
+        └── <i_j>.bin.gz               # Magic 'TGCK' (0x5447434b) + JSON header + base mesh + Solid[]
+```
+
+### Compression & Quantization Strategy
+- **Quantized `MeshData` (`addQuantizedMesh`)**:
+  - `positions`: `Uint16Array` quantized over chunk `[posMin, posScale]` (50% smaller than `Float32`, sub-centimeter precision on `320 m` chunks).
+  - `base`: `Uint16Array` quantized over `[baseMin, baseScale]`.
+  - `lifeId`: `Uint16Array` (when `maxLife <= 65535`) or `Uint32Array`.
+  - `wdir`: `Uint8Array` quantized over `[0, 2π)`.
+  - `indices`: `Int32Array` delta-encoded (`cur - prev`) so gzip achieves high compression ratios.
+- **Palette-indexed `Solid[]` (`packSolidsInto`)**:
+  - Deduplicate `colors[]`, `surfaces[]`, and `lives[]` into small per-chunk tables.
+  - Store `kinds` (`Uint8`), `flags` (`Uint8`: bit0=`detail`, bit1=`lodNear`, bit2=`lodFar`, bit3=`hasG`, bit4=`hasExtraColor`), `metaU16` (`Uint16` × 5 per solid), and tight variable `Float32` geometry payloads.
+- **Offline gzip**: Compress every `.json` and `.bin` with `gzipSync(..., { level: 6 })` and compute SHA-256 on the **uncompressed** `era.bin` bytes for deterministic integrity checks.
+
+## 3. Offline Baker CLI Workflow (`scripts/bake_city_worlds.ts`)
+
+```bash
+# Bake all eras up to a target year (registers all Art DB shards automatically)
+bun scripts/bake_city_worlds.ts --city <slug> --until 1419
+
+# Rebake a single edited era while preserving untouched manifest entries
+bun scripts/bake_city_worlds.ts --city <slug> --era <era-id>
+
+# Mandatory integrity + round-trip unpack gate (verifies SHA-256, unpackBakedEra, unpackChunkDetail)
+bun scripts/bake_city_worlds.ts --city <slug> --verify
+```
+
+**Always run `--verify` after every bake.** It fails loudly on missing `.gz` files, SHA-256 mismatches, corrupt magic headers, or broken chunk detail buffers.
+
+## 4. Next.js Serving Pitfalls & Double-Gzip Prevention
+
+### The Double-Gzip Trap
+Setting HTTP `Content-Encoding: gzip` on a Next.js App Router route handler frequently triggers double compression or stripped headers behind proxies/CDNs/dev middleware, causing `SyntaxError` / corrupt `ArrayBuffer` magic headers in the browser.
+
+### Verified Solution (Both Server & Client)
+1. **Asset Route (`/api/<city>/world/asset/[...path]/route.ts`)**:
+   - Call `await connection()` (Next.js 16 dynamic server opt-in).
+   - Validate path segments strictly (`1..4` segments matching `/^[A-Za-z0-9._-]+$/`, reject `.` / `..`, verify `path.resolve(...)` stays inside `BAKED_ROOT + path.sep`).
+   - Serve pre-compressed `.gz` bytes as **raw binary** with a custom encoding header:
+     - `Content-Type: application/octet-stream`
+     - `X-Baked-Encoding: gzip`
+     - `Content-Length: <gzBytes.byteLength>`
+     - `Cache-Control: public, max-age=31536000, immutable`
+2. **Client Decoder (`decodeBakedResponseBuffer` in `bakedCity.ts`)**:
+   - Check `res.headers.get('x-baked-encoding') === 'gzip'` **OR** sniff raw gzip magic bytes (`u8[0] === 0x1f && u8[1] === 0x8b`).
+   - Decode natively via `new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))`.
+   - Throw an explicit error if `DecompressionStream` is unavailable (never fall back silently).
+3. **Immutable Cache-Busting URLs**:
+   - Append `?v=${entry.sha256.slice(0, 12)}-gz2` to `era.meta.json`, `era.bin`, and `chunks/<file>` URLs. Increment the suffix (e.g., `-gz2` → `-gz3`) whenever transport encoding changes so browsers never reuse stale immutable responses.
+
+## 5. Shared Networked World State & UTC Clock (`worldClock.ts`)
+
+Keep every visitor synchronized without streaming per-NPC position packets:
+- `/api/<city>/world` returns `{ manifest, assetBaseUrl, worldClock }` with `Cache-Control: no-store`.
+- Anchor the 24-hour cycle to fixed UTC epoch `WORLD_CLOCK_EPOCH_MS = Date.UTC(2026, 0, 1)` and `WORLD_DAY_SECONDS = 720` (12 real minutes per simulated day).
+- Compensate client/server clock skew via NTP midpoint (`estimateClockOffsetMs(sendMs, recvMs, serverNowMs)`), then derive identical `worldHourAt(...)` and `worldAnimSecondsAt(...)` across all sessions.
+- Verify two independent sessions match to `< 1 mm` (`max Δpos < 1e-3 m`) via `bun scripts/verify_<city>_network_sync.ts`.
+
+## Additional Resources
+
+- For byte-level binary layouts, empirical Rome bundle size benchmarks, complete Next.js route templates, and failure troubleshooting, see [references/baked_binary_schema_and_routes.md](references/baked_binary_schema_and_routes.md).

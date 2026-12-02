@@ -16,6 +16,7 @@ import {
   type Material,
   Matrix4,
   Mesh,
+  type Object3D,
   Raycaster,
   ShaderMaterial,
   Sphere,
@@ -25,25 +26,42 @@ import {
 import { characterIndex, charactersFor, crowdTime, loadCharacter, type CharacterAsset } from './characters'
 import { Crowd, type Society } from './crowd'
 import type { DayPlanStop } from './dayPlan'
+import { DayPlanRouteOverlay, type ProjectedRouteBadge, type RouteBounds } from './dayPlanRoute'
+import { citizenToPerson, RomanPopulationRegistry } from './demographics'
 import { buildFlows, type Flow } from './economy'
 import { flowMesh, pickFlow } from './flowmap'
+import { fetchBakedChunkDetail } from './bakedCity'
 import { generateCity, type GenerateOptions, type GeneratedCity, type GroundMesh, type MeshData } from './generate'
 import { makeFrame, toLocal, type Frame } from './geo'
 import type { Ground } from './ground'
 import { groundReliefForChunk, meshGroundRelief, type GroundReliefQuad, type GroundReliefSurface } from './groundRelief'
+import { interiorEpochBucket } from './interiorEvolution'
 import { RomanInteriorLibrary } from './interiorLibrary'
-import { validateRomanInterior, type InteriorDestination, type RomanInterior } from './interiors'
+import { validateRomanInterior, type InteriorDestination, type RomanInterior, type RoomEvolutionPhase } from './interiors'
 import { cityMaterial, cityUniforms, farMaterial, groundMaterial, lifeDepthMaterial, lifeTexture, waterMaterial } from './materials'
 import { paletteFor } from './palette'
 import { Places, type LotInfo } from './places'
-import { MeshBuilder, meshSolid, type Solid } from './solids'
+import { hydrateLifeTable, MeshBuilder, meshSolid, type Solid } from './solids'
+import { roomRoleAndStory } from './stories'
 import { PropLayer } from './propLayer'
+import { CityLivingNatureLayer } from './livingNature'
+import type { AgentEconomySnapshot, CityEconomySummary, ShopEconomySnapshot } from './livingWorld'
+import { romanCalendarFor, type RomanCalendarDay } from './romanCalendar'
 import { AtmosphereLayer, disposeDistantHills, horizonColor, makeClouds, makeDistantHills, makeSkyDome, updateClouds, updateDistantHills, updateSky, type SkyState } from './sky'
 import { SmokeLayer } from './smoke'
 import { personFor, regionOf, type Person, type Region } from './society'
 import { eraAt, hasTimeline, populationAt, timelineOf } from './time'
 import { TreeLayer } from './trees'
 import type { CityPlan, Timeline } from './types'
+import { activePhaseAt, resolveAtlasAt, type AtlasClearing, type AtlasPhase, type AtlasStreet, type AtlasZone } from './urbanAtlas'
+import {
+  WORLD_CLOCK_EPOCH_MS,
+  WORLD_DAY_SECONDS,
+  worldAnimSecondsAt,
+  worldDayIndexAt,
+  worldHourAt,
+  type WorldClockMode,
+} from './worldClock'
 
 export interface MusedCityCameraSpec {
   lat?: number
@@ -61,13 +79,46 @@ export interface MusedCityCameraSpec {
 }
 
 export type MusedCitySelection =
-  | { kind: 'person'; index: number; person: Person; activity: string; activityShown: string; carrying: string | null; schedule: DayPlanStop[]; inside?: InteriorDestination; x: number; y: number; z: number }
-  | { kind: 'lot'; index: number; lot: LotInfo; x: number; z: number }
+  | { kind: 'person'; index: number; person: Person; activity: string; activityShown: string; carrying: string | null; schedule: DayPlanStop[]; inside?: InteriorDestination; economy?: AgentEconomySnapshot; x: number; y: number; z: number }
+  | { kind: 'lot'; index: number; lot: LotInfo; shopEconomy?: ShopEconomySnapshot; x: number; z: number }
   | { kind: 'site'; index: number; site: GeneratedCity['sites'][number] }
   | { kind: 'flow'; index: number; flow: Flow }
+  | {
+      kind: 'atlas'
+      x: number
+      z: number
+      title: string
+      latinTitle?: string
+      category: string
+      prediction: string
+      dominantTrades: string[]
+      zone?: AtlasZone
+      street?: AtlasStreet
+      clearing?: AtlasClearing
+      activePhase?: AtlasPhase
+      phases: AtlasPhase[]
+    }
+
+export interface ProjectedAtlasLabel {
+  id: string
+  kind: 'zone' | 'park' | 'street' | 'clearing' | 'site' | 'lot'
+  category: string
+  name: string
+  subtitle: string
+  x: number
+  y: number
+  worldX: number
+  worldZ: number
+  priority: number
+  lotIndex?: number
+  siteIndex?: number
+}
 
 export interface MusedInteriorView {
   key: string
+  title?: string
+  buildingKind?: string
+  year?: number
   lot?: number
   siteId?: string
   center: [number, number]
@@ -75,14 +126,49 @@ export interface MusedInteriorView {
   d: number
   rot: number
   activeFloor: number
-  floors: { index: number; y: number; rooms: { name: string; nameShown: string; kind: string }[] }[]
+  floors: {
+    index: number
+    y: number
+    rooms: {
+      id: string
+      name: string
+      nameShown: string
+      kind: string
+      role: string
+      story: string
+      purpose: string
+      purposeHistory: RoomEvolutionPhase[]
+    }[]
+  }[]
+  occupants: { index: number; name: string; occupation: string; room: string; roomId?: string; activity: string }[]
+}
+
+export interface ProjectedInteriorRoomLabel {
+  id: string
+  x: number
+  y: number
+  visible: boolean
+  nameShown: string
+  kind: string
+  role: string
+  story: string
+  purpose: string
+  occupantCount: number
 }
 
 const INTERIOR_WATER_COLORS = new Set(['#4b91a6', '#669ca0', '#477f9c'])
 
 export interface BuildMusedCitySceneOptions extends GenerateOptions {
-  /** Initial simulated hour of day [0..24), default 15.25 (golden late afternoon) */
+  /** Initial simulated hour of day [0..24), default 15.25 (or live synced world clock when `clockMode === 'live'`) */
   hour?: number
+  /** Whether the 24-hour clock tracks the shared UTC world clock (`'live'`) or runs locally (`'local'`) */
+  clockMode?: WorldClockMode
+  /** Real seconds per 24-hour Roman day (default WORLD_DAY_SECONDS = 720s) */
+  daySeconds?: number
+  /** Server clock offset (`serverNowMs - localNowMs`) for live world-clock synchronization */
+  clockOffsetMs?: number
+  /** Explicit Roman calendar day index override (for deterministic testing / season inspection) */
+  calendarDayIndex?: number
   /** Maximum simulated crowd agents (default 1500) */
   maxPeople?: number
   /** Load low-poly GLB skeletal characters from `/worlds/cities/characters/` (default true; falls back to procedural figures) */
@@ -97,6 +183,12 @@ export interface BuildMusedCitySceneOptions extends GenerateOptions {
   shadowMapSize?: number
   /** Show supply-chain flow ribbons initially (default false) */
   showGoodsFlows?: boolean
+  /** Pre-baked canonical era data for the initial year (avoids client-side procedural city generation) */
+  initialCity?: GeneratedCity
+  /** Async networked loader for canonical pre-baked eras when crossing era boundaries */
+  loadBakedEra?: (eraId: string) => Promise<GeneratedCity>
+  /** When true, never call generateCity() in the client; require canonical pre-baked eras */
+  bakedOnly?: boolean
 }
 
 export interface MusedCitySceneController {
@@ -119,24 +211,61 @@ export interface MusedCitySceneController {
   readonly places: Places
   readonly flows: Flow[]
   readonly crowd: Crowd
+  readonly demographics: RomanPopulationRegistry
   /** Current historical year */
   readonly year: number
   /** Current time of day [0..24) */
   readonly hour: number
+  /** Whether the clock is currently synced to the shared live world clock or detached locally */
+  readonly clockMode: WorldClockMode
+  /** Real seconds per 24-hour simulated day */
+  readonly daySeconds: number
+  /** Active shared Roman calendar day (season, Nundinae, Ludi/feast, Mare Clausum, horae length) */
+  readonly calendar: RomanCalendarDay
   /** Ground elevation at local meters (x east, z south) */
   heightAt: (x: number, z: number) => number
   readonly interior: MusedInteriorView | null
-  openInterior: (lotOrSite: number | string) => MusedInteriorView | null
+  openInterior: (lotOrSite: number | string, floor?: number) => MusedInteriorView | null
   setInteriorFloor: (floor: number) => void
   closeInterior: () => void
+  projectInteriorRoomLabels: (camera: Camera, width: number, height: number) => ProjectedInteriorRoomLabel[]
+  /** Project distance-adaptive 3D labels for zones, merging villages, parks, guild quarters, streets, clearings & close-up shops */
+  projectAtlasLabels: (camera: Camera, width: number, height: number) => ProjectedAtlasLabel[]
+  /** Inspect the Urban Atlas zone, street, piazza, park or clearing at any local (x, z) ground coordinate */
+  selectAtlasPoint: (x: number, z: number) => MusedCitySelection | null
+  /** Highlight a selected citizen's 24-hour day-plan route across the city */
+  selectPerson: (agentIndex: number) => MusedCitySelection | null
+  selectNearestResident: (x: number, z: number) => MusedCitySelection | null
+  selectResidentForLot: (lotIndex: number) => MusedCitySelection | null
+  clearSelectedRoute: () => void
+  getSelectedRouteBounds: () => RouteBounds | null
+  projectSelectedRouteBadges: (camera: Camera, width: number, height: number) => ProjectedRouteBadge[]
   /** Recommended initial RTS camera target & position over the city's civic heart */
   initialCameraPlacement: () => { position: Vector3; target: Vector3; maxDistance: number }
   /** Position any Three.js Camera (and optional Orbit/MapControls target) from lat/lng or local x/z */
   placeCamera: (camera: Camera, spec: MusedCityCameraSpec, targetOut?: Vector3) => Vector3
   /** Advance or jump to any year on the city's timeline (rebuilds seamlessly only when crossing an Era boundary) */
   setYear: (year: number) => void
-  /** Set time of day [0..24) */
-  setHour: (hour: number) => void
+  /** Async era-aware year jump: fetches canonical pre-baked era bundle when crossing an Era boundary */
+  setYearAsync: (year: number) => Promise<void>
+  /** Set time of day [0..24), optionally repositioning the crowd to their scheduled rooms/streets */
+  setHour: (hour: number, repositionCrowd?: boolean) => void
+  /** Switch between shared live UTC world-clock sync (`'live'`) and local time-travel (`'local'`) */
+  setClockMode: (mode: WorldClockMode) => void
+  /** Apply server time anchor (`serverNowMs - localNowMs`) and optional canonical cycle parameters */
+  syncWorldClock: (clockOffsetMs: number, daySeconds?: number, epochMs?: number) => void
+  /** Explicitly pin the Roman calendar day index (season, Nundinae, Ludi, Mare Clausum) */
+  setCalendarDay: (dayIndex: number | null) => void
+  /** Softly hold crowd agents that another visitor is currently conversing with */
+  setEngagedAgents: (indices: Iterable<number>) => void
+  /** Live personal inventory, purse, social graph & daily ledger for an agent at current hour */
+  agentEconomy: (agentIndex: number) => AgentEconomySnapshot | null
+  /** Live shop stock, prices, sales & customers for a lot at current hour */
+  shopEconomy: (lotIndex: number) => ShopEconomySnapshot | null
+  /** City-wide economic & social pulse for the current year and Roman hour */
+  cityEconomy: () => CityEconomySummary | null
+  /** Multiplier for 24-hour clock speed (default 1) */
+  setTimeScale: (scale: number) => void
   /** Render selected agents through an external high-quality R15 rig instead of the crowd mesh */
   setHeroAgents: (indices: Iterable<number>) => void
   /** Toggle animated supply-chain goods ribbons */
@@ -149,17 +278,17 @@ export interface MusedCitySceneController {
   dispose: () => void
 }
 
-const DAY_SECONDS = 8 * 60
 const NEAR_CHUNK = 360
 const FAR_CHUNK = 920
 const SHADOW_CHUNK = 280
 
-const SUN_HIGH = new Color('#ffe3bc')
-const SUN_LOW = new Color('#ffc48e')
-const HEMI_SKY = new Color('#b6c8e4')
-const HEMI_GROUND = new Color('#c9ae8c')
-const NIGHT_SKY = new Color('#5a6a92')
-const NIGHT_GROUND = new Color('#2a2c38')
+const SUN_HIGH = new Color('#fff1d6')
+const SUN_LOW = new Color('#ff9b50')
+const HEMI_SKY = new Color('#8c8ec8')
+const HEMI_GROUND = new Color('#aa7354')
+const NIGHT_SKY = new Color('#444d8a')
+const NIGHT_GROUND = new Color('#2e2244')
+const BOUNCE_WARM = new Color('#ffb98a')
 
 /** Fetch a `CityPlan` JSON by slug (`rome` -> `/worlds/cities/plans/rome.json`) or full URL. */
 export async function loadMusedCityPlan(slugOrUrl: string): Promise<CityPlan> {
@@ -225,8 +354,23 @@ export function groundMeshToGeometry(m: GroundMesh): BufferGeometry {
   g.setAttribute('l2', new BufferAttribute(m.l2, 2))
   g.setIndex(new BufferAttribute(m.indices, 1))
   g.computeVertexNormals()
+  exaggerateRelief(g, RELIEF_SHADING)
   g.computeBoundingSphere()
   return g
+}
+
+/** how much steeper the ground is lit than it is: Rome's 30-60 m hills read from the overview, nothing moves */
+const RELIEF_SHADING = 3.2
+
+/** Tilt the ground's normals as if its slopes were `k` times steeper; shading only, the heights stay as they are. */
+function exaggerateRelief(g: BufferGeometry, k: number) {
+  const n = g.getAttribute('normal')
+  for (let i = 0; i < n.count; i++) {
+    const x = n.getX(i) * k, y = n.getY(i), z = n.getZ(i) * k
+    const l = Math.hypot(x, y, z) || 1
+    n.setXYZ(i, x / l, y / l, z / l)
+  }
+  n.needsUpdate = true
 }
 
 export function createGroundHeightSampler(g: GroundMesh): (x: number, z: number) => number {
@@ -242,6 +386,125 @@ export function createGroundHeightSampler(g: GroundMesh): (x: number, z: number)
     const tz = fj - j
     const h = (a: number, b: number) => g.positions[((j + b) * n + (i + a)) * 3 + 1]
     return (h(0, 0) * (1 - tx) + h(1, 0) * tx) * (1 - tz) + (h(0, 1) * (1 - tx) + h(1, 1) * tx) * tz
+  }
+}
+
+const FOOT_SURFACE_CELL = 2
+const FOOT_SURFACE_CACHE_LIMIT = 6
+const INTERIOR_SURFACE_RANGE = 0.22
+
+interface FootSurfaceEntry {
+  positions: Float32Array
+  lifeIds: Float32Array
+  lifeTable: Float32Array
+  cells: Map<number, number[]>
+  world: Float32Array
+}
+
+function footCellKey(x: number, z: number): number {
+  return (Math.floor(x / FOOT_SURFACE_CELL) << 16) ^ (Math.floor(z / FOOT_SURFACE_CELL) & 0xffff)
+}
+
+function visibleHierarchy(object: Object3D): boolean {
+  for (let current: Object3D | null = object; current; current = current.parent) {
+    if (!current.visible) return false
+  }
+  return true
+}
+
+class FootSurfaceCache {
+  private entries = new Map<BufferGeometry, FootSurfaceEntry>()
+
+  deleteGeometry(geometry: BufferGeometry) {
+    this.entries.delete(geometry)
+  }
+
+  clear() {
+    this.entries.clear()
+  }
+
+  private build(mesh: Mesh, lifeTable: Float32Array): FootSurfaceEntry {
+    const geometry = mesh.geometry
+    const position = geometry.getAttribute('position')
+    const index = geometry.index
+    const lifeId = geometry.getAttribute('lifeId')
+    const positions: number[] = [], lifeIds: number[] = []
+    const cells = new Map<number, number[]>()
+    const a = new Vector3(), b = new Vector3(), c = new Vector3()
+    const read = (vertex: number, out: Vector3) => {
+      out.set(position.getX(vertex), position.getY(vertex), position.getZ(vertex)).applyMatrix4(mesh.matrixWorld)
+    }
+    const triangleCount = Math.floor((index?.count ?? position.count) / 3)
+    for (let tri = 0; tri < triangleCount; tri++) {
+      const ia = index ? index.getX(tri * 3) : tri * 3
+      const ib = index ? index.getX(tri * 3 + 1) : tri * 3 + 1
+      const ic = index ? index.getX(tri * 3 + 2) : tri * 3 + 2
+      read(ia, a); read(ib, b); read(ic, c)
+      const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z
+      const vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx
+      if (ny / Math.max(1e-12, Math.hypot(nx, ny, nz)) < 0.72) continue
+      const triangle = lifeIds.length
+      positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z)
+      lifeIds.push(lifeId ? lifeId.getX(ia) : -1)
+      const minX = Math.min(a.x, b.x, c.x), maxX = Math.max(a.x, b.x, c.x)
+      const minZ = Math.min(a.z, b.z, c.z), maxZ = Math.max(a.z, b.z, c.z)
+      for (let x = Math.floor(minX / FOOT_SURFACE_CELL); x <= Math.floor(maxX / FOOT_SURFACE_CELL); x++) {
+        for (let z = Math.floor(minZ / FOOT_SURFACE_CELL); z <= Math.floor(maxZ / FOOT_SURFACE_CELL); z++) {
+          const key = (x << 16) ^ (z & 0xffff), list = cells.get(key)
+          if (list) list.push(triangle)
+          else cells.set(key, [triangle])
+        }
+      }
+    }
+    return { positions: Float32Array.from(positions), lifeIds: Float32Array.from(lifeIds), lifeTable, cells, world: Float32Array.from(mesh.matrixWorld.elements) }
+  }
+
+  sample(mesh: Mesh, x: number, z: number, year: number, lifeTable: Float32Array): number | null {
+    mesh.updateWorldMatrix(true, false)
+    let entry = this.entries.get(mesh.geometry)
+    if (entry && entry.world.some((value, i) => value !== mesh.matrixWorld.elements[i])) {
+      this.entries.delete(mesh.geometry)
+      entry = undefined
+    }
+    if (!entry) {
+      entry = this.build(mesh, lifeTable)
+      this.entries.set(mesh.geometry, entry)
+      if (this.entries.size > FOOT_SURFACE_CACHE_LIMIT) this.entries.delete(this.entries.keys().next().value!)
+    } else {
+      this.entries.delete(mesh.geometry)
+      this.entries.set(mesh.geometry, entry)
+    }
+    const triangles = entry.cells.get(footCellKey(x, z))
+    if (!triangles) return null
+    let best: number | null = null
+    for (const tri of triangles) {
+      const o = tri * 9, p = entry.positions
+      const ax = p[o], az = p[o + 2], bx = p[o + 3], bz = p[o + 5], cx = p[o + 6], cz = p[o + 8]
+      const den = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz)
+      if (Math.abs(den) < 1e-10) continue
+      const wa = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / den
+      const wb = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / den
+      const wc = 1 - wa - wb
+      if (wa < -1e-7 || wb < -1e-7 || wc < -1e-7) continue
+      const lifeIndex = entry.lifeIds[tri] * 4
+      let rise = 1, ground = 0
+      if (lifeIndex >= 0) {
+        if (lifeIndex + 3 >= entry.lifeTable.length) continue
+        const life = entry.lifeTable
+        if (year < life[lifeIndex] || year >= life[lifeIndex + 2]) continue
+        ground = life[lifeIndex + 3]
+        rise = life[lifeIndex + 1] > life[lifeIndex]
+          ? Math.max(0, Math.min(1, (year - life[lifeIndex]) / Math.max(0.001, life[lifeIndex + 1] - life[lifeIndex])))
+          : 1
+      }
+      const ya = ground + (p[o + 1] - ground) * rise
+      const yb = ground + (p[o + 4] - ground) * rise
+      const yc = ground + (p[o + 7] - ground) * rise
+      const y = wa * ya + wb * yb + wc * yc
+      if (best === null || y > best) best = y
+    }
+    return best
   }
 }
 
@@ -261,6 +524,7 @@ interface EraRuntime {
   lifeTex: DataTexture
   trees: TreeLayer
   props: PropLayer | null
+  livingNature: CityLivingNatureLayer
   smoke: SmokeLayer
   places: Places
   interiors: RomanInteriorLibrary
@@ -273,6 +537,7 @@ interface EraRuntime {
   flowsRouted: number
   detailMeshesBuilt: number
   detailGeometries: BufferGeometry[]
+  footSurfaces: FootSurfaceCache
   dispose: () => void
 }
 
@@ -285,15 +550,35 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
   const clampYear = (y: number) => (timed ? Math.max(timeline.start, Math.min(timeline.end, y)) : y)
   let currentYear = clampYear(options.year ?? timeline.default)
   const heroAgentIndices = new Set<number>()
-  let currentHour = options.hour ?? 15.25
+  const engagedAgentIndices = new Set<number>()
+  let daySeconds = Math.max(60, options.daySeconds ?? WORLD_DAY_SECONDS)
+  let epochMs = WORLD_CLOCK_EPOCH_MS
+  let clockOffsetMs = options.clockOffsetMs ?? 0
+  let clockMode: WorldClockMode = options.clockMode ?? (options.hour !== undefined ? 'local' : 'live')
+  let calendarDayOverride: number | null = options.calendarDayIndex !== undefined ? Math.floor(options.calendarDayIndex) : null
+  const resolveCalendarDayIndex = () =>
+    calendarDayOverride !== null
+      ? calendarDayOverride
+      : clockMode === 'live'
+        ? worldDayIndexAt(Date.now() + clockOffsetMs, daySeconds, epochMs)
+        : 0
+  let calendarDayIndex = resolveCalendarDayIndex()
+  let currentHour = clockMode === 'live'
+    ? worldHourAt(Date.now() + clockOffsetMs, daySeconds, epochMs)
+    : (options.hour ?? 15.25)
+  let timeScale = 1.0
   let showGoods = options.showGoodsFlows ?? false
   let pickedFlow = -1
+  let selectedAgentIndex = -1
   let disposed = false
 
   const frame = makeFrame(plan.center)
   const region = regionOf(plan.center)
+  const demographics = new RomanPopulationRegistry()
+  const routeOverlay = new DayPlanRouteOverlay()
   const root = new Group()
   root.name = `MusedCity_${plan.name}`
+  root.add(routeOverlay.group)
 
   const includeSky = options.includeSkyAndAtmosphere !== false
   const includeLights = options.includeLights !== false
@@ -309,23 +594,28 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
   let hemiLight: HemisphereLight | null = null
   let ambientLight: AmbientLight | null = null
   let sunLight: DirectionalLight | null = null
+  let bounceLight: DirectionalLight | null = null
 
   if (includeLights) {
-    hemiLight = new HemisphereLight('#d9eef2', '#b19d7a', 0.85)
-    ambientLight = new AmbientLight('#93a6c6', 0.5)
-    sunLight = new DirectionalLight('#ffe3bc', 2.0)
+    hemiLight = new HemisphereLight('#8c8ec8', '#aa7354', 1.25)
+    ambientLight = new AmbientLight('#8589b8', 0.34)
+    sunLight = new DirectionalLight('#ff9b50', 2.85)
     sunLight.castShadow = true
     const mapSz = options.shadowMapSize ?? 2048
     sunLight.shadow.mapSize.set(mapSz, mapSz)
-    sunLight.shadow.bias = -0.0004
-    sunLight.shadow.normalBias = 0.45
-    sunLight.shadow.camera.left = -320
-    sunLight.shadow.camera.right = 320
-    sunLight.shadow.camera.top = 320
-    sunLight.shadow.camera.bottom = -320
+    sunLight.shadow.bias = -0.00032
+    sunLight.shadow.normalBias = 0.06
+    sunLight.shadow.radius = 2.0
+    sunLight.shadow.camera.left = -220
+    sunLight.shadow.camera.right = 220
+    sunLight.shadow.camera.top = 220
+    sunLight.shadow.camera.bottom = -220
     sunLight.shadow.camera.near = 10
     sunLight.shadow.camera.far = 4200
-    root.add(hemiLight, ambientLight, sunLight, sunLight.target)
+    // Villa Rustica opposite-azimuth warm stucco/terracotta radiosity fill (zero harsh murky grey shadows!)
+    bounceLight = new DirectionalLight('#ffb98a', 0.44)
+    bounceLight.castShadow = false
+    root.add(hemiLight, ambientLight, sunLight, sunLight.target, bounceLight, bounceLight.target)
   }
 
   const skyState: SkyState = { day: 1, sun: new Vector3(0.5, 0.6, 0.45).normalize() }
@@ -338,8 +628,24 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
   const raycaster = new Raycaster()
   const ndc = new Vector2()
 
-  const buildEraRuntime = (atYear: number): EraRuntime => {
-    const city = generateCity(plan, { ...options, year: atYear })
+  const eraCityCache = new Map<string, GeneratedCity>()
+  if (options.initialCity) eraCityCache.set(options.initialCity.era.id, options.initialCity)
+  const inFlightEraLoads = new Map<string, Promise<GeneratedCity>>()
+  let eraSwapSeq = 0
+
+  const buildEraRuntime = (atYear: number, preloaded?: GeneratedCity): EraRuntime => {
+    const targetEra = eraAt(timeline, atYear)
+    let city = preloaded ?? eraCityCache.get(targetEra.id)
+    if (!city) {
+      if (options.bakedOnly) {
+        throw new Error(
+          `Canonical pre-baked era "${targetEra.id}" is not loaded yet. Use setYearAsync(${atYear}) to fetch it from the server.`,
+        )
+      }
+      city = generateCity(plan, { ...options, year: atYear })
+      eraCityCache.set(city.era.id, city)
+    }
+    hydrateLifeTable(city.lifeTable)
     const pal = paletteFor(city.era.culture)
     const voxel = plan.style === 'voxel'
 
@@ -372,10 +678,13 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       key: c.key,
       near: meshDataToGeometry(c.mesh),
       far: c.far === c.mesh ? null : meshDataToGeometry(c.far),
+      nearSolids: c.nearSolids,
       detailSolids: c.detailSolids,
+      bakedDetailUrl: c.bakedDetailUrl,
       groundRelief: c.groundRelief,
       groundSurfaceRelief: c.groundSurfaceRelief,
     }))
+    const nearChunks = new Map<string, Mesh>()
     for (const c of chunkGeometries) {
       const [i, j] = c.key.split(',').map(Number)
       const center = new Vector3((i + 0.5) * city.chunkSize, 0, (j + 0.5) * city.chunkSize)
@@ -386,6 +695,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       near.customDepthMaterial = depthMat
       near.userData.center = center
       near.userData.sourceChunk = c
+      nearChunks.set(c.key, near)
       chunksGroup.add(near)
       if (c.far) {
         const far = new Mesh(c.far, cityMat)
@@ -421,15 +731,52 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     }
 
     const heightAt = createGroundHeightSampler(city.ground)
-    const places = new Places(city, plan.name, region)
-    const interiors = new RomanInteriorLibrary(city, heightAt)
+    const livingNature = new CityLivingNatureLayer(city, heightAt)
+    eraGroup.add(livingNature.group)
+    const places = new Places(city, plan.name, region, demographics)
+    const interiors = new RomanInteriorLibrary(city, heightAt, Math.round(atYear))
     const flowYear = Math.max(city.window[0], Math.min(city.window[1] - 1, Math.round(atYear)))
     const flows = buildFlows(city, flowYear, city.era.culture, i => places.tradeOfLot(i, flowYear))
-    const society: Society = { flows, places, culture: city.era.culture, region, cityName: plan.name, interiors }
+    const society: Society = { flows, places, culture: city.era.culture, region, cityName: plan.name, interiors, demographics }
+    const footSurfaces = new FootSurfaceCache()
+    const sampleFootSurface = (x: number, z: number, fallbackY: number, inside: InteriorDestination | null): number | null => {
+      if (inside) {
+        const key = inside.lot !== undefined ? `lot:${inside.lot}` : `site:${inside.siteId ?? ''}`
+        if (!activeInterior || activeInterior.plan.key !== key || activeInterior.activeFloor !== inside.floor) return null
+        const floor = activeInterior.group.children.find(child => child.name === `Floor_${inside.floor}`)
+        if (!floor?.visible) return null
+        let best: number | null = null
+        for (const child of floor.children) {
+          const mesh = child as Mesh
+          if (!mesh.isMesh || mesh.material !== cityMat || !visibleHierarchy(mesh)) continue
+          const y = footSurfaces.sample(mesh, x, z, currentYear, city.lifeTable)
+          if (y === null || Math.abs(y - fallbackY) > INTERIOR_SURFACE_RANGE) continue
+          if (best === null || y > best) best = y
+        }
+        return best
+      }
+      if (!visibleHierarchy(groundMeshObj)) return null
+      const key = `${Math.floor(x / city.chunkSize)},${Math.floor(z / city.chunkSize)}`
+      const chunk = nearChunks.get(key)
+      if (!chunk?.visible) return null
+      const relief = chunk.userData.groundDetail as Mesh | undefined
+      if (!relief || !visibleHierarchy(relief)) return null
+      return footSurfaces.sample(relief, x, z, currentYear, city.lifeTable)
+    }
+
+    const shareForYear = (yr: number) =>
+      timed ? Math.min(1, Math.sqrt(populationAt(timeline, yr) / Math.max(1, peakPopInEra))) : 1
 
     // Start immediately with procedural low-poly crowd figures so there is zero pop-in delay
-    const crowd = new Crowd(city, plan, pal, voxel, maxPeople, [], peakPopInEra, atYear, society)
+    const crowd = new Crowd(city, plan, pal, voxel, maxPeople, [], peakPopInEra, flowYear, society)
+    crowd.setDaySeconds(daySeconds)
+    crowd.setCalendarDay(calendarDayIndex)
+    crowd.setYear(Math.round(atYear), shareForYear(atYear))
+    crowd.setSelectedAgent(selectedAgentIndex)
     crowd.setHeroAgents(heroAgentIndices)
+    crowd.setEngagedAgents(engagedAgentIndices)
+    crowd.repositionForHour(currentHour)
+    crowd.setFootSurfaceSampler(sampleFootSurface)
     eraGroup.add(crowd.group)
 
     const rt: EraRuntime = {
@@ -448,6 +795,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       lifeTex,
       trees,
       props,
+      livingNature,
       smoke,
       places,
       interiors,
@@ -460,6 +808,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       flowsRouted: 0,
       detailMeshesBuilt: 0,
       detailGeometries,
+      footSurfaces,
       dispose: () => {
         for (const cg of chunkGeometries) {
           cg.near.dispose()
@@ -478,8 +827,11 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
         interiors.clear()
         trees.dispose()
         props?.dispose()
+        livingNature.dispose()
         smoke.dispose()
+        rt.crowd.setFootSurfaceSampler(null)
         rt.crowd.dispose()
+        footSurfaces.clear()
         if (rt.flowOverlay) {
           rt.flowOverlay.geometry.dispose()
           ;(rt.flowOverlay.material as Material).dispose()
@@ -495,11 +847,31 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
         const assets = loaded.filter((a): a is CharacterAsset => a !== null)
         if (disposed || runtime !== rt || !assets.length) return
         eraGroup.remove(rt.crowd.group)
+        rt.crowd.setFootSurfaceSampler(null)
         rt.crowd.dispose()
-        const upgraded = new Crowd(city, plan, pal, voxel, maxPeople, assets, peakPopInEra, currentYear, rt.society)
+        const upgraded = new Crowd(city, plan, pal, voxel, maxPeople, assets, peakPopInEra, Math.round(currentYear), rt.society)
+        upgraded.setDaySeconds(daySeconds)
+        upgraded.setCalendarDay(calendarDayIndex)
+        upgraded.setYear(Math.round(currentYear), shareForYear(currentYear))
+        upgraded.setSelectedAgent(selectedAgentIndex)
         upgraded.setHeroAgents(heroAgentIndices)
+        upgraded.setEngagedAgents(engagedAgentIndices)
+        upgraded.repositionForHour(currentHour)
+        upgraded.setFootSurfaceSampler(sampleFootSurface)
         rt.crowd = upgraded
         eraGroup.add(upgraded.group)
+      }).catch(() => {})
+    }
+
+    // Hydrate the 266k multi-generational Roman population summary + era cohort asynchronously
+    if (region === 'italy' && typeof fetch !== 'undefined') {
+      Promise.all([
+        demographics.loadSummary(),
+        demographics.loadEraCohort(city.era.id),
+      ]).then(() => {
+        if (disposed || runtime !== rt) return
+        rt.crowd.refreshDemographics()
+        rt.crowd.repositionForHour(currentHour)
       }).catch(() => {})
     }
 
@@ -535,6 +907,8 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     const shadowCut = SHADOW_CHUNK + camY * 0.25
     chunkSphere.radius = size * 0.85
     let builtArchitecture = false, builtGround = false
+    // the nearest chunk whose streamed structure is still to be meshed
+    let pendingStructure: Mesh | null = null, pendingDistance = Infinity
 
     for (const child of runtime.chunksGroup.children) {
       const m = child as Mesh
@@ -555,14 +929,53 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
           continue
         }
       }
-      const near = d < nearCut || !twin
+      const source = m.userData.sourceChunk as {
+        near?: BufferGeometry
+        nearSolids?: Solid[]
+        detailSolids?: Solid[]
+        bakedDetailUrl?: string
+        groundRelief?: GroundReliefQuad[]
+        groundSurfaceRelief?: boolean
+      }
+      const wantsNear = d < nearCut || !twin
+      const wantsDetail = wantsNear && d < detailCut
+      // Pre-baked canonical chunks stream quantized base mesh + compact canonical solids over HTTP on demand.
+      if (source.bakedDetailUrl && (wantsNear || wantsDetail) && !m.userData.bakedDetailLoading && !m.userData.bakedDetailReady) {
+        m.userData.bakedDetailLoading = true
+        const targetRuntime = runtime
+        const url = source.bakedDetailUrl
+        fetchBakedChunkDetail(url)
+          .then(({ mesh: baseMeshData, nearSolids, detailSolids }) => {
+            if (disposed || targetRuntime !== runtime) return
+            if (baseMeshData && baseMeshData.positions.length > 0) {
+              const nextGeo = meshDataToGeometry(baseMeshData)
+              const oldGeo = m.geometry
+              m.geometry = nextGeo
+              source.near = nextGeo
+              oldGeo.dispose()
+            }
+            if (nearSolids?.length) source.nearSolids = nearSolids
+            if (detailSolids?.length) source.detailSolids = detailSolids
+            m.userData.bakedDetailReady = true
+            m.userData.bakedDetailLoading = false
+          })
+          .catch(err => {
+            m.userData.bakedDetailLoading = false
+            console.error('[city] Failed to load canonical baked chunk detail:', url, err)
+          })
+      }
+      // A chunk's modelled buildings are shown once its canonical payload is loaded and streamed; its distant hulls stand until then.
+      const bakedLoaded = !source.bakedDetailUrl || m.userData.bakedDetailReady === true
+      const structureReady = bakedLoaded && (!source.nearSolids?.length || m.userData.structure !== undefined)
+      if (bakedLoaded && wantsNear && !structureReady && d < pendingDistance) { pendingStructure = m; pendingDistance = d }
+      const near = wantsNear && (structureReady || !twin)
       m.visible = near
       m.castShadow = near && d < shadowCut
       if (twin) twin.visible = !near
+      const structure = m.userData.structure as Mesh | undefined
+      if (structure) structure.castShadow = m.castShadow
 
-      const wantsDetail = near && d < detailCut
-      const source = m.userData.sourceChunk as { detailSolids?: Solid[]; groundRelief?: GroundReliefQuad[]; groundSurfaceRelief?: boolean }
-      if (!builtArchitecture && wantsDetail && m.userData.detailKey !== groundKey && source.detailSolids?.length) {
+      if (bakedLoaded && !builtArchitecture && wantsDetail && m.userData.detailKey !== groundKey && source.detailSolids?.length) {
         const previous = m.userData.detailMesh as Mesh | undefined
         if (previous) {
           m.remove(previous)
@@ -587,6 +1000,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
         const previous = m.userData.groundDetail as Mesh | undefined
         if (previous) {
           m.remove(previous)
+          runtime.footSurfaces.deleteGeometry(previous.geometry)
           previous.geometry.dispose()
           runtime.detailGeometries = runtime.detailGeometries.filter(g => g !== previous.geometry)
         }
@@ -621,12 +1035,43 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
         groundDetail.castShadow = wantsGroundDetail && d < shadowCut
       }
     }
+    if (pendingStructure) streamStructure(pendingStructure)
+  }
+
+  /** Mesh a chunk's streamed buildings a few milliseconds at a time, then show them in place of their hulls. */
+  const STRUCTURE_BUDGET_MS = 9
+  const streamStructure = (m: Mesh) => {
+    const solids = (m.userData.sourceChunk as { nearSolids?: Solid[] }).nearSolids
+    if (!solids?.length) return
+    const builder = (m.userData.structureBuilder as MeshBuilder | undefined) ?? new MeshBuilder()
+    m.userData.structureBuilder = builder
+    let cursor = (m.userData.structureCursor as number | undefined) ?? 0
+    const started = performance.now()
+    while (cursor < solids.length) {
+      const stop = Math.min(solids.length, cursor + 160)
+      for (; cursor < stop; cursor++) meshSolid(builder, solids[cursor])
+      if (performance.now() - started > STRUCTURE_BUDGET_MS) break
+    }
+    m.userData.structureCursor = cursor
+    if (cursor < solids.length) return
+    const geometry = meshDataToGeometry(builder.build())
+    const structure = new Mesh(geometry, runtime.cityMat)
+    structure.customDepthMaterial = runtime.depthMat
+    structure.receiveShadow = true
+    structure.frustumCulled = false
+    structure.name = 'Streamed_TinyGlade_Structure'
+    m.add(structure)
+    m.userData.structure = structure
+    delete m.userData.structureBuilder
+    runtime.detailGeometries.push(geometry)
+    runtime.detailMeshesBuilt++
   }
 
   const rebuildFlowsForYear = (yr: number) => {
     const flowYear = Math.max(runtime.city.window[0], Math.min(runtime.city.window[1] - 1, Math.round(yr)))
+    runtime.interiors.setYear(flowYear)
     runtime.flows = buildFlows(runtime.city, flowYear, runtime.city.era.culture, i => runtime.places.tradeOfLot(i, flowYear))
-    runtime.society = { flows: runtime.flows, places: runtime.places, culture: runtime.city.era.culture, region, cityName: plan.name, interiors: runtime.interiors }
+    runtime.society = { flows: runtime.flows, places: runtime.places, culture: runtime.city.era.culture, region, cityName: plan.name, interiors: runtime.interiors, demographics }
     runtime.crowd.setSociety(runtime.society, flowYear)
     runtime.flowsRouted = 0
     if (runtime.flowOverlay) {
@@ -645,6 +1090,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       if (!detail) continue
       m.remove(detail)
       stale.add(detail.geometry)
+      runtime.footSurfaces.deleteGeometry(detail.geometry)
       detail.geometry.dispose()
       delete m.userData.groundDetail
       delete m.userData.groundKey
@@ -652,14 +1098,41 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     runtime.detailGeometries = runtime.detailGeometries.filter(g => !stale.has(g))
   }
 
-  let activeInterior: { plan: RomanInterior; group: Group; activeFloor: number } | null = null
+  let activeInterior: { plan: RomanInterior; group: Group; activeFloor: number; targetRef: number | string } | null = null
 
   const interiorView = (): MusedInteriorView | null => {
     if (!activeInterior) return null
     const { plan, activeFloor } = activeInterior
     return {
-      key: plan.key, lot: plan.lot, siteId: plan.siteId, center: [...plan.center], w: plan.w, d: plan.d, rot: plan.rot, activeFloor,
-      floors: plan.floors.map(floor => ({ index: floor.index, y: floor.y, rooms: floor.rooms.map(room => ({ name: room.name, nameShown: room.nameShown, kind: room.kind })) })),
+      key: plan.key,
+      title: plan.title,
+      buildingKind: plan.buildingKind,
+      year: plan.year,
+      lot: plan.lot,
+      siteId: plan.siteId,
+      center: [...plan.center],
+      w: plan.w,
+      d: plan.d,
+      rot: plan.rot,
+      activeFloor,
+      floors: plan.floors.map(floor => ({
+        index: floor.index,
+        y: floor.y,
+        rooms: floor.rooms.map(room => {
+          const rs = roomRoleAndStory(room.kind, room.nameShown, room.purpose, floor.index, `${plan.key}|${room.id}|${Math.round(currentYear)}`)
+          return {
+            id: room.id,
+            name: room.name,
+            nameShown: room.nameShown,
+            kind: room.kind,
+            role: rs.role,
+            story: rs.story,
+            purpose: room.purpose,
+            purposeHistory: room.purposeHistory,
+          }
+        }),
+      })),
+      occupants: runtime.crowd.agentsInInterior(plan.key, activeFloor),
     }
   }
 
@@ -667,25 +1140,33 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     if (!activeInterior) return
     runtime.eraGroup.remove(activeInterior.group)
     activeInterior.group.traverse(obj => {
-      if ((obj as Mesh).isMesh) (obj as Mesh).geometry.dispose()
+      if ((obj as Mesh).isMesh) {
+        runtime.footSurfaces.deleteGeometry((obj as Mesh).geometry)
+        ;(obj as Mesh).geometry.dispose()
+      }
     })
     activeInterior = null
     runtime.chunksGroup.visible = true
     if (runtime.props) runtime.props.group.visible = true
+    runtime.livingNature.group.visible = true
     runtime.crowd.setInteriorLocation(null)
+    if (selectedAgentIndex >= 0) routeOverlay.group.visible = true
   }
 
-  const openInterior = (lotOrSite: number | string): MusedInteriorView | null => {
+  const openInterior = (lotOrSite: number | string, initialFloor = 0): MusedInteriorView | null => {
     closeInterior()
-    const plan = typeof lotOrSite === 'number' ? runtime.interiors.lot(lotOrSite) : runtime.interiors.site(lotOrSite)
+    const yr = Math.round(currentYear)
+    runtime.interiors.setYear(yr)
+    const plan = typeof lotOrSite === 'number' ? runtime.interiors.lot(lotOrSite, yr) : runtime.interiors.site(lotOrSite, yr)
     const issues = validateRomanInterior(plan)
     if (issues.length) throw new Error(`Invalid Roman interior ${plan.key}: ${issues.join('; ')}`)
+    const clampedFloor = plan.floors.some(f => f.index === initialFloor) ? initialFloor : 0
     const group = new Group()
     group.name = `Interior_${plan.key}`
     for (const floor of plan.floors) {
       const floorGroup = new Group()
       floorGroup.name = `Floor_${floor.index}`
-      floorGroup.visible = floor.index === 0
+      floorGroup.visible = floor.index === clampedFloor
       const builder = new MeshBuilder()
       const waterBuilder = new MeshBuilder()
       for (const room of floor.rooms) for (const solid of room.solids) {
@@ -718,8 +1199,10 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     runtime.eraGroup.add(group)
     runtime.chunksGroup.visible = false
     if (runtime.props) runtime.props.group.visible = false
-    runtime.crowd.setInteriorLocation(plan.key, 0)
-    activeInterior = { plan, group, activeFloor: 0 }
+    runtime.livingNature.group.visible = false
+    routeOverlay.group.visible = false
+    runtime.crowd.setInteriorLocation(plan.key, clampedFloor)
+    activeInterior = { plan, group, activeFloor: clampedFloor, targetRef: lotOrSite }
     return interiorView()
   }
 
@@ -730,14 +1213,116 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     runtime.crowd.setInteriorLocation(activeInterior.plan.key, floor)
   }
 
+  const projectInteriorRoomLabels = (camera: Camera, width: number, height: number): ProjectedInteriorRoomLabel[] => {
+    if (!activeInterior || width <= 0 || height <= 0) return []
+    const floor = activeInterior.plan.floors.find(f => f.index === activeInterior!.activeFloor)
+    if (!floor) return []
+    const occupants = runtime.crowd.agentsInInterior(activeInterior.plan.key, floor.index)
+    const v = new Vector3()
+    return floor.rooms.map(room => {
+      v.set(room.center[0], floor.y + 1.85, room.center[1]).project(camera)
+      const visible = v.z >= -1 && v.z <= 1 && v.x >= -1.05 && v.x <= 1.05 && v.y >= -1.05 && v.y <= 1.05
+      const count = occupants.filter(o => o.roomId === room.id || o.room === room.nameShown).length
+      const rs = roomRoleAndStory(room.kind, room.nameShown, room.purpose, floor.index, `${activeInterior!.plan.key}|${room.id}|${Math.round(currentYear)}`)
+      return {
+        id: room.id,
+        x: (v.x * 0.5 + 0.5) * width,
+        y: (-v.y * 0.5 + 0.5) * height,
+        visible,
+        nameShown: room.nameShown,
+        kind: room.kind,
+        role: rs.role,
+        story: rs.story,
+        purpose: room.purpose,
+        occupantCount: count,
+      }
+    })
+  }
+
+  const clearSelectedRoute = () => {
+    selectedAgentIndex = -1
+    runtime.crowd.setSelectedAgent(-1)
+    routeOverlay.clear()
+  }
+
+  const selectPerson = (agentIndex: number): MusedCitySelection | null => {
+    const info = runtime.crowd.agentInfo(agentIndex)
+    if (!info) return null
+    const yr = Math.round(currentYear)
+    const culture = runtime.city.era.culture
+    const home = runtime.places.homeLabel(info.lot, yr, culture)
+    const homeShown = runtime.places.homeLabelShown(info.lot, yr, culture)
+    const person = info.citizen
+      ? citizenToPerson(info.citizen, home, homeShown, info.work?.label, info.work?.labelShown)
+      : personFor({
+          culture: info.lot >= 0 ? runtime.places.peopleCulture(info.lot) : culture,
+          region,
+          year: yr,
+          role: info.role,
+          body: info.body,
+          seed: info.seed,
+          home,
+          homeShown,
+          work: info.work ? { occupation: info.work.occupation, place: info.work.label, placeShown: info.work.labelShown } : undefined,
+        })
+    selectedAgentIndex = agentIndex
+    runtime.crowd.setSelectedAgent(agentIndex)
+    routeOverlay.setRoute(
+      info.schedule,
+      runtime.city.nav.nodes,
+      (from, to) => runtime.crowd.route(from, to),
+      runtime.heightAt,
+    )
+    routeOverlay.updatePersonPosition(info.x, info.y, info.z, currentHour)
+    return {
+      kind: 'person',
+      index: agentIndex,
+      person,
+      activity: info.activity,
+      activityShown: info.activityShown,
+      carrying: info.carrying,
+      schedule: info.schedule,
+      inside: info.inside,
+      economy: runtime.crowd.agentEconomy(agentIndex, currentHour) ?? undefined,
+      x: info.x,
+      y: info.y,
+      z: info.z,
+    }
+  }
+
+  const selectNearestResident = (x: number, z: number): MusedCitySelection | null => {
+    const idx = runtime.crowd.nearest(x, z, 600)
+    const resolved = idx >= 0 ? idx : runtime.crowd.nearestActive(x, z, 3000)
+    if (resolved < 0) return null
+    return selectPerson(resolved)
+  }
+
+  const selectResidentForLot = (lotIndex: number): MusedCitySelection | null => {
+    const idx = runtime.crowd.agentForLot(lotIndex)
+    if (idx < 0) return null
+    return selectPerson(idx)
+  }
+
+  const getSelectedRouteBounds = (): RouteBounds | null => routeOverlay.getRouteBounds()
+
+  const projectSelectedRouteBadges = (camera: Camera, width: number, height: number): ProjectedRouteBadge[] =>
+    routeOverlay.projectStopBadges(camera, width, height)
+
   const setYear = (year: number) => {
     const clamped = clampYear(year)
     if (clamped === currentYear) return
     const prevYear = currentYear
+    const prevBucket = interiorEpochBucket(prevYear)
+    const reopenTarget = activeInterior ? { ref: activeInterior.targetRef, floor: activeInterior.activeFloor } : null
     currentYear = clamped
+    if (clockMode === 'live') {
+      currentHour = worldHourAt(Date.now() + clockOffsetMs, daySeconds, epochMs)
+    }
     const targetEra = eraAt(timeline, currentYear)
     if (timed && targetEra.id !== runtime.city.era.id) {
       closeInterior()
+      clearSelectedRoute()
+      engagedAgentIndices.clear()
       root.remove(runtime.eraGroup)
       runtime.dispose()
       runtime = buildEraRuntime(currentYear)
@@ -750,14 +1335,119 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       }
     } else {
       clearGroundDetails()
-      if (Math.abs(currentYear - prevYear) >= 15) rebuildFlowsForYear(currentYear)
+      const yr = Math.round(currentYear)
+      const yearIntChanged = yr !== Math.round(prevYear)
+      runtime.interiors.setYear(yr)
+      if (yearIntChanged) {
+        engagedAgentIndices.clear()
+        runtime.crowd.setEngagedAgents(engagedAgentIndices)
+        // Path-independent economy & work rebuild for exact `yr` so jumping from any year
+        // yields the exact same flows, shops, and citizen day plans as opening directly on `yr`.
+        rebuildFlowsForYear(yr)
+      }
+      if (timed) {
+        const share = Math.min(1, Math.sqrt(populationAt(timeline, currentYear) / Math.max(1, runtime.peakPopInEra)))
+        runtime.crowd.setYear(yr, share)
+      }
+      if (yearIntChanged) {
+        runtime.crowd.repositionForHour(currentHour)
+      }
+      if (reopenTarget && interiorEpochBucket(currentYear) !== prevBucket) {
+        openInterior(reopenTarget.ref, reopenTarget.floor)
+      }
+      if (selectedAgentIndex >= 0) {
+        const info = runtime.crowd.agentInfo(selectedAgentIndex)
+        if (info && !info.absent) {
+          routeOverlay.setRoute(
+            info.schedule,
+            runtime.city.nav.nodes,
+            (from, to) => runtime.crowd.route(from, to),
+            runtime.heightAt,
+          )
+        }
+      }
     }
     cityUniforms.uYear.value = currentYear
     cityUniforms.uLifeTex.value = runtime.lifeTex
   }
 
-  const setHour = (hour: number) => {
+  const setYearAsync = async (year: number): Promise<void> => {
+    const clamped = clampYear(year)
+    const targetEra = eraAt(timeline, clamped)
+    if (timed && targetEra.id !== runtime.city.era.id && !eraCityCache.has(targetEra.id)) {
+      if (options.loadBakedEra) {
+        const seq = ++eraSwapSeq
+        let pending = inFlightEraLoads.get(targetEra.id)
+        if (!pending) {
+          pending = options.loadBakedEra(targetEra.id).finally(() => {
+            inFlightEraLoads.delete(targetEra.id)
+          })
+          inFlightEraLoads.set(targetEra.id, pending)
+        }
+        const loaded = await pending
+        eraCityCache.set(loaded.era.id, loaded)
+        if (disposed || seq !== eraSwapSeq) return
+      } else if (options.bakedOnly) {
+        throw new Error(
+          `Canonical pre-baked era "${targetEra.id}" cannot be loaded without loadBakedEra.`,
+        )
+      }
+    }
+    if (!disposed) setYear(clamped)
+  }
+
+  const setHour = (hour: number, repositionCrowd = false) => {
     currentHour = ((hour % 24) + 24) % 24
+    if (repositionCrowd) runtime.crowd.repositionForHour(currentHour)
+  }
+
+  const setClockMode = (mode: WorldClockMode) => {
+    clockMode = mode
+    if (mode === 'live') {
+      const worldNowMs = Date.now() + clockOffsetMs
+      currentHour = worldHourAt(worldNowMs, daySeconds, epochMs)
+      if (calendarDayOverride === null) {
+        calendarDayIndex = worldDayIndexAt(worldNowMs, daySeconds, epochMs)
+        runtime.crowd.setCalendarDay(calendarDayIndex)
+      }
+      runtime.crowd.repositionForHour(currentHour)
+    }
+  }
+
+  const syncWorldClock = (nextOffsetMs: number, nextDaySeconds?: number, nextEpochMs?: number) => {
+    clockOffsetMs = nextOffsetMs
+    if (nextDaySeconds !== undefined && Number.isFinite(nextDaySeconds) && nextDaySeconds >= 60) {
+      daySeconds = nextDaySeconds
+      runtime.crowd.setDaySeconds(daySeconds)
+    }
+    if (nextEpochMs !== undefined && Number.isFinite(nextEpochMs)) {
+      epochMs = nextEpochMs
+    }
+    if (clockMode === 'live') {
+      const worldNowMs = Date.now() + clockOffsetMs
+      currentHour = worldHourAt(worldNowMs, daySeconds, epochMs)
+      if (calendarDayOverride === null) {
+        calendarDayIndex = worldDayIndexAt(worldNowMs, daySeconds, epochMs)
+        runtime.crowd.setCalendarDay(calendarDayIndex)
+      }
+      runtime.crowd.repositionForHour(currentHour)
+    }
+  }
+
+  const setCalendarDay = (dayIndex: number | null) => {
+    calendarDayOverride = dayIndex === null ? null : Math.floor(dayIndex)
+    calendarDayIndex = resolveCalendarDayIndex()
+    runtime.crowd.setCalendarDay(calendarDayIndex)
+  }
+
+  const setEngagedAgents = (indices: Iterable<number>) => {
+    engagedAgentIndices.clear()
+    for (const index of indices) engagedAgentIndices.add(index)
+    runtime.crowd.setEngagedAgents(engagedAgentIndices)
+  }
+
+  const setTimeScale = (scale: number) => {
+    timeScale = Math.max(0, Math.min(60, scale))
   }
 
   const setShowGoodsFlows = (visible: boolean, pickedFlowIndex = -1) => {
@@ -775,12 +1465,25 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
 
   const update = (dt: number, camera: Camera, focusTarget?: Vector3) => {
     const clampedDt = Math.min(Math.max(dt, 0), 0.1)
-    currentHour = (currentHour + (clampedDt * 24) / DAY_SECONDS) % 24
+    if (clockMode === 'live' && clampedDt > 0) {
+      const worldNowMs = Date.now() + clockOffsetMs
+      currentHour = worldHourAt(worldNowMs, daySeconds, epochMs)
+      crowdTime.value = worldAnimSecondsAt(worldNowMs, epochMs)
+      if (calendarDayOverride === null) {
+        const nextDayIdx = worldDayIndexAt(worldNowMs, daySeconds, epochMs)
+        if (nextDayIdx !== calendarDayIndex) {
+          calendarDayIndex = nextDayIdx
+          runtime.crowd.setCalendarDay(calendarDayIndex)
+        }
+      }
+    } else {
+      currentHour = (currentHour + (clampedDt * timeScale * 24) / daySeconds) % 24
+      crowdTime.value += clampedDt
+    }
 
     cityUniforms.uLifeTex.value = runtime.lifeTex
     cityUniforms.uYear.value = currentYear
     cityUniforms.uTime.value += clampedDt
-    crowdTime.value += clampedDt
 
     const focusDistance = focusTarget ? camera.position.distanceTo(focusTarget) : 0
     syncChunks(camera, focusTarget)
@@ -793,6 +1496,12 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       runtime.crowd.setYear(Math.round(currentYear), share)
     }
     runtime.crowd.update(clampedDt, currentHour, camera.position, camera)
+
+    if (selectedAgentIndex >= 0) {
+      const pos = runtime.crowd.position(selectedAgentIndex)
+      if (pos) routeOverlay.updatePersonPosition(pos.x, pos.y, pos.z, currentHour)
+    }
+    routeOverlay.update(clampedDt > 0 ? clampedDt : 0.016, camera)
 
     if (showGoods) {
       if (runtime.flowsRouted < runtime.flows.length) {
@@ -817,7 +1526,14 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       }
     }
 
-    const a = ((currentHour - 6) / 12) * Math.PI
+    const cal = romanCalendarFor(currentYear, calendarDayIndex)
+    const daySpan = Math.max(4, cal.duskHour - cal.dawnHour)
+    const nightSpan = 24 - daySpan
+    const a = currentHour >= cal.dawnHour && currentHour <= cal.duskHour
+      ? ((currentHour - cal.dawnHour) / daySpan) * Math.PI
+      : currentHour > cal.duskHour
+        ? Math.PI + ((currentHour - cal.duskHour) / nightSpan) * Math.PI
+        : Math.PI + ((currentHour + 24 - cal.duskHour) / nightSpan) * Math.PI
     const elev = Math.sin(a)
     const sunDir = skyState.sun.set(Math.cos(a), Math.max(-0.4, elev), 0.45).normalize()
     const day = Math.max(0, Math.min(1, elev * 2.5 + 0.25))
@@ -825,6 +1541,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     cityUniforms.uNight.value = Math.max(0, Math.min(1, (0.55 - day) * 2.2))
 
     const target = focusTarget ?? defaultFocus.set(0, runtime.heightAt(0, 0), 0)
+    runtime.livingNature.update(target, currentYear)
     if (skyDome) updateSky(skyDome, skyState)
     if (clouds) {
       clouds.visible = camera.position.y < 2200
@@ -839,21 +1556,23 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     const nearFog = Math.max(240, lookDist * 1.25)
     const fogLimit = Math.min(64000, Math.max(16000, runtime.city.extent * 5.0))
     const farFog = Math.min(fogLimit, nearFog + Math.max(10000, lookDist * 2.2))
-    fog.near += (nearFog - fog.near) * Math.min(1, clampedDt * 3)
-    fog.far += (farFog - fog.far) * Math.min(1, clampedDt * 3)
+    // (a frozen scene has no time to ease in: the fog follows the camera at once, or a jump would leave it wrong)
+    const fogEase = clampedDt > 0 ? Math.min(1, clampedDt * 3) : 1
+    fog.near += (nearFog - fog.near) * fogEase
+    fog.far += (farFog - fog.far) * fogEase
 
     if (sunLight) {
       sunLight.position.set(target.x + sunDir.x * 1600, target.y + Math.max(120, sunDir.y * 1600), target.z + sunDir.z * 1600)
       sunLight.target.position.copy(target)
       sunLight.target.updateMatrixWorld()
-      const high = Math.max(0, Math.min(1, sunDir.y * 2.2))
-      sunLight.intensity = day > 0.02 ? 0.2 + day * (2.4 + Math.max(0, 1 - day) * 1.2) : 0.35
+      const high = Math.max(0, Math.min(1, sunDir.y * 1.9))
+      sunLight.intensity = day > 0.02 ? 0.35 + day * (2.55 + Math.max(0, 1 - high) * 0.75) : 0.65
       if (day > 0.02) sunLight.color.copy(SUN_LOW).lerp(SUN_HIGH, high)
-      else sunLight.color.setRGB(0.55, 0.62, 0.85)
+      else sunLight.color.setRGB(0.45, 0.56, 0.88)
 
-      const span = Math.max(130, Math.min(440, lookDist * 0.75))
+      const span = Math.max(85, Math.min(280, lookDist * 0.62))
       const sc = sunLight.shadow.camera
-      if (Math.abs(sc.right - span) > 15) {
+      if (Math.abs(sc.right - span) > 12) {
         sc.left = -span
         sc.right = span
         sc.top = span
@@ -861,14 +1580,26 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
         sc.updateProjectionMatrix()
       }
     }
+    if (bounceLight) {
+      bounceLight.position.set(target.x - sunDir.x * 500, target.y + 220, target.z - sunDir.z * 500)
+      bounceLight.target.position.copy(target)
+      bounceLight.target.updateMatrixWorld()
+      bounceLight.color.copy(BOUNCE_WARM).lerp(SUN_HIGH, 0.25)
+      bounceLight.intensity = (sunLight ? sunLight.intensity : 2.2) * 0.16
+    }
     if (hemiLight) {
-      hemiLight.intensity = 0.3 + 1.2 * day
+      hemiLight.intensity = 0.52 + 0.86 * day
       hemiLight.color.copy(NIGHT_SKY).lerp(HEMI_SKY, day)
       hemiLight.groundColor.copy(NIGHT_GROUND).lerp(HEMI_GROUND, day)
     }
     if (ambientLight) {
-      ambientLight.intensity = 0.1 + 0.26 * day
+      ambientLight.intensity = 0.12 + 0.24 * day
     }
+    cityUniforms.uSunDir.value.copy(sunDir)
+    cityUniforms.uSunColor.value.copy(sunLight ? sunLight.color : SUN_HIGH)
+    cityUniforms.uSkyColor.value.copy(hemiLight ? hemiLight.color : HEMI_SKY).lerp(horizon, 0.35)
+    cityUniforms.uFogColor.value.copy(horizon)
+    cityUniforms.uSunIntensity.value = sunLight ? sunLight.intensity : 0.35 + day * 2.4
   }
 
   const initialCameraPlacement = () => {
@@ -947,59 +1678,289 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
 
     const hitPerson = runtime.crowd.pick(px, py, camera, width, height)
     if (hitPerson && hitPerson.dist < bestT + 4) {
-      const info = runtime.crowd.agentInfo(hitPerson.index)
-      if (info) {
-        const culture = runtime.city.era.culture
-        const person = personFor({
-          culture: info.lot >= 0 ? runtime.places.peopleCulture(info.lot) : culture,
-          region,
-          year: yr,
-          role: info.role,
-          body: info.body,
-          seed: info.seed,
-          home: runtime.places.homeLabel(info.lot, yr, culture),
-          homeShown: runtime.places.homeLabelShown(info.lot, yr, culture),
-          work: info.work ? { occupation: info.work.occupation, place: info.work.label, placeShown: info.work.labelShown } : undefined,
-        })
-        return {
-          kind: 'person',
-          index: hitPerson.index,
-          person,
-          activity: info.activity,
-          activityShown: info.activityShown,
-          carrying: info.carrying,
-          schedule: info.schedule,
-          inside: info.inside,
-          x: info.x,
-          y: info.y,
-          z: info.z,
-        }
-      }
+      const picked = selectPerson(hitPerson.index)
+      if (picked) return picked
     }
 
     if (showGoods) {
       const fi = pickFlow(runtime.flows, runtime.city.nav.nodes, px, py, camera, width, height)
-      if (fi >= 0) return { kind: 'flow', index: fi, flow: runtime.flows[fi] }
+      if (fi >= 0) {
+        clearSelectedRoute()
+        return { kind: 'flow', index: fi, flow: runtime.flows[fi] }
+      }
     }
 
     if (bestKind === 'lot' && bestIdx >= 0) {
+      clearSelectedRoute()
       return {
         kind: 'lot',
         index: bestIdx,
         lot: runtime.places.lot(bestIdx, yr, runtime.city.era.culture),
+        shopEconomy: runtime.crowd.shopEconomy(bestIdx, currentHour) ?? undefined,
         x: f[bestIdx * 8],
         z: f[bestIdx * 8 + 1],
       }
     }
     if (bestKind === 'site' && bestIdx >= 0) {
+      clearSelectedRoute()
       return { kind: 'site', index: bestIdx, site: runtime.city.sites[bestIdx] }
     }
+    if (bestT < Infinity) {
+      const gx = o.x + d.x * bestT
+      const gz = o.z + d.z * bestT
+      const atlasSel = selectAtlasPoint(gx, gz)
+      if (atlasSel) return atlasSel
+    }
+    clearSelectedRoute()
     return null
+  }
+
+  const selectAtlasPoint = (x: number, z: number): MusedCitySelection | null => {
+    const atlas = runtime.city.atlas
+    if (!atlas) return null
+    const yr = Math.round(currentYear)
+    const res = resolveAtlasAt(atlas, x, z, yr)
+    if (!res.zone && !res.street && !res.clearing) return null
+    clearSelectedRoute()
+    const title = res.clearing && res.clearing.kind !== 'park_glade' && !res.isProtectedGreen
+      ? res.clearing.name
+      : res.street && (!res.zone || res.zone.priority < 70)
+        ? res.street.name
+        : res.zone?.name ?? res.clearing?.name ?? res.street?.name ?? 'Rome'
+    const latinTitle = res.zone?.latinName ?? res.street?.latinName ?? res.clearing?.latinName
+    const category = res.isProtectedGreen
+      ? (res.zone?.category === 'cemetery' ? 'cemetery' : 'park_horti')
+      : res.clearing && res.clearing.kind !== 'park_glade'
+        ? res.clearing.kind
+        : res.zone?.category ?? (res.street ? 'street' : 'district')
+    const phases = res.zone?.phases.length
+      ? res.zone.phases
+      : res.clearing?.phases.length
+        ? res.clearing.phases
+        : res.street?.phases ?? []
+    return {
+      kind: 'atlas',
+      x,
+      z,
+      title,
+      latinTitle,
+      category,
+      prediction: res.prediction,
+      dominantTrades: res.dominantTrades,
+      zone: res.zone,
+      street: res.street,
+      clearing: res.clearing,
+      activePhase: res.phase,
+      phases,
+    }
+  }
+
+  const projectAtlasLabels = (camera: Camera, width: number, height: number): ProjectedAtlasLabel[] => {
+    const atlas = runtime.city.atlas
+    if (!atlas || width <= 0 || height <= 0) return []
+    const yr = Math.round(currentYear)
+    const camPos = camera.position
+    const camAlt = Math.max(20, camPos.y - runtime.heightAt(camPos.x, camPos.z))
+    const v = new Vector3()
+    const candidates: (ProjectedAtlasLabel & { sortScore: number })[] = []
+
+    const project = (wx: number, wy: number, wz: number): [number, number] | null => {
+      v.set(wx, wy, wz).project(camera)
+      if (v.z < -1 || v.z > 1) return null
+      const sx = (v.x * 0.5 + 0.5) * width
+      const sy = (-v.y * 0.5 + 0.5) * height
+      if (sx < 92 || sx > width - 92 || sy < 68 || sy > height - 118) return null
+      // Keep floating labels clear of the top-left title badge & top-right world-nav pill
+      if (sx < 510 && sy < 104) return null
+      if (sx > width - 480 && sy < 104) return null
+      return [sx, sy]
+    }
+
+    // 1. Urban Atlas zones: Protected Parks/Horti, Merging Villages/Pagi, Guild Quarters, Markets & Districts
+    for (const zn of atlas.zones) {
+      if (yr < zn.from || yr >= zn.to) continue
+      const ph = activePhaseAt(zn.phases, yr)
+      if (!ph) continue
+      const distCam = Math.hypot(zn.center[0] - camPos.x, zn.center[1] - camPos.z)
+      if (zn.priority < 50 && camAlt < 210) continue
+      if (distCam > Math.max(900, camAlt * 3.4)) continue
+      const gy = runtime.heightAt(zn.center[0], zn.center[1])
+      const sp = project(zn.center[0], gy + (zn.priority >= 95 ? 18 : 26), zn.center[1])
+      if (!sp) continue
+      const hasArrow = zn.name.includes('→')
+      const shortName = hasArrow
+        ? (ph.latinLabel ?? ph.label)
+        : zn.name.split('—')[0].trim()
+      const subtitle = ph.stage === 'village'
+        ? `Village · ${ph.label}`
+        : ph.stage === 'merging'
+          ? `Merging · ${ph.label}`
+          : ph.label
+      candidates.push({
+        id: zn.id,
+        kind: zn.priority >= 95 ? 'park' : 'zone',
+        category: zn.category,
+        name: shortName,
+        subtitle,
+        x: sp[0],
+        y: sp[1],
+        worldX: zn.center[0],
+        worldZ: zn.center[1],
+        priority: zn.priority + (ph.stage === 'village' || ph.stage === 'merging' ? 12 : 0),
+        sortScore: zn.priority * 10 - distCam * 0.04,
+      })
+    }
+
+    // 2. Named historical streets & guild vici (medium and close zoom; skip generic village tracks from high altitude)
+    if (camAlt < 680) {
+      for (const st of atlas.streets) {
+        if (yr < st.from || yr >= st.to) continue
+        const isNamed = st.kind === 'consular_via' || st.kind === 'guild_vicus' || st.kind === 'clivus'
+        if (!isNamed && camAlt > (yr < -625 ? 120 : 165)) continue
+        if (yr < -625 && camAlt > 220 && st.id.startsWith('d:')) continue
+        const distCam = Math.hypot(st.center[0] - camPos.x, st.center[1] - camPos.z)
+        if (distCam > (isNamed ? 520 : 190)) continue
+        const gy = runtime.heightAt(st.center[0], st.center[1])
+        const sp = project(st.center[0], gy + 7, st.center[1])
+        if (!sp) continue
+        candidates.push({
+          id: `st:${st.id}`,
+          kind: 'street',
+          category: st.kind,
+          name: st.latinName,
+          subtitle: st.name !== st.latinName ? st.name : (st.dominantTrades[0] ? `Guild street` : 'Street'),
+          x: sp[0],
+          y: sp[1],
+          worldX: st.center[0],
+          worldZ: st.center[1],
+          priority: isNamed ? 68 : 44,
+          sortScore: (isNamed ? 680 : 420) - distCam * 0.15,
+        })
+      }
+    }
+
+    // 3. Piazzas, Forum Forecourts, Park Glades, Market Courts & Neighborhood Clearings
+    if (camAlt < 560) {
+      for (const cl of atlas.clearings) {
+        if (yr < cl.from || yr >= cl.to) continue
+        if (cl.kind === 'forum_apron' && camAlt > 130) continue
+        const major = cl.kind === 'piazza' || cl.kind === 'market_court' || cl.kind === 'quay_yard' || cl.kind === 'parade_ground'
+        if (!major && camAlt > 195) continue
+        const distCam = Math.hypot(cl.center[0] - camPos.x, cl.center[1] - camPos.z)
+        if (distCam > (major ? 560 : 210)) continue
+        const gy = runtime.heightAt(cl.center[0], cl.center[1])
+        const sp = project(cl.center[0], gy + 10, cl.center[1])
+        if (!sp) continue
+        candidates.push({
+          id: cl.id,
+          kind: cl.kind === 'park_glade' ? 'park' : 'clearing',
+          category: cl.kind,
+          name: cl.name,
+          subtitle: cl.latinName,
+          x: sp[0],
+          y: sp[1],
+          worldX: cl.center[0],
+          worldZ: cl.center[1],
+          priority: major ? 74 : 52,
+          sortScore: (major ? 740 : 500) - distCam * 0.12,
+        })
+      }
+    }
+
+    // 4. Close-up individual buildings & guild shops (so when zooming into ANY street, every shop/house is labeled!)
+    if (camAlt < 135) {
+      const f = runtime.city.lots.f
+      const nLots = Math.floor(f.length / 8)
+      for (let i = 0; i < nLots; i++) {
+        if (yr < f[i * 8 + 5] || yr >= f[i * 8 + 6]) continue
+        const lx = f[i * 8], lz = f[i * 8 + 1]
+        const distCam = Math.hypot(lx - camPos.x, lz - camPos.z)
+        if (distCam > 145) continue
+        const trade = runtime.places.tradeOfLot(i, yr, runtime.city.era.culture)
+        const gy = runtime.heightAt(lx, lz)
+        const sp = project(lx, gy + f[i * 8 + 7] * 3.2 + 3.2, lz)
+        if (!sp) continue
+        const labelName = trade ? trade.label : `${Math.round(f[i * 8 + 7])}-storey ${f[i * 8 + 7] >= 3 ? 'Insula' : 'Domus'}`
+        candidates.push({
+          id: `lot:${i}`,
+          kind: 'lot',
+          category: trade ? 'shop' : 'building',
+          name: labelName.charAt(0).toUpperCase() + labelName.slice(1),
+          subtitle: trade ? `${trade.worker} · click for rooms` : 'Click for floor plan & rooms',
+          x: sp[0],
+          y: sp[1],
+          worldX: lx,
+          worldZ: lz,
+          priority: trade ? 60 : 38,
+          sortScore: (trade ? 620 : 360) - distCam * 2.1,
+          lotIndex: i,
+        })
+      }
+    }
+
+    // 5. Major standing Landmarks
+    for (let i = 0; i < runtime.city.sites.length; i++) {
+      const st = runtime.city.sites[i]
+      if (yr < st.from || yr >= st.to) continue
+      if (Math.max(st.L, st.W) < 28 && camAlt > 220) continue
+      const distCam = Math.hypot(st.x - camPos.x, st.z - camPos.z)
+      if (distCam > Math.max(650, camAlt * 2.8)) continue
+      const gy = runtime.heightAt(st.x, st.z)
+      const sp = project(st.x, gy + Math.max(8, st.H) + 5, st.z)
+      if (!sp) continue
+      candidates.push({
+        id: `site:${st.id}`,
+        kind: 'site',
+        category: st.type,
+        name: st.name.replace(/\s*\(.*\)$/, ''),
+        subtitle: st.type.replace(/_/g, ' '),
+        x: sp[0],
+        y: sp[1],
+        worldX: st.x,
+        worldZ: st.z,
+        priority: 76,
+        sortScore: 760 - distCam * 0.08,
+        siteIndex: i,
+      })
+    }
+
+    // Screen-space collision decluttering & exact-name deduplication (never show "Semita Pagi" x3 at once!)
+    candidates.sort((a, b) => b.sortScore - a.sortScore)
+    const accepted: ProjectedAtlasLabel[] = []
+    const seenStreetOrZoneNames = new Set<string>()
+    for (const c of candidates) {
+      if (accepted.length >= 22) break
+      if (c.kind === 'street' || c.kind === 'clearing' || c.kind === 'zone') {
+        const key = `${c.kind}:${c.name.toLowerCase()}`
+        if (seenStreetOrZoneNames.has(key)) continue
+      }
+      const overlaps = accepted.some(o => Math.abs(o.x - c.x) < 156 && Math.abs(o.y - c.y) < 40)
+      if (overlaps) continue
+      if (c.kind === 'street' || c.kind === 'clearing' || c.kind === 'zone') {
+        seenStreetOrZoneNames.add(`${c.kind}:${c.name.toLowerCase()}`)
+      }
+      accepted.push({
+        id: c.id,
+        kind: c.kind,
+        category: c.category,
+        name: c.name,
+        subtitle: c.subtitle,
+        x: c.x,
+        y: c.y,
+        worldX: c.worldX,
+        worldZ: c.worldZ,
+        priority: c.priority,
+        lotIndex: c.lotIndex,
+        siteIndex: c.siteIndex,
+      })
+    }
+    return accepted
   }
 
   const dispose = () => {
     disposed = true
     closeInterior()
+    routeOverlay.dispose()
     runtime.dispose()
     if (skyDome) {
       skyDome.geometry.dispose()
@@ -1050,23 +2011,51 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     get crowd() {
       return runtime.crowd
     },
+    demographics,
     get interior() {
       return interiorView()
     },
     openInterior,
     setInteriorFloor,
     closeInterior,
+    projectInteriorRoomLabels,
+    projectAtlasLabels,
+    selectAtlasPoint,
+    selectPerson,
+    selectNearestResident,
+    selectResidentForLot,
+    clearSelectedRoute,
+    getSelectedRouteBounds,
+    projectSelectedRouteBadges,
     get year() {
       return currentYear
     },
     get hour() {
       return currentHour
     },
+    get clockMode() {
+      return clockMode
+    },
+    get daySeconds() {
+      return daySeconds
+    },
+    get calendar() {
+      return romanCalendarFor(currentYear, calendarDayIndex)
+    },
     heightAt: (x: number, z: number) => runtime.heightAt(x, z),
     initialCameraPlacement,
     placeCamera,
     setYear,
+    setYearAsync,
     setHour,
+    setClockMode,
+    syncWorldClock,
+    setCalendarDay,
+    setEngagedAgents,
+    agentEconomy: (agentIndex: number) => runtime.crowd.agentEconomy(agentIndex, currentHour),
+    shopEconomy: (lotIndex: number) => runtime.crowd.shopEconomy(lotIndex, currentHour),
+    cityEconomy: () => runtime.crowd.cityEconomy(currentHour),
+    setTimeScale,
     setHeroAgents: indices => {
       heroAgentIndices.clear()
       for (const index of indices) heroAgentIndices.add(index)

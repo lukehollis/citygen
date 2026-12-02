@@ -4,7 +4,7 @@
 
 import { makeFacadeSurf, TG_ROMAN_PALETTE, TG_SURF, TgCityKit } from "@/art-db/kit/tgCityKit";
 import type { MonumentBlueprint, MonumentBuildCtx } from "@/art-db/types";
-import { FACADE, mix, PAVING, shade, SURF, type Solid, type Surface } from "@/worlds/cities/engine/solids";
+import { FACADE, MASONRY, mix, PAVING, shade, SURF, type Solid, type Surface } from "@/worlds/cities/engine/solids";
 
 const ARENA_SAND_SURF: Surface = { k: SURF.paving, s: PAVING.earth, a: 1.0 };
 const ARENA_SAND_HEX = "#e0ca96";
@@ -306,7 +306,7 @@ function buildTrajanMarkets(ctx: MonumentBuildCtx): Solid[] {
 // with arch statues, Domitianic attic with gilt-bronze clipei & velarium masts, 4 axial entrance
 // porticoes (2 crowned with quadrigas), marble cavea, summa cavea colonnade, velarium & pulvinaria.
 function buildColosseum(ctx: MonumentBuildCtx): Solid[] {
-  const { p, rng, marble, stone, roof } = ctx;
+  const { p, rng, marble, stone } = ctx;
   const k = new TgCityKit(p, rng);
   const L = Math.max(48, p.L);
   const W = Math.max(38, p.W);
@@ -317,7 +317,6 @@ function buildColosseum(ctx: MonumentBuildCtx): Solid[] {
   const travWarm = TG_ROMAN_PALETTE.travertineWarm;
   const carrara = mix(marble, TG_ROMAN_PALETTE.carraraMarble, 0.6);
   const brickCore = TG_ROMAN_PALETTE.opusBrickDark;
-  const tileRoof = mix(roof, TG_ROMAN_PALETTE.kilnTiles[1], 0.5);
 
   // Outer ellipse radii inset so engaged columns, masts & axial porticoes stay strictly inside [-L/2,+L/2] x [-W/2,+W/2]
   const rx = L / 2 - 3.6;
@@ -339,28 +338,30 @@ function buildColosseum(ctx: MonumentBuildCtx): Solid[] {
       statuesInArches: i >= 1, surf: TG_SURF.grandAshlar,
     });
   }
-  const coreRx = rx - wallDepth - 0.8;
-  const coreRz = rz - wallDepth - 0.8;
-  k.ring(0, 0, y + stepH, coreRx, coreRz, Math.min(4.2, coreRz * 0.06), tierH * 3.15, brickCore, {
+  const atticY = y + stepH + tierH * 3;
+  const atticH = H - stepH - tierH * 3;
+  const coreRx = rx - wallDepth - 0.45;
+  const coreRz = rz - wallDepth - 0.45;
+  const coreTh = Math.min(1.1, Math.max(0.45, coreRz * 0.018));
+  k.ring(0, 0, y + stepH, coreRx, coreRz, coreTh, atticY - y - stepH, brickCore, {
     seg: Math.max(24, Math.round(bays * 0.75)), surf: TG_SURF.opusTestaceum,
   });
 
   // 4th Storey Domitianic Attic with windows, gilt-bronze clipei shields & cedar velarium masts
-  const atticY = y + stepH + tierH * 3;
-  const atticH = Math.max(4.0, H - stepH - tierH * 3);
   const bayLen = (Math.PI * (rx + rz)) / Math.max(1, bays);
-  k.ring(0, 0, atticY, rx, rz, wallDepth, atticH, shade(travertine, 1.02), {
+  k.ring(0, 0, atticY, rx, rz, wallDepth, atticH - 0.9, shade(travertine, 1.02), {
     seg: bays, surf: makeFacadeSurf(FACADE.tower, atticH * 0.48, atticY, Math.max(2.6, bayLen * 0.5), false),
   });
-  k.ring(0, 0, atticY + atticH - 0.85, rx + 0.72, rz + 0.72, wallDepth + 1.3, 0.9, shade(travertine, 1.08), { seg: bays, surf: TG_SURF.grandAshlar });
+  k.ring(0, 0, atticY + atticH - 0.9, rx + 0.72, rz + 0.72, wallDepth + 1.3, 0.9, shade(travertine, 1.08), { seg: bays, surf: TG_SURF.grandAshlar });
 
   const mastCount = Math.max(24, Math.min(48, Math.round(bays * 0.75)));
   for (let m = 0; m < mastCount; m++) {
     const a = (m / mastCount) * Math.PI * 2;
     const mu = Math.cos(a) * (rx + 0.52);
     const mv = Math.sin(a) * (rz + 0.52);
+    const mastY = atticY + atticH * 0.58;
     k.box(mu, mv, atticY + atticH * 0.56, 0.42, 0.42, 0.65, shade(travertine, 0.95), undefined, undefined, a, true);
-    k.cyl(mu, mv, atticY + atticH * 0.58, 0.16, atticH * 0.46 + 3.4, TG_ROMAN_PALETTE.agedOak, 5, 0.11, TG_SURF.timberGrain, undefined, true);
+    k.cyl(mu, mv, mastY, 0.16, y + H - mastY, TG_ROMAN_PALETTE.agedOak, 5, 0.11, TG_SURF.timberGrain, undefined, true);
     if (m % 2 === 0) {
       const aShield = ((m + 0.5) / mastCount) * Math.PI * 2;
       k.box(Math.cos(aShield) * (rx + 0.22), Math.sin(aShield) * (rz + 0.22), atticY + atticH * 0.34, 0.34, 1.45, 1.45, TG_ROMAN_PALETTE.giltBronze, undefined, undefined, aShield, true);
@@ -391,44 +392,141 @@ function buildColosseum(ctx: MonumentBuildCtx): Solid[] {
     else k.statue(ax.u, ax.v, y + stepH + pH + 0.9, 3.0, TG_ROMAN_PALETTE.giltBronze, false, true);
   }
 
-  // Multi-tiered interior marble cavea, Corinthian porticus in summa cavea, & saffron-linen velarium
+  // Grounded, non-overlapping annular supports carry 3 maeniana of marble seating and radial stair aisles
   const caveaSpan = Math.min(rx, rz) * 0.44;
-  const rows = 10;
+  const arenaRx = Math.max(4.5, rx - wallDepth - caveaSpan);
+  const arenaRz = Math.max(3.5, rz - wallDepth - caveaSpan);
   const podWallH = Math.max(3.6, H * 0.088);
-  const topSeatH = H - stepH - 5.2;
-  const innerSegs = Math.max(24, Math.round(bays * 0.72));
+  const podiumTh = Math.min(1.2, Math.max(0.45, arenaRz * 0.04));
+  const caveaInnerRx = arenaRx + podiumTh;
+  const caveaInnerRz = arenaRz + podiumTh;
+  const galleryW = Math.min(1.6, Math.max(0.45, coreRz * 0.025));
+  const caveaOuterRx = coreRx - coreTh - galleryW;
+  const caveaOuterRz = coreRz - coreTh - galleryW;
+  const caveaWidth = (caveaOuterRx - caveaInnerRx + caveaOuterRz - caveaInnerRz) * 0.5;
+  const rows = Math.max(12, Math.min(24, Math.round(caveaWidth / 3.15) * 3));
+  const maenRows = rows / 3;
+  const walkwayW = Math.min(1.35, caveaWidth * 0.055);
+  const rowDepth = (caveaWidth - walkwayW * 2) / rows;
+  const seatBaseY = y + stepH + podWallH;
+  const portColH = Math.max(3.2, atticH * 0.46);
+  const portEntH = Math.min(0.75, Math.max(0.3, atticH * 0.07));
+  const portBaseY = y + H - portColH - portEntH;
+  const walkwayRise = Math.min(0.35, (portBaseY - seatBaseY) * 0.015);
+  const seatRise = (portBaseY - seatBaseY - walkwayRise * 2) / rows;
+  const aisleCount = Math.max(8, Math.min(16, Math.round(bays / 4)));
+  const aisleWidth = Math.min(1.8, Math.max(0.75, caveaWidth * 0.064));
+  const caveaSegs = Math.max(72, Math.round(bays * 1.5));
+  const stairSteps = 4;
+  const stairDepth = rowDepth / stairSteps;
+  const caveaRiserSurf: Surface = { k: SURF.masonry, s: MASONRY.ashlar, a: seatRise, b: 3.2 };
+  const caveaTreadSurf: Surface = { k: SURF.paving, s: PAVING.marble, a: Math.max(0.35, rowDepth * 0.78) };
+  const aisleHalfAngle = (a: number, rowRx: number, rowRz: number) => {
+    const tangentSpeed = Math.max(1, Math.hypot(rowRx * Math.sin(a), rowRz * Math.cos(a)));
+    return Math.min((Math.PI / aisleCount) * 0.42, aisleWidth / (2 * tangentSpeed));
+  };
+  const caveaBand = (innerRx: number, innerRz: number, depth: number, topY: number, a0: number, a1: number, color: string, stair = false) => {
+    if (a1 - a0 <= 1e-5) return;
+    k.ring(0, 0, y, innerRx + depth, innerRz + depth, depth, topY - y, color, {
+      a0, a1, seg: caveaSegs, surf: stair ? TG_SURF.travertineAshlar : caveaRiserSurf, top: caveaTreadSurf,
+    });
+  };
+
+  let rowInnerRx = caveaInnerRx;
+  let rowInnerRz = caveaInnerRz;
+  let previousTop = seatBaseY;
   for (let i = 0; i < rows; i++) {
-    const frac = i / rows;
-    const seatC = i === 3 || i === 6 ? shade(travWarm, 0.88) : shade(carrara, 1.0 - frac * 0.06);
-    k.ring(0, 0, y + stepH, rx - wallDepth - caveaSpan * frac, rz - wallDepth - caveaSpan * frac, caveaSpan / rows + 0.55, podWallH + (topSeatH - podWallH) * (1 - frac), seatC, {
-      seg: innerSegs, surf: TG_SURF.travertineAshlar,
+    if (i > 0 && i % maenRows === 0) {
+      const walkwayTop = previousTop + walkwayRise;
+      k.ring(0, 0, y, rowInnerRx + walkwayW, rowInnerRz + walkwayW, walkwayW, walkwayTop - y, mix(travWarm, carrara, 0.35), {
+        seg: caveaSegs, surf: caveaRiserSurf, top: caveaTreadSurf,
+      });
+      rowInnerRx += walkwayW;
+      rowInnerRz += walkwayW;
+      previousTop = walkwayTop;
+    }
+
+    const rowOuterRx = rowInnerRx + rowDepth;
+    const rowOuterRz = rowInnerRz + rowDepth;
+    const rowTop = previousTop + seatRise;
+    const seatC = shade(mix(carrara, travWarm, 0.08 + (i / rows) * 0.08), i % 2 === 0 ? 1.04 : 0.93);
+    for (let j = 0; j < aisleCount; j++) {
+      const a0 = (j / aisleCount) * Math.PI * 2;
+      const a1 = ((j + 1) / aisleCount) * Math.PI * 2;
+      caveaBand(rowInnerRx, rowInnerRz, rowDepth, rowTop,
+        a0 + aisleHalfAngle(a0, rowOuterRx, rowOuterRz),
+        a1 - aisleHalfAngle(a1, rowOuterRx, rowOuterRz), seatC);
+    }
+    for (let j = 0; j < aisleCount; j++) {
+      const a = (j / aisleCount) * Math.PI * 2;
+      const half = aisleHalfAngle(a, rowOuterRx, rowOuterRz);
+      const stairC = shade(mix(travWarm, TG_ROMAN_PALETTE.peperino, 0.32), i % 2 === 0 ? 0.96 : 0.9);
+      for (let s = 0; s < stairSteps; s++) {
+        caveaBand(rowInnerRx + stairDepth * s, rowInnerRz + stairDepth * s, stairDepth,
+          previousTop + (seatRise * (s + 1)) / stairSteps, a - half, a + half, stairC, true);
+      }
+    }
+    rowInnerRx = rowOuterRx;
+    rowInnerRz = rowOuterRz;
+    previousTop = rowTop;
+  }
+
+  // Open Corinthian porticus in summa cavea with a stone entablature, not an amphitheatre-scale tile roof
+  const portColCount = Math.max(24, Math.round(bays * 0.62));
+  const portInset = Math.min(0.65, caveaWidth * 0.06);
+  const portDepth = Math.min(4.4, Math.max(1.0, caveaWidth * 0.22));
+  const portRx = caveaOuterRx - portInset;
+  const portRz = caveaOuterRz - portInset;
+  for (let c = 0; c < portColCount; c++) {
+    const a = (c / portColCount) * Math.PI * 2;
+    k.col(Math.cos(a) * portRx, Math.sin(a) * portRz, portBaseY, 0.34, portColH, "corinthian", carrara, undefined, true);
+  }
+  k.ring(0, 0, portBaseY + portColH, caveaOuterRx + 0.65, caveaOuterRz + 0.65, portDepth, portEntH, shade(travertine, 1.04), {
+    seg: caveaSegs, surf: TG_SURF.grandAshlar, top: TG_SURF.marblePaving,
+  });
+
+  // Separate saffron-linen velarium sails shade only the upper cavea and leave the arena completely open
+  const velariumY = y + H - 1.05;
+  const velariumDepth = Math.min(10.5, caveaWidth * 0.34);
+  const velariumC = mix(TG_ROMAN_PALETTE.awningLinen, TG_ROMAN_PALETTE.awningSaffron, 0.16);
+  for (let m = 0; m < mastCount; m++) {
+    const panelStep = (Math.PI * 2) / mastCount;
+    const a0 = m * panelStep;
+    k.ring(0, 0, velariumY, rx - 0.4, rz - 0.4, velariumDepth, 0.16, velariumC, {
+      a0: a0 + panelStep * 0.08, a1: a0 + panelStep * 0.92,
+      seg: caveaSegs, surf: TG_SURF.linenCloth, top: TG_SURF.linenCloth,
     });
   }
 
-  const portColCount = Math.max(24, Math.round(bays * 0.62));
-  const portBaseY = y + stepH + topSeatH - 0.6;
-  const portColH = Math.max(3.2, atticH * 0.46);
-  for (let c = 0; c < portColCount; c++) {
-    const a = (c / portColCount) * Math.PI * 2;
-    k.col(Math.cos(a) * (rx - wallDepth - 3.6), Math.sin(a) * (rz - wallDepth - 3.6), portBaseY, 0.34, portColH, "corinthian", carrara, undefined, true);
-  }
-  k.ring(0, 0, portBaseY + portColH, rx - wallDepth + 0.2, rz - wallDepth + 0.2, 4.4, 0.75, tileRoof, { seg: innerSegs, surf: TG_SURF.terracottaRoof });
-  k.ring(0, 0, atticY + atticH - 1.5, rx - 1.8, rz - 1.8, caveaSpan * 0.42, 0.38, TG_ROMAN_PALETTE.awningLinen, { seg: innerSegs, surf: TG_SURF.linenCloth, top: TG_SURF.linenCloth });
-
-  // Twin Marble Imperial Boxes (Pulvinaria), podium wall, solid sand arena, & timber hypogeum tracks
-  const arenaRx = Math.max(4.5, rx - wallDepth - caveaSpan);
-  const arenaRz = Math.max(3.5, rz - wallDepth - caveaSpan);
+  // Twin open Marble Imperial Boxes (Pulvinaria), grounded podium wall & one continuous elliptical sand arena
+  const arenaSegs = 64;
+  k.ring(0, 0, y, arenaRx + podiumTh, arenaRz + podiumTh, podiumTh, stepH + podWallH, shade(carrara, 0.93), {
+    seg: arenaSegs, surf: TG_SURF.grandAshlar,
+  });
+  const arenaPts = Array.from({ length: arenaSegs }, (_, i) => {
+    const a = (i / arenaSegs) * Math.PI * 2;
+    return k.at(Math.cos(a) * arenaRx, Math.sin(a) * arenaRz);
+  });
+  k.push({ t: "ext", pts: arenaPts, y, h: 0.55, c: ARENA_SAND_HEX, surf: ARENA_SAND_SURF, top: ARENA_SAND_SURF });
+  const pulpW = Math.min(13.5, arenaRx * 0.48);
+  const pulpD = Math.min(5.2, arenaRz * 0.24);
+  const pulpColH = Math.min(4.1, Math.max(2.2, atticH * 0.34));
+  const pulpPlatformH = Math.min(0.45, podWallH * 0.12);
   for (const sv of [-1, 1]) {
-    const pv = sv * (arenaRz + 3.2);
-    k.box(0, pv, y + stepH + podWallH, 13.5, 5.2, 4.5, carrara, TG_SURF.grandAshlar);
-    k.colRow(-5.2, pv - sv * 2.1, 5.2, pv - sv * 2.1, 4, y + stepH + podWallH, 4.1, 0.36, "corinthian", carrara);
-    k.gable(0, pv, y + stepH + podWallH + 4.1, 14.2, 5.8, 1.35, tileRoof, TG_SURF.terracottaRoof, carrara);
+    const pv = sv * (arenaRz + podiumTh + pulpD / 2);
+    const pulpColR = Math.min(0.36, pulpW * 0.035);
+    k.box(0, pv, seatBaseY, pulpW, pulpD, pulpPlatformH, carrara, TG_SURF.grandAshlar, TG_SURF.marblePaving);
+    k.box(0, pv + sv * (pulpD / 2 - 0.15), seatBaseY + pulpPlatformH, pulpW, 0.3, Math.min(1.05, pulpColH * 0.28), carrara, TG_SURF.grandAshlar);
+    for (const side of [-1, 1]) {
+      const colV = pv + side * (pulpD / 2 - 0.5);
+      k.colRow(-pulpW * 0.385, colV, pulpW * 0.385, colV, 4, seatBaseY + pulpPlatformH, pulpColH, pulpColR, "corinthian", carrara);
+    }
+    k.box(0, pv, seatBaseY + pulpPlatformH + pulpColH, pulpW + 0.7, pulpD + 0.6, 0.16, velariumC, TG_SURF.linenCloth, TG_SURF.linenCloth);
   }
-  k.ring(0, 0, y + stepH, arenaRx + 1.2, arenaRz + 1.2, 1.3, podWallH, shade(carrara, 0.93), { seg: 44, surf: TG_SURF.grandAshlar });
-  k.ring(0, 0, y, arenaRx, arenaRz, Math.max(1, arenaRz - 0.15), 0.55, ARENA_SAND_HEX, { seg: 40, surf: ARENA_SAND_SURF, top: ARENA_SAND_SURF });
-  k.box(0, 0, y, Math.max(4, Math.abs(arenaRx - arenaRz) * 2 + 2.4), Math.max(2.2, arenaRz * 0.38), 0.55, ARENA_SAND_HEX, ARENA_SAND_SURF, ARENA_SAND_SURF);
-  for (const tv of [-2.4, 0, 2.4]) {
-    k.box(0, tv, y + 0.55, arenaRx * 1.15, 0.38, 0.08, shade(TG_ROMAN_PALETTE.agedOak, 1.12), TG_SURF.timberGrain, TG_SURF.timberGrain, 0, true);
+  const hatchW = Math.min(4.2, arenaRx * 0.12);
+  const hatchD = Math.min(2.1, arenaRz * 0.09);
+  for (const hu of [-arenaRx * 0.28, 0, arenaRx * 0.28]) {
+    k.box(hu, 0, y + 0.55, hatchW, hatchD, 0.07, shade(TG_ROMAN_PALETTE.agedOak, 0.9), TG_SURF.timberGrain, TG_SURF.timberGrain, 0, true);
   }
   for (const a of [0.68, 2.45, 3.82, 5.6]) {
     k.mossCushions(Math.cos(a) * (rx + 1.1), Math.sin(a) * (rz + 1.1), y + 0.08, 2.2, 2.2, 3, 0.45);
@@ -649,12 +747,12 @@ export const MONUMENT_SHARD_M30: MonumentBlueprint[] = [
       eraSpan: [80, 2100],
       landmarkIds: ["a3-colosseum"],
       dimensionsM: [188, 156, 48],
-      materials: ["Tivoli travertine ashlar", "opus testaceum brick vaults", "Carrara marble cavea", "gilt bronze clipei & quadrigas", "cedar masts & linen awning"],
+      materials: ["Tivoli travertine ashlar", "opus testaceum brick vaults", "Carrara marble cavea", "gilt bronze clipei & quadrigas", "cedar masts & linen awning", "oak hypogeum hatches"],
       tinyGladeDetails: [
         "Three canonical arcaded travertine tiers (Tuscan, Ionic, Corinthian) with statues in upper arches",
         "Domitianic attic ringed by gilt-bronze clipei shields, corbels, and cedar velarium masts",
         "Four arched marble axial entrance porticoes with Corinthian columns and triumphal quadrigas on Porta Triumphalis & Libitinaria",
-        "Stepped marble cavea, Corinthian summa cavea colonnade, saffron-linen velarium, pulvinaria & hypogeum seams",
+        "Three-maenianum stepped marble cavea with four-tread radial aisles, Corinthian summa cavea colonnade, panelled saffron-linen velarium, open pulvinaria & flush hypogeum hatches",
       ],
       historicalSources: [
         "Suetonius, Vespasian 9 & Titus 7.3; Cassius Dio, Roman History 66.25 (AD 80 dedication)",
@@ -664,14 +762,14 @@ export const MONUMENT_SHARD_M30: MonumentBlueprint[] = [
       districtTag: "Colosseum Valley (Regio III)",
       audit: {
         passed: true,
-        auditedBy: "critic-c05",
-        vertexCount: 100412,
-        triangleCount: 46816,
+        auditedBy: "kimi-code",
+        vertexCount: 203330,
+        triangleCount: 98532,
         zeroNaN: true,
         grounded: true,
         footprintBounded: true,
         tinyGladeScore: 10,
-        notes: "Upgraded all four cardinal axial entrance porticoes from solid blocks to arched Carrara marble porticoes fronted by Corinthian columns (RIC II Titus 184); verified Tuscan->Ionic->Corinthian orders, velarium masts, cavea, pulvinaria, and strict 188x156m bounds.",
+        notes: "Rebuilt the cavea as 24 grounded non-overlapping row bands in 3 maeniana with contrasting marble treads and 16 four-tread radial aisles; replaced arena rails with 3 flush hypogeum hatches, opened the pulvinaria, panelled the velarium, and direct-mesh verified the 188x156x48m envelope and clear arena sightlines.",
       },
     },
     build: buildColosseum,

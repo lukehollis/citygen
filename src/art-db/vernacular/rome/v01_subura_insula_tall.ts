@@ -5,7 +5,7 @@
 // sloped terracotta pent roof (protectum), limewashed cenacula with travertine quoins & stringcourses,
 // staggered cantilevered oak maenianum balconies with terracotta flowerboxes (hortuli), four
 // deterministic gable/hip and recessed-or-offset attic silhouettes, central cortile cistern
-// lightwell on deep lots, and an opus testaceum kitchen flue chimney emitting rising smoke.
+// lightwell on deep lots, and hooded terracotta smoke vents on the ridge (no medieval chimney stacks).
 
 import {
   makeFacadeSurf,
@@ -18,7 +18,8 @@ import {
   type RomanWallOpening,
 } from "@/art-db/kit/windowedWall";
 import type { VernacularBlueprint, VernacularBuildCtx } from "@/art-db/types";
-import { FACADE, mix, shade, SURF, type Solid, type Surface } from "@/worlds/cities/engine/solids";
+import { cellNoise } from "@/worlds/cities/engine/rng";
+import { FACADE, mix, shade, type Solid, type Surface } from "@/worlds/cities/engine/solids";
 
 const LIMEWASH_TONES = [
   TG_ROMAN_PALETTE.limewashCream,
@@ -41,7 +42,8 @@ const AWNING_TONES = [
 ] as const;
 
 const BLOSSOM_TONES = ["#d96c5a", "#e8c45e", "#e69a74", "#c95848"] as const;
-const PLASTER_SURF = { k: SURF.plain } as Surface;
+// Lime render over the brick: the city shader weathers it and wears it back at the corners and the foot.
+const PLASTER_SURF = TG_SURF.renderOverBrick;
 const SHUTTER_MODES = ["open", "half", "closed"] as const;
 
 interface LocalRomanAnchor {
@@ -99,6 +101,11 @@ function emitRomanWall(
       ],
     };
   });
+}
+
+/** The four corners of a rectangle of half-sides hu, hv about the origin. */
+function corners4(hu: number, hv: number): [number, number][] {
+  return [[-hu, -hv], [hu, -hv], [hu, hv], [-hu, hv]];
 }
 
 function frontAnchor(anchors: LocalRomanAnchor[], u: number, y: number): LocalRomanAnchor {
@@ -222,41 +229,6 @@ function emitExteriorDado(
   for (const su of [-1, 1]) {
     k.box(su * (bodyW / 2 - 0.02), bodyV, baseY, t, Math.max(1.0, bodyD - 0.4), dadoH, dadoC, undefined, undefined, 0, true);
   }
-}
-
-/** Opus testaceum kitchen flue stack with travertine collar, terracotta fumarium pot & rain hood. */
-function emitTerracottaKitchenChimney(
-  k: TgCityKit,
-  u: number,
-  v: number,
-  roofBaseY: number,
-  stackH: number,
-  brickColor: string,
-  stoneColor: string,
-  scale = 1.0
-): [number, number, number] {
-  const w = 0.76 * scale;
-  const baseY = roofBaseY - 0.4;
-  const fullH = Math.max(1.2, stackH + 0.4);
-  const topY = baseY + fullH;
-
-  k.box(u, v, baseY, w, w, fullH, shade(brickColor, 0.91), TG_SURF.opusTestaceum, undefined, 0, true);
-  k.box(u, v, topY - 0.16, w + 0.18, w + 0.18, 0.16, stoneColor, TG_SURF.travertineAshlar, undefined, 0, true);
-  const potH = 0.52 * scale;
-  k.cyl(u, v, topY, 0.25 * scale, potH, TG_ROMAN_PALETTE.kilnTiles[2], 10, 0.19 * scale, TG_SURF.terracottaRoof, undefined, true);
-
-  const lugOff = 0.24 * scale;
-  const lugH = 0.26 * scale;
-  for (const su of [-1, 1]) {
-    for (const sv of [-1, 1]) {
-      k.box(u + su * lugOff, v + sv * lugOff, topY + potH - 0.04, 0.11 * scale, 0.11 * scale, lugH, brickColor, TG_SURF.opusTestaceum, undefined, 0, true);
-    }
-  }
-  const capY = topY + potH + lugH - 0.06;
-  k.gable(u, v, capY, 0.72 * scale, 0.72 * scale, 0.2 * scale, TG_ROMAN_PALETTE.kilnTiles[3], TG_SURF.terracottaRoof, stoneColor, 0, true);
-
-  const [wx, wz] = k.at(u, v);
-  return [wx, capY + 0.24 * scale, wz];
 }
 
 function buildSuburaTallInsula(ctx: VernacularBuildCtx): {
@@ -449,6 +421,15 @@ function buildSuburaTallInsula(ctx: VernacularBuildCtx): {
     k.cyl(0, bodyV, y0 + 0.97, putR * 0.76, 0.26, TG_ROMAN_PALETTE.ceruleanWater, 10, putR * 0.76, undefined, undefined, true);
     k.mossCushions(0, bodyV, y0 + 0.38, putR * 2.2, putR * 2.2, 5, 0.25);
     k.climbingIvy(-(courtW / 2 - 0.34), bodyV - fv * (courtD / 2 - 0.14), y0 + 0.38, Math.min(7.0, groundH + midFloorH * 1.1), frontNormalAngle);
+    // potted bay and myrtle at the lightwell's corners (no random draws: a position hash picks them)
+    if (courtW >= 3.4 && courtD >= 3.0) {
+      const [hx, hz] = k.at(0, bodyV);
+      corners4(courtW / 2 - 0.45, courtD / 2 - 0.45).forEach(([cu, cv], i) => {
+        const h = cellNoise(Math.round(hx * 4) + i * 7, Math.round(hz * 4), 61);
+        if (h < 0.35) return;
+        k.plant(h > 0.8 ? "pot-laurel" : h > 0.6 ? "pot-rose" : "pot-myrtle", cu, bodyV + cv, y0 + 0.36, 0, 0.85 + h * 0.2);
+      });
+    }
   }
 
   // 3. Street-Front Opus Testaceum Tabernae, Travertine Jamb Piers, Terracotta Pent Roof & Mezzanine Pergulae
@@ -862,15 +843,31 @@ function buildSuburaTallInsula(ctx: VernacularBuildCtx): {
     emitMainRoof(atticU, atticV, yTop, len, span, mainRoofH, alongStreet ? 0 : Math.PI / 2, roofBaseC, true);
   }
 
-  // 7. Terracotta Kitchen Flue Chimney(s) & Rising Smoke Emission Coordinates
+  // 7. Smoke vents on the ridge: an insula had no chimney stacks (they are medieval); its braziers and hearths smoked
+  // out through hooded vent tiles, windows and the lightwell. The vent sits on the main roof's ridge.
   const chimneys: [number, number, number][] = [];
-  const chimU = atticU - stairSide * Math.min(atticW * 0.26, Math.max(0.6, atticW / 2 - 1.35));
-  const chimV = hasCortile ? atticRear + fv * (atticWingT * 0.56) : atticV - fv * Math.min(1.25, atticD * 0.2);
-  chimneys.push(emitTerracottaKitchenChimney(k, chimU, chimV, yTop, mainRoofH + 1.25, brickC, travertineC, 1.0));
-
-  if (hasCortile && bodyW >= 13.0 && k.rng.chance(0.58)) {
-    const chim2U = atticU - stairSide * (atticW / 2 - atticWingT * 0.5);
-    chimneys.push(emitTerracottaKitchenChimney(k, chim2U, atticV, yTop, mainRoofH + 0.95, brickC, travertineC, 0.82));
+  const ridgeY = yTop + mainRoofH - 0.12;
+  const ventTile = mix(roofBaseC, TG_ROMAN_PALETTE.kilnTiles[3], 0.5);
+  if (hasCortile) {
+    // the wing roofs' ridges run along u, half a wing in from the front and rear
+    const ridgeHalf = hippedCrown ? Math.max(0, (atticW - atticWingT) / 2 - 0.6) : atticW / 2 - 1.2;
+    const ventOff = -stairSide * Math.min(ridgeHalf, Math.max(0.6, atticW * 0.26));
+    chimneys.push(k.roofSmokeVent(atticU + ventOff, atticRear + fv * (atticWingT / 2), ridgeY, 0, 1.0, ventTile));
+    if (bodyW >= 13.0 && k.rng.chance(0.58)) {
+      chimneys.push(k.roofSmokeVent(atticU - ventOff * 0.6, atticFront - fv * (atticWingT / 2), ridgeY, 0, 0.85, mix(roofBaseC, TG_ROMAN_PALETTE.kilnTiles[2], 0.5)));
+    }
+  } else if (hippedCrown) {
+    // a hip's ridge runs along its longer side between the hips; a square hip has only its apex
+    const alongStreet = atticW >= atticD * 0.85;
+    const len = alongStreet ? atticW : atticD;
+    const span = alongStreet ? atticD : atticW;
+    const off = Math.min(Math.max(0, (len - span) / 2 - 0.5), 1.4) * (stairSide > 0 ? -1 : 1);
+    chimneys.push(k.roofSmokeVent(alongStreet ? atticU + off : atticU, alongStreet ? atticV : atticV + off, ridgeY, alongStreet ? 0 : Math.PI / 2, 1.0, ventTile));
+  } else {
+    const alongStreet = atticW >= atticD * 0.85;
+    const len = alongStreet ? atticW : atticD;
+    const off = Math.min(len / 2 - 1.2, Math.max(0.6, len * 0.22)) * (stairSide > 0 ? -1 : 1);
+    chimneys.push(k.roofSmokeVent(alongStreet ? atticU + off : atticU, alongStreet ? atticV : atticV + off, ridgeY, alongStreet ? 0 : Math.PI / 2, 1.0, ventTile));
   }
 
   // 8. Cozy Tiny Glade Botanical Accents (Damp Plinth Moss Cushions & Climbing Hedera Ivy)
@@ -911,7 +908,7 @@ export const VERNACULAR_SHARD_V01: VernacularBlueprint[] = [
         "Layered eave cornices, exposed oak rafter tails, antefixes, individual ridge tiles, and terracotta-capped parapets without a generic roof dormer",
         "Small shuttered cenacula windows assembled as true masonry apertures with anchored leaves and plant boxes, grounded stair thresholds, worn socles, and narrow runoff drains",
         "Central cobble-paved cortile lightwell with brick loggia arcade and travertine rainwater cistern wellhead (on lots >= 13m)",
-        "Opus testaceum kitchen flue chimney with flared terracotta fumarium pot and hooded rain cap emitting rising smoke",
+        "Hooded terracotta ridge smoke vents (no chimney stacks: Roman insulae vented braziers through roof tiles and the lightwell)",
         "3D bryophyte moss cushions on damp travertine ledges and climbing Hedera ivy flanking the stairwell entrance",
       ],
       historicalSources: [

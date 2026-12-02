@@ -61,7 +61,8 @@ export function ruinify(solids: Solid[], rng: Rng, ground: number, decay = 0.5):
         } else out.push({ ...s, c: tint(s.c) })
         break
       }
-      case 'box': {
+      case 'box':
+      case 'bevel': {
         // walls break into stretches of different heights
         if (s.h < 1.2) { out.push({ ...s, c: tint(s.c) }); break }
         const pieces = s.w > 10 ? rng.int(2, 4) : 1
@@ -70,10 +71,12 @@ export function ruinify(solids: Solid[], rng: Rng, ground: number, decay = 0.5):
           const k = rng.range(0.25, 0.85) * (1 - decay * 0.45)
           if (rng.chance(0.15 + decay * 0.25)) continue
           const u = -s.w / 2 + (s.w / pieces) * (i + 0.5)
-          out.push({
-            t: 'box', x: s.x + u * cs, y: s.y, z: s.z + u * sn, w: (s.w / pieces) * 0.98, d: s.d, h: Math.max(0.6, s.h * k), rot,
+          const piece = {
+            x: s.x + u * cs, y: s.y, z: s.z + u * sn, w: (s.w / pieces) * 0.98, d: s.d, h: Math.max(0.6, s.h * k), rot,
             c: tint(s.c), surf: s.surf, top: s.top,
-          })
+          }
+          if (s.t === 'bevel') out.push({ ...piece, t: 'bevel', bevel: s.bevel, life: s.life, g: s.g, detail: s.detail })
+          else out.push({ ...piece, t: 'box' })
         }
         if (s.w * s.d > 60 && mounds < 8) { mounds++; out.push(...mound(s.x, s.z, ground, Math.min(s.w, s.d) * 0.5, rng)) }
         break

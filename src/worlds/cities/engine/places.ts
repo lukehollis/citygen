@@ -1,10 +1,15 @@
 // The city's buildings in words: what a house is in its time and place, the shop or workshop on its
 // ground floor and what it trades, who lives in it floor by floor, and the landmarks' own stories.
+import { citizenToPerson, type RomanPopulationRegistry } from './demographics'
 import type { GeneratedCity } from './generate'
 import { lang, locale, mark, t, tp } from './i18n'
+import { evolveLotShopRoom, type RoomEvolutionPhase } from './interiorEvolution'
+import { buildLotInterior } from './interiors'
 import { GOODS, personFor, phrase, seedOf, tradeIn, type Person, type Region, type Trade } from './society'
+import { buildCanonicalLotStory, roomRoleAndStory } from './stories'
 import { formatYear } from './time'
 import type { Culture } from './types'
+import { resolveAtlasAt, type AtlasPhase } from './urbanAtlas'
 import { makeRng } from './rng'
 
 export interface LotInfo {
@@ -24,10 +29,42 @@ export interface LotInfo {
   residents: { floor: string; people: Person[] }[]
   /** the shopkeeper or master of the workshop */
   keeper?: Person
+  /** Multi-century purpose evolution history of this building's ground-floor shop / workspace */
+  roomEvolution?: RoomEvolutionPhase[]
+  /** Predictive Urban Atlas quarter & guild designation for this building */
+  atlasZone?: {
+    id: string
+    name: string
+    latinName: string
+    category: string
+    prediction: string
+    phases: AtlasPhase[]
+  }
+  /** Canonical offline-generated historical narrative saved for this building */
+  story?: string
+  /** Full floor-by-floor labeled room directory with predictive purpose, plain role, story, and active time duration */
+  roomsSummary?: {
+    floor: number
+    rooms: {
+      id: string
+      nameShown: string
+      kind: string
+      role: string
+      story: string
+      purpose: string
+      from?: number
+      to?: number
+    }[]
+  }[]
 }
 
 export class Places {
-  constructor(readonly city: GeneratedCity, readonly cityName: string, readonly region: Region) {}
+  constructor(
+    readonly city: GeneratedCity,
+    readonly cityName: string,
+    readonly region: Region,
+    readonly demographics?: RomanPopulationRegistry,
+  ) {}
 
   /** the lot under a point, standing in a year */
   lotAt(x: number, z: number, year: number): number {
@@ -155,8 +192,23 @@ export class Places {
     const residents: LotInfo['residents'] = []
     const home = this.homeLabel(i, year, fallback)
     const homeShown = this.homeLabelShown(i, year, fallback)
-    const person = (role: string, body: 'male' | 'female' | 'child', k: number, work?: { occupation: string; place: string; placeShown?: string }) =>
-      personFor({ culture: people, region: this.region, year, role, body, seed: seedOf(this.cityName, 'lot', i, k), home, homeShown, work })
+    const district = this.districtOf(i)
+    const person = (role: string, body: 'male' | 'female' | 'child', k: number, work?: { occupation: string; place: string; placeShown?: string }) => {
+      if (this.demographics && this.region === 'italy') {
+        const slotSeed = seedOf(this.cityName, 'lot-dynasty', i, k)
+        const cit = this.demographics.citizenForSlot({
+          slotSeed,
+          year,
+          eraId: this.city.era.id,
+          role,
+          body,
+          district,
+          occupation: work?.occupation,
+        })
+        return citizenToPerson(cit, home, homeShown, work?.place, work?.placeShown)
+      }
+      return personFor({ culture: people, region: this.region, year, role, body, seed: seedOf(this.cityName, 'lot', i, k), home, homeShown, work })
+    }
     let keeper: Person | undefined
     if (trade) {
       // in Rome many shops were run by freedmen, or by slaves for their owners
@@ -195,10 +247,63 @@ export class Places {
       residents.push({ floor: rich ? t('the household and its servants') : t('the household'), people: household })
     }
     const title = this.city.lots.name[i] || (trade ? `${cap(kind)} with ${article(trade.label)} ${trade.label}` : cap(kind))
+    const districtUse = this.city.districts[this.city.lots.district[i]]?.use ?? 'residential'
+    const roomEvolution = trade
+      ? evolveLotShopRoom(this.city.lots.trade[i] || trade.id, districtUse, culture, i, f[i * 8 + 5], f[i * 8 + 6], year).history
+      : undefined
+    const atlasRes = this.city.atlas ? resolveAtlasAt(this.city.atlas, f[i * 8], f[i * 8 + 1], year) : undefined
+    const atlasZone = atlasRes?.zone
+      ? {
+          id: atlasRes.zone.id,
+          name: atlasRes.zone.name,
+          latinName: atlasRes.zone.latinName,
+          category: atlasRes.zone.category,
+          prediction: atlasRes.prediction,
+          phases: atlasRes.zone.phases,
+        }
+      : undefined
+    const blueprint = buildLotInterior(this.city, i, () => 0, false, year)
+    const roomsSummary = blueprint.floors.map(fl => ({
+      floor: fl.index,
+      rooms: fl.rooms.map(rm => {
+        const curPhase = rm.purposeHistory.find(ph => year >= ph.from && year < ph.to) ?? rm.purposeHistory[0]
+        const rs = roomRoleAndStory(rm.kind, rm.nameShown, rm.purpose, fl.index, `lot:${i}|${rm.id}|${Math.round(year)}`)
+        return {
+          id: rm.id,
+          nameShown: rm.nameShown,
+          kind: rm.kind,
+          role: rs.role,
+          story: rs.story,
+          purpose: rm.purpose,
+          from: curPhase?.from,
+          to: curPhase?.to,
+        }
+      }),
+    }))
+    const savedStory = this.city.lots.story?.[i]
+    const story =
+      savedStory ||
+      buildCanonicalLotStory({
+        index: i,
+        culture,
+        kind,
+        floors,
+        wealth,
+        districtName: district ?? '',
+        districtId: this.city.districts[this.city.lots.district[i]]?.id ?? '',
+        streetName: this.streetOf(i) ?? atlasRes?.street?.name,
+        zoneName: atlasRes?.zone?.name,
+        tradeLabel: trade?.label,
+        tradeWorker: trade?.worker,
+        from: f[i * 8 + 5],
+        to: f[i * 8 + 6],
+        eraMidYear: Math.round(year),
+      })
     return {
       index: i, kind, title,
       titleShown: lang() === 'en' || this.city.lots.name[i] ? title : trade ? t('{house} with a {shop}', { house: capShown(t(kind)), shop: t(trade.label) }) : capShown(t(kind)),
-      floors, built, gone, district: this.districtOf(i), street: this.streetOf(i), trade, works, residents, keeper,
+      floors, built, gone, district, street: this.streetOf(i) ?? atlasRes?.street?.name, trade, works, residents, keeper, roomEvolution,
+      atlasZone, story, roomsSummary,
     }
   }
 }

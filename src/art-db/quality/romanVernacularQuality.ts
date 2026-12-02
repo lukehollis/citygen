@@ -1,4 +1,5 @@
 import {
+  bevelSize,
   ROOF,
   SURF,
   type Solid,
@@ -174,6 +175,7 @@ function validateSolid(solid: Solid): string[] {
 
   switch (solid.t) {
     case "box":
+    case "bevel":
     case "gable":
     case "hip":
     case "pyr":
@@ -181,6 +183,7 @@ function validateSolid(solid: Solid): string[] {
       number("w", solid.w, ROMAN_VERNACULAR_QUALITY_RULES.dimensionEpsilonM);
       number("d", solid.d, ROMAN_VERNACULAR_QUALITY_RULES.dimensionEpsilonM);
       number("rot", solid.rot, undefined, false);
+      if (solid.t === "bevel") number("bevel", solid.bevel, 0);
       if (solid.t === "vault") number("seg", solid.seg, 3, false);
       break;
     case "frustum":
@@ -277,6 +280,10 @@ function rectangleBounds(solid: Solid & { x: number; z: number; w: number; d: nu
 
 function footprint(solid: Solid): { area: number; bounds: Bounds } {
   switch (solid.t) {
+    case "bevel": {
+      const bevel = bevelSize(solid);
+      return { area: solid.w * solid.d - 2 * bevel * bevel, bounds: rectangleBounds(solid) };
+    }
     case "box":
     case "gable":
     case "hip":
@@ -352,7 +359,7 @@ const isStructuralWall = (item: AuditedSolid): boolean => {
     !solid.detail &&
     solid.h >= ROMAN_VERNACULAR_QUALITY_RULES.minStructuralWallHeightM &&
     item.area >= ROMAN_VERNACULAR_QUALITY_RULES.minStructuralWallFootprintM2 &&
-    ["box", "frustum", "ext", "arcade", "ring", "cyl"].includes(solid.t)
+    ["box", "bevel", "frustum", "ext", "arcade", "ring", "cyl"].includes(solid.t)
   );
 };
 
@@ -363,7 +370,7 @@ const isTerracottaRoof = (solid: Solid): boolean =>
   solid.surf?.k === SURF.roof && solid.surf.s === ROOF.terracotta;
 
 const isFlatRoof = (solid: Solid): boolean => {
-  if (solid.t !== "box" || solid.h > ROMAN_VERNACULAR_QUALITY_RULES.maxFlatRoofThicknessM) {
+  if ((solid.t !== "box" && solid.t !== "bevel") || solid.h > ROMAN_VERNACULAR_QUALITY_RULES.maxFlatRoofThicknessM) {
     return false;
   }
   return [solid.surf, solid.top].some((surface) =>
@@ -564,12 +571,12 @@ export function reportRomanVernacularQuality(
   const architecturalDetails = audited.filter(({ solid }) => solid.detail && !isFoliage(solid));
   metrics.architecturalDetailCount = architecturalDetails.length;
   const framedOpenings = architecturalDetails.filter(({ solid }) =>
-    solid.t === "box" &&
+    (solid.t === "box" || solid.t === "bevel") &&
     solid.h >= ROMAN_VERNACULAR_QUALITY_RULES.minOpeningFrameHeightM &&
     Math.min(solid.w, solid.d) <= ROMAN_VERNACULAR_QUALITY_RULES.maxOpeningFrameDepthM
   );
   const cornicesOrEaves = architecturalDetails.filter(({ solid }) =>
-    solid.t === "box" &&
+    (solid.t === "box" || solid.t === "bevel") &&
     solid.h <= ROMAN_VERNACULAR_QUALITY_RULES.maxCorniceOrEaveHeightM &&
     Math.max(solid.w, solid.d) >= ROMAN_VERNACULAR_QUALITY_RULES.minCorniceOrEaveLengthM
   );

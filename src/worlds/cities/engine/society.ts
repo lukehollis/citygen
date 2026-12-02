@@ -5,6 +5,7 @@
 // ways of living follow what historians know of the period.
 import { mark, t, tp } from './i18n'
 import { hashString, makeRng, type Rng } from './rng'
+import type { CitizenRecord } from './demographics'
 import type { Culture, LatLng } from './types'
 
 // --- where: the naming customs of a region ------------------------------------------------------------
@@ -325,42 +326,68 @@ export interface Trade {
 
 const ROMAN_TRADES: Trade[] = [
   { id: 'pistrinum', label: mark('bakery and mill (pistrinum)'), sells: ['bread', 'flour'], needs: ['grain', 'fuel'], weight: 6, worker: mark('baker') },
-  { id: 'thermopolium', label: mark('hot-food bar (thermopolium)'), sells: ['bread', 'wine'], needs: ['wine', 'produce', 'oil'], weight: 8, worker: mark('cook'), near: 'major' },
-  { id: 'caupona', label: mark('tavern (caupona)'), sells: ['wine'], needs: ['wine'], weight: 6, worker: mark('innkeeper') },
+  { id: 'thermopolium', label: mark('hot-food bar (thermopolium)'), sells: ['bread', 'wine'], needs: ['wine', 'produce', 'oil'], weight: 7, worker: mark('cook'), near: 'major' },
+  { id: 'caupona', label: mark('tavern (caupona)'), sells: ['wine'], needs: ['wine'], weight: 5, worker: mark('innkeeper') },
   { id: 'fullonica', label: mark('fullery (fullonica)'), sells: ['cloth'], needs: ['cloth', 'water'], weight: 3, worker: mark('fuller') },
-  { id: 'vinarius', label: mark('wine shop'), sells: ['wine'], needs: ['wine'], weight: 4, worker: mark('wine seller') },
-  { id: 'olearius', label: mark('oil shop'), sells: ['oil'], needs: ['oil'], weight: 3, worker: mark('oil seller') },
+  { id: 'tinctor', label: mark('purple & wool dyeworks (officina tinctoria)'), sells: ['cloth', 'luxuries'], needs: ['cloth', 'water'], weight: 1.8, worker: mark('dyer') },
+  { id: 'lintearius', label: mark('linen, silk & cloak draper (taberna vestiaria)'), sells: ['cloth', 'luxuries'], needs: ['cloth'], weight: 2.2, worker: mark('draper & tailor'), near: 'major' },
+  { id: 'vinarius', label: mark('wine shop (taberna vinaria)'), sells: ['wine'], needs: ['wine'], weight: 4, worker: mark('wine seller') },
+  { id: 'olearius', label: mark('oil shop (taberna olearia)'), sells: ['oil'], needs: ['oil'], weight: 3, worker: mark('oil seller') },
   { id: 'lanius', label: mark("butcher's shop (laniena)"), sells: ['meat'], needs: ['meat'], weight: 3, worker: mark('butcher'), near: 'market' },
-  { id: 'piscarius', label: mark('fish stall'), sells: ['fish'], needs: ['fish'], weight: 2, worker: mark('fishmonger'), near: 'market' },
-  { id: 'holitor', label: mark("greengrocer's stall"), sells: ['produce'], needs: ['produce'], weight: 4, worker: mark('greengrocer'), near: 'market' },
+  { id: 'piscarius', label: mark('fish stall (taberna piscaria)'), sells: ['fish'], needs: ['fish'], weight: 2, worker: mark('fishmonger'), near: 'market' },
+  { id: 'salinator', label: mark('salt & garum fish-sauce depot (salinae & cetaria)'), sells: ['fish', 'oil'], needs: ['fish', 'pottery'], weight: 1.6, worker: mark('salt & garum merchant'), near: 'port' },
+  { id: 'holitor', label: mark("greengrocer's stall (taberna holitoria)"), sells: ['produce'], needs: ['produce'], weight: 4, worker: mark('greengrocer'), near: 'market' },
+  { id: 'coronarius', label: mark('garland, flower & incense shop (taberna coronaria)'), sells: ['produce', 'luxuries'], needs: ['produce', 'luxuries'], weight: 1.6, worker: mark('garland & incense seller'), near: 'major' },
   { id: 'sutor', label: mark("shoemaker's shop (sutrina)"), sells: ['cloth'], needs: ['cloth'], weight: 3, worker: mark('shoemaker') },
-  { id: 'faber', label: mark('smithy'), sells: ['metal'], needs: ['metal', 'fuel'], weight: 2, worker: mark('smith') },
-  { id: 'figulus', label: mark("potter's and lamp-maker's workshop"), sells: ['pottery'], needs: ['fuel'], weight: 2, worker: mark('potter') },
-  { id: 'lanarius', label: mark('wool and textile shop'), sells: ['cloth'], needs: ['cloth'], weight: 3, worker: mark('weaver') },
-  { id: 'unguentarius', label: mark("perfumer's shop"), sells: ['luxuries'], needs: ['luxuries', 'oil'], weight: 1, worker: mark('perfumer'), near: 'major' },
+  { id: 'coriarius', label: mark("tannery & leatherworker's workshop (coriaria)"), sells: ['cloth'], needs: ['meat', 'water'], weight: 2, worker: mark('tanner & leatherworker'), near: 'port' },
+  { id: 'faber', label: mark('iron smithy (fabrica ferraria)'), sells: ['metal'], needs: ['metal', 'fuel'], weight: 2, worker: mark('blacksmith') },
+  { id: 'aerarius', label: mark('bronzesmith & coppersmith (officina aeraria)'), sells: ['metal', 'luxuries'], needs: ['metal', 'fuel'], weight: 1.6, worker: mark('bronzesmith'), near: 'major' },
+  { id: 'aurifex', label: mark('goldsmith, pearl-dealer & jeweler (officina aurificis)'), sells: ['luxuries', 'metal'], needs: ['metal', 'luxuries'], weight: 1.2, worker: mark('goldsmith & jeweler'), near: 'major' },
+  { id: 'plumbarius', label: mark('lead-pipe foundry & master mason (officina plumbaria)'), sells: ['metal', 'stone'], needs: ['metal', 'stone', 'fuel'], weight: 1.3, worker: mark('hydraulic plumber & mason'), near: 'port' },
+  { id: 'figulus', label: mark("potter's and lamp-maker's workshop (figlina)"), sells: ['pottery'], needs: ['fuel'], weight: 2, worker: mark('potter & lamp-maker') },
+  { id: 'marmorarius', label: mark("marble sculptor & stonecutter's yard (officina marmoraria)"), sells: ['stone'], needs: ['stone', 'metal'], weight: 1.5, worker: mark('stonecutter & sculptor'), near: 'port' },
+  { id: 'pictor', label: mark('fresco painter & mosaicist atelier (officina pictoris)'), sells: ['luxuries', 'stone'], needs: ['stone', 'oil'], weight: 1.2, worker: mark('fresco painter & mosaicist'), near: 'major' },
+  { id: 'vitrarius', label: mark("glassmaker's furnace (officina vitraria)"), sells: ['luxuries', 'pottery'], needs: ['fuel', 'stone'], weight: 1.1, worker: mark('glassmaker') },
+  { id: 'medicus', label: mark('physician, herbalist & apothecary (taberna medica)'), sells: ['luxuries', 'produce'], needs: ['produce', 'oil'], weight: 1.6, worker: mark('physician & herbalist'), near: 'major' },
+  { id: 'lanarius', label: mark('wool and textile shop (taberna lanaria)'), sells: ['cloth'], needs: ['cloth'], weight: 2.5, worker: mark('wool weaver') },
+  { id: 'unguentarius', label: mark("perfumer's & spice shop (taberna unguentaria)"), sells: ['luxuries'], needs: ['luxuries', 'oil'], weight: 1.4, worker: mark('perfumer & spice merchant'), near: 'major' },
   { id: 'tonsor', label: mark("barber's shop (tonstrina)"), sells: [], needs: [], weight: 2, worker: mark('barber') },
-  { id: 'librarius', label: mark('bookshop'), sells: ['books'], needs: ['books'], weight: 1, worker: mark('bookseller'), near: 'major' },
-  { id: 'argentarius', label: mark("banker's and money-changer's table"), sells: [], needs: [], weight: 1, worker: mark('banker'), near: 'major' },
-  { id: 'lignarius', label: mark('timber yard'), sells: ['timber'], needs: ['timber'], weight: 1, worker: mark('carpenter'), near: 'port' },
+  { id: 'librarius', label: mark('bookshop & scriptorium (taberna libraria)'), sells: ['books'], needs: ['books'], weight: 1.2, worker: mark('bookseller'), near: 'major' },
+  { id: 'scriba', label: mark("legal scribe & notary's office (taberna scribae)"), sells: ['books'], needs: ['books'], weight: 1.2, worker: mark('legal scribe & notary'), near: 'major' },
+  { id: 'argentarius', label: mark("banker's and money-changer's table (mensa argentaria)"), sells: [], needs: [], weight: 1.3, worker: mark('banker'), near: 'major' },
+  { id: 'horrearius', label: mark('grain measurer & warehouse factor (horreum & mensores)'), sells: ['grain', 'flour'], needs: ['grain'], weight: 1.6, worker: mark('grain measurer & factor'), near: 'port' },
+  { id: 'lignarius', label: mark('timber yard & joinery (officina lignaria)'), sells: ['timber'], needs: ['timber'], weight: 1.3, worker: mark('carpenter & timber merchant'), near: 'port' },
+  { id: 'carpentarius', label: mark('wheelwright, wagon & harness workshop (carpentaria)'), sells: ['timber', 'cloth'], needs: ['timber', 'metal'], weight: 1.4, worker: mark('wheelwright & harness-maker') },
+  { id: 'navicularius', label: mark('river boatbuilder & rope-maker (navalia & restio)'), sells: ['timber', 'cloth'], needs: ['timber', 'cloth'], weight: 1.3, worker: mark('boatbuilder & rope-maker'), near: 'port' },
 ]
 const MEDIEVAL_TRADES: Trade[] = [
   { id: 'fornaio', label: mark('bakery (forno)'), sells: ['bread'], needs: ['flour', 'fuel'], weight: 6, worker: mark('baker') },
   { id: 'osteria', label: mark('tavern (osteria)'), sells: ['wine'], needs: ['wine'], weight: 5, worker: mark('innkeeper') },
-  { id: 'macellaio', label: mark("butcher's shop"), sells: ['meat'], needs: ['meat'], weight: 3, worker: mark('butcher'), near: 'market' },
-  { id: 'pescivendolo', label: mark('fish stall'), sells: ['fish'], needs: ['fish'], weight: 2, worker: mark('fishmonger'), near: 'market' },
+  { id: 'macellaio', label: mark("butcher's shop (macelleria)"), sells: ['meat'], needs: ['meat'], weight: 3, worker: mark('butcher'), near: 'market' },
+  { id: 'pescivendolo', label: mark('fish stall (pescheria)'), sells: ['fish'], needs: ['fish'], weight: 2, worker: mark('fishmonger'), near: 'market' },
+  { id: 'salumaio', label: mark('salt & cured-provisions shop (pizzicherìa)'), sells: ['fish', 'meat'], needs: ['meat', 'oil'], weight: 1.6, worker: mark('salt & provision merchant'), near: 'market' },
   { id: 'ortolano', label: mark("greengrocer's stall"), sells: ['produce'], needs: ['produce'], weight: 4, worker: mark('greengrocer'), near: 'market' },
   { id: 'calzolaio', label: mark("shoemaker's shop"), sells: ['cloth'], needs: ['cloth'], weight: 3, worker: mark('shoemaker') },
-  { id: 'fabbro', label: mark('smithy'), sells: ['metal'], needs: ['metal', 'fuel'], weight: 2, worker: mark('smith') },
-  { id: 'tessitore', label: mark("weaver's workshop"), sells: ['cloth'], needs: ['cloth'], weight: 3, worker: mark('weaver') },
-  { id: 'speziale', label: mark('apothecary (spezieria)'), sells: ['luxuries'], needs: ['luxuries'], weight: 1, worker: mark('apothecary'), near: 'major' },
-  { id: 'cambiavalute', label: mark("money-changer's bench"), sells: [], needs: [], weight: 1, worker: mark('money-changer'), near: 'major' },
-  { id: 'conciatore', label: mark('tannery'), sells: ['cloth'], needs: ['meat', 'water'], weight: 1, worker: mark('tanner'), near: 'port' },
-  { id: 'vasaio', label: mark("potter's workshop"), sells: ['pottery'], needs: ['fuel'], weight: 1, worker: mark('potter') },
+  { id: 'fabbro', label: mark('smithy (bottega del fabbro)'), sells: ['metal'], needs: ['metal', 'fuel'], weight: 2, worker: mark('smith') },
+  { id: 'bronzista', label: mark('bell & bronze foundry (fonderia)'), sells: ['metal', 'luxuries'], needs: ['metal', 'fuel'], weight: 1.2, worker: mark('bronze-founder') },
+  { id: 'orefice', label: mark("goldsmith's shop (bottega dell'orefice)"), sells: ['luxuries', 'metal'], needs: ['metal'], weight: 1.2, worker: mark('goldsmith'), near: 'major' },
+  { id: 'tessitore', label: mark("weaver's workshop"), sells: ['cloth'], needs: ['cloth'], weight: 2.5, worker: mark('weaver') },
+  { id: 'tintore', label: mark('wool & silk dyeworks (tintoria)'), sells: ['cloth', 'luxuries'], needs: ['cloth', 'water'], weight: 1.6, worker: mark('dyer') },
+  { id: 'drappiere', label: mark('cloth & silk draper (drapperia)'), sells: ['cloth', 'luxuries'], needs: ['cloth'], weight: 2, worker: mark('cloth draper'), near: 'major' },
+  { id: 'speziale', label: mark('apothecary & spice shop (spezieria)'), sells: ['luxuries', 'produce'], needs: ['luxuries'], weight: 1.6, worker: mark('apothecary'), near: 'major' },
+  { id: 'cambiavalute', label: mark("money-changer's bench (banco)"), sells: [], needs: [], weight: 1.4, worker: mark('money-changer'), near: 'major' },
+  { id: 'notaio', label: mark("notary & parchment scribe's office (notariato)"), sells: ['books'], needs: ['books'], weight: 1.4, worker: mark('notary & scribe'), near: 'major' },
+  { id: 'conciatore', label: mark('tannery (conceria)'), sells: ['cloth'], needs: ['meat', 'water'], weight: 1.6, worker: mark('tanner'), near: 'port' },
+  { id: 'vasaio', label: mark("potter's workshop (bottega del vasaio)"), sells: ['pottery'], needs: ['fuel'], weight: 1.4, worker: mark('potter') },
+  { id: 'vetraio', label: mark('glassworks (vetreria)'), sells: ['luxuries', 'pottery'], needs: ['fuel', 'stone'], weight: 1, worker: mark('glassmaker') },
+  { id: 'scalpellino', label: mark('marble cutter & lime-kiln (calcarario)'), sells: ['stone'], needs: ['stone', 'fuel'], weight: 1.6, worker: mark('stonecutter & lime-burner') },
+  { id: 'pittore', label: mark('fresco & icon painter workshop (bottega del pittore)'), sells: ['luxuries'], needs: ['oil', 'stone'], weight: 1.1, worker: mark('painter'), near: 'major' },
+  { id: 'carpentiere', label: mark('wheelwright & carpenter (falegnameria)'), sells: ['timber'], needs: ['timber', 'metal'], weight: 1.5, worker: mark('carpenter & wheelwright') },
+  { id: 'barcaiolo', label: mark('Tiber boatman & rope-maker (barcaiolo)'), sells: ['timber', 'cloth'], needs: ['timber'], weight: 1.4, worker: mark('boatman & rope-maker'), near: 'port' },
 ]
 const EARLY_MODERN_TRADES: Trade[] = [
   ...MEDIEVAL_TRADES,
   { id: 'libraio', label: mark('bookshop and printing press'), sells: ['books'], needs: ['books'], weight: 1, worker: mark('printer'), near: 'major' },
-  { id: 'orefice', label: mark("goldsmith's shop"), sells: ['luxuries'], needs: ['metal'], weight: 1, worker: mark('goldsmith'), near: 'major' },
   { id: 'caffe', label: mark('coffee house'), sells: ['coffee'], needs: ['coffee', 'water'], weight: 2, worker: mark('coffee-house keeper'), near: 'major' },
 ]
 const C19_TRADES: Trade[] = [
@@ -465,9 +492,38 @@ export function tradeIn(id: string, culture: Culture, year: number, seed: number
 export function streetTrade(name: string | undefined, trades: Trade[]): Trade | null {
   if (!name) return null
   const n = name.toLowerCase()
-  const want = /argilet/.test(n) ? 'librarius' : /sacra/.test(n) ? 'unguentarius' : /tusc/.test(n) ? 'unguentarius'
-    : /giubbonari/.test(n) ? 'sartoria' : /coronari/.test(n) ? 'libraio' : /cappellari/.test(n) ? 'tessitore' : /banchi/.test(n) ? 'cambiavalute'
-      : /condotti/.test(n) ? 'boutique' : null
+  const want = /argilet/.test(n) ? 'librarius'
+    : /sandalari/.test(n) ? 'sutor'
+    : /coriari|conciator/.test(n) ? 'coriarius'
+    : /piscari|pescheri/.test(n) ? 'piscarius'
+    : /unguent/.test(n) ? 'unguentarius'
+    : /turari|coronari/.test(n) ? 'coronarius'
+    : /margarit|aurific|orefic/.test(n) ? 'aurifex'
+    : /argentari|banchi/.test(n) ? 'argentarius'
+    : /sacra/.test(n) ? 'aurifex'
+    : /tusc/.test(n) ? 'lintearius'
+    : /lorari|carpent/.test(n) ? 'carpentarius'
+    : /iugari|jugari/.test(n) ? 'coriarius'
+    : /suburan/.test(n) ? 'pistrinum'
+    : /patrici/.test(n) ? 'tinctor'
+    : /longus/.test(n) ? 'lanarius'
+    : /scauri/.test(n) ? 'medicus'
+    : /vitrari/.test(n) ? 'vitrarius'
+    : /materiari/.test(n) ? 'lignarius'
+    : /falcari/.test(n) ? 'faber'
+    : /aerari|balb/.test(n) ? 'aerarius'
+    : /figlin/.test(n) ? 'figulus'
+    : /biberatic/.test(n) ? 'unguentarius'
+    : /salin|salari/.test(n) ? 'salinator'
+    : /navali|ripa/.test(n) ? 'navicularius'
+    : /minuci|horre|ostiens/.test(n) ? 'horrearius'
+    : /tiburtin|praenest|labican|appia|flamini/.test(n) ? 'carpentarius'
+    : /tabulari|comiti|curia/.test(n) ? 'scriba'
+    : /marmor|calcar/.test(n) ? 'marmorarius'
+    : /giubbonari/.test(n) ? 'sartoria'
+    : /cappellari/.test(n) ? 'tessitore'
+    : /condotti/.test(n) ? 'boutique'
+    : null
   return want ? trades.find(t => t.id === want) ?? null : null
 }
 
@@ -498,6 +554,8 @@ export interface Person {
   familyShown?: string
   homeShown?: string
   workShown?: string
+  /** Multi-generational Roman citizen record (lifespan, genealogy, religion, milestones, archetype) */
+  citizen?: CitizenRecord
 }
 
 /** a phrase in English (for a resident's persona, which goes to civs the same for every visitor) and in the

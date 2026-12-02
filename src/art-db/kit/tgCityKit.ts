@@ -12,6 +12,7 @@ import {
   MASONRY,
   mix,
   PAVING,
+  PLASTER,
   ROOF,
   shade,
   SURF,
@@ -62,6 +63,15 @@ export const TG_ROMAN_PALETTE = {
   awningWoad: "#4e6984",
 } as const;
 
+/** A plant a blueprint asks for: an instanced Art DB foliage prop (props.ts kind) at a world point, its yaw and scale. */
+export interface TgPlantSpot { kind: string; x: number; y: number; z: number; r: number; s: number }
+
+/**
+ * Plants the vernacular blueprints ask for while the registry builds a house (open), drained per accepted blueprint.
+ * Outside a vernacular build (monuments) the kit falls back to its solids.
+ */
+export const TG_PLANT_SINK: { open: boolean; spots: TgPlantSpot[] } = { open: false, spots: [] };
+
 export const TG_SURF = {
   terracottaRoof: { k: SURF.roof, s: ROOF.terracotta, a: 0.48 } as Surface,
   slateRoof: { k: SURF.roof, s: ROOF.slate, a: 0.4 } as Surface,
@@ -77,6 +87,10 @@ export const TG_SURF = {
   silexBasalt: { k: SURF.paving, s: PAVING.basalt, a: 0.75 } as Surface,
   cobbleCourt: { k: SURF.paving, s: PAVING.cobbles, a: 0.34 } as Surface,
   brickHerringbone: { k: SURF.paving, s: PAVING.brick, a: 0.35 } as Surface,
+  /** Lime render over brick on walls with real openings: weathered, spalled and corner-worn by the city shader. */
+  limewashRender: { k: SURF.plaster, s: PLASTER.limewash } as Surface,
+  tufaRender: { k: SURF.plaster, s: PLASTER.tufaRender } as Surface,
+  renderOverBrick: { k: SURF.plaster, s: PLASTER.overBrick } as Surface,
   timberGrain: { k: SURF.wood, s: 0, a: 0.22 } as Surface,
   linenCloth: { k: SURF.cloth, s: 0, a: 0.5 } as Surface,
   shrubFoliage: { k: SURF.foliage, s: 0, a: 0.5 } as Surface,
@@ -139,6 +153,15 @@ export class TgCityKit {
     return s;
   }
 
+  /** Ask for an instanced plant (see TG_PLANT_SINK); false when no vernacular build is collecting them. */
+  plant(kind: string, u: number, v: number, y: number, turn = 0, scale = 1): boolean {
+    if (!TG_PLANT_SINK.open) return false;
+    const [x, z] = this.at(u, v);
+    // a prop's yaw turns its local +x to (cos r, -sin r): the kit's u axis at p.rot + turn is r = -(p.rot + turn)
+    TG_PLANT_SINK.spots.push({ kind, x, y, z, r: -(this.p.rot + turn), s: scale });
+    return true;
+  }
+
   pickKilnTile(): string {
     return this.rng.pick(TG_ROMAN_PALETTE.kilnTiles);
   }
@@ -179,27 +202,18 @@ export class TgCityKit {
       detail?: boolean;
     } = {}
   ): Solid {
-    const bevel = Math.max(0.001, Math.min(opts.bevel ?? 0.035, w * 0.22, d * 0.22));
-    const hw = w / 2;
-    const hd = d / 2;
-    const ct = Math.cos(opts.turn ?? 0);
-    const st = Math.sin(opts.turn ?? 0);
-    const footprint: V2[] = [
-      [-hw + bevel, -hd],
-      [hw - bevel, -hd],
-      [hw, -hd + bevel],
-      [hw, hd - bevel],
-      [hw - bevel, hd],
-      [-hw + bevel, hd],
-      [-hw, hd - bevel],
-      [-hw, -hd + bevel],
-    ];
+    const [x, z] = this.at(u, v);
     return this.push(
       {
-        t: "ext",
-        pts: footprint.map(([x, z]) => this.at(u + x * ct - z * st, v + x * st + z * ct)),
+        t: "bevel",
+        x,
         y,
+        z,
+        w,
+        d,
         h,
+        rot: this.p.rot + (opts.turn ?? 0),
+        bevel: opts.bevel ?? 0.035,
         c,
         surf: opts.surf,
         top: opts.top,
@@ -1258,26 +1272,53 @@ export class TgCityKit {
     climbH: number,
     normalAngle = 0
   ): void {
-    const puffs = Math.max(3, Math.min(9, Math.round(climbH / 1.1)));
+    // A crooked woody runner hugging the wall with flattened, overlapping leaf clumps (never round caps standing off
+    // the face): dark mature foliage low down, fresh yellow-green growth toward the tips.
+    const puffs = Math.max(4, Math.min(14, Math.round(climbH / 0.55)));
+    // a house collecting plants gets the instanced ivy patch with real leaves (its local +z out of the wall); the
+    // runner's random draws are made either way so the city's other placements stay where they are
+    const asProp = TG_PLANT_SINK.open;
+    if (asProp) {
+      const [x, z] = this.at(u, v);
+      TG_PLANT_SINK.spots.push({ kind: "wall-ivy", x, y: baseY, z, r: Math.PI / 2 - (normalAngle + this.p.rot), s: Math.max(0.6, Math.min(2.4, climbH / 2.6)) });
+      for (let i = 0; i < puffs; i++) { this.rng(); this.rng(); this.rng(); this.rng(); this.rng(); }
+      return;
+    }
     const nx = Math.cos(normalAngle);
     const nz = Math.sin(normalAngle);
     const tx = -nz;
     const tz = nx;
+    const IVY_TONES = ["#46733a", "#52823c", "#62923f", "#7aa447"] as const;
+    let prevU = u + nx * 0.05, prevV = v + nz * 0.05, prevY = baseY;
     for (let i = 0; i < puffs; i++) {
       const t = i / Math.max(1, puffs - 1);
-      const sway = Math.sin(t * 4.2 + u * 0.7) * 0.45 * (1 - t * 0.35);
-      const r = (0.48 - t * 0.16) * (0.85 + this.rng() * 0.3);
-      this.dome(
-        u + nx * 0.14 + tx * sway,
-        v + nz * 0.14 + tz * sway,
-        baseY + t * climbH,
-        r,
-        r * 1.15,
-        shade(TG_ROMAN_PALETTE.ivyLeaf, 0.9 + this.rng() * 0.24),
-        7,
-        TG_SURF.ivyFoliage,
-        true
-      );
+      const sway = Math.sin(t * 4.2 + u * 0.7) * 0.42 * (1 - t * 0.3) + (this.rng() - 0.5) * 0.25;
+      const cu = u + tx * sway, cv = v + tz * sway, cy = baseY + t * climbH;
+      // the woody stem from the last clump to this one
+      const du = cu - (prevU - nx * 0.05), dv = cv - (prevV - nz * 0.05);
+      const len = Math.hypot(du, dv, cy - prevY);
+      if (len > 0.05) {
+        this.box((prevU + cu) / 2 + nx * 0.03, (prevV + cv) / 2 + nz * 0.03, prevY, 0.05, 0.05, Math.max(0.1, cy - prevY), "#5a4632", undefined, undefined, 0, true);
+      }
+      prevU = cu + nx * 0.05; prevV = cv + nz * 0.05; prevY = cy;
+      const r = (0.38 - t * 0.11) * (0.85 + this.rng() * 0.25);
+      const tone = IVY_TONES[Math.min(IVY_TONES.length - 1, Math.floor(t * 3.2 + this.rng() * 0.9))];
+      // flattened against the wall: each clump's centre sits inside the wall so only a lens of it stands proud
+      {
+        const off = (i % 2 === 0 ? -1 : 1) * r * 0.35;
+        const [px, pz] = this.at(cu + tx * off - nx * r * 0.3, cv + tz * off - nz * r * 0.3);
+        this.push({
+          t: "dome",
+          x: px,
+          y: cy - r * 0.35,
+          z: pz,
+          r: r * (0.62 + this.rng() * 0.2),
+          h: r * 0.9,
+          seg: 6,
+          c: shade(tone, 0.95 + this.rng() * 0.12),
+          surf: TG_SURF.ivyFoliage,
+        }, true);
+      }
     }
   }
 
@@ -1612,6 +1653,32 @@ export class TgCityKit {
     }
   }
 
+  /**
+   * A Roman roof smoke vent at a ridge: a hooded terracotta vent tile over a short opening, the way a house without a
+   * chimney let its brazier and hearth smoke out (domestic chimney stacks are medieval; Roman houses vented through
+   * louvred or hooded roof tiles, windows and the lightwell). Returns the world point its smoke rises from.
+   */
+  roofSmokeVent(
+    u: number,
+    v: number,
+    ridgeY: number,
+    turn = 0,
+    scale = 1,
+    tileColor: string = TG_ROMAN_PALETTE.kilnTiles[3]
+  ): [number, number, number] {
+    const w = 0.56 * scale;
+    const d = 0.42 * scale;
+    // two tile cheeks sunk into the ridge, the dark vent mouth between them, and a ridged tile hood
+    for (const side of [-1, 1]) {
+      const off = side * (w / 2 - 0.05 * scale);
+      this.box(u + off * Math.cos(turn), v + off * Math.sin(turn), ridgeY - 0.28 * scale, 0.1 * scale, d, 0.52 * scale, shade(tileColor, 0.92), TG_SURF.terracottaRoof, undefined, turn, true);
+    }
+    this.box(u, v, ridgeY - 0.2 * scale, w - 0.2 * scale, d * 0.72, 0.36 * scale, "#3a2a22", undefined, undefined, turn, true);
+    this.gable(u, v, ridgeY + 0.24 * scale, w + 0.14 * scale, d + 0.16 * scale, 0.17 * scale, tileColor, TG_SURF.terracottaRoof, shade(tileColor, 0.85), turn + Math.PI / 2, true);
+    const [x, z] = this.at(u, v);
+    return [x, ridgeY + 0.5 * scale, z];
+  }
+
   windowBox(
     u: number,
     v: number,
@@ -1639,11 +1706,18 @@ export class TgCityKit {
       detail: true,
     });
     this.box(u, v, y + 0.21, width - 0.08, 0.22, 0.035, "#403426", undefined, undefined, turn, true);
+    // the box's planting: real leaves, flowers and trailing stems (instanced) when a house is collecting plants; the
+    // random draws below are kept either way so the city's other placements do not move
+    const planted = this.plant("box-planting", u, v, y + 0.235, turn, Math.max(0.55, Math.min(1.7, width)));
     const count = Math.max(2, Math.min(5, Math.floor(width / 0.22)));
     for (let i = 0; i < count; i++) {
       const lx = -width / 2 + ((i + 0.5) * width) / count + this.rng.range(-0.035, 0.035);
       const lz = this.rng.range(-0.04, 0.04);
       const radius = this.rng.range(0.11, 0.16);
+      if (planted) {
+        if (opts.blossomColors && (i + count) % 2 === 0) this.rng.pick(opts.blossomColors);
+        continue;
+      }
       this.dome(
         u + lx * ct - lz * st,
         v + lx * st + lz * ct,

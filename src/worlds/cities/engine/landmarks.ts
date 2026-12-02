@@ -23,6 +23,9 @@ export interface Placed {
   rot: number
   y: number
   color?: string
+  /** a harbour's longest jetty: a fraction of the open water in front of its quay, so a river port's jetties never
+   * reach across the river (set where the harbour is placed, generate.ts) */
+  jetty?: number
 }
 
 // typical [length, width, height] in meters
@@ -2126,7 +2129,7 @@ function warehouse(t: Look): Solid[] {
 function harbor(t: Look): Solid[] {
   const { k, p, stone, roof, culture, pal } = t
   const { L, W, y } = p
-  const hp = harborPlan(L, W)
+  const hp = harborPlan(L, W, p.jetty)
   const modern = culture === 'modern' || culture === 'future' || culture === 'industrial'
   const paving = { k: SURF.paving, s: modern ? PAVING.cobbles : PAVING.marble, a: 1.3 }
   // the quay, its face stepping down into the water
@@ -2151,12 +2154,12 @@ function harbor(t: Look): Solid[] {
 }
 
 /** where a harbour's parts lie, in its own frame (u along the quay, v toward the water): shared with props.ts */
-export function harborPlan(L: number, W: number) {
+export function harborPlan(L: number, W: number, jetty?: number) {
   const deck = Math.max(14, W * 0.55)
   const edge = -W / 2 + deck
   const n = Math.max(2, Math.round(L / 45))
   const jetties = Array.from({ length: n }, (_, i) => -L / 2 + (i + 0.5) * (L / n))
-  const jettyLen = Math.max(14, W / 2 - deck + W / 2 + 18)
+  const jettyLen = Math.min(jetty ?? Infinity, Math.max(14, W / 2 - deck + W / 2 + 18))
   const ns = Math.max(1, Math.round(L / 40)), sd = Math.min(16, deck * 0.45)
   const stores = W >= 30 ? { us: Array.from({ length: ns }, (_, i) => -L / 2 + (i + 0.5) * (L / ns)), w: L / ns, d: sd, v: -W / 2 + sd / 2 + 1 } : null
   return { deck, edge, top: 1.0, jetties, jettyLen, jettyMid: edge + 5.4 + jettyLen / 2, stores, bayGap: L / n }

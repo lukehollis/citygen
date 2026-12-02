@@ -98,6 +98,7 @@ import { PROP_SHARD_U09 } from "./watercraft/u09_corbita_merchantman";
 import { PROP_SHARD_U10 } from "./watercraft/u10_navis_codicaria_skiff";
 import { FLORA_SHARD_U11 } from "./flora/u11_stone_pine_and_cypress";
 import { FLORA_SHARD_U12 } from "./flora/u12_olive_plane_and_holm_oak";
+import { FLORA_SHARD_U17 } from "./flora/u17_urban_planting";
 import { CHAR_SHARD_U13 } from "./characters/u13_patrician_and_senatorial";
 import { CHAR_SHARD_U14 } from "./characters/u14_subura_bakers_and_artisans";
 import { CHAR_SHARD_U15 } from "./characters/u15_emporium_and_legionaries";
@@ -196,6 +197,7 @@ export function registerAllTinyGladeArtShards(): typeof tinyGladeArtDB {
   tinyGladeArtDB.registerProps(PROP_SHARD_U06);
   tinyGladeArtDB.registerProps(PROP_SHARD_U07);
   tinyGladeArtDB.registerProps(PROP_SHARD_U08);
+  tinyGladeArtDB.registerProps(FLORA_SHARD_U17);
   tinyGladeArtDB.registerProps(PROP_SHARD_U09);
   tinyGladeArtDB.registerProps(PROP_SHARD_U10);
   tinyGladeArtDB.registerFlora(FLORA_SHARD_U11);

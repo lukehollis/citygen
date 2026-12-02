@@ -1,5 +1,6 @@
 import type { GeneratedCity } from './generate'
 import type { V2 } from './geo'
+import { evolveDomesticRoom, evolveLotShopRoom, evolveSiteRoom, ROOM_PURPOSE_DEFAULTS, type RoomEvolutionPhase } from './interiorEvolution'
 import { paletteFor } from './palette'
 import { makeRng, type Rng } from './rng'
 import { seedOf } from './society'
@@ -7,10 +8,52 @@ import { MASONRY, PAVING, shade, SURF, type Solid, type Surface } from './solids
 import type { Life } from './time'
 import type { Culture } from './types'
 
-export interface InteriorDestination { lot?: number; siteId?: string; floor: number; room: string; roomShown: string; x: number; y: number; z: number }
-export interface InteriorRoom { name: string; nameShown: string; kind: string; center: V2; w: number; d: number; solids: Solid[] }
+export type { RoomEvolutionPhase } from './interiorEvolution'
+
+export type InteriorActivity =
+  | 'home' | 'work' | 'gym' | 'market' | 'leisure'
+  | 'worship' | 'civic' | 'school' | 'meal' | 'patrol' | 'freight'
+
+export interface InteriorDestination {
+  buildingKey?: string
+  lot?: number
+  siteId?: string
+  floor: number
+  roomId?: string
+  room: string
+  roomShown: string
+  roomKind?: string
+  purpose?: string
+  x: number
+  y: number
+  z: number
+}
+export interface InteriorRoom {
+  id: string
+  name: string
+  nameShown: string
+  kind: string
+  purpose: string
+  purposeHistory: RoomEvolutionPhase[]
+  center: V2
+  w: number
+  d: number
+  solids: Solid[]
+}
 export interface InteriorFloor { index: number; y: number; rooms: InteriorRoom[] }
-export interface RomanInterior { key: string; lot?: number; siteId?: string; center: V2; w: number; d: number; rot: number; floors: InteriorFloor[] }
+export interface RomanInterior {
+  key: string
+  title?: string
+  buildingKind?: string
+  year?: number
+  lot?: number
+  siteId?: string
+  center: V2
+  w: number
+  d: number
+  rot: number
+  floors: InteriorFloor[]
+}
 
 const PLAIN: Surface = { k: SURF.plain }
 const STONE: Surface = { k: SURF.masonry, s: MASONRY.ashlar, a: 0.3, b: 0.72 }
@@ -40,9 +83,17 @@ const ROOM_FINISH: Record<string, { floor: string; wall: string }> = {
   cenaculum: { floor: '#bba27b', wall: '#d7c09d' }, cubiculum: { floor: '#d9c8ad', wall: '#d9b99b' },
   culina: { floor: '#a88668', wall: '#bda17f' }, store: { floor: '#b49a74', wall: '#ccb590' },
   pistrinum: { floor: '#8f8172', wall: '#a96c50' }, thermopolium: { floor: '#b77c60', wall: '#d8b68c' },
-  fullonica: { floor: '#bd806b', wall: '#d2b18e' }, faber: { floor: '#756b60', wall: '#986148' },
-  figulus: { floor: '#aa765a', wall: '#c99771' }, librarius: { floor: '#c7aa7e', wall: '#dbc49e' },
+  fullonica: { floor: '#bd806b', wall: '#d2b18e' }, coriaria: { floor: '#9c7860', wall: '#bfa184' },
+  tinctoria: { floor: '#a66b6e', wall: '#cfa999' }, vestiaria: { floor: '#cbb89c', wall: '#dfd0b8' },
+  faber: { floor: '#756b60', wall: '#986148' }, aeraria: { floor: '#847463', wall: '#a87d5c' },
+  aurifex: { floor: '#d6c49e', wall: '#e2d0ae' }, plumbaria: { floor: '#7e7d78', wall: '#a49b8d' },
+  marmoraria: { floor: '#cfc5b4', wall: '#dcd2c0' }, pictoria: { floor: '#c9b89c', wall: '#d6a98d' },
+  figulus: { floor: '#aa765a', wall: '#c99771' }, vitraria: { floor: '#8f725c', wall: '#b88f6e' },
+  medica: { floor: '#c5b08a', wall: '#d9c6a3' }, coronaria: { floor: '#b9b489', wall: '#d6cfa8' },
+  librarius: { floor: '#c7aa7e', wall: '#dbc49e' }, scriba: { floor: '#cbb997', wall: '#ded0b4' },
   argentarius: { floor: '#d4c5ab', wall: '#d7b896' }, market: { floor: '#b3946d', wall: '#d2b48e' },
+  horreum: { floor: '#9f8c73', wall: '#b99f80' }, salinae: { floor: '#b8b09f', wall: '#cfc6b3' },
+  carpentaria: { floor: '#967c5f', wall: '#b89b79' }, navalia_shop: { floor: '#8b7a68', wall: '#ab947c' },
   taberna: { floor: '#b99a73', wall: '#d7bd98' }, schola: { floor: '#d2c1a4', wall: '#dbc4a3' },
   atrium: { floor: '#dfd4bf', wall: '#d7b59a' }, tablinum: { floor: '#d8c6a7', wall: '#d7b18f' },
   triclinium: { floor: '#cbb694', wall: '#bd826e' }, fauces: { floor: '#a89780', wall: '#c5a47e' },
@@ -50,10 +101,44 @@ const ROOM_FINISH: Record<string, { floor: string; wall: string }> = {
   apodyterium: { floor: '#d7c5a8', wall: '#d8bd9c' }, tepidarium: { floor: '#c99e83', wall: '#b76d5b' },
   caldarium: { floor: '#d0ac8b', wall: '#c79572' }, frigidarium: { floor: '#bdcbc0', wall: '#b7c5b3' },
   praefurnium: { floor: '#796556', wall: '#8e5d49' }, stairs: { floor: '#b4a58e', wall: '#c8b18e' },
+  oratorium: { floor: '#d9cbb4', wall: '#e2d3bd' },
+  pronaos: { floor: '#e5dac7', wall: '#e6dccb' }, cella_templi: { floor: '#dfd2bc', wall: '#cca889' },
+  thesaurus: { floor: '#cbc0ad', wall: '#bfa991' }, porticus: { floor: '#dad0be', wall: '#dccbb0' },
+  vestibulum: { floor: '#d8ccb7', wall: '#d9c4a6' }, navis: { floor: '#e0d6c4', wall: '#dfd0b8' },
+  tribunal: { floor: '#e5dccb', wall: '#c98f76' }, tabularium: { floor: '#cfbfa6', wall: '#d7c2a3' },
+  area_fori: { floor: '#dfd6c5', wall: '#d8cbb7' }, rostra: { floor: '#e4dac8', wall: '#d2b698' },
+  tholus: { floor: '#d7cebe', wall: '#d4be9f' }, mensa_ponderaria: { floor: '#d2c5ae', wall: '#d5bea0' },
+  horreum_vault: { floor: '#9c8c79', wall: '#a86e54' }, cortile: { floor: '#b7a68d', wall: '#c29c7c' },
+  custodia: { floor: '#a8967f', wall: '#b89476' }, crepido: { floor: '#c7baa5', wall: '#b79c7d' },
+  statio: { floor: '#cab99f', wall: '#cfa987' }, navalia: { floor: '#968776', wall: '#9f7256' },
+  principia: { floor: '#d2c6b2', wall: '#c48a72' }, contubernium: { floor: '#a99984', wall: '#ba9a7a' },
+  armamentarium: { floor: '#8d8276', wall: '#9f775d' }, valetudinarium: { floor: '#d4cab7', wall: '#dfd1ba' },
+  aula_regia: { floor: '#e7dfd0', wall: '#cfa28b' }, cavea: { floor: '#d2c7b4', wall: '#cdbda6' },
+  arena_orchestra: { floor: '#cfb88c', wall: '#c4a987' }, scaena_carceres: { floor: '#d7c8b0', wall: '#c88c72' },
+  ambulacrum: { floor: '#beb19d', wall: '#c9b498' }, spoliarium: { floor: '#8b7d70', wall: '#9a7158' },
+  narthex: { floor: '#d9cfbe', wall: '#d8c5ab' }, presbyterium: { floor: '#e5dccb', wall: '#d8b48c' },
+  baptisterium: { floor: '#c5d3ca', wall: '#c4cfbe' }, diaconicon: { floor: '#cbbca5', wall: '#d3be9f' },
+  aula_lectoria: { floor: '#dfd3be', wall: '#d6bfa1' }, armaria: { floor: '#cbb89b', wall: '#cca886' },
+  scriptorium: { floor: '#d4c3a7', wall: '#dac4a3' }, exedra: { floor: '#ddd0ba', wall: '#cfad8c' },
+  columbarium: { floor: '#cfc3b0', wall: '#c59d82' }, castellum_aquae: { floor: '#b7c7c5', wall: '#b79f89' },
 }
 
 type DoorSide = 'front' | 'back' | 'left' | 'right'
-type RoomSpec = { name: string; nameShown: string; kind: string; u: number; v: number; w: number; d: number; door?: DoorSide; open?: DoorSide[]; doorWidth?: number }
+type RoomSpec = {
+  id?: string
+  name: string
+  nameShown: string
+  kind: string
+  purpose?: string
+  purposeHistory?: RoomEvolutionPhase[]
+  u: number
+  v: number
+  w: number
+  d: number
+  door?: DoorSide
+  open?: DoorSide[]
+  doorWidth?: number
+}
 
 class SolidBrush {
   constructor(readonly center: V2, readonly rot: number, readonly ground: number, readonly life: Life, readonly out: Solid[], readonly emit = true) {}
@@ -77,13 +162,9 @@ class SolidBrush {
   }
 
   softBox(u: number, v: number, y: number, w: number, d: number, h: number, color: string, surf: Surface = PLAIN, turn = 0, bevel = 0.045, detail = true) {
-    if (w <= 0 || d <= 0 || h <= 0 || ![w, d, h, bevel].every(Number.isFinite)) return
-    const cut = Math.max(0.001, Math.min(bevel, w * 0.22, d * 0.22))
-    const x = w / 2, z = d / 2
-    this.polygon(u, v, y, [
-      [-x + cut, -z], [x - cut, -z], [x, -z + cut], [x, z - cut],
-      [x - cut, z], [-x + cut, z], [-x, z - cut], [-x, -z + cut],
-    ], h, color, surf, turn, detail)
+    if (!this.emit || w <= 0 || d <= 0 || h <= 0 || ![w, d, h, bevel].every(Number.isFinite)) return
+    const [x, z] = this.at(u, v)
+    this.out.push({ t: 'bevel', x, y, z, w, d, h, rot: this.rot + turn, bevel, c: color, surf, life: this.life, g: this.ground, detail })
   }
 
   cyl(u: number, v: number, y: number, r: number, h: number, color: string, r2 = r, seg = 10, surf: Surface = PLAIN) {
@@ -163,14 +244,30 @@ class RoomBrush {
   }
 }
 
-function addRoom(b: SolidBrush, spec: RoomSpec, floorY: number): InteriorRoom {
+function addRoom(b: SolidBrush, spec: RoomSpec, floorY: number, floorIndex = 0): InteriorRoom {
   const start = b.out.length
   const finish = ROOM_FINISH[spec.kind] ?? { floor: '#c8b28e', wall: C.plaster }
-  const floorSurface = spec.kind === 'palaestra' || spec.kind === 'peristyle' ? EARTH
-    : ['apodyterium', 'tepidarium', 'caldarium', 'frigidarium', 'atrium', 'tablinum', 'triclinium', 'cubiculum', 'argentarius'].includes(spec.kind) ? MOSAIC
-      : ['faber', 'praefurnium'].includes(spec.kind) ? COBBLE : BRICK_FLOOR
+  const floorSurface = spec.kind === 'palaestra' || spec.kind === 'peristyle' || spec.kind === 'arena_orchestra' ? EARTH
+    : ['apodyterium', 'tepidarium', 'caldarium', 'frigidarium', 'atrium', 'tablinum', 'triclinium', 'cubiculum', 'argentarius',
+      'cella_templi', 'pronaos', 'navis', 'tribunal', 'aula_regia', 'presbyterium', 'baptisterium', 'aula_lectoria', 'tholus'].includes(spec.kind) ? MOSAIC
+      : ['faber', 'praefurnium', 'horreum_vault', 'crepido', 'cortile', 'spoliarium', 'navalia'].includes(spec.kind) ? COBBLE : BRICK_FLOOR
   b.softBox(spec.u, spec.v, floorY, spec.w, spec.d, 0.12, finish.floor, floorSurface, 0, 0.025, false)
-  return { name: spec.name, nameShown: spec.nameShown, kind: spec.kind, center: b.at(spec.u, spec.v), w: spec.w, d: spec.d, solids: b.out.slice(start) }
+  const purpose = spec.purpose ?? ROOM_PURPOSE_DEFAULTS[spec.kind] ?? 'Roman building interior chamber'
+  const purposeHistory = spec.purposeHistory?.length
+    ? spec.purposeHistory
+    : [{ from: Math.round(b.life.from), to: Math.round(Math.min(2050, b.life.to)), kind: spec.kind, name: spec.name, nameShown: spec.nameShown, purpose }]
+  return {
+    id: spec.id ?? `f${floorIndex}:${spec.name}`,
+    name: spec.name,
+    nameShown: spec.nameShown,
+    kind: spec.kind,
+    purpose,
+    purposeHistory,
+    center: b.at(spec.u, spec.v),
+    w: spec.w,
+    d: spec.d,
+    solids: b.out.slice(start),
+  }
 }
 
 function wallThickness(spec: RoomSpec, fh: number) {
@@ -983,18 +1080,205 @@ function furnishBathRoom(r: RoomBrush, rng: Rng) {
   }
 }
 
+function furnishMonumentRoom(r: RoomBrush, rng: Rng) {
+  const w = r.spec.w, d = r.spec.d, kind = r.spec.kind
+  const colH = Math.min(r.floorHeight * 0.72, 4.4)
+  switch (kind) {
+    case 'oratorium': {
+      r.softBox(0, -d * 0.28, 0, Math.min(1.6, w * 0.42), 0.72, 0.88, C.marble, MARBLE, 0, 0.05)
+      drapedTextile(r, 0, -d * 0.28, 0.89, Math.min(1.4, w * 0.36), 0.62, C.linen, 0, 0.3)
+      lamp(r, -w * 0.28, -d * 0.28)
+      lamp(r, w * 0.28, -d * 0.28)
+      bench(r, 0, d * 0.22, Math.min(2.2, w * 0.56))
+      break
+    }
+    case 'pronaos': case 'porticus': case 'vestibulum': case 'narthex': {
+      const n = Math.max(2, Math.min(5, Math.floor(w / 3.4)))
+      for (let i = 0; i < n; i++) {
+        const u = n === 1 ? 0 : -w * 0.38 + (i * w * 0.76) / (n - 1)
+        r.column(u, d * 0.32, 0, Math.min(0.24, w * 0.03), colH)
+      }
+      if (kind === 'pronaos') {
+        r.softBox(0, 0, 0, Math.min(1.5, w * 0.22), Math.min(1.1, d * 0.24), 0.92, C.marble, MARBLE, 0, 0.05)
+        r.cyl(0, 0, 0.92, 0.24, 0.14, C.bronze, 0.2, 9)
+        r.dome(0, 0, 1.04, 0.16, 0.12, C.ember)
+      } else {
+        bench(r, -w * 0.24, -d * 0.24, Math.min(2.2, w * 0.34))
+        bench(r, w * 0.24, -d * 0.24, Math.min(2.2, w * 0.34))
+      }
+      break
+    }
+    case 'cella_templi': case 'presbyterium': {
+      r.softBox(0, -d * 0.26, 0, Math.min(3.4, w * 0.44), Math.min(2.2, d * 0.3), 0.65, C.marble, MARBLE, 0, 0.06)
+      if (kind === 'cella_templi') {
+        r.softBox(0, -d * 0.26, 0.65, Math.min(1.4, w * 0.22), Math.min(1.2, d * 0.18), 0.95, C.stone, STONE, 0, 0.05)
+        r.cyl(0, -d * 0.26, 1.6, 0.34, 1.35, C.ivory, 0.28, 10, MARBLE)
+        r.dome(0, -d * 0.26, 2.95, 0.26, 0.32, C.bronze)
+      } else {
+        r.softBox(0, -d * 0.24, 0.65, Math.min(2.1, w * 0.3), 0.95, 0.85, C.marble, MARBLE, 0, 0.05)
+        drapedTextile(r, 0, -d * 0.24, 1.5, Math.min(1.9, w * 0.26), 0.88, C.madder, 0, 0.35)
+        for (const side of [-1, 1]) lamp(r, side * Math.min(1.4, w * 0.26), -d * 0.12)
+      }
+      for (const side of [-1, 1]) {
+        r.column(side * w * 0.34, -d * 0.12, 0, 0.2, colH)
+        r.column(side * w * 0.34, d * 0.22, 0, 0.2, colH)
+      }
+      break
+    }
+    case 'thesaurus': case 'tabularium': case 'armaria': case 'diaconicon': {
+      shelves(r, -w * 0.26, -d * 0.32, Math.min(2.2, w * 0.42), 1.7)
+      shelves(r, w * 0.26, -d * 0.32, Math.min(2.2, w * 0.42), 1.7)
+      table(r, 0, d * 0.1, Math.min(2.0, w * 0.44), 0.85)
+      chest(r, -w * 0.3, d * 0.26, 1.05)
+      chest(r, w * 0.3, d * 0.26, 0.95)
+      lamp(r, 0, d * 0.1, 0.81)
+      break
+    }
+    case 'navis': case 'aula_regia': case 'aula_lectoria': {
+      const rows = Math.max(2, Math.min(4, Math.floor(d / 3.8)))
+      for (const side of [-1, 1]) for (let i = 0; i < rows; i++) {
+        const v = -d * 0.34 + (i * d * 0.68) / Math.max(1, rows - 1)
+        r.column(side * w * 0.34, v, 0, 0.2, colH)
+      }
+      for (const v of [-d * 0.16, d * 0.16]) {
+        bench(r, -w * 0.14, v, Math.min(2.2, w * 0.22))
+        bench(r, w * 0.14, v, Math.min(2.2, w * 0.22))
+      }
+      if (kind === 'aula_regia') {
+        r.softBox(0, -d * 0.34, 0, Math.min(3.2, w * 0.34), 1.6, 0.45, C.marble, MARBLE, 0, 0.05)
+        r.softBox(0, -d * 0.36, 0.45, 1.1, 0.9, 1.05, C.madder, CLOTH, 0, 0.06)
+      }
+      break
+    }
+    case 'tribunal': case 'rostra': case 'exedra': {
+      r.softBox(0, -d * 0.22, 0, Math.min(4.6, w * 0.68), Math.min(2.4, d * 0.44), 0.72, C.marble, MARBLE, 0, 0.06)
+      table(r, 0, -d * 0.22, Math.min(2.2, w * 0.38), 0.85, 0.72)
+      bench(r, -w * 0.24, d * 0.26, Math.min(2.0, w * 0.32))
+      bench(r, w * 0.24, d * 0.26, Math.min(2.0, w * 0.32))
+      break
+    }
+    case 'area_fori': case 'cortile': case 'crepido': {
+      r.softBox(0, 0, 0.01, Math.min(4.2, w * 0.45), Math.min(3.2, d * 0.4), 0.08, C.marble, MARBLE, 0, 0.02)
+      for (const side of [-1, 1]) {
+        r.cyl(side * w * 0.32, -d * 0.24, 0, 0.22, 1.35, C.stone, 0.18, 8, STONE)
+        amphora(r, side * w * 0.34, d * 0.22, 0.95)
+      }
+      if (kind === 'crepido') {
+        for (let i = 0; i < 4; i++) r.cyl(-w * 0.36 + i * w * 0.24, d * 0.36, 0, 0.16, 0.72, C.darkWood, 0.14, 8, WOOD)
+        r.softBox(-w * 0.2, 0, 0, 1.6, 1.2, 0.85, C.wood, WOOD, 0, 0.05)
+      }
+      break
+    }
+    case 'tholus': case 'baptisterium': case 'castellum_aquae': {
+      const rx = Math.min(3.2, w * 0.32), rz = Math.min(2.8, d * 0.32)
+      coldPlunge(r, 0, 0, rx * 2, rz * 2)
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI * 2) / 6
+        r.column(Math.cos(a) * Math.min(w * 0.38, rx + 0.75), Math.sin(a) * Math.min(d * 0.38, rz + 0.75), 0, 0.16, colH * 0.9)
+      }
+      break
+    }
+    case 'mensa_ponderaria': case 'statio': case 'custodia': {
+      table(r, 0, 0, Math.min(2.2, w * 0.52), 0.9, 0.82)
+      scales(r, -0.35, 0, 0.91)
+      chest(r, w * 0.3, -d * 0.28, 0.9)
+      amphora(r, -w * 0.32, -d * 0.26, 0.82)
+      bench(r, 0, d * 0.32, Math.min(1.6, w * 0.4))
+      break
+    }
+    case 'horreum_vault': case 'navalia': case 'spoliarium': {
+      for (let i = 0; i < 4; i++) {
+        const u = -w * 0.34 + i * (w * 0.68) / 3
+        amphora(r, u, -d * 0.28, 0.92, i % 2 ? C.clay : C.clayLight)
+        r.softBox(u, d * 0.16, 0, Math.min(1.1, w * 0.16), Math.min(0.95, d * 0.24), 0.72, i % 2 ? C.straw : C.linen, CLOTH, 0, 0.08)
+      }
+      shelves(r, 0, -d * 0.38, Math.min(2.8, w * 0.55), 1.65)
+      break
+    }
+    case 'principia': case 'contubernium': case 'armamentarium': {
+      if (kind === 'principia') {
+        table(r, 0, -d * 0.1, Math.min(2.4, w * 0.45), 1.1, 0.82)
+        chest(r, -w * 0.32, -d * 0.28, 1.05)
+        r.cyl(0, -d * 0.34, 0, 0.05, 2.2, C.bronze, 0.04, 8)
+        r.box(0, -d * 0.34, 1.85, 0.65, 0.08, 0.45, C.red, CLOTH)
+      } else if (kind === 'contubernium') {
+        bed(r, -w * 0.28, -d * 0.16, false, 0, C.red)
+        bed(r, w * 0.28, -d * 0.16, false, 0, C.wool)
+        chest(r, 0, d * 0.26, 0.85)
+      } else {
+        shelves(r, -w * 0.25, -d * 0.3, Math.min(2.0, w * 0.4), 1.75)
+        for (let i = 0; i < 4; i++) {
+          r.box(w * 0.12 + i * 0.26, -d * 0.2, 0, 0.14, 0.55, 1.05, C.red)
+          r.cyl(w * 0.12 + i * 0.26, d * 0.22, 0, 0.035, 1.9, C.darkWood, 0.03, 6, WOOD)
+        }
+      }
+      break
+    }
+    case 'valetudinarium': {
+      bed(r, -w * 0.26, -d * 0.16, true, 0, C.linen)
+      bed(r, w * 0.26, -d * 0.16, true, 0, C.linen)
+      table(r, 0, d * 0.26, Math.min(1.4, w * 0.35), 0.68)
+      pottedHerb(r, -w * 0.34, d * 0.28, 0.72, true)
+      break
+    }
+    case 'cavea': case 'ambulacrum': {
+      const tiers = 4
+      for (let i = 0; i < tiers; i++) {
+        const td = (d * 0.68) / tiers
+        r.softBox(0, -d * 0.34 + (i + 0.5) * td, 0, w * 0.86, td * 0.9, 0.45 + (tiers - 1 - i) * 0.38, C.stone, STONE, 0, 0.04)
+      }
+      break
+    }
+    case 'arena_orchestra': case 'scaena_carceres': {
+      if (kind === 'arena_orchestra') {
+        r.softBox(0, 0, 0.01, w * 0.65, Math.min(1.6, d * 0.22), 0.55, C.marble, MARBLE, 0, 0.08)
+        for (const side of [-1, 1]) r.cyl(side * w * 0.28, 0, 0.56, 0.18, 1.2, C.bronze, 0.06, 8)
+      } else {
+        const n = Math.max(3, Math.min(6, Math.floor(w / 2.8)))
+        for (let i = 0; i < n; i++) {
+          const u = -w * 0.38 + (i * w * 0.76) / Math.max(1, n - 1)
+          r.column(u, -d * 0.24, 0, 0.18, colH)
+        }
+        r.softBox(0, -d * 0.32, 0, w * 0.84, 0.8, 0.9, C.stone, STONE, 0, 0.05)
+      }
+      break
+    }
+    case 'scriptorium': {
+      for (const side of [-1, 1]) {
+        table(r, side * w * 0.24, 0, Math.min(1.5, w * 0.34), 0.75)
+        bench(r, side * w * 0.24, d * 0.26, Math.min(1.3, w * 0.3))
+      }
+      shelves(r, 0, -d * 0.34, Math.min(2.2, w * 0.48), 1.65)
+      break
+    }
+    case 'columbarium': {
+      for (let i = 0; i < 4; i++) {
+        const u = -w * 0.34 + (i * w * 0.68) / 3
+        r.softBox(u, -d * 0.34, 0.6, 0.62, 0.36, 0.72, C.brick, BRICK, 0, 0.03)
+        r.cyl(u, -d * 0.32, 0.66, 0.14, 0.26, C.marble, 0.12, 8, MARBLE)
+      }
+      r.softBox(0, d * 0.1, 0, Math.min(1.6, w * 0.35), 0.9, 0.75, C.marble, MARBLE, 0, 0.05)
+      lamp(r, w * 0.28, d * 0.1)
+      break
+    }
+    default:
+      furnishGeneric(r, rng)
+      break
+  }
+}
+
 function furnish(r: RoomBrush, rng: Rng, floorHeight: number, top: boolean, wealthy: boolean) {
   switch (r.spec.kind) {
     case 'pistrinum': furnishBakery(r, rng); break
     case 'thermopolium': furnishTavern(r, rng); break
-    case 'fullonica': furnishFullonica(r, rng); break
-    case 'faber': furnishSmith(r); break
-    case 'figulus': furnishPotter(r, rng); break
-    case 'librarius': furnishBooks(r); break
-    case 'argentarius': furnishBank(r); break
-    case 'market': furnishMarket(r, rng); break
-    case 'taberna': case 'schola': furnishGeneric(r, rng); break
-    case 'store': furnishStore(r, rng); break
+    case 'fullonica': case 'coriaria': case 'tinctoria': furnishFullonica(r, rng); break
+    case 'faber': case 'aeraria': case 'plumbaria': case 'marmoraria': furnishSmith(r); break
+    case 'figulus': case 'vitraria': furnishPotter(r, rng); break
+    case 'librarius': case 'scriba': furnishBooks(r); break
+    case 'argentarius': case 'aurifex': furnishBank(r); break
+    case 'market': case 'medica': case 'coronaria': case 'salinae': furnishMarket(r, rng); break
+    case 'vestiaria': case 'pictoria': case 'taberna': case 'schola': furnishGeneric(r, rng); break
+    case 'horreum': case 'carpentaria': case 'navalia_shop': case 'store': furnishStore(r, rng); break
     case 'cenaculum': furnishBedroom(r, rng, false); break
     case 'cubiculum': furnishBedroom(r, rng, wealthy); break
     case 'culina': furnishKitchen(r, rng, wealthy); break
@@ -1026,11 +1310,13 @@ function furnish(r: RoomBrush, rng: Rng, floorHeight: number, top: boolean, weal
     }
     case 'palaestra': case 'apodyterium': case 'tepidarium': case 'caldarium': case 'frigidarium': case 'praefurnium':
       furnishBathRoom(r, rng); break
+    default:
+      furnishMonumentRoom(r, rng); break
   }
 }
 
-function furnishedRoom(b: SolidBrush, spec: RoomSpec, y: number, rng: Rng, fh: number, top: boolean, wealthy: boolean): InteriorRoom {
-  const room = addRoom(b, spec, y)
+function furnishedRoom(b: SolidBrush, spec: RoomSpec, y: number, rng: Rng, fh: number, top: boolean, wealthy: boolean, floorIndex = 0): InteriorRoom {
+  const room = addRoom(b, spec, y, floorIndex)
   const detailStart = b.out.length, brush = new RoomBrush(b, spec, y + 0.12, fh)
   decorateRoom(brush, rng, b.life.from, wealthy)
   furnish(brush, rng, fh, top, wealthy)
@@ -1038,8 +1324,8 @@ function furnishedRoom(b: SolidBrush, spec: RoomSpec, y: number, rng: Rng, fh: n
   return room
 }
 
-function completeFloor(b: SolidBrush, specs: RoomSpec[], y: number, fh: number, top: boolean, wealthy: boolean, rng: Rng, upper = false): InteriorRoom[] {
-  const rooms = specs.map(spec => furnishedRoom(b, spec, y, rng, fh, top, wealthy))
+function completeFloor(b: SolidBrush, specs: RoomSpec[], y: number, fh: number, top: boolean, wealthy: boolean, rng: Rng, upper = false, floorIndex = 0): InteriorRoom[] {
+  const rooms = specs.map(spec => furnishedRoom(b, spec, y, rng, fh, top, wealthy, floorIndex))
   const architecturalStart = b.out.length
   addStructuralBase(b, Math.max(...specs.map(s => Math.abs(s.u) + s.w / 2)) * 2,
     Math.max(...specs.map(s => Math.abs(s.v) + s.d / 2)) * 2, y, fh, upper)
@@ -1048,38 +1334,35 @@ function completeFloor(b: SolidBrush, specs: RoomSpec[], y: number, fh: number, 
   return rooms
 }
 
-function tradeKind(id: string, use: string): string {
-  if (['pistrinum', 'baker'].includes(id)) return 'pistrinum'
-  if (['thermopolium', 'caupona', 'vinarius', 'cookshop', 'tavern', 'inn'].includes(id)) return 'thermopolium'
-  if (['fullonica', 'fuller', 'dyer', 'tinctoria'].includes(id)) return 'fullonica'
-  if (['faber', 'smith'].includes(id)) return 'faber'
-  if (['figulus', 'potter'].includes(id)) return 'figulus'
-  if (['librarius', 'scribe'].includes(id)) return 'librarius'
-  if (id === 'argentarius') return 'argentarius'
-  if (['lanius', 'piscarius', 'holitor', 'olearius'].includes(id) || use === 'market') return 'market'
-  return 'taberna'
-}
-
-const SHOP_NAMES: Record<string, [string, string]> = {
-  pistrinum: ['pistrinum', 'Bakery and mill'], thermopolium: ['thermopolium', 'Hot-food bar and tavern'],
-  fullonica: ['fullonica', 'Fullery and dye works'], faber: ['fabrica ferraria', 'Smithy'],
-  figulus: ['officina figuli', "Potter's workshop"], librarius: ['taberna libraria', 'Bookshop and scriptorium'],
-  argentarius: ['mensa argentaria', "Banker's table"], market: ['taberna annonaria', 'Food market'],
-  taberna: ['taberna', 'Shop and workshop'], schola: ['schola', 'Meeting hall'],
-}
-
-function buildShopFloor(b: SolidBrush, rng: Rng, kind: string, W: number, D: number, y: number, fh: number, hasUp: boolean, dwelling: boolean): InteriorRoom[] {
+function buildShopFloor(
+  b: SolidBrush, rng: Rng, W: number, D: number, y: number, fh: number, hasUp: boolean, dwelling: boolean,
+  shopEvo: ReturnType<typeof evolveLotShopRoom>, rearEvo: ReturnType<typeof evolveDomesticRoom>,
+): InteriorRoom[] {
   const stairW = hasUp ? Math.min(2.1, Math.max(1.35, W * 0.22)) : 0
   const mainW = W - stairW, rearD = Math.min(2.7, Math.max(1.3, D * 0.25)), mainD = D - rearD
   const mainU = -W / 2 + mainW / 2, mainV = -D / 2 + rearD + mainD / 2
-  const [name, shown] = SHOP_NAMES[kind] ?? SHOP_NAMES.taberna
   const rooms: InteriorRoom[] = []
   const specs: RoomSpec[] = [
-    { name, nameShown: shown, kind, u: mainU, v: mainV, w: mainW, d: mainD, door: 'front', doorWidth: Math.min(1.8, mainW * 0.35) },
-    { name: dwelling ? 'cenaculum' : 'cella', nameShown: dwelling ? 'Living and sleeping room' : 'Store and preparation room', kind: dwelling ? 'cenaculum' : 'store', u: mainU, v: -D / 2 + rearD / 2, w: mainW, d: rearD, door: 'front' },
+    {
+      id: 'f0:front-shop', name: shopEvo.name, nameShown: shopEvo.nameShown, kind: shopEvo.kind,
+      purpose: shopEvo.purpose, purposeHistory: shopEvo.history,
+      u: mainU, v: mainV, w: mainW, d: mainD, door: 'front', doorWidth: Math.min(1.8, mainW * 0.35),
+    },
+    {
+      id: 'f0:rear-room', name: rearEvo.name, nameShown: rearEvo.nameShown, kind: rearEvo.kind,
+      purpose: rearEvo.purpose, purposeHistory: rearEvo.history,
+      u: mainU, v: -D / 2 + rearD / 2, w: mainW, d: rearD, door: 'front',
+    },
   ]
-  if (hasUp) specs.push({ name: 'scalae', nameShown: 'Stairs and landing', kind: 'stairs', u: W / 2 - stairW / 2, v: 0, w: stairW, d: D, door: 'front', open: ['left'] })
-  for (const spec of specs) rooms.push(furnishedRoom(b, spec, y, rng, fh, !hasUp, false))
+  if (hasUp) {
+    specs.push({
+      id: 'f0:scalae', name: 'scalae', nameShown: 'Stairs and landing (Scalae)', kind: 'stairs',
+      purpose: ROOM_PURPOSE_DEFAULTS.stairs,
+      u: W / 2 - stairW / 2, v: 0, w: stairW, d: D, door: 'front', open: ['left'],
+    })
+  }
+  void dwelling
+  for (const spec of specs) rooms.push(furnishedRoom(b, spec, y, rng, fh, !hasUp, false, 0))
   const architecturalStart = b.out.length
   addStructuralBase(b, W, D, y, fh, false)
   addPartitions(b, specs, y, fh)
@@ -1087,65 +1370,283 @@ function buildShopFloor(b: SolidBrush, rng: Rng, kind: string, W: number, D: num
   return rooms
 }
 
-function buildUpperFloor(b: SolidBrush, rng: Rng, W: number, D: number, y: number, fh: number, top: boolean, wealthy: boolean): InteriorRoom[] {
+function buildUpperFloor(
+  b: SolidBrush, rng: Rng, W: number, D: number, y: number, fh: number, top: boolean, wealthy: boolean,
+  floorIndex: number, lotIndex: number, fromYear: number, toYear: number, year: number,
+): InteriorRoom[] {
   const corridor = Math.min(1.35, Math.max(1.0, W * 0.1)), rearD = Math.min(3.7, Math.max(2.2, D * 0.25))
   const sideW = (W - corridor) / 2, apartmentD = (D - rearD) / 2
   const leftU = -corridor / 2 - sideW / 2, rightU = corridor / 2 + sideW / 2
   const specs: RoomSpec[] = []
   for (let row = 0; row < 2; row++) for (let col = 0; col < 2; col++) {
     const n = row * 2 + col + 1, left = col === 0
+    const baseKind = wealthy ? 'cubiculum' : 'cenaculum'
+    const baseName = `${baseKind}-${n}`
+    const baseLabel = wealthy ? `Bedchamber ${n} (Cubiculum)` : `Apartment ${n} (Cenaculum)`
+    const evo = evolveDomesticRoom(baseKind, baseName, baseLabel, floorIndex, wealthy, lotIndex, fromYear, toYear, year)
     specs.push({
-      name: `${wealthy ? 'cubiculum' : 'cenaculum'}-${n}`,
-      nameShown: wealthy ? `Bedchamber ${n}` : `Apartment ${n}: living and sleeping room`,
-      kind: wealthy ? 'cubiculum' : 'cenaculum', u: left ? leftU : rightU,
-      v: -D / 2 + rearD + (row + 0.5) * apartmentD, w: sideW, d: apartmentD,
+      id: `f${floorIndex}:${baseName}`, name: evo.name, nameShown: evo.nameShown, kind: evo.kind,
+      purpose: evo.purpose, purposeHistory: evo.history,
+      u: left ? leftU : rightU, v: -D / 2 + rearD + (row + 0.5) * apartmentD, w: sideW, d: apartmentD,
       door: left ? 'right' : 'left',
     })
   }
+  const backLeftKind = wealthy ? 'triclinium' : 'culina'
+  const backLeftName = wealthy ? 'triclinium-superius' : 'culina-communis'
+  const backLeftEvo = evolveDomesticRoom(backLeftKind, backLeftName, wealthy ? 'Upper Dining Hall (Triclinium)' : 'Shared Upstairs Kitchen (Culina)', floorIndex, wealthy, lotIndex, fromYear, toYear, year)
+  const backRightKind = wealthy ? 'tablinum' : 'store'
+  const backRightName = wealthy ? 'tablinum-superius' : 'cella-communis'
+  const backRightEvo = evolveDomesticRoom(backRightKind, backRightName, wealthy ? 'Upstairs Study (Tablinum)' : 'Shared Store Room (Cella)', floorIndex, wealthy, lotIndex, fromYear, toYear, year)
   specs.push(
-    { name: wealthy ? 'triclinium-superius' : 'culina-communis', nameShown: wealthy ? 'Upper dining room' : 'Shared upstairs kitchen', kind: wealthy ? 'triclinium' : 'culina', u: leftU, v: -D / 2 + rearD / 2, w: sideW, d: rearD, door: 'right' },
-    { name: wealthy ? 'tablinum-superius' : 'cella-communis', nameShown: wealthy ? 'Upstairs study' : 'Shared store room', kind: wealthy ? 'tablinum' : 'store', u: rightU, v: -D / 2 + rearD / 2, w: sideW, d: rearD, door: 'left' },
-    { name: 'scalae', nameShown: 'Stairs and landing', kind: 'stairs', u: 0, v: 0, w: corridor, d: D, door: 'front', open: ['left', 'right'] },
+    { id: `f${floorIndex}:${backLeftName}`, name: backLeftEvo.name, nameShown: backLeftEvo.nameShown, kind: backLeftEvo.kind, purpose: backLeftEvo.purpose, purposeHistory: backLeftEvo.history, u: leftU, v: -D / 2 + rearD / 2, w: sideW, d: rearD, door: 'right' },
+    { id: `f${floorIndex}:${backRightName}`, name: backRightEvo.name, nameShown: backRightEvo.nameShown, kind: backRightEvo.kind, purpose: backRightEvo.purpose, purposeHistory: backRightEvo.history, u: rightU, v: -D / 2 + rearD / 2, w: sideW, d: rearD, door: 'left' },
+    { id: `f${floorIndex}:scalae`, name: 'scalae', nameShown: 'Stairs and landing (Scalae)', kind: 'stairs', purpose: ROOM_PURPOSE_DEFAULTS.stairs, u: 0, v: 0, w: corridor, d: D, door: 'front', open: ['left', 'right'] },
   )
-  return completeFloor(b, specs, y, fh, top, wealthy, rng, true)
+  return completeFloor(b, specs, y, fh, top, wealthy, rng, true, floorIndex)
 }
 
-function buildDomusGround(b: SolidBrush, rng: Rng, W: number, D: number, y: number, fh: number, hasUp: boolean): InteriorRoom[] {
+function buildDomusGround(
+  b: SolidBrush, rng: Rng, W: number, D: number, y: number, fh: number, hasUp: boolean,
+  lotIndex: number, fromYear: number, toYear: number, year: number,
+): InteriorRoom[] {
   const atriumW = W * 0.46, sideW = (W - atriumW) / 2, atriumD = D * 0.3, atriumV = D * 0.13
   const atriumBack = atriumV - atriumD / 2, periD = D * 0.25, periV = -D / 2 + periD / 2, periFront = -D / 2 + periD
   const faucesD = D / 2 - (atriumV + atriumD / 2), rearD = atriumBack + D / 2
   const leftU = -atriumW / 2 - sideW / 2, rightU = atriumW / 2 + sideW / 2
   const serviceD = rearD / 2
+  const mk = (kind: string, name: string, label: string, u: number, v: number, w: number, d: number, door: DoorSide, doorWidth?: number): RoomSpec => {
+    const evo = evolveDomesticRoom(kind, name, label, 0, true, lotIndex, fromYear, toYear, year)
+    return { id: `f0:${name}`, name: evo.name, nameShown: evo.nameShown, kind: evo.kind, purpose: evo.purpose, purposeHistory: evo.history, u, v, w, d, door, doorWidth }
+  }
   const specs: RoomSpec[] = [
-    { name: 'fauces', nameShown: 'Entrance passage', kind: 'fauces', u: 0, v: atriumV + atriumD / 2 + faucesD / 2, w: Math.min(2.5, W * 0.2), d: faucesD, door: 'front', doorWidth: 1.45 },
-    { name: 'atrium', nameShown: 'Atrium and impluvium', kind: 'atrium', u: 0, v: atriumV, w: atriumW, d: atriumD, door: 'front', doorWidth: 1.45 },
-    { name: 'cubiculum-1', nameShown: 'Atrium bedchamber', kind: 'cubiculum', u: leftU, v: atriumV, w: sideW, d: atriumD, door: 'right' },
-    { name: 'cubiculum-2', nameShown: 'Atrium bedchamber', kind: 'cubiculum', u: rightU, v: atriumV, w: sideW, d: atriumD, door: 'left' },
-    { name: 'tablinum', nameShown: 'Tablinum: study and reception', kind: 'tablinum', u: 0, v: (atriumBack + periFront) / 2, w: atriumW, d: atriumBack - periFront, door: 'front', doorWidth: 1.5 },
-    { name: 'peristylium', nameShown: 'Peristyle garden', kind: 'peristyle', u: 0, v: periV, w: atriumW, d: periD, door: 'front', doorWidth: 1.4 },
-    { name: 'triclinium', nameShown: 'Dining room with three couches', kind: 'triclinium', u: rightU, v: -D / 2 + rearD / 2, w: sideW, d: rearD, door: 'left' },
-    { name: 'culina', nameShown: 'Kitchen and hearth', kind: 'culina', u: leftU, v: atriumBack - serviceD / 2, w: sideW, d: serviceD, door: 'right' },
+    mk('fauces', 'fauces', 'Entrance Passage (Fauces)', 0, atriumV + atriumD / 2 + faucesD / 2, Math.min(2.5, W * 0.2), faucesD, 'front', 1.45),
+    mk('atrium', 'atrium', 'Atrium & Impluvium', 0, atriumV, atriumW, atriumD, 'front', 1.45),
+    mk('cubiculum', 'cubiculum-1', 'West Atrium Bedchamber (Cubiculum)', leftU, atriumV, sideW, atriumD, 'right'),
+    mk('cubiculum', 'cubiculum-2', 'East Atrium Bedchamber (Cubiculum)', rightU, atriumV, sideW, atriumD, 'left'),
+    mk('tablinum', 'tablinum', 'Master Study & Reception (Tablinum)', 0, (atriumBack + periFront) / 2, atriumW, atriumBack - periFront, 'front', 1.5),
+    mk('peristyle', 'peristylium', 'Peristyle Garden (Peristylium)', 0, periV, atriumW, periD, 'front', 1.4),
+    mk('triclinium', 'triclinium', 'Dining Hall (Triclinium)', rightU, -D / 2 + rearD / 2, sideW, rearD, 'left'),
+    mk('culina', 'culina', 'Kitchen & Hearth (Culina)', leftU, atriumBack - serviceD / 2, sideW, serviceD, 'right'),
     hasUp
-      ? { name: 'scalae', nameShown: 'Stairs and landing', kind: 'stairs', u: leftU, v: -D / 2 + serviceD / 2, w: sideW, d: serviceD, door: 'right' }
-      : { name: 'cubiculum-3', nameShown: 'Rear bedchamber', kind: 'cubiculum', u: leftU, v: -D / 2 + serviceD / 2, w: sideW, d: serviceD, door: 'right' },
+      ? { id: 'f0:scalae', name: 'scalae', nameShown: 'Stairs and landing (Scalae)', kind: 'stairs', purpose: ROOM_PURPOSE_DEFAULTS.stairs, u: leftU, v: -D / 2 + serviceD / 2, w: sideW, d: serviceD, door: 'right' }
+      : mk('cubiculum', 'cubiculum-3', 'Rear Bedchamber (Cubiculum)', leftU, -D / 2 + serviceD / 2, sideW, serviceD, 'right'),
   ]
-  return completeFloor(b, specs, y, fh, !hasUp, true, rng)
+  return completeFloor(b, specs, y, fh, !hasUp, true, rng, false, 0)
 }
 
-function buildBaths(b: SolidBrush, rng: Rng, W: number, D: number, y: number, fh: number, gym: boolean, early = false): InteriorRoom[] {
+function siteRoom(
+  siteType: string, kind: string, name: string, label: string,
+  fromYear: number, toYear: number, year: number,
+  u: number, v: number, w: number, d: number, door: DoorSide = 'front', doorWidth?: number,
+): RoomSpec {
+  const evo = evolveSiteRoom(siteType, kind, name, label, fromYear, toYear, year)
+  return {
+    id: `f0:${name}`, name: evo.name, nameShown: evo.nameShown, kind: evo.kind,
+    purpose: evo.purpose, purposeHistory: evo.history,
+    u, v, w, d, door, doorWidth,
+  }
+}
+
+function buildBaths(b: SolidBrush, rng: Rng, W: number, D: number, y: number, fh: number, gym: boolean, early: boolean, fromYear: number, toYear: number, year: number): InteriorRoom[] {
   const palD = D * (gym ? 0.34 : 0.3), apoD = D * 0.16, rearD = D * 0.3, tepD = D - palD - apoD - rearD
   const palV = D / 2 - palD / 2, apoV = D / 2 - palD - apoD / 2, tepV = -D / 2 + rearD + tepD / 2
   const rearV = -D / 2 + rearD / 2, axisW = W * 0.46
   const calW = W * (early ? 0.5 : 0.46), serviceW = early ? 0 : W * 0.27, frigW = W - calW - serviceW
+  const st = gym ? 'gymnasium' : 'baths'
   const specs: RoomSpec[] = [
-    { name: 'palaestra', nameShown: 'Exercise court', kind: 'palaestra', u: 0, v: palV, w: W, d: palD, door: 'front', doorWidth: 2.4 },
-    { name: 'apodyterium', nameShown: 'Changing room', kind: 'apodyterium', u: 0, v: apoV, w: axisW, d: apoD, door: 'front', doorWidth: 1.7 },
-    { name: 'tepidarium', nameShown: 'Warm room', kind: 'tepidarium', u: 0, v: tepV, w: axisW * 0.9, d: tepD, door: 'front', doorWidth: 1.5 },
-    { name: 'caldarium', nameShown: 'Hot room and apsidal hot plunge', kind: 'caldarium', u: early ? W / 2 - calW / 2 : 0, v: rearV, w: calW, d: rearD, door: 'front', doorWidth: 1.8 },
-    { name: 'frigidarium', nameShown: 'Cold hall and elliptical plunge', kind: 'frigidarium', u: -W / 2 + frigW / 2, v: rearV, w: frigW, d: rearD, door: 'front', doorWidth: 1.65 },
-    ...(early ? [] : [{ name: 'praefurnium', nameShown: 'Furnace and boiler room', kind: 'praefurnium', u: W / 2 - serviceW / 2, v: rearV, w: serviceW, d: rearD, door: 'left' as DoorSide, doorWidth: 1.25 }]),
+    siteRoom(st, 'palaestra', 'palaestra', 'Exercise Court (Palaestra)', fromYear, toYear, year, 0, palV, W, palD, 'front', 2.4),
+    siteRoom(st, 'apodyterium', 'apodyterium', 'Changing Hall (Apodyterium)', fromYear, toYear, year, 0, apoV, axisW, apoD, 'front', 1.7),
+    siteRoom(st, 'tepidarium', 'tepidarium', 'Warm Room (Tepidarium)', fromYear, toYear, year, 0, tepV, axisW * 0.9, tepD, 'front', 1.5),
+    siteRoom(st, 'caldarium', 'caldarium', 'Hot Bath & Apsidal Plunge (Caldarium)', fromYear, toYear, year, early ? W / 2 - calW / 2 : 0, rearV, calW, rearD, 'front', 1.8),
+    siteRoom(st, 'frigidarium', 'frigidarium', 'Cold Hall & Plunge (Frigidarium)', fromYear, toYear, year, -W / 2 + frigW / 2, rearV, frigW, rearD, 'front', 1.65),
+    ...(early ? [] : [siteRoom(st, 'praefurnium', 'praefurnium', 'Furnace & Boiler Hall (Praefurnium)', fromYear, toYear, year, W / 2 - serviceW / 2, rearV, serviceW, rearD, 'left', 1.25)]),
   ]
-  return completeFloor(b, specs, y, fh, true, true, rng)
+  return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+}
+
+function buildMonumentPlan(
+  b: SolidBrush, rng: Rng, siteType: string, W: number, D: number, y: number, fh: number,
+  fromYear: number, toYear: number, year: number,
+): InteriorRoom[] {
+  const mk = (kind: string, name: string, label: string, u: number, v: number, w: number, d: number, door: DoorSide = 'front', doorWidth?: number) =>
+    siteRoom(siteType, kind, name, label, fromYear, toYear, year, u, v, w, d, door, doorWidth)
+
+  if (['temple', 'round_temple', 'shrine', 'altar'].includes(siteType)) {
+    const pronaosD = D * 0.28, cellaD = D * 0.46, rearD = D - pronaosD - cellaD
+    const sideW = W * 0.22, midW = W - sideW * 2
+    const specs: RoomSpec[] = [
+      mk('pronaos', 'pronaos', 'Columned Porch (Pronaos)', 0, D / 2 - pronaosD / 2, W, pronaosD, 'front', 2.2),
+      mk('cella_templi', 'cella', 'Sacred Sanctuary (Cella)', 0, -D / 2 + rearD + cellaD / 2, midW, cellaD, 'front', 1.8),
+      mk('porticus', 'porticus-west', 'West Sacred Colonnade (Porticus)', -midW / 2 - sideW / 2, -D / 2 + rearD + cellaD / 2, sideW, cellaD, 'right'),
+      mk('porticus', 'porticus-east', 'East Sacred Colonnade (Porticus)', midW / 2 + sideW / 2, -D / 2 + rearD + cellaD / 2, sideW, cellaD, 'left'),
+      mk('thesaurus', 'thesaurus', 'Temple Treasury (Thesaurus)', 0, -D / 2 + rearD / 2, W, rearD, 'front', 1.3),
+    ]
+    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+  }
+
+  if (['basilica', 'town_hall'].includes(siteType)) {
+    const vestD = D * 0.18, tribD = D * 0.24, naveD = D - vestD - tribD
+    const aisleW = W * 0.22, naveW = W - aisleW * 2
+    const specs: RoomSpec[] = [
+      mk('vestibulum', 'vestibulum', 'Civic Vestibule (Vestibulum)', 0, D / 2 - vestD / 2, W, vestD, 'front', 2.4),
+      mk('navis', 'navis', 'Central Judicial Nave (Navis)', 0, -D / 2 + tribD + naveD / 2, naveW, naveD, 'front', 2.2),
+      mk('porticus', 'porticus-advocates', 'Advocates Aisle (Porticus)', -naveW / 2 - aisleW / 2, -D / 2 + tribD + naveD / 2, aisleW, naveD, 'right'),
+      mk('tabularium', 'tabularium', 'Civic Archive (Tabularium)', naveW / 2 + aisleW / 2, -D / 2 + tribD + naveD / 2, aisleW, naveD, 'left'),
+      mk('tribunal', 'tribunal', 'Magistrate Dais (Tribunal)', 0, -D / 2 + tribD / 2, W, tribD, 'front', 2.0),
+    ]
+    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+  }
+
+  if (['forum', 'agora', 'plaza', 'colonnade', 'portico'].includes(siteType)) {
+    const rostraD = D * 0.24, sideW = W * 0.24, midW = W - sideW * 2, bodyD = D - rostraD
+    const specs: RoomSpec[] = [
+      mk('area_fori', 'area-fori', 'Paved Forum Square (Area Fori)', 0, D / 2 - bodyD / 2, midW, bodyD, 'front', 2.6),
+      mk('porticus', 'porticus-fori', 'Shaded Civic Colonnade (Porticus)', -midW / 2 - sideW / 2, D / 2 - bodyD / 2, sideW, bodyD, 'right'),
+      mk('argentarius', 'tabernae-argentariae', 'Forum Bankers Arcades (Tabernae Argentariae)', midW / 2 + sideW / 2, D / 2 - bodyD / 2, sideW, bodyD, 'left'),
+      mk('rostra', 'rostra', 'Speakers Platform (Rostra)', 0, -D / 2 + rostraD / 2, W, rostraD, 'front', 2.2),
+    ]
+    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+  }
+
+  if (['market', 'macellum'].includes(siteType)) {
+    const rearD = D * 0.28, frontD = D - rearD, sideW = W * 0.28, midW = W - sideW * 2
+    const specs: RoomSpec[] = [
+      mk('tholus', 'tholus', 'Central Fountain Pavilion (Tholus)', 0, D / 2 - frontD / 2, midW, frontD, 'front', 2.2),
+      mk('market', 'tabernae-macelli-w', 'Butcher & Fish Stalls (Tabernae Macelli)', -midW / 2 - sideW / 2, D / 2 - frontD / 2, sideW, frontD, 'right'),
+      mk('market', 'tabernae-macelli-e', 'Produce & Oil Stalls (Tabernae Annonariae)', midW / 2 + sideW / 2, D / 2 - frontD / 2, sideW, frontD, 'left'),
+      mk('mensa_ponderaria', 'mensa-ponderaria', 'Weights & Measures Office (Mensa Ponderaria)', -W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
+      mk('store', 'cella-frigorifica', 'Cold Provision Vault (Cella Frigorifica)', W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
+    ]
+    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+  }
+
+  if (['warehouse', 'granary'].includes(siteType)) {
+    const frontD = D * 0.24, rearD = D - frontD, bayW = W / 3
+    const specs: RoomSpec[] = [
+      mk('cortile', 'cortile', 'Wagon Loading Court (Cortile)', -W * 0.16, D / 2 - frontD / 2, W * 0.68, frontD, 'front', 2.4),
+      mk('custodia', 'custodia', 'Gatekeeper & Tally Lodge (Custodia)', W * 0.34, D / 2 - frontD / 2, W * 0.32, frontD, 'front'),
+      mk('horreum_vault', 'cella-frumentaria', 'Grain Vault (Cella Frumentaria)', -bayW, -D / 2 + rearD / 2, bayW, rearD, 'front'),
+      mk('horreum_vault', 'cella-olearia', 'Oil & Amphora Bay (Cella Olearia)', 0, -D / 2 + rearD / 2, bayW, rearD, 'front'),
+      mk('tabularium', 'tabularium-annonae', 'Annona Clerk Office (Tabularium)', bayW, -D / 2 + rearD / 2, bayW, rearD, 'front'),
+    ]
+    return completeFloor(b, specs, y, fh, true, false, rng, false, 0)
+  }
+
+  if (['harbor', 'dock'].includes(siteType)) {
+    const quayD = D * 0.34, rearD = D - quayD, bayW = W / 3
+    const specs: RoomSpec[] = [
+      mk('crepido', 'crepido', 'Travertine River Quay (Crepido)', 0, D / 2 - quayD / 2, W, quayD, 'front', 2.8),
+      mk('horreum_vault', 'horreum-fluviatile', 'Riverfront Cargo Shed (Horreum)', -bayW, -D / 2 + rearD / 2, bayW, rearD, 'front'),
+      mk('statio', 'statio-portorii', 'Customs & Toll Desk (Statio Portorii)', 0, -D / 2 + rearD / 2, bayW, rearD, 'front'),
+      mk('thermopolium', 'taberna-nautarum', "Rivermen's Cookshop (Taberna Nautarum)", bayW, -D / 2 + rearD / 2, bayW, rearD, 'front'),
+    ]
+    return completeFloor(b, specs, y, fh, true, false, rng, false, 0)
+  }
+
+  if (['barracks', 'fortress', 'castle', 'tower', 'gate'].includes(siteType)) {
+    const frontD = D * 0.45, rearD = D - frontD
+    const specs: RoomSpec[] = [
+      mk('principia', 'principia', 'Command Headquarters (Principia)', -W * 0.25, D / 2 - frontD / 2, W * 0.5, frontD, 'front', 1.8),
+      mk('contubernium', 'contubernium', 'Watch & Squad Quarters (Contubernium)', W * 0.25, D / 2 - frontD / 2, W * 0.5, frontD, 'front', 1.5),
+      mk('armamentarium', 'armamentarium', 'Armory & Fire Gear (Armamentarium)', -W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
+      mk('valetudinarium', 'valetudinarium', 'Garrison Infirmary & Rations (Valetudinarium)', W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
+    ]
+    return completeFloor(b, specs, y, fh, true, false, rng, false, 0)
+  }
+
+  if (['theater', 'odeon', 'amphitheater', 'arena', 'circus', 'stadium', 'hippodrome'].includes(siteType)) {
+    const ambD = D * 0.22, caveaD = D * 0.28, arenaD = D * 0.28, backD = D - ambD - caveaD - arenaD
+    const specs: RoomSpec[] = [
+      mk('ambulacrum', 'ambulacrum', 'Vaulted Crowd Concourse (Ambulacrum)', 0, D / 2 - ambD / 2, W, ambD, 'front', 2.4),
+      mk('cavea', 'cavea', 'Spectator Seating Tiers (Cavea)', 0, D / 2 - ambD - caveaD / 2, W, caveaD, 'front', 2.4),
+      mk('arena_orchestra', 'arena', 'Performance Floor & Track (Arena)', 0, -D / 2 + backD + arenaD / 2, W, arenaD, 'front', 2.4),
+      mk('scaena_carceres', 'scaena', 'Stage House / Starting Gates (Scaena)', -W * 0.22, -D / 2 + backD / 2, W * 0.56, backD, 'front'),
+      mk('spoliarium', 'spoliarium', 'Backstage & Stables Vault (Spoliarium)', W * 0.28, -D / 2 + backD / 2, W * 0.44, backD, 'front'),
+    ]
+    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+  }
+
+  if (['church', 'cathedral', 'monastery', 'synagogue'].includes(siteType)) {
+    const narD = D * 0.2, sanctD = D * 0.26, naveD = D - narD - sanctD
+    const sideW = W * 0.22, midW = W - sideW * 2
+    const specs: RoomSpec[] = [
+      mk('narthex', 'narthex', 'Entrance Porch (Narthex)', 0, D / 2 - narD / 2, W, narD, 'front', 2.2),
+      mk('navis', 'navis', 'Congregation Nave (Navis)', 0, -D / 2 + sanctD + naveD / 2, midW, naveD, 'front', 2.0),
+      mk('baptisterium', 'baptisterium', 'Baptistery & Study Hall (Baptisterium)', -midW / 2 - sideW / 2, -D / 2 + sanctD + naveD / 2, sideW, naveD, 'right'),
+      mk('diaconicon', 'diaconicon', 'Vestry & Charity Pantry (Diaconicon)', midW / 2 + sideW / 2, -D / 2 + sanctD + naveD / 2, sideW, naveD, 'left'),
+      mk('presbyterium', 'presbyterium', 'Altar Sanctuary (Presbyterium)', 0, -D / 2 + sanctD / 2, W, sanctD, 'front', 1.8),
+    ]
+    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+  }
+
+  if (['library', 'school', 'university', 'museum'].includes(siteType)) {
+    const frontD = D * 0.48, rearD = D - frontD
+    const specs: RoomSpec[] = [
+      mk('aula_lectoria', 'aula-lectoria', 'Reading & Lecture Hall (Aula Lectoria)', -W * 0.16, D / 2 - frontD / 2, W * 0.68, frontD, 'front', 1.9),
+      mk('exedra', 'exedra', 'Debating Alcove (Exedra)', W * 0.34, D / 2 - frontD / 2, W * 0.32, frontD, 'front'),
+      mk('armaria', 'armaria', 'Scroll Cupboards Hall (Armaria)', -W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
+      mk('scriptorium', 'scriptorium', 'Copyists Scriptorium (Scriptorium)', W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
+    ]
+    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+  }
+
+  if (['palace', 'villa', 'domus'].includes(siteType)) {
+    const frontD = D * 0.34, midD = D * 0.34, rearD = D - frontD - midD
+    const specs: RoomSpec[] = [
+      mk('atrium', 'atrium', 'State Atrium & Reception (Atrium)', -W * 0.16, D / 2 - frontD / 2, W * 0.68, frontD, 'front', 2.2),
+      mk('tabularium', 'scrinium', 'Chancery & Archive (Scrinium)', W * 0.34, D / 2 - frontD / 2, W * 0.32, frontD, 'front'),
+      mk('aula_regia', 'aula-regia', 'Grand Audience Hall (Aula Regia)', 0, -D / 2 + rearD + midD / 2, W, midD, 'front', 2.4),
+      mk('triclinium', 'cenatio', 'State Banqueting Hall (Triclinium)', -W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
+      mk('peristyle', 'peristylium', 'Palace Garden Court (Peristylium)', W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
+    ]
+    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+  }
+
+  if (['mill', 'factory'].includes(siteType)) {
+    const frontD = D * 0.6, rearD = D - frontD
+    const specs: RoomSpec[] = [
+      mk('pistrinum', 'mola', 'Millstone & Workshop Hall (Mola)', 0, D / 2 - frontD / 2, W, frontD, 'front', 2.0),
+      mk('store', 'horreum-farinae', 'Flour & Grain Store (Cella Farinae)', -W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
+      mk('cenaculum', 'taberna-molitoris', "Miller's Quarters (Cenaculum)", W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
+    ]
+    return completeFloor(b, specs, y, fh, true, false, rng, false, 0)
+  }
+
+  if (['tomb', 'mausoleum', 'pyramid'].includes(siteType)) {
+    const frontD = D * 0.35, rearD = D - frontD
+    const specs: RoomSpec[] = [
+      mk('vestibulum', 'vestibulum-sepulcri', 'Memorial Forecourt (Vestibulum)', 0, D / 2 - frontD / 2, W, frontD, 'front', 1.6),
+      mk('columbarium', 'columbarium', 'Urn Niche Chamber (Columbarium)', 0, -D / 2 + rearD / 2, W, rearD, 'front', 1.4),
+    ]
+    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+  }
+
+  if (['fountain', 'nymphaeum', 'aqueduct', 'bridge'].includes(siteType)) {
+    const frontD = D * 0.55, rearD = D - frontD
+    const specs: RoomSpec[] = [
+      mk('castellum_aquae', 'castellum-aquae', 'Water Settling Basin (Castellum Aquae)', 0, D / 2 - frontD / 2, W, frontD, 'front', 2.0),
+      mk('porticus', 'porticus-aquae', 'Public Basin & Portico (Lacus)', 0, -D / 2 + rearD / 2, W, rearD, 'front', 2.0),
+    ]
+    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+  }
+
+  if (siteType === 'hospital') {
+    const frontD = D * 0.5, rearD = D - frontD
+    const specs: RoomSpec[] = [
+      mk('valetudinarium', 'valetudinarium-w', 'Patient Ward (Valetudinarium)', -W * 0.25, D / 2 - frontD / 2, W * 0.5, frontD, 'front'),
+      mk('valetudinarium', 'valetudinarium-e', 'Convalescent Ward (Valetudinarium)', W * 0.25, D / 2 - frontD / 2, W * 0.5, frontD, 'front'),
+      mk('store', 'apotheca-medica', 'Herbal Dispensary (Apotheca)', 0, -D / 2 + rearD / 2, W, rearD, 'front'),
+    ]
+    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+  }
+
+  // Remaining civic/honorific/residential landmark types (insula, house, hut, arch, column, statue, obelisk, station, ruins, building, monument, stairs)
+  const frontD = D * 0.58, rearD = D - frontD
+  const specs: RoomSpec[] = [
+    mk('porticus', 'porticus-monumenti', 'Public Precinct & Gallery (Porticus)', 0, D / 2 - frontD / 2, W, frontD, 'front', 2.0),
+    mk('schola', 'cella-custodis', 'Keeper & Custodian Hall (Schola)', 0, -D / 2 + rearD / 2, W, rearD, 'front', 1.5),
+  ]
+  return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
 }
 
 function floorHeight(culture: Culture): number {
@@ -1161,75 +1662,134 @@ function emptyInterior(key: string, ids: { lot?: number; siteId?: string }): Rom
   return { key, ...ids, center: [0, 0], w: 0, d: 0, rot: 0, floors: [] }
 }
 
-export function buildLotInterior(city: GeneratedCity, index: number, heightAt: (x: number, z: number) => number, emitGeometry = true): RomanInterior {
+export function buildLotInterior(city: GeneratedCity, index: number, heightAt: (x: number, z: number) => number, emitGeometry = true, year?: number): RomanInterior {
   if (!Number.isInteger(index) || index < 0 || index >= city.lots.name.length) return emptyInterior(`lot:${index}`, { lot: index })
   const f = city.lots.f, o = index * 8
   const center: V2 = [f[o], f[o + 1]], rot = f[o + 2], w = f[o + 3], d = f[o + 4]
   const from = f[o + 5], to = f[o + 6], count = Math.max(0, Math.round(f[o + 7]))
   if (![...center, rot, w, d, from, to].every(Number.isFinite) || w <= 0 || d <= 0 || count < 1) return { ...emptyInterior(`lot:${index}`, { lot: index }), center, w, d, rot }
+  const activeYear = year ?? Math.round((city.window[0] + city.window[1]) / 2)
   const di = city.lots.district[index], district = city.districts[di], culture = district?.culture ?? city.era.culture
   const use = district?.use ?? 'residential', wealth = district?.wealth ?? 0.35
   const ground = safeGround(heightAt, center), life: Life = { begun: from - 2, from, to }
   const fh = floorHeight(culture), rng = makeRng(seedOf(city.era.id, 'roman-interior-lot', index, center[0], center[1], from))
-  const kind = tradeKind(city.lots.trade[index] ?? '', use)
   const wealthy = wealth >= 0.62 && count <= 2 && w >= 12 && d >= 12
+  const baseTrade = city.lots.trade[index] ?? ''
+  const shopEvo = evolveLotShopRoom(baseTrade, use, culture, index, from, to, activeYear)
+  const dwellingGround = !baseTrade && count === 1
+  const rearEvo = evolveDomesticRoom(
+    dwellingGround ? 'cenaculum' : 'store',
+    dwellingGround ? 'cenaculum' : 'cella',
+    dwellingGround ? 'Living & Sleeping Room (Cenaculum)' : 'Back Store & Prep Room (Cella)',
+    0, false, index, from, to, activeYear,
+  )
   const floors: InteriorFloor[] = []
   for (let indexFloor = 0; indexFloor < count; indexFloor++) {
     const out: Solid[] = [], b = new SolidBrush(center, rot, ground, life, out, emitGeometry), y = ground + indexFloor * fh
     const W = Math.max(2.8, w - 0.56), D = Math.max(3.2, d - 0.56)
     const rooms = indexFloor === 0
-      ? wealthy ? buildDomusGround(b, rng, W, D, y, fh, count > 1) : buildShopFloor(b, rng, kind, W, D, y, fh, count > 1, !city.lots.trade[index] && count === 1)
-      : buildUpperFloor(b, rng, W, D, y, fh, indexFloor === count - 1, wealthy)
+      ? wealthy
+        ? buildDomusGround(b, rng, W, D, y, fh, count > 1, index, from, to, activeYear)
+        : buildShopFloor(b, rng, W, D, y, fh, count > 1, dwellingGround, shopEvo, rearEvo)
+      : buildUpperFloor(b, rng, W, D, y, fh, indexFloor === count - 1, wealthy, indexFloor, index, from, to, activeYear)
     floors.push({ index: indexFloor, y, rooms })
   }
-  return { key: `lot:${index}`, lot: index, center, w, d, rot, floors }
+  const title = city.lots.name[index] || (wealthy ? `Patrician Domus #${index}` : count >= 3 ? `Roman Insula #${index}` : `Taberna & Dwelling #${index}`)
+  return {
+    key: `lot:${index}`, title, buildingKind: wealthy ? 'domus' : count >= 3 ? 'insula' : 'taberna',
+    year: activeYear, lot: index, center, w, d, rot, floors,
+  }
 }
 
-export function buildSiteInterior(city: GeneratedCity, siteId: string, heightAt: (x: number, z: number) => number, emitGeometry = true): RomanInterior {
+export function buildSiteInterior(city: GeneratedCity, siteId: string, heightAt: (x: number, z: number) => number, emitGeometry = true, year?: number): RomanInterior {
   const site = city.sites.find(s => s.id === siteId)
   if (!site) return emptyInterior(`site:${siteId}`, { siteId })
+  const activeYear = year ?? Math.round((city.window[0] + city.window[1]) / 2)
   const center: V2 = [site.x, site.z], ground = safeGround(heightAt, center)
   const life: Life = { begun: site.from, from: site.built, to: site.ruin ?? site.to }
   const rng = makeRng(seedOf(city.era.id, 'roman-interior-site', site.id, site.x, site.z, site.built))
   const out: Solid[] = [], b = new SolidBrush(center, site.rot, ground, life, out, emitGeometry)
   const W = Math.max(6, Math.min(48, site.L - 0.8)), D = Math.max(8, Math.min(44, site.W - 0.8))
   const baths = ['baths', 'thermae', 'gymnasium'].includes(site.type)
-  const market = ['market', 'agora', 'macellum'].includes(site.type)
   const fh = floorHeight(site.culture)
-  const rooms = baths ? buildBaths(b, rng, W, D, ground, Math.min(6.4, Math.max(4.8, fh * 1.45)), site.type === 'gymnasium', site.from < -50)
-    : buildShopFloor(b, rng, market ? 'market' : 'schola', W, D, ground, fh, false, false)
-  return { key: `site:${site.id}`, siteId: site.id, center, w: site.L, d: site.W, rot: site.rot, floors: [{ index: 0, y: ground, rooms }] }
+  const rooms = baths
+    ? buildBaths(b, rng, W, D, ground, Math.min(6.4, Math.max(4.8, fh * 1.45)), site.type === 'gymnasium', site.from < -50, site.built, site.to, activeYear)
+    : buildMonumentPlan(b, rng, site.type, W, D, ground, Math.min(5.8, Math.max(3.6, fh * 1.25)), site.built, site.to, activeYear)
+  return {
+    key: `site:${site.id}`, title: site.name, buildingKind: site.type, year: activeYear,
+    siteId: site.id, center, w: site.L, d: site.W, rot: site.rot, floors: [{ index: 0, y: ground, rooms }],
+  }
 }
 
-const HOME = new Set(['cenaculum', 'cubiculum', 'triclinium', 'tablinum', 'atrium'])
-const WORK = new Set(['pistrinum', 'thermopolium', 'fullonica', 'faber', 'figulus', 'librarius', 'argentarius', 'market', 'taberna', 'schola', 'store', 'culina', 'tablinum', 'praefurnium'])
-const GYM = new Set(['palaestra', 'apodyterium', 'tepidarium', 'caldarium', 'frigidarium', 'peristyle'])
+const ACTIVITY_ROOM_KINDS: Record<InteriorActivity, Set<string>> = {
+  home: new Set(['cenaculum', 'cubiculum', 'triclinium', 'tablinum', 'atrium', 'culina', 'oratorium']),
+  work: new Set(['pistrinum', 'thermopolium', 'fullonica', 'faber', 'figulus', 'librarius', 'argentarius', 'market', 'taberna', 'schola', 'store', 'culina', 'tablinum', 'praefurnium', 'horreum_vault', 'crepido', 'statio', 'navalia', 'scriptorium', 'tabularium', 'mensa_ponderaria', 'principia', 'valetudinarium', 'diaconicon']),
+  gym: new Set(['palaestra', 'apodyterium', 'tepidarium', 'caldarium', 'frigidarium', 'peristyle']),
+  market: new Set(['market', 'tholus', 'mensa_ponderaria', 'taberna', 'thermopolium', 'pistrinum', 'argentarius', 'librarius', 'porticus']),
+  leisure: new Set(['palaestra', 'apodyterium', 'tepidarium', 'caldarium', 'frigidarium', 'cavea', 'arena_orchestra', 'ambulacrum', 'porticus', 'exedra', 'aula_lectoria', 'thermopolium', 'peristyle', 'area_fori']),
+  worship: new Set(['cella_templi', 'pronaos', 'navis', 'presbyterium', 'narthex', 'baptisterium', 'oratorium', 'atrium', 'columbarium']),
+  civic: new Set(['navis', 'tribunal', 'area_fori', 'rostra', 'aula_regia', 'tabularium', 'porticus', 'schola', 'atrium', 'tablinum']),
+  school: new Set(['aula_lectoria', 'exedra', 'scriptorium', 'armaria', 'porticus', 'tablinum', 'schola']),
+  meal: new Set(['thermopolium', 'triclinium', 'cenaculum', 'culina', 'ambulacrum', 'taberna']),
+  patrol: new Set(['principia', 'contubernium', 'armamentarium', 'custodia', 'crepido', 'porticus']),
+  freight: new Set(['horreum_vault', 'cortile', 'crepido', 'statio', 'store', 'pistrinum', 'market', 'taberna']),
+}
 
-export function interiorDestination(interior: RomanInterior, activity: 'home' | 'work' | 'gym', seed: number): InteriorDestination {
-  const rng = makeRng(seedOf(interior.key, activity, seed))
-  const wanted = activity === 'home' ? HOME : activity === 'work' ? WORK : GYM
-  let candidates = interior.floors.flatMap(floor => floor.rooms.filter(room => wanted.has(room.kind)).map(room => ({ floor, room })))
-  if (activity === 'home') {
+export function interiorDestination(
+  interior: RomanInterior,
+  activity: InteriorActivity,
+  seed: number,
+  preferredRoomKind?: string,
+): InteriorDestination {
+  const rng = makeRng(seedOf(interior.key, activity, preferredRoomKind ?? '', seed))
+  const allNonStairs = interior.floors.flatMap(floor => floor.rooms.filter(room => room.kind !== 'stairs').map(room => ({ floor, room })))
+  let candidates = preferredRoomKind
+    ? allNonStairs.filter(c => c.room.kind === preferredRoomKind)
+    : []
+  if (!candidates.length) {
+    const wanted = ACTIVITY_ROOM_KINDS[activity] ?? ACTIVITY_ROOM_KINDS.work
+    candidates = allNonStairs.filter(c => wanted.has(c.room.kind))
+  }
+  if (activity === 'home' && !preferredRoomKind) {
     const bedrooms = candidates.filter(c => c.room.kind === 'cenaculum' || c.room.kind === 'cubiculum')
     if (bedrooms.length) candidates = bedrooms
-  } else if (activity === 'work') {
+  } else if (activity === 'work' && !preferredRoomKind) {
     const workshops = candidates.filter(c => !['store', 'culina', 'tablinum'].includes(c.room.kind))
     if (workshops.length) candidates = workshops
-  } else {
-    const exercise = candidates.filter(c => c.room.kind === 'palaestra')
+  } else if (activity === 'gym' && !preferredRoomKind) {
+    const exercise = candidates.filter(c => ['palaestra', 'caldarium', 'frigidarium', 'tepidarium', 'apodyterium'].includes(c.room.kind))
     if (exercise.length) candidates = exercise
   }
-  if (!candidates.length) candidates = interior.floors.flatMap(floor => floor.rooms.filter(room => room.kind !== 'stairs').map(room => ({ floor, room })))
-  const ids = { ...(interior.lot !== undefined ? { lot: interior.lot } : {}), ...(interior.siteId !== undefined ? { siteId: interior.siteId } : {}) }
-  if (!candidates.length) return { ...ids, floor: 0, room: '', roomShown: '', x: interior.center[0], y: 0, z: interior.center[1] }
+  if (!candidates.length) {
+    const nonStore = allNonStairs.filter(c => c.room.kind !== 'store')
+    candidates = nonStore.length ? nonStore : allNonStairs
+  }
+  const ids = {
+    buildingKey: interior.key,
+    ...(interior.lot !== undefined ? { lot: interior.lot } : {}),
+    ...(interior.siteId !== undefined ? { siteId: interior.siteId } : {}),
+  }
+  if (!candidates.length) {
+    return { ...ids, floor: 0, roomId: 'f0:main', room: 'main', roomShown: 'Main Hall', roomKind: 'taberna', purpose: 'Interior space', x: interior.center[0], y: 0, z: interior.center[1] }
+  }
   const { floor, room } = rng.pick(candidates)
-  const poolRoom = ['atrium', 'peristyle', 'caldarium', 'frigidarium'].includes(room.kind)
-  const du = rng.range(-1, 1) * Math.min(0.3, room.w * 0.06)
-  const dv = Math.min(room.d * 0.27, poolRoom ? 1.45 : 0.9) + rng.range(-0.12, 0.12)
+  const poolRoom = ['atrium', 'peristyle', 'caldarium', 'frigidarium', 'tholus', 'baptisterium', 'castellum_aquae'].includes(room.kind)
+  const du = rng.range(-1, 1) * Math.min(0.65, room.w * 0.16)
+  const dv = Math.min(room.d * 0.28, poolRoom ? 1.45 : 0.95) * (rng.chance(0.5) ? 1 : 0.55) + rng.range(-0.12, 0.12)
+  const clampedU = Math.max(-room.w * 0.36, Math.min(room.w * 0.36, du))
+  const clampedV = Math.max(-room.d * 0.36, Math.min(room.d * 0.36, dv))
   const c = Math.cos(interior.rot), s = Math.sin(interior.rot)
   return {
-    ...ids, floor: floor.index, room: room.name, roomShown: room.nameShown,
-    x: room.center[0] + du * c - dv * s, y: floor.y + 0.15, z: room.center[1] + du * s + dv * c,
+    ...ids,
+    floor: floor.index,
+    roomId: room.id,
+    room: room.name,
+    roomShown: room.nameShown,
+    roomKind: room.kind,
+    purpose: room.purpose,
+    x: room.center[0] + clampedU * c - clampedV * s,
+    y: floor.y + 0.15,
+    z: room.center[1] + clampedU * s + clampedV * c,
   }
 }
 
@@ -1252,12 +1812,15 @@ export function validateRomanInterior(interior: RomanInterior): string[] {
     if (floor.rooms.length > 32) fail(`floor ${floor.index} has too many rooms`)
     const floorSolidCount = floor.rooms.reduce((sum, room) => sum + room.solids.length, 0)
     const bathFloor = floor.rooms.some(room => ['palaestra', 'apodyterium', 'tepidarium', 'caldarium', 'frigidarium', 'praefurnium'].includes(room.kind))
-    const solidBudget = bathFloor ? 900 : 500
-    if (floorSolidCount > solidBudget) fail(`floor ${floor.index} exceeds its ${solidBudget}-solid budget`)
+    const solidBudget = bathFloor ? 900 : 650
+    if (floorSolidCount > solidBudget) fail(`floor ${floor.index} exceeds its ${solidBudget}-solid budget (${floorSolidCount})`)
     const roomNames = new Set<string>()
     for (const room of floor.rooms) {
       const label = `floor ${floor.index} room ${room.name || '<unnamed>'}`
+      if (!room.id) fail(`${label} has no id`)
       if (!room.name) fail(`${label} has no name`)
+      if (!room.nameShown) fail(`${label} has no display label`)
+      if (!room.purpose) fail(`${label} has no purpose`)
       if (roomNames.has(room.name)) fail(`${label} is duplicated`)
       roomNames.add(room.name)
       if (!room.kind) fail(`${label} has no kind`)
@@ -1276,7 +1839,7 @@ export function validateRomanInterior(interior: RomanInterior): string[] {
       })
     }
   }
-  for (const activity of ['home', 'work', 'gym'] as const) {
+  for (const activity of ['home', 'work', 'gym', 'market', 'leisure', 'worship', 'civic'] as const) {
     const destination = interiorDestination(interior, activity, 0)
     if (![destination.x, destination.y, destination.z, destination.floor].every(Number.isFinite)) {
       fail(`${activity} destination is nonfinite`)

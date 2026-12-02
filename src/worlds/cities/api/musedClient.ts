@@ -12,6 +12,7 @@ export type SignInResult =
   | { state: 'signed-out' }
   | { state: 'error'; message: string }
 
+/** Full persona matching mused/city/backend/cities/talk.py & civs.py */
 export interface TalkPersona {
   name: string
   age?: number
@@ -30,11 +31,43 @@ export interface TalkPersona {
   nearby?: string[]
   recent_events?: { year: number; title: string }[]
   facts?: string[]
+  /** Stable identifier (e.g. crowd citizen id, lot resident ref, or "guide") used as civs key */
+  ref?: string
+  /** Current city clock "HH:MM" */
+  clock?: string
+  /** Display-only short name (stripped before sending to civs) */
+  called?: string
+  /** Optional local historical dossier passed for immediate UI display alongside civs profile */
+  localLifespan?: string
+  localLineage?: string[]
+  localSchedule?: { time: string; room: string; place: string; note?: string }[]
+  localPurse?: string
+  localInventory?: string[]
+  localSocialGraph?: string[]
+  localFaction?: string
+  localVicus?: string
+  localCalendar?: string
 }
 
 export interface TalkMessage {
   role: 'user' | 'assistant'
   text: string
+}
+
+export interface CivsCharacterProfile {
+  name: string
+  life_story?: string
+  reveries?: string
+  day_plan?: {
+    day_overview?: string
+    actions?: { time?: string; emoji?: string; action: string; location?: string }[]
+  } | null
+}
+
+export interface ResidentMeeting {
+  character: CivsCharacterProfile | null
+  messages: { role: 'user' | 'assistant'; content: string }[]
+  directCivs?: boolean
 }
 
 export interface MusedCityDetail {
@@ -47,6 +80,7 @@ export interface MusedCityDetail {
 }
 
 const TOKEN_KEY = 'city_token'
+export const MUSED_PLANS_URL = 'https://mused.com/plans/'
 
 export function getMusedToken(): string | null {
   if (typeof window === 'undefined') return null
@@ -57,11 +91,42 @@ function setMusedToken(token: string) {
   window.localStorage.setItem(TOKEN_KEY, token)
 }
 
+export function clearMusedToken() {
+  if (typeof window !== 'undefined') window.localStorage.removeItem(TOKEN_KEY)
+}
+
 export class MusedApiError extends Error {
   constructor(readonly status: number, message: string, readonly code?: string) {
     super(message)
     this.name = 'MusedApiError'
   }
+}
+
+function sendablePersona(persona: TalkPersona) {
+  const {
+    called: _c,
+    localLifespan: _ls,
+    localLineage: _ll,
+    localSchedule: _lsc,
+    localPurse: _lp,
+    localInventory: _li,
+    localSocialGraph: _lsg,
+    localFaction: _lf,
+    localVicus: _lv,
+    localCalendar: _lc,
+    ...rest
+  } = persona
+  void _c
+  void _ls
+  void _ll
+  void _lsc
+  void _lp
+  void _li
+  void _lsg
+  void _lf
+  void _lv
+  void _lc
+  return rest
 }
 
 async function request<T>(path: string, init: RequestInit = {}, authorize = false): Promise<T> {
@@ -76,20 +141,27 @@ async function request<T>(path: string, init: RequestInit = {}, authorize = fals
     throw new MusedApiError(0, 'Could not reach the Mused city service.')
   }
   const data = await response.json().catch(() => null) as { error?: string; code?: string } | null
-  if (!response.ok) throw new MusedApiError(response.status, data?.error ?? `The Mused city service answered ${response.status}.`, data?.code)
+  if (!response.ok) {
+    throw new MusedApiError(response.status, data?.error ?? `The Mused city service answered ${response.status}.`, data?.code)
+  }
   return data as T
 }
 
 export async function signInWithMused(): Promise<SignInResult> {
-  const session = await request<{ user: unknown; token: string | null }>('/session', { method: 'POST', body: JSON.stringify({ action: 'session' }) })
-    .catch((error: unknown) => error instanceof MusedApiError ? error : new MusedApiError(0, String(error)))
+  const session = await request<{ user: unknown; token: string | null }>('/session', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'session' }),
+  }).catch((error: unknown) => (error instanceof MusedApiError ? error : new MusedApiError(0, String(error))))
+
   if (session instanceof MusedApiError) return { state: 'error', message: session.message }
   if (!session.user || !session.token) {
-    window.localStorage.removeItem(TOKEN_KEY)
+    clearMusedToken()
     return { state: 'signed-out' }
   }
-  const result = await request<{ user: CityUser; token: string }>('/auth', { method: 'POST', body: JSON.stringify({ action: 'auth', token: session.token }) })
-    .catch((error: unknown) => error instanceof MusedApiError ? error : new MusedApiError(0, String(error)))
+  const result = await request<{ user: CityUser; token: string }>('/auth', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'auth', token: session.token }),
+  }).catch((error: unknown) => (error instanceof MusedApiError ? error : new MusedApiError(0, String(error))))
   if (result instanceof MusedApiError) return { state: 'error', message: result.message }
   setMusedToken(result.token)
   return { state: 'signed-in', user: result.user, token: result.token }
@@ -100,10 +172,31 @@ export function musedLoginUrl(): string {
   return `https://mused.com/login/?redirect_to=${encodeURIComponent(returnTo)}`
 }
 
-export function talkToResident(cityId: string, persona: TalkPersona, messages: TalkMessage[]): Promise<{ reply: string }> {
-  return request('/talk', { method: 'POST', body: JSON.stringify({ action: 'talk', cityId, persona, messages }) }, true)
+export function getResidentProfile(cityId: string, persona: TalkPersona): Promise<ResidentMeeting> {
+  return request<ResidentMeeting>(
+    '/talk/profile',
+    { method: 'POST', body: JSON.stringify({ action: 'talk/profile', cityId, persona: sendablePersona(persona) }) },
+    true,
+  )
+}
+
+export function talkToResident(
+  cityId: string,
+  persona: TalkPersona,
+  messages: TalkMessage[],
+  language = 'en',
+): Promise<{ reply: string }> {
+  return request<{ reply: string }>(
+    '/talk',
+    { method: 'POST', body: JSON.stringify({ action: 'talk', cityId, persona: sendablePersona(persona), messages, language }) },
+    true,
+  )
+}
+
+export function getMusedMe(): Promise<{ user: CityUser }> {
+  return request<{ user: CityUser }>('/me', { method: 'GET' }, true)
 }
 
 export function getMusedCity(cityId: string): Promise<MusedCityDetail> {
-  return request(`/city?id=${encodeURIComponent(cityId)}`, {}, true)
+  return request<MusedCityDetail>(`/city?id=${encodeURIComponent(cityId)}`, {}, true)
 }

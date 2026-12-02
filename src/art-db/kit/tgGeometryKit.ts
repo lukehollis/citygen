@@ -245,7 +245,8 @@ export class TgGeoBuilder {
     hex: string,
     rings = 6,
     segs = 10,
-    seed = 1
+    seed = 1,
+    glow = 0
   ): this {
     const pt = (rIdx: number, sIdx: number): { p: [number, number, number]; n: [number, number, number] } => {
       const phi = (rIdx / rings) * Math.PI;
@@ -277,7 +278,7 @@ export class TgGeoBuilder {
           this.positions.push(v.p[0], v.p[1], v.p[2]);
           this.normals.push(v.n[0] / nl, v.n[1] / nl, v.n[2] / nl);
           this.colors.push(cr, cg, cbCol);
-          this.glows.push(0);
+          this.glows.push(glow);
         };
         if (r > 0) {
           pushVert(a);

@@ -22,6 +22,17 @@ node_modules/
 # local research dumps (comparanda boards, dossiers, headless audits)
 /scratch/
 
+# generated population ledger (~160MB; over GitHub's 100MB file limit)
+# rebuild: uv run python scripts/build_rome_population.py
+/data/*.sqlite
+/data/*.sqlite-journal
+/data/*.sqlite-wal
+/data/*.sqlite-shm
+
+# offline city bakes (~1GB; era packs approach the 100MB file limit)
+# rebuild: pnpm bake:rome && pnpm bake:rome:verify
+/public/worlds/cities/baked/
+
 # next.js & build outputs
 /.next/
 /out/

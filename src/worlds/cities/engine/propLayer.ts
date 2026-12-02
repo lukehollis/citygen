@@ -1,7 +1,7 @@
 // The props of a city (props.ts places them in the worker), drawn as one InstancedMesh per kind: the models load when
-// the era first needs them, their materials' colours baked into the vertices, and only the instances within a kind's
-// view distance are drawn (a ship is seen from far off, a crate only close by)
-import { BufferAttribute, BufferGeometry, type Camera, Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Quaternion, Sphere, Vector3, type Material, type MeshStandardMaterial } from 'three'
+// the era first needs them, their materials' colours and smooth/beveled normals preserved from Blender 5.0 GLBs, and
+// only the instances within a kind's view distance are drawn (a ship is seen from far off, a crate only close by).
+import { BufferAttribute, BufferGeometry, type Camera, Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix3, Matrix4, Mesh, Quaternion, Sphere, Vector3, type Material, type MeshStandardMaterial } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { tinyGladeArtDB } from '@/art-db/registry'
 import { propDepthMaterial, propMaterial } from './materials'
@@ -11,23 +11,206 @@ const BASE = '/worlds/cities'
 const loader = new GLTFLoader()
 const geometries = new Map<string, Promise<BufferGeometry | null>>()
 
+/** High-detail Blender 5.0 procedurally forged GLB props that take priority over older TS box blueprints */
+const BLENDER_CRAFTED_PROPS = new Set<string>([
+  'stall-linen',
+  'fountain',
+  'shrine-compitum',
+  'crane-tread',
+  'corbita',
+  'rowboat',
+  'ox-cart',
+  'handcart',
+  'amphorae',
+  'barrels',
+  'sacks',
+  'jars',
+  'goods-table',
+  'bench',
+  'planter',
+  'flowers',
+  'well',
+  'trough',
+  'beehives',
+  'bush',
+  'bush-dry',
+  'hedge',
+  'tuft',
+  'tuft-meadow',
+  'tuft-dry',
+  'wildflowers',
+  'poppies',
+  'reeds',
+  'moss-cushion',
+  'wall-ivy',
+  'rock-lime-a',
+  'rock-lime-b',
+  'rock-lime-c',
+  'wall-stone',
+  'fence-wattle',
+  // Civic, Plaza, Sanctuary & Living Roman Street Props (roman_civic_living_props_forge.py)
+  'brazier-tripod',
+  'roman-lamp-post',
+  'bollard-cippus',
+  'shop-awning',
+  'thermopolium-counter',
+  'produce-baskets',
+  'dolium-jars',
+  'urn-olive',
+  'exedra-bench',
+  'banner-standard',
+  'noticeboard-album',
+  'votive-altar',
+  'roman-litter',
+  'artisan-bench',
+  'flower-bed-stone',
+  'pigeon-flock',
+  // Bold Architectural-Scale Roman Living City Ensembles (roman_city_ensembles_forge.py)
+  'market-pavilion',
+  'street-garland',
+  'plaza-fountain',
+  'roman-garden-bed',
+  'pergola-exedra',
+  'tavern-cluster',
+  'covered-wagon',
+  'civic-monument-cluster',
+  'plaza-tree-planter',
+  // Roman Occupations, Trades, Workshops, Domestic Alleys & Military Ensembles (roman_occupations_and_military_forge.py)
+  'bakery-oven-stall',
+  'smithy-forge-stall',
+  'fullery-dye-vats',
+  'legionary-watchpost',
+  'sculptor-mason-yard',
+  'potter-kiln-stall',
+  'laundry-alley-line',
+  'harbor-cargo-stack',
+  'herbalist-apothecary-stall',
+  'fishmonger-butcher-stall',
+])
+
 /** Reset cached prop geometries when new Tiny Glade Art DB prop blueprints register */
 export function clearPropGeometryCache() {
   geometries.clear()
 }
 
-/** a prop's model as one non-indexed geometry with flat normals, colours from its materials and a glow for lamps */
+function glowChannelForMaterial(matName: string | undefined): number {
+  if (!matName) return 0
+  if (matName === 'lamp' || matName.startsWith('lamp_')) return 1
+  if (matName.startsWith('water_')) return -3
+  if (matName.startsWith('moss_')) return -2
+  if (matName.startsWith('foliage_') || matName.startsWith('grass_') || matName.startsWith('crop_') || matName === 'reed') return -1
+  return 0
+}
+
+/**
+ * Maps every Blender 5.0 GLB material name to a Tiny Glade procedural micro-weathering class:
+ *   1 = Cracked & flaking limewash plaster / painted timber hull
+ *   2 = Chiseled stone, travertine, marble, granite, limestone, slate & Roman brick
+ *   3 = Kiln-fired terracotta, amphorae, dolia, pots & roof tiles
+ *   4 = Aged cedar/oak timber, bark, woody vines, wattle, wicker, rope & thatch
+ *   5 = 3D velvety bryophyte moss cushions (grazing chartreuse rim!)
+ *   6 = Forged wrought iron (rust) & patinated Roman bronze (verdigris)
+ *   7 = Woven sun-bleached linen awnings, banners, curtains, sails & burlap sacks
+ *   8 = Living sculpted 3D foliage, grasses, herbs & blossoms
+ *   9 = Serene cerulean-jade basin water with meniscus shimmer
+ *  10 = Warm flickering lamp / lantern / brazier flame
+ *   0 = Organic produce, fauna, soil, charcoal & atlas-textured defaults
+ */
+function matClassForMaterial(matName: string | undefined): number {
+  if (!matName) return 0
+  const n = matName.toLowerCase()
+  if (n === 'lamp' || n.startsWith('lamp_')) return 10
+  if (n.startsWith('water_')) return 9
+  if (n.startsWith('moss_')) return 5
+  if (
+    n.startsWith('foliage_') ||
+    n.startsWith('grass_') ||
+    n.startsWith('crop_') ||
+    n === 'reed' ||
+    n.startsWith('cattail_')
+  ) return 8
+  if (
+    n === 'iron' ||
+    n.startsWith('iron_') ||
+    n === 'bronze' ||
+    n.startsWith('bronze_') ||
+    n === 'brass' ||
+    n === 'gilt'
+  ) return 6
+  if (
+    n === 'plaster' ||
+    n.startsWith('plaster_') ||
+    n.startsWith('stucco_') ||
+    n === 'barn_red' ||
+    n.startsWith('hull_')
+  ) return 1
+  if (
+    n === 'stone' ||
+    n.startsWith('stone_') ||
+    n === 'marble' ||
+    n.startsWith('marble_') ||
+    n === 'granite' ||
+    n.startsWith('granite_') ||
+    n.startsWith('limestone') ||
+    n === 'slate' ||
+    n === 'brick' ||
+    n.startsWith('brick_')
+  ) return 2
+  if (
+    n === 'clay' ||
+    n.startsWith('clay_') ||
+    n.startsWith('terra_') ||
+    n.startsWith('amphora_') ||
+    n === 'tile' ||
+    n.startsWith('tile_')
+  ) return 3
+  if (
+    n === 'timber' ||
+    n.startsWith('timber_') ||
+    n === 'wood' ||
+    n.startsWith('wood_') ||
+    n === 'woodlight' ||
+    n.startsWith('walnut_') ||
+    n.startsWith('bark_') ||
+    n.startsWith('twig_') ||
+    n.startsWith('wattle_') ||
+    n.startsWith('wicker_') ||
+    n.startsWith('hemp_') ||
+    n === 'rope' ||
+    n === 'straw' ||
+    n === 'thatch' ||
+    n.startsWith('thatch_')
+  ) return 4
+  if (
+    n.startsWith('linen_') ||
+    n === 'cloth' ||
+    n.startsWith('cloth_') ||
+    n.startsWith('burlap_') ||
+    n === 'sack' ||
+    n.startsWith('sail_') ||
+    n === 'net'
+  ) return 7
+  return 0
+}
+
+/** a prop's model as one non-indexed geometry preserving Blender's crisp/smooth normals, material colors & shader channels */
 function propGeometry(kind: string): Promise<BufferGeometry | null> {
   let g = geometries.get(kind)
   if (g) return g
-  const customBp = tinyGladeArtDB.getPropBlueprint(kind)
+  const k = PROP_KINDS[kind]
+  const preferGlb = Boolean(k?.file && BLENDER_CRAFTED_PROPS.has(kind))
+  const customBp = preferGlb ? undefined : tinyGladeArtDB.getPropBlueprint(kind)
   if (customBp) {
     const built = customBp.buildGeometry(0)
+    const vCount = built.getAttribute('position').count
     if (!built.getAttribute('aGlow')) {
-      built.setAttribute('aGlow', new BufferAttribute(new Float32Array(built.getAttribute('position').count), 1))
+      built.setAttribute('aGlow', new BufferAttribute(new Float32Array(vCount), 1))
+    }
+    if (!built.getAttribute('aMatClass')) {
+      built.setAttribute('aMatClass', new BufferAttribute(new Float32Array(vCount), 1))
     }
     if (!built.getAttribute('aPropUv')) {
-      const uvs = new Float32Array(built.getAttribute('position').count * 2).fill(-100)
+      const uvs = new Float32Array(vCount * 2).fill(-100)
       built.setAttribute('aPropUv', new BufferAttribute(uvs, 2))
     }
     if (!built.getAttribute('normal')) built.computeVertexNormals()
@@ -35,31 +218,44 @@ function propGeometry(kind: string): Promise<BufferGeometry | null> {
     geometries.set(kind, g)
     return g
   }
-  const k = PROP_KINDS[kind]
-  g = !k ? Promise.resolve(null) : loader.loadAsync(`${BASE}/props/${k.file}`).then(gltf => {
-    const pos: number[] = [], col: number[] = [], glow: number[] = [], uvs: number[] = []
+  g = !k || !k.file ? Promise.resolve(null) : loader.loadAsync(`${BASE}/props/${k.file}`).then(gltf => {
+    const pos: number[] = [], nrm: number[] = [], col: number[] = [], glow: number[] = [], matCls: number[] = [], uvs: number[] = []
     const fix = new Matrix4().makeRotationY(k.yaw ?? 0).multiply(new Matrix4().makeScale(k.scale ?? 1, k.scale ?? 1, k.scale ?? 1))
     const v = new Vector3()
+    const nv = new Vector3()
+    const nMat = new Matrix3()
+    let hasAllNormals = true
     gltf.scene.updateMatrixWorld(true)
     gltf.scene.traverse(o => {
       const mesh = o as Mesh
       if (!mesh.isMesh) return
       const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry
       const p = geo.getAttribute('position')
+      const n = geo.getAttribute('normal')
       const uv = geo.getAttribute('uv')
+      if (!n) hasAllNormals = false
       const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as Material[]
       const groups = geo.groups.length ? geo.groups : [{ start: 0, count: p.count, materialIndex: 0 }]
       const m = new Matrix4().multiplyMatrices(fix, mesh.matrixWorld)
+      nMat.getNormalMatrix(m)
       for (const gr of groups) {
         const mat = mats[gr.materialIndex ?? 0] as MeshStandardMaterial | undefined
         const c = mat?.color ?? { r: 0.6, g: 0.6, b: 0.6 }
-        const lit = mat?.name === 'lamp' ? 1 : 0
+        const ch = glowChannelForMaterial(mat?.name)
+        const mc = matClassForMaterial(mat?.name)
         const synty = !!uv && (mat?.name === 'synty_tex' || !!mat?.name?.startsWith('synty_tex.'))
         for (let i = gr.start; i < Math.min(p.count, gr.start + gr.count); i++) {
           v.fromBufferAttribute(p, i).applyMatrix4(m)
           pos.push(v.x, v.y, v.z)
+          if (n) {
+            nv.fromBufferAttribute(n, i).applyMatrix3(nMat)
+            if (nv.lengthSq() > 1e-8) nv.normalize()
+            else nv.set(0, 1, 0)
+            nrm.push(nv.x, nv.y, nv.z)
+          }
           col.push(c.r, c.g, c.b)
-          glow.push(lit)
+          glow.push(ch)
+          matCls.push(mc)
           if (synty) uvs.push(uv.getX(i), uv.getY(i))
           else uvs.push(-100, -100)
         }
@@ -69,15 +265,27 @@ function propGeometry(kind: string): Promise<BufferGeometry | null> {
     out.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
     out.setAttribute('color', new BufferAttribute(new Float32Array(col), 3))
     out.setAttribute('aGlow', new BufferAttribute(new Float32Array(glow), 1))
+    out.setAttribute('aMatClass', new BufferAttribute(new Float32Array(matCls), 1))
     out.setAttribute('aPropUv', new BufferAttribute(new Float32Array(uvs), 2))
-    out.computeVertexNormals()
+    if (hasAllNormals && nrm.length === pos.length) {
+      out.setAttribute('normal', new BufferAttribute(new Float32Array(nrm), 3))
+    } else {
+      out.computeVertexNormals()
+    }
     return out
   }).catch(e => { console.warn('[city] prop failed', kind, e); return null })
   geometries.set(kind, g)
   return g
 }
 
-interface PropSet { mesh: InstancedMesh; matrices: Float32Array; lives: Float32Array; xyz: Float32Array; view: number; shadow: boolean }
+interface PropSet {
+  mesh: InstancedMesh; matrices: Float32Array; lives: Float32Array; xyz: Float32Array; view: number; shadow: boolean
+  /** foliage: the distance beyond which a plant is under about 20 px across (its bounding radius / SMALL_ANGLE) */
+  sizeReach: number
+}
+
+/** minimum angular radius (radians) for small foliage — very low so moss, ivy & flowers never vanish prematurely */
+const SMALL_ANGLE = 0.0014
 
 export class PropLayer {
   group = new Group()
@@ -88,8 +296,8 @@ export class PropLayer {
   private frustum = new Frustum()
   private viewProj = new Matrix4()
   private bounds = new Sphere(new Vector3(), 12)
-  private materials = [propMaterial(false), propMaterial(true)]
-  private depths = [propDepthMaterial(false), propDepthMaterial(true)]
+  private materials = [propMaterial(false), propMaterial(true), propMaterial(false, true)]
+  private depths = [propDepthMaterial(false), propDepthMaterial(true), propDepthMaterial(false)]
 
   constructor(props: { kind: string; data: Float32Array }[]) {
     const m = new Matrix4(), q = new Quaternion(), p = new Vector3(), sc = new Vector3(), up = new Vector3(0, 1, 0)
@@ -112,7 +320,7 @@ export class PropLayer {
         if (!geo) return
         const g = geo.clone()
         g.setAttribute('aLife', new InstancedBufferAttribute(new Float32Array(n * 2), 2))
-        const f = k.float ? 1 : 0
+        const f = k.foliage ? 2 : k.float ? 1 : 0
         const mesh = new InstancedMesh(g, this.materials[f], n)
         mesh.count = 0
         mesh.frustumCulled = false
@@ -120,7 +328,10 @@ export class PropLayer {
         mesh.receiveShadow = true
         mesh.customDepthMaterial = this.depths[f]
         this.group.add(mesh)
-        this.sets.push({ mesh, matrices, lives, xyz, view: k.view, shadow: !!k.shadow })
+        // small plants are not drawn once they shrink to a few pixels, whatever their kind's view distance
+        g.computeBoundingSphere()
+        const sizeReach = k.foliage && g.boundingSphere ? Math.max(25, (g.boundingSphere.radius * 1.2) / SMALL_ANGLE) : Infinity
+        this.sets.push({ mesh, matrices, lives, xyz, view: k.view, shadow: !!k.shadow, sizeReach })
         this.last.set(1e9, 0, 1e9)
       })
     }
@@ -136,10 +347,11 @@ export class PropLayer {
       this.viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       this.frustum.setFromProjectionMatrix(this.viewProj)
     }
-    const castShadows = cam.y < 280
+    const castShadows = cam.y < 360
     for (const s of this.sets) {
-      const reach = Math.min(520, s.view * 0.85 + Math.max(0, cam.y) * 0.25)
+      const reach = Math.min(1350, s.view * 1.45 + Math.max(0, cam.y) * 0.85)
       const reach2 = reach * reach
+      const size2 = s.sizeReach * s.sizeReach
       const im = s.mesh.instanceMatrix.array as Float32Array
       const life = s.mesh.geometry.getAttribute('aLife') as InstancedBufferAttribute
       const la = life.array as Float32Array
@@ -148,6 +360,8 @@ export class PropLayer {
         const x = s.xyz[i * 3], y = s.xyz[i * 3 + 1], z = s.xyz[i * 3 + 2]
         const dx = x - cam.x, dz = z - cam.z
         if (dx * dx + dz * dz > reach2) continue
+        const dy = y - cam.y
+        if (dx * dx + dy * dy + dz * dz > size2) continue
         if (camera) {
           this.bounds.center.set(x, y + 2, z)
           if (!this.frustum.intersectsSphere(this.bounds)) continue

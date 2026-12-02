@@ -1,0 +1,408 @@
+// What the HUD's panels show, derived from the running city: the plan's own timeline (population
+// estimates, events, eras), the generated era (lots, landmarks, gates), the supply flows, the crowd and
+// the simulated cohorts. Nothing here is invented: every number is counted from those sources, and the
+// two estimates (growth, grain need) say how they are reckoned.
+import {
+  GOODS,
+  estimateNear,
+  eventsNear,
+  formatYear,
+  populationAt,
+  type CityEvent,
+  type Flow,
+  type MusedCitySceneController,
+} from "@/worlds/cities/engine";
+
+export function toAUC(year: number): number | null {
+  const y = Math.round(year);
+  const auc = y > 0 ? y + 753 : y + 754;
+  return auc >= 1 ? auc : null;
+}
+
+const ROMAN_NUMERALS: [number, string][] = [
+  [1000, "M"],
+  [900, "CM"],
+  [500, "D"],
+  [400, "CD"],
+  [100, "C"],
+  [90, "XC"],
+  [50, "L"],
+  [40, "XL"],
+  [10, "X"],
+  [9, "IX"],
+  [5, "V"],
+  [4, "IV"],
+  [1, "I"],
+];
+
+export function toRoman(n: number): string {
+  let rest = Math.max(1, Math.min(3999, Math.round(n)));
+  let out = "";
+  for (const [value, glyph] of ROMAN_NUMERALS) {
+    while (rest >= value) {
+      out += glyph;
+      rest -= value;
+    }
+  }
+  return out;
+}
+
+/** The daylight hour as Romans counted it: twelve hours from sunrise, twelve watches of the night. */
+export function romanHour(hour: number): string {
+  const h = ((hour % 24) + 24) % 24;
+  const ORD = [
+    "prima",
+    "secunda",
+    "tertia",
+    "quarta",
+    "quinta",
+    "sexta",
+    "septima",
+    "octava",
+    "nona",
+    "decima",
+    "undecima",
+    "duodecima",
+  ];
+  if (h >= 6 && h < 18) return `hora ${ORD[Math.floor(h - 6)]}`;
+  const night = h >= 18 ? h - 18 : h + 6;
+  return `vigilia ${ORD[Math.floor(night / 3)]}`;
+}
+
+export function formatCount(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 2)}M`;
+  if (n >= 10_000) return `${Math.round(n / 1000)}k`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
+  return String(Math.round(n));
+}
+
+export function roundPopulation(n: number): number {
+  const mag = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, n))) - 1));
+  return Math.round(n / mag) * mag;
+}
+
+export interface WorldStatus {
+  year: number;
+  yearLabel: string;
+  auc: number | null;
+  era: { id: string; name: string; summary?: string; culture: string; from: number; to: number };
+  population: number;
+  popLow?: number;
+  popHigh?: number;
+  popNote?: string;
+  popYear?: number;
+  /** percent change per decade, from the plan's estimates either side of the year */
+  growthPerDecade: number;
+  buildings: number;
+  landmarks: number;
+  ruins: number;
+  rising: number;
+  streetsKm: number;
+  outdoors: number;
+  simulated: number;
+  cohort: number;
+  crisis: { label: string; from: number; to: number } | null;
+  events: CityEvent[];
+  demo: {
+    avgLifespan: number;
+    adultAvgLifespan: number;
+    religions: string[];
+    concerns: string[];
+    foods: string[];
+  } | null;
+}
+
+export function computeWorldStatus(ctrl: MusedCitySceneController, year: number): WorldStatus {
+  const y = Math.round(year);
+  const tl = ctrl.timeline;
+  const era = tl.eras.find((e) => y >= e.from && y < e.to) ?? tl.eras[0];
+  const population = populationAt(tl, y);
+  const before = populationAt(tl, y - 10);
+  const after = populationAt(tl, y + 10);
+  const growthPerDecade = before > 0 ? (Math.sqrt(after / before) - 1) * 100 : 0;
+  const near = estimateNear(tl, y);
+  let buildings = 0;
+  const lots = ctrl.city.lots.f;
+  for (let i = 0; i < lots.length; i += 8) {
+    if (y >= lots[i + 5] && y < lots[i + 6]) buildings++;
+  }
+  let landmarks = 0;
+  let ruins = 0;
+  let rising = 0;
+  for (const s of ctrl.city.sites) {
+    if (y < s.from || y >= s.to) continue;
+    if (y < s.built) rising++;
+    else if (s.ruin !== undefined && y >= s.ruin) ruins++;
+    else landmarks++;
+  }
+  const summary = ctrl.demographics.summary;
+  const crisis = summary?.crises.find((c) => y >= c.from && y <= c.to) ?? null;
+  const stats = ctrl.demographics.eraStatsAt(y);
+  return {
+    year: y,
+    yearLabel: formatYear(y),
+    auc: toAUC(y),
+    era: {
+      id: era.id,
+      name: era.name,
+      summary: era.summary,
+      culture: era.culture,
+      from: era.from,
+      to: era.to,
+    },
+    population,
+    popLow: near?.low,
+    popHigh: near?.high,
+    popNote: near?.note,
+    popYear: near?.year,
+    growthPerDecade,
+    buildings,
+    landmarks,
+    ruins,
+    rising,
+    streetsKm: ctrl.city.stats.streetsKm,
+    outdoors: ctrl.crowd.visibleCount(),
+    simulated: ctrl.crowd.size,
+    cohort: stats?.simulated_total ?? 0,
+    crisis,
+    events: eventsNear(tl, y, 40)
+      .slice(0, 9)
+      .sort((a, b) => a.year - b.year),
+    demo: stats
+      ? {
+          avgLifespan: stats.avg_lifespan,
+          adultAvgLifespan: stats.adult_avg_lifespan,
+          religions: stats.religions,
+          concerns: stats.historical_concerns,
+          foods: stats.daily_foods,
+        }
+      : null,
+  };
+}
+
+// --- economy ------------------------------------------------------------------------------------------
+
+export interface GoodSummary {
+  id: string;
+  label: string;
+  color: string;
+  routes: number;
+  /** shops and building sites this good is carried to */
+  places: number;
+  sources: string[];
+  modes: Partial<Record<Flow["mode"], number>>;
+  movingNow: boolean;
+  /** index into ctrl.flows of its largest route */
+  topFlow: number;
+}
+
+export interface EconomySummary {
+  goods: GoodSummary[];
+  routes: number;
+  places: number;
+  nodes: { id: string; name: string; kind: string; x: number; z: number; sends: string[]; routes: number }[];
+  trades: { id: string; label: string; count: number }[];
+  shops: number;
+  workshopsShare: number;
+  nightCarts: boolean;
+}
+
+export function flowMovesAt(flow: Flow, hour: number): boolean {
+  const [a, b] = flow.hours;
+  return a <= b ? hour >= a && hour < b : hour >= a || hour < b;
+}
+
+export function computeEconomy(
+  ctrl: MusedCitySceneController,
+  year: number,
+  hour: number
+): EconomySummary {
+  const y = Math.round(year);
+  const byGood = new Map<string, GoodSummary>();
+  const nodes = new Map<string, EconomySummary["nodes"][number]>();
+  ctrl.flows.forEach((flow, index) => {
+    let g = byGood.get(flow.good);
+    if (!g) {
+      const good = GOODS[flow.good];
+      g = {
+        id: flow.good,
+        label: good?.label ?? flow.good,
+        color: good?.color ?? "#cccccc",
+        routes: 0,
+        places: 0,
+        sources: [],
+        modes: {},
+        movingNow: false,
+        topFlow: index,
+      };
+      byGood.set(flow.good, g);
+    }
+    g.routes++;
+    g.places += flow.volume;
+    g.modes[flow.mode] = (g.modes[flow.mode] ?? 0) + 1;
+    if (!g.sources.includes(flow.from.name)) g.sources.push(flow.from.name);
+    if (flowMovesAt(flow, hour)) g.movingNow = true;
+    let node = nodes.get(flow.from.id);
+    if (!node) {
+      node = {
+        id: flow.from.id,
+        name: flow.from.name,
+        kind: flow.from.kind,
+        x: flow.from.x,
+        z: flow.from.z,
+        sends: flow.from.sends,
+        routes: 0,
+      };
+      nodes.set(flow.from.id, node);
+    }
+    node.routes++;
+  });
+  const goods = [...byGood.values()].sort((a, b) => b.places - a.places);
+
+  const tradeCount = new Map<string, { id: string; label: string; count: number }>();
+  const L = ctrl.city.lots;
+  let shops = 0;
+  let standing = 0;
+  for (let i = 0; i < L.trade.length; i++) {
+    const from = L.f[i * 8 + 5];
+    const to = L.f[i * 8 + 6];
+    if (y < from || y >= to) continue;
+    standing++;
+    if (!L.trade[i]) continue;
+    const trade = ctrl.places.tradeOfLot(i, y);
+    if (!trade) continue;
+    shops++;
+    const entry = tradeCount.get(trade.id);
+    if (entry) entry.count++;
+    else tradeCount.set(trade.id, { id: trade.id, label: trade.label, count: 1 });
+  }
+  return {
+    goods,
+    routes: ctrl.flows.length,
+    places: goods.reduce((sum, g) => sum + g.places, 0),
+    nodes: [...nodes.values()].sort((a, b) => b.routes - a.routes),
+    trades: [...tradeCount.values()].sort((a, b) => b.count - a.count),
+    shops,
+    workshopsShare: standing ? shops / standing : 0,
+    nightCarts: ctrl.city.era.culture === "roman" && y >= -45,
+  };
+}
+
+// --- resources ----------------------------------------------------------------------------------------
+
+export interface InfrastructureCount {
+  id: string;
+  label: string;
+  count: number;
+  names: string[];
+}
+
+export interface ResourceSummary {
+  infrastructure: InfrastructureCount[];
+  /** tonnes of grain a year at about 200 kg a head (a common estimate for a Mediterranean city) */
+  grainTonnes: number;
+  gates: number;
+}
+
+const INFRA: { id: string; label: string; types: string[] }[] = [
+  { id: "aqueduct", label: "Aqueducts", types: ["aqueduct"] },
+  { id: "fountain", label: "Fountains and nymphaea", types: ["fountain", "nymphaeum", "well"] },
+  { id: "baths", label: "Public baths", types: ["baths"] },
+  { id: "harbor", label: "River ports", types: ["harbor", "dock"] },
+  { id: "store", label: "Warehouses and granaries", types: ["warehouse", "granary"] },
+  { id: "market", label: "Markets and fora", types: ["market", "forum", "agora"] },
+  { id: "mill", label: "Mills", types: ["mill"] },
+  { id: "bridge", label: "Bridges", types: ["bridge"] },
+  { id: "worship", label: "Temples and churches", types: ["temple", "round_temple", "church", "basilica", "cathedral", "shrine", "altar", "synagogue"] },
+  { id: "games", label: "Theatres and arenas", types: ["theater", "amphitheater", "circus", "stadium", "odeon", "arena"] },
+];
+
+export function computeResources(
+  ctrl: MusedCitySceneController,
+  year: number,
+  population: number
+): ResourceSummary {
+  const y = Math.round(year);
+  // counted from the plan itself: aqueducts and bridges are drawn along their paths and are not
+  // among the generated city's footprint sites
+  const landmarks = ctrl.plan.landmarks ?? [];
+  const infrastructure = INFRA.map((row) => {
+    const standing = landmarks.filter(
+      (lm) =>
+        row.types.includes(lm.type) &&
+        (lm.from === undefined || y >= lm.from) &&
+        (lm.to === undefined || y < lm.to) &&
+        (lm.ruin === undefined || y < lm.ruin)
+    );
+    return {
+      id: row.id,
+      label: row.label,
+      count: standing.length,
+      names: standing.slice(0, 6).map((lm) => lm.name.replace(/\s*\(.*\)$/, "")),
+    };
+  });
+  return {
+    infrastructure,
+    grainTonnes: Math.round((population * 0.2) / 100) * 100,
+    gates: ctrl.city.gateList.filter((g) => y >= g.from && y < g.to).length,
+  };
+}
+
+// --- people -------------------------------------------------------------------------------------------
+
+export interface CitizenRow {
+  index: number;
+  name: string;
+  occupation: string;
+  rank: string;
+  activity: string;
+  where: string;
+  out: boolean;
+  x: number;
+  z: number;
+  distance: number;
+}
+
+/** The simulated residents nearest a point, optionally filtered by a search string. */
+export function listCitizens(
+  ctrl: MusedCitySceneController,
+  near: { x: number; z: number },
+  query: string,
+  limit = 80
+): { rows: CitizenRow[]; total: number; outdoors: number } {
+  const q = query.trim().toLowerCase();
+  const rows: CitizenRow[] = [];
+  let outdoors = 0;
+  const total = ctrl.crowd.size;
+  for (let i = 0; i < total; i++) {
+    const info = ctrl.crowd.agentInfo(i);
+    if (!info || info.absent) continue;
+    if (info.active) outdoors++;
+    const name = info.citizen?.name ?? `${info.role} ${i + 1}`;
+    const occupation = info.citizen?.occupation ?? info.work?.occupation ?? info.role;
+    if (q && !`${name} ${occupation} ${info.activityShown}`.toLowerCase().includes(q)) continue;
+    rows.push({
+      index: i,
+      name: name.split(",")[0],
+      occupation,
+      rank: info.citizen?.status ?? "",
+      activity: info.activityShown,
+      where: info.inside ? info.inside.roomShown : info.walking ? "on the street" : "outdoors",
+      out: info.active,
+      x: info.x,
+      z: info.z,
+      distance: Math.hypot(info.x - near.x, info.z - near.z),
+    });
+  }
+  rows.sort((a, b) => a.distance - b.distance);
+  return { rows: rows.slice(0, limit), total, outdoors };
+}
+
+/** What the coin in a purse was called. */
+export function coinName(year: number): string {
+  if (year < -289) return "pounds of bronze";
+  if (year < -211) return "asses";
+  if (year < 294) return "denarii";
+  if (year < 700) return "nummi";
+  return "denari";
+}

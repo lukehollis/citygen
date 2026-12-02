@@ -5657,57 +5657,58 @@ function evaluateClipPose(
 }
 
 /**
- * Exact analytical lowest-sole height solver across both feet (checks heel & toe of both sandals/boots)
- * so the supporting foot stays planted at `y = 0.000 m` across all poses & crossfade transitions.
+ * Exact hierarchy-matrix lowest-sole height solver across both sandals/boots, including the outer
+ * bevel support corners, so feet never sink below local `y = 0` across poses & crossfade transitions.
  */
-function computeLowestSoleY(pose: Float32Array): number {
-  const pelY = PELVIS_REST_Y + pose[P_PELVIS_OY];
-  const pelRX = pose[P_PELVIS_RX];
-  const pelRZ = pose[P_PELVIS_RZ];
+const solePelvisMatrix = new THREE.Matrix4();
+const soleHipMatrix = new THREE.Matrix4();
+const soleKneeMatrix = new THREE.Matrix4();
+const soleAnkleMatrix = new THREE.Matrix4();
+const soleEuler = new THREE.Euler(0, 0, 0, "XYZ");
 
-  const evalLegMinY = (
-    sideSign: number,
-    hipRX: number,
-    hipRZ: number,
-    kneeRX: number,
-    ankleRX: number
-  ): number => {
-    const yHip =
-      pelY +
-      HIP_OFFSET_Y * Math.cos(pelRZ) +
-      sideSign * HIP_OFFSET_X * Math.sin(pelRZ);
-    const legRoll = pelRZ + hipRZ;
-    const cosRoll = Math.cos(legRoll);
-
-    const pThigh = pelRX + hipRX;
-    const yKnee = yHip + KNEE_OFFSET_Y * Math.cos(pThigh) * cosRoll;
-
-    const pShin = pThigh + kneeRX;
-    const yAnkle = yKnee + ANKLE_OFFSET_Y * Math.cos(pShin) * cosRoll;
-
-    const pFoot = pShin + ankleRX;
-    const cosF = Math.cos(pFoot);
-    const sinF = Math.sin(pFoot);
-    const dyHeel = SOLE_BOTTOM_Y * cosF - FOOT_HEEL_Z * sinF;
-    const dyToe = SOLE_BOTTOM_Y * cosF - FOOT_TOE_Z * sinF;
-    return yAnkle + Math.min(dyHeel, dyToe) * cosRoll;
-  };
-
-  const minL = evalLegMinY(
-    1,
-    pose[P_HIPL_RX],
-    pose[P_HIPL_RZ],
-    pose[P_KNEEL_RX],
-    pose[P_ANKLEL_RX]
+function computeLowestSoleY(
+  pose: Float32Array,
+  contactHalfWidth: number,
+  contactHeelZ: number,
+  contactToeZ: number
+): number {
+  soleEuler.set(pose[P_PELVIS_RX], pose[P_PELVIS_RY], pose[P_PELVIS_RZ]);
+  solePelvisMatrix.makeRotationFromEuler(soleEuler);
+  solePelvisMatrix.setPosition(
+    pose[P_PELVIS_OX],
+    PELVIS_REST_Y + pose[P_PELVIS_OY],
+    pose[P_PELVIS_OZ]
   );
-  const minR = evalLegMinY(
-    -1,
-    pose[P_HIPR_RX],
-    pose[P_HIPR_RZ],
-    pose[P_KNEER_RX],
-    pose[P_ANKLER_RX]
-  );
-  return Math.min(minL, minR);
+
+  let lowest = Infinity;
+  for (const side of [1, -1] as const) {
+    const left = side === 1;
+    soleEuler.set(
+      pose[left ? P_HIPL_RX : P_HIPR_RX],
+      pose[left ? P_HIPL_RY : P_HIPR_RY],
+      pose[left ? P_HIPL_RZ : P_HIPR_RZ]
+    );
+    soleHipMatrix.makeRotationFromEuler(soleEuler);
+    soleHipMatrix.setPosition(side * HIP_OFFSET_X, HIP_OFFSET_Y, 0);
+    soleHipMatrix.premultiply(solePelvisMatrix);
+
+    soleKneeMatrix.makeRotationX(pose[left ? P_KNEEL_RX : P_KNEER_RX]);
+    soleKneeMatrix.setPosition(0, KNEE_OFFSET_Y, 0);
+    soleKneeMatrix.premultiply(soleHipMatrix);
+
+    soleAnkleMatrix.makeRotationX(pose[left ? P_ANKLEL_RX : P_ANKLER_RX]);
+    soleAnkleMatrix.setPosition(0, ANKLE_OFFSET_Y, 0);
+    soleAnkleMatrix.premultiply(soleKneeMatrix);
+
+    const e = soleAnkleMatrix.elements;
+    for (const x of [-contactHalfWidth, contactHalfWidth]) {
+      for (const z of [contactHeelZ, contactToeZ]) {
+        const y = e[1] * x + e[5] * SOLE_BOTTOM_Y + e[9] * z + e[13];
+        lowest = Math.min(lowest, y);
+      }
+    }
+  }
+  return lowest;
 }
 
 // ============================================================================
@@ -5744,6 +5745,9 @@ export function createRomanCharacterRigFactory(): RomanCharacterRigFactory {
     const rng = mulberry32(roleHash(role, seed));
     const spec = getRoleSpec(role, rng);
     const heightScale = spec.heightScale;
+    const soleContactHalfWidth = (spec.footwear === "soleae" ? 0.154 : 0.156) * 0.5;
+    const soleContactHeelZ = FOOT_HEEL_Z + (spec.footwear === "soleae" ? 0 : -0.002);
+    const soleContactToeZ = FOOT_TOE_Z + (spec.footwear === "soleae" ? 0 : 0.002);
 
     const root = new THREE.Group();
     root.name = `RomanActor_${role}`;
@@ -6157,8 +6161,13 @@ export function createRomanCharacterRigFactory(): RomanCharacterRigFactory {
       blendedPose[P_ELBL_RX] = Math.min(0, blendedPose[P_ELBL_RX]);
       blendedPose[P_ELBR_RX] = Math.min(0, blendedPose[P_ELBR_RX]);
 
-      // Exact Analytical Foot-Ground Contact Clamping (lowest sandal/boot sole touches y = 0.000 m!)
-      const lowestSoleY = computeLowestSoleY(blendedPose);
+      // Exact hierarchy-matrix foot contact; the optional walk bounce only lifts soles above y = 0.
+      const lowestSoleY = computeLowestSoleY(
+        blendedPose,
+        soleContactHalfWidth,
+        soleContactHeelZ,
+        soleContactToeZ
+      );
       const walkAirBounce =
         (weights.walk + weights.carry_walk * 0.7) * Math.max(0, blendedPose[P_PELVIS_OY]);
       const finalPelvisY =

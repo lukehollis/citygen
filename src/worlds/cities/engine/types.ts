@@ -22,6 +22,8 @@ export interface Dated {
   dating?: Dating
   /** the evidence for the dates, e.g. "dedicated AD 80 by Titus (Suetonius, Titus 7)" */
   dating_note?: string
+  /** the evidence for where it stands and how it runs, where the layout audit corrected it */
+  placement_note?: string
 }
 export type Dating = 'documented' | 'approximate' | 'conjectural'
 
@@ -57,10 +59,11 @@ export type Material = (typeof MATERIALS)[number]
 export interface WaterBody extends Dated {
   id: string
   name?: string
-  /** river and canal: a centerline with width_m; lake, sea and harbor: an outline */
+  /** river and canal: a centerline with width_m (or the plan's legacy width); lake, sea and harbor: an outline */
   kind: 'river' | 'canal' | 'lake' | 'sea' | 'harbor'
   points: LatLng[]
   width_m?: number
+  width?: number
   /** banks walled in stone (quays, embankments) */
   embanked?: boolean
 }
@@ -157,6 +160,9 @@ export interface Landmark extends Dated {
    * front — a temple whose portico faces north is 0. For a building without a front, its long axis.
    */
   rotation_deg?: number
+  /** which face its main door is in, where its type does not say: a short end, its length running back from the door
+   * (a Christian basilica, a church), or a long side (a Roman civic basilica, a stoa, a palace) */
+  entrance?: 'end' | 'side'
   color?: string
   /** column order of a classical building */
   order?: Order

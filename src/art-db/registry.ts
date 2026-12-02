@@ -1,6 +1,6 @@
 // Central Tiny Glade Art Database — Master Runtime Registry & Lookup API
-// Aggregates all Monument, Linear, Archetype, Vernacular, Prop, Watercraft, Flora, and Character shards
-// authored and audited across our 100+ subagent studio pipeline.
+// Aggregates Monument, Linear, Archetype, Vernacular, Prop, Watercraft, Flora, and Character shards
+// with lazy deterministic variants; source critic audits are never inherited by generated variants.
 
 import type { Placed } from "@/worlds/cities/engine/landmarks";
 import type { Palette } from "@/worlds/cities/engine/palette";
@@ -14,7 +14,8 @@ import type {
   Order,
   TreeKind,
 } from "@/worlds/cities/engine/types";
-import { TG_ROMAN_PALETTE } from "./kit/tgCityKit";
+import { TG_PLANT_SINK, TG_ROMAN_PALETTE, type TgPlantSpot } from "./kit/tgCityKit";
+import { ProceduralVariantCatalog } from "./procedural/catalog";
 import type {
   ArchetypeBlueprint,
   CharacterWardrobeBlueprint,
@@ -22,6 +23,7 @@ import type {
   LinearMonumentBlueprint,
   LinearSample,
   MonumentBlueprint,
+  QuayPlan,
   MonumentBuildCtx,
   TinyGladeArtAssetMeta,
   UrbanPropBlueprint,
@@ -94,14 +96,31 @@ class TinyGladeArtDatabase {
   private archetypesByType = new Map<LandmarkType, ArchetypeBlueprint[]>();
   private allArchetypes: ArchetypeBlueprint[] = [];
   private vernacularList: VernacularBlueprint[] = [];
+  private vernacularRejections = new Map<string, number>();
   private propsByKind = new Map<string, UrbanPropBlueprint>();
   private allProps: UrbanPropBlueprint[] = [];
   private floraByKind = new Map<TreeKind, FloraSpeciesBlueprint>();
   private allFlora: FloraSpeciesBlueprint[] = [];
   private charactersByMusedId = new Map<string, CharacterWardrobeBlueprint>();
   private allCharacters: CharacterWardrobeBlueprint[] = [];
+  private proceduralVariants = new ProceduralVariantCatalog();
+  private proceduralVariantsDirty = true;
+
+  private syncProceduralVariants(): void {
+    if (!this.proceduralVariantsDirty) return;
+    this.proceduralVariants.sync({
+      monuments: this.allMonuments,
+      linear: Array.from(this.linearByAssetId.values()),
+      archetypes: this.allArchetypes,
+      vernacular: this.vernacularList,
+      props: this.allProps,
+      flora: this.allFlora,
+    });
+    this.proceduralVariantsDirty = false;
+  }
 
   registerMonuments(list: MonumentBlueprint[]): void {
+    this.proceduralVariantsDirty = true;
     for (const bp of list) {
       upsertAsset(this.allMonuments, bp);
       for (const lid of bp.meta.landmarkIds ?? []) {
@@ -111,6 +130,7 @@ class TinyGladeArtDatabase {
   }
 
   registerLinearMonuments(list: LinearMonumentBlueprint[]): void {
+    this.proceduralVariantsDirty = true;
     for (const bp of list) {
       this.linearByAssetId.set(bp.meta.id, bp);
       for (const lid of bp.landmarkIds) {
@@ -124,6 +144,7 @@ class TinyGladeArtDatabase {
   }
 
   registerArchetypes(list: ArchetypeBlueprint[]): void {
+    this.proceduralVariantsDirty = true;
     for (const bp of list) {
       upsertAsset(this.allArchetypes, bp);
       for (const t of bp.landmarkTypes) {
@@ -138,10 +159,12 @@ class TinyGladeArtDatabase {
   }
 
   registerVernacular(list: VernacularBlueprint[]): void {
+    this.proceduralVariantsDirty = true;
     for (const bp of list) upsertAsset(this.vernacularList, bp);
   }
 
   registerProps(list: UrbanPropBlueprint[]): void {
+    this.proceduralVariantsDirty = true;
     for (const bp of list) {
       upsertAsset(this.allProps, bp);
       this.propsByKind.set(bp.propKindId, bp);
@@ -149,6 +172,7 @@ class TinyGladeArtDatabase {
   }
 
   registerFlora(list: FloraSpeciesBlueprint[]): void {
+    this.proceduralVariantsDirty = true;
     for (const bp of list) {
       upsertAsset(this.allFlora, bp);
       this.floraByKind.set(bp.treeKind, bp);
@@ -241,78 +265,118 @@ class TinyGladeArtDatabase {
    * Selects a weighted Tiny Glade vernacular urban building archetype for a district lot if registered.
    */
   buildVernacularHouse(
-    ctx: VernacularBuildCtx
-  ): { solids: Solid[]; chimneys?: [number, number, number][]; blueprintId?: string } | null {
+    ctx: VernacularBuildCtx,
+    accept?: (solids: Solid[], blueprintId: string) => boolean
+  ): { solids: Solid[]; chimneys?: [number, number, number][]; blueprintId?: string; plants?: TgPlantSpot[] } | null {
     if (!this.vernacularList.length) return null;
     const eligible = this.vernacularList.filter(
       (v) => v.cultures.includes(ctx.culture) &&
         ctx.year >= v.meta.eraSpan[0] && ctx.year < v.meta.eraSpan[1] && v.matches(ctx)
     );
     if (!eligible.length) return null;
-    if (eligible.length === 1) {
-      return { ...eligible[0].build(ctx), blueprintId: eligible[0].meta.id };
-    }
     const rngSalt = Math.floor(ctx.rng() * 4294967296);
-    let chosen = eligible[0];
-    let bestScore = Infinity;
-    for (const candidate of eligible) {
-      const weight = Math.max(0.05, candidate.weight);
-      const unit = vernacularSelectionUnit(ctx, candidate.meta.id, rngSalt);
-      const score = -Math.log1p(-unit) / weight;
-      if (score < bestScore) {
-        chosen = candidate;
-        bestScore = score;
+    const ranked = eligible
+      .map((candidate) => {
+        const weight = Math.max(0.05, candidate.weight);
+        const unit = vernacularSelectionUnit(ctx, candidate.meta.id, rngSalt);
+        return { candidate, score: -Math.log1p(-unit) / weight };
+      })
+      .sort((a, b) => a.score - b.score);
+    // A blueprint whose output fails the caller's quality gate on this particular lot is never emitted: the next
+    // ranked blueprint is tried, and the rejection is counted so the blueprint's own size limits can be corrected.
+    for (const { candidate } of ranked) {
+      // the plants this blueprint asks for (window boxes, pots, pergolas): kept only if the blueprint is accepted
+      TG_PLANT_SINK.open = true;
+      TG_PLANT_SINK.spots.length = 0;
+      let built: ReturnType<typeof candidate.build>;
+      try {
+        built = candidate.build(ctx);
+      } finally {
+        TG_PLANT_SINK.open = false;
       }
+      if (!accept || accept(built.solids, candidate.meta.id)) {
+        return { ...built, blueprintId: candidate.meta.id, plants: TG_PLANT_SINK.spots.splice(0) };
+      }
+      this.vernacularRejections.set(
+        candidate.meta.id,
+        (this.vernacularRejections.get(candidate.meta.id) ?? 0) + 1
+      );
     }
-    return { ...chosen.build(ctx), blueprintId: chosen.meta.id };
+    return null;
+  }
+
+  /** How often each vernacular blueprint was rejected by a quality gate since registration (plan audit). */
+  getVernacularRejections(): Record<string, number> {
+    return Object.fromEntries(this.vernacularRejections);
   }
 
   getPropBlueprint(propKindId: string): UrbanPropBlueprint | undefined {
-    return this.propsByKind.get(propKindId);
+    const base = this.propsByKind.get(propKindId);
+    if (base) return base;
+    this.syncProceduralVariants();
+    return this.proceduralVariants.getProps().find((bp) => bp.meta.id === propKindId);
   }
 
-  getFloraBlueprint(kind: TreeKind): FloraSpeciesBlueprint | undefined {
-    return this.floraByKind.get(kind);
+  getFloraBlueprint(kind: TreeKind | string): FloraSpeciesBlueprint | undefined {
+    const base = this.floraByKind.get(kind as TreeKind);
+    if (base) return base;
+    this.syncProceduralVariants();
+    return this.proceduralVariants.getFlora().find((bp) => bp.meta.id === kind);
   }
 
   getCharacterWardrobe(musedId: string): CharacterWardrobeBlueprint | undefined {
-    return this.charactersByMusedId.get(musedId);
+    return this.charactersByMusedId.get(musedId) ??
+      this.allCharacters.find((bp) => bp.meta.id === musedId);
   }
 
   getAllMetadata(): TinyGladeArtAssetMeta[] {
     return [
-      ...this.allMonuments.map((m) => m.meta),
+      ...this.getMonuments().map((m) => m.meta),
       ...this.getLinearMonuments().map((l) => l.meta),
-      ...this.allArchetypes.map((a) => a.meta),
-      ...this.vernacularList.map((v) => v.meta),
-      ...this.allProps.map((p) => p.meta),
-      ...this.allFlora.map((f) => f.meta),
+      ...this.getArchetypes().map((a) => a.meta),
+      ...this.getVernacular().map((v) => v.meta),
+      ...this.getProps().map((p) => p.meta),
+      ...this.getFlora().map((f) => f.meta),
       ...this.allCharacters.map((c) => c.meta),
     ];
   }
 
+  /** A harbour monument's own quay plan, in its frame (see MonumentBlueprint.quay). */
+  getQuayPlan(landmarkId: string, L: number, W: number, H: number): QuayPlan | null {
+    return this.monumentsByLandmarkId.get(landmarkId)?.quay?.(L, W, H) ?? null;
+  }
+
   getMonuments(): MonumentBlueprint[] {
-    return this.allMonuments;
+    this.syncProceduralVariants();
+    return [...this.allMonuments, ...this.proceduralVariants.getMonuments()];
   }
 
   getLinearMonuments(): LinearMonumentBlueprint[] {
-    return Array.from(this.linearByAssetId.values());
+    this.syncProceduralVariants();
+    return [
+      ...Array.from(this.linearByAssetId.values()),
+      ...this.proceduralVariants.getLinearMonuments(),
+    ];
   }
 
   getArchetypes(): ArchetypeBlueprint[] {
-    return this.allArchetypes;
+    this.syncProceduralVariants();
+    return [...this.allArchetypes, ...this.proceduralVariants.getArchetypes()];
   }
 
   getVernacular(): VernacularBlueprint[] {
-    return this.vernacularList;
+    this.syncProceduralVariants();
+    return [...this.vernacularList, ...this.proceduralVariants.getVernacular()];
   }
 
   getProps(): UrbanPropBlueprint[] {
-    return this.allProps;
+    this.syncProceduralVariants();
+    return [...this.allProps, ...this.proceduralVariants.getProps()];
   }
 
   getFlora(): FloraSpeciesBlueprint[] {
-    return this.allFlora;
+    this.syncProceduralVariants();
+    return [...this.allFlora, ...this.proceduralVariants.getFlora()];
   }
 
   getCharacters(): CharacterWardrobeBlueprint[] {

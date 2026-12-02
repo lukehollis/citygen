@@ -1,53 +1,120 @@
 ---
 name: tiny-glade-city-generation
-description: Generate complete, historically researched Tiny Glade-style procedural cities with dense connected districts, varied vernacular buildings, typed ground surfaces, streamed masonry relief, and ecological countryside. Use when creating or modifying procedural towns, cities, districts, streets, urban buildings, terrain, fields, or city props.
+description: Master orchestrator for generating historically grounded, time-evolving, offline-baked Tiny Glade-style procedural 3D cities with dense connected districts, realistic vernacular architecture, organic landscapes, rich street/building/room stories, and multi-era visual verification. Use when creating a new historical city from scratch or modifying procedural towns, districts, streets, urban fabric, terrain, countryside, or city pipelines.
 ---
 
 # Tiny Glade Procedural City Generation
 
-Build a connected inhabited place, not isolated asset previews. Apply the other Tiny Glade Studio skills for architecture, shaders, foliage, fauna, and historical research.
+Build a connected, historically grounded, time-evolving inhabited city — never isolated asset previews, floating boxes on green turf, or runtime-regenerated browser worlds.
 
-## Hard visual rules
+## Companion Skill Suite
 
-- Buildings form contiguous blocks, shared frontages, courts, alleys, and squares. Do not place repeated standalone boxes on universal green ground.
-- Vary massing before surface detail: interlocking wings, stepped attics, courtyards, lightwells, terraces, and supported roof-height changes. Dense Roman frontage uses connected, deep insula runs with shared party-wall planes, not shallow independent towers.
-- Build actual openings, not dark rectangles on intact walls. Split masonry into piers and spandrels around voids; retain thick jambs, soffits, recessed leaves, and selective lintels/sills. Do not combine authored openings with uncoordinated automatic shader windows on the same face.
-- Preserve structural LOD: shop piers, major openings, balcony decks, primary brackets, eave fascia, roof silhouette, and chimney stacks remain in normal near/far meshes. Stream balusters, blossoms, mortar chips, moss, and other small ornament instead of deleting load-bearing architecture at distance.
-- Ground is constructed differently by use: packed earth, gravel, basalt, cobbles, flagstones, planted soil, cultivated ground, and riverbanks must not be interchangeable tints. Packed earth is the urban default; reserve continuous paving for plazas, markets, thresholds, drains, and heavily trafficked streets.
-- Add irregular raised masonry, edge wear, drains, curbs, and planted seams where people walk. Avoid checkerboards, unmodulated black road ribbons, rectangular yard pads, and uniform high-frequency noise. Use irregular compacted-earth courts and feathered transitions unless a physical curb justifies a hard edge.
-- Concentrate vegetation in broken wall-foot, curb, corner, and tree-base clusters. Suppress planting in door approaches, plaza centers, and traffic desire lines; never distribute isolated tufts uniformly.
-- Concentrate detail at paths, entrances, masonry bases, roof edges, markets, and intersections. Preserve quiet areas around focal monuments.
-- Outside the walls, mix terrain-following farms, woods, scrub, groves, tracks, and settlements by slope, water, access, and soil suitability. Never use a uniform farm grid as the whole landscape.
+Execute a full historical city in sequence by loading each specialized companion skill at its phase:
 
-## Shared implementation contracts
+| Phase | Skill | Responsibility |
+|---|---|---|
+| 1. Research | `tiny-glade-historical-autoresearch` | Archaeological dossier, period comparanda, anachronism blacklist, primary map grounding |
+| 2. Architecture & Art | `tiny-glade-environments`, `tiny-glade-blender-kit`, `tiny-glade-threejs-shaders`, `tiny-glade-foliage-ivy-and-meadow`, `tiny-glade-roblox-characters` | Vernacular blueprints, real openings, plaster/roof shaders, 3D foliage/ivy, R15 actors |
+| 3. City Fabric (this skill) | `tiny-glade-city-generation` | Plan JSON, topography/hydrology, layout lock, contiguous urban blocks, detail streaming |
+| 4. Visual Realism & Fixes | `tiny-glade-city-quality-passes` | Temporal obstacle hygiene, wall-chain stitching, suburban belts vs *Disabitato*, organic *Horti*/fields, canopy clearance, `O(1)` spatial indexing |
+| 5. Atlas & Stories | `tiny-glade-city-atlas-and-stories` | Multi-nucleus merging villages, guild quarters, protected parks, era-accurate street/building/floor-by-floor room narratives, decluttered labels |
+| 6. Offline Baking | `tiny-glade-city-baked-worlds` | Schema v2 quantized binary bundles, palette-indexed chunk solids, double-gzip-proof API routes, `bakedOnly: true` client + UTC clock sync |
+| 7. Multi-Era QA | `tiny-glade-city-browser-audit` | Deterministic spatial/simulation gates, parallel `flash` browser audits per era, defect closure loop |
 
-- Use `CityPlan`, `DistrictCtx`, `Ground`, `StreetLine`, `Solid`, and the Central Art DB registries as the source of truth. Do not create a parallel placement coordinate system.
-- `src/art-db/quality/romanVernacularQuality.ts` validates actual emitted Roman/Byzantine geometry. Call `assertRomanVernacularQuality` on complete matched outputs and fix the generator when it fails; never weaken the gate to make a case pass. Registry selection also filters each blueprint's `eraSpan` against the individual building's construction year.
-- `src/art-db/kit/windowedWall.ts` assembles Boolean-free walls around real apertures and returns façade anchors. Validate non-overlapping openings and use these anchors for attached architecture rather than guessing from nominal lot bounds.
-- `GroundSurface` and `GroundCover` in `src/worlds/cities/engine/land.ts` carry surface types and lifetimes independently of palette. Preserve both lifetime layers.
-- `groundReliefForChunk` in `src/worlds/cities/engine/groundRelief.ts` creates clipped, irregular raised stones only inside a bounded focus-centered patch of the chunk being meshed. Keep large-area relief out of the initial citywide allocation, use the typed `GroundMesh` cover and current year, and deduplicate street quads against typed surfaces.
-- `placeProps` in `src/worlds/cities/engine/props.ts` places historical assets with terrain, obstacle, date, and spacing checks. Reuse Art DB dimensions and date spans; do not substitute modern props or unrelated research hits. Match shop goods to the lot's actual trade and run public monuments and furniture through the same clearance checks as street props.
-- `buildDailyPlan` in `src/worlds/cities/engine/dayPlan.ts` gives every resident a deterministic individual 24-hour itinerary with no gaps or overlaps. Drive actual routes from those plans and preserve freight/patrol hours. Bind high-quality R15 actors to real crowd agents with `setHeroAgents`; never run a separate decorative orbit system or draw duplicate bodies.
-- `src/worlds/cities/engine/interiors.ts` and `interiorLibrary.ts` lazily build every lot's floors and trade-specific rooms, with deterministic home/work/gym anchors. Inspect one cutaway floor at a time, filter NPC visibility by both building key and active floor, restore the exterior on close, and dispose every interior geometry. Same-node arrivals must enter scheduled rooms rather than discarding a one-node route. Do not allocate all city interiors at startup or call a street node an NPC's interior location.
-- Cutaways retain rear and side structural walls near full height while camera-facing walls stay low. Use real floor-height-derived wall masses, door lintels, thick reveals, supporting cores, and retained vault fragments. Upper-floor cameras target the absolute floor elevation, not the terrain.
+For the step-by-step greenfield city blueprint (Constantinople, Kyoto, Tenochtitlan, Alexandria, Florence, Baghdad, London, etc.), see [references/end_to_end_city_checklist.md](references/end_to_end_city_checklist.md).
 
-## Detail streaming
+## End-to-End Build Workflow
 
-- Structural near geometry and simplified far geometry remain separate.
-- Store raw `detailSolids` by chunk and build their GPU mesh only when the camera enters the close-detail range. Filter both architectural solids and paving to the immediate focus area rather than meshing an entire 360 m chunk.
-- Build at most one architectural and one ground detail chunk per frame. Cache by a quantized focus key, rebuild when the focus or historical surface year changes, and hide distant detail.
-- Include the city material and depth material, dispose replaced geometry immediately, and dispose every remaining geometry on era teardown. Never allocate every close-up façade, shutter, or paving stone across the entire city at startup.
-- Cull buildings and trees using camera-to-focus distance as well as camera altitude; low oblique cameras must not cut off the city.
+```
+City Build Progress:
+- [ ] Phase 1: Historical autoresearch dossier + era timeline + topography & river plan JSON
+- [ ] Phase 2: Monument & street placement + layout lock green (`city_layout_lock.ts`)
+- [ ] Phase 3: Contiguous district fabric, vernacular blueprints, ground surfaces & props
+- [ ] Phase 4: All 5 visual quality & anti-artifact passes (`tiny-glade-city-quality-passes`)
+- [ ] Phase 5: Time-evolving Urban Atlas, guild trades & canonical street/lot/room stories (`tiny-glade-city-atlas-and-stories`)
+- [ ] Phase 6: Offline Schema v2 canonical baking, SHA-256 verification & `bakedOnly: true` routes (`tiny-glade-city-baked-worlds`)
+- [ ] Phase 7: Deterministic gates + parallel multi-era browser visual audit (`tiny-glade-city-browser-audit`)
+```
 
-## Landscape ecology
+## Hard Visual & Structural Rules
 
-Generate in nested scales: regional relief and watersheds, coherent woodland/cultivation regions, catchments and roads, irregular parcels, then verges and individual plants. Do not choose each holding independently or give adjacent parcels contrasting colors; that creates a checkerboard. Use broad smooth landforms with terrain-following foundations. Put woods and dense riparian growth on suitable slopes, wet hollows, and banks; put worked fields on accessible gentle land; interleave scrub and groves instead of assigning every parcel the same visual weight. Warp boundaries at low frequency, vary holding sizes, and leave gates and usable tracks through enclosures.
+- **Contiguous urban fabric**: Buildings form connected blocks, shared party-wall planes, courtyards, alleys, and squares — never repeated standalone boxes on universal green turf. Dense classical frontage uses deep connected runs (`isInsulaFabric` / `stripStreets` with `insulaBlockDepth`), not shallow independent towers.
+- **Massing before ornament**: Vary interlocking wings, stepped attics, courtyards, lightwells, terraces, and supported roof-height changes before adding props.
+- **Real apertures**: Split masonry into piers and spandrels around true openings via `src/art-db/kit/windowedWall.ts`; never paint dark rectangles onto intact walls or combine authored openings with uncoordinated shader windows on the same face.
+- **Explicit hydrology**: Read the plan's schema and aliases explicitly (`waterBodyWidth`); never silently replace an authored river or street width with a default. All sections of one named water body share one pre-carve elevation (`sharedRiverLevel`) and a joined surface, including island channels. Raised islands (`plan.land`) carve exclusions into `wetAt(p)` and line banks with stone revetments.
+- **Separate street generation & rendering gates**: No street quad, footway, curb, or avenue tree may overlap a standing monument, building, wall without a gate, water, or protected green obstacle. Test complete quad footprints against dated obstacles (`clearStreets` / `clearLine`), not center points alone.
+- **Foot contact**: Residents' feet meet the actual rendered ground, paving, plinth, or interior floor elevation. Audit foot contact at pedestrian distance and never hide legs to disguise clipping.
+- **Structural LOD preservation**: Shop piers, major openings, balcony decks, primary brackets, eave fascia, roof silhouettes, and vents remain in structural meshes. Stream fine detail (`detail: true` solids: balusters, blossoms, stakes, raised cobbles, shutters) by camera focus instead of deleting load-bearing geometry at distance.
+- **Typed ground construction**: Packed earth, gravel, basalt, cobbles, flagstones, planted soil, cultivated field, and sand (`GroundSurface` enum `0..10`) are distinct materials sent `flat` to the fragment shader — never interchangeable tints or interpolated IDs (interpolated IDs outline every field). Packed earth is the urban default; reserve continuous paving for plazas, markets, thresholds, and major streets.
+- **No grid boxes or barcode fields**: Warp landscape and greenery boundaries organically, blend verges with feathered transitions (`coverPoly(..., { feather })`, `coverDisc`), suppress isolated tufts in doorways and plazas, and never cover the countryside in uniform rectangular farm grids or aerial barcode crop lines (see `tiny-glade-city-quality-passes`).
 
-## Verification loop
+## Shared Engine Contracts
 
-1. Run historical autoresearch before adding new period assets or placement rules. Inspect the dossier and comparanda images, and reject irrelevant results explicitly.
-2. Run `pnpm exec tsc --noEmit` and `pnpm exec eslint . --max-warnings=0`.
-3. Generate the real city twice and check deterministic output, finite geometry, grounded structures, and populated active districts.
-4. Inspect a clear whole-city overview, an oblique horizon view, and ordinary streets at close range. Compare with `docs/screenshot.png`, official Tiny Glade screenshots, and the user's city references.
-5. Confirm all buildings remain visible from above, no terrain seam or cloud layer hides the city, and ordinary ground/façades retain actual physical detail up close.
-6. Run `pnpm build` after the final changes. Do not accept a scene merely because it compiles or loads.
+- **Single source of truth**: Use `CityPlan`, `DistrictCtx`, `Ground`, `StreetLine`, `Solid`, `CityUrbanAtlas`, and Central Art DB registries (`tinyGladeArtDB`). Never invent a parallel coordinate system.
+- **Vernacular quality gate**: `src/art-db/quality/romanVernacularQuality.ts` (`assertRomanVernacularQuality`) validates emitted geometry and filters blueprints by `eraSpan` against each building's actual construction year. Fix failing generators; never weaken the gate.
+- **Dual-layer timed ground**: `GroundSurface` and `GroundCover` in `src/worlds/cities/engine/land.ts` hold a permanent base plus two timed overlays (`c1/s1/l1`, `c2/s2/l2`) with priority resolution. Preserve both lifetime layers.
+- **Bounded ground relief**: `groundReliefForChunk` in `src/worlds/cities/engine/groundRelief.ts` builds irregular raised stones only inside a quantized focus patch. Never allocate citywide stone relief at startup.
+- **Historical props & urban planting**:
+  - `placeProps` (`src/worlds/cities/engine/props.ts`) enforces terrain, obstacle, date, clearance, and `PropPolicy` checks; match shop goods to each lot's active trade and keep parks/horti/cemeteries strictly free of commercial props.
+  - `placeUrbanPlanting` (`src/worlds/cities/engine/planting.ts`) clusters instanced foliage (`foliage: true`, `aGlow = -1`) at measured exposed wall feet, corners, curbs, and light courts (`HouseOutput.walls`), never across doors, shopfronts, or party walls.
+  - Blueprints request plants through `TgCityKit.plant(kind, u, v, y, turn, scale)` (`TG_PLANT_SINK` keeps only accepted blueprints; prop yaw is `-(p.rot + turn)`).
+  - Harbour monuments exporting `MonumentBlueprint.quay(L, W, H)` govern crane/cargo/ship placement on that deck rather than generic jetties.
+- **Deterministic RNG isolation**: Never draw new blueprint detail from the shared district `k.rng` stream (it shifts every subsequent lot). Key new variation on deterministic position hashes (`cellNoise` / `hashString`).
+- **Deterministic living crowd & interiors**:
+  - `buildDailyPlan` (`src/worlds/cities/engine/dayPlan.ts`) gives every resident a gap-free 24-hour itinerary entering real labeled interior rooms; bind hero R15 actors via `setHeroAgents` with zero duplicate bodies.
+  - `src/worlds/cities/engine/interiors.ts` + `interiorLibrary.ts` lazily build floor-by-floor interiors on demand (`validateRomanInterior` passes with 0 errors), render one cutaway floor at a time (rear/side walls tall, front/left walls low), target upper-floor cameras to absolute floor `y`, restore exterior on close, and dispose all interior geometries.
+
+## Surface, Shader & Detail Streaming Contracts
+
+- **Weathered plaster & graded roofs**: Vernacular walls with real openings use `SURF.plaster` (`limewash`, `tufaRender`, `overBrick`) with explicit `Surface.corners` flags (end strips only, never jambs); never paint a vernacular wall `SURF.plain`. Roofs (`SURF.roof`) store eave height in `base` and rise in `surf.b`, filter tile columns/courses per axis, and fade tile relief before color to prevent distant grain.
+- **Period roof vents**: Pre-medieval classical Mediterranean houses use ridge smoke vents (`TgCityKit.roofSmokeVent`), not medieval chimney stacks (except bakeries, forges, fulleries, and bath flues).
+- **Relief by shading, not vertex displacement**: `RELIEF_SHADING` steepens ground normals and applies altitude tinting without moving heights, landmarks, or lots.
+- **Volumetric sky**: Cloud bodies use instanced lobes lit as one volume (`cumulusLobes` in `sky.ts`), reserving cards only for far horizon rings and high thin cirrus.
+- **Chunked detail streaming (`CHUNK = 320 m`)**:
+  - Keep `far` hulls separate from `near` structure and `detailSolids`.
+  - Stream at most **1 architectural** and **1 ground-relief** detail chunk per frame, filtered to focus radius `min(110, 36 + focusDistance * 0.25)`, cached by quantized focus key, and immediately disposing replaced `BufferGeometry`.
+  - Cull buildings and trees by both camera-to-focus distance and camera altitude so low oblique views never clip the city; enforce a finite max zoom distance.
+  - In production browser views, load **offline-baked** canonical eras (`bakedOnly: true`) and lazy-stream per-chunk `chunks/<i_j>.bin` detail payloads over HTTP (see `tiny-glade-city-baked-worlds`).
+
+## Monument & Street Layout Lock
+
+Every city plan maintains a locked placement file at `public/worlds/cities/plans/<city>.layout-lock.json`. Keep it green across all engine, blueprint, and art changes:
+
+```bash
+bun .agents/skills/tiny-glade-city-generation/scripts/city_layout_lock.ts --city <slug>
+bun .agents/skills/tiny-glade-city-generation/scripts/city_layout_lock.ts --city <slug> --until 476
+```
+
+- Fails when:
+  1. Two contemporaneous landmarks overlap above ground (`> groundY + 1.2 m`) beyond `max(12 m², 1.5% of smaller footprint)` unless explicitly justified under `allow` with a `max_m2` ceiling and reason.
+  2. Any documented street (`plan.streets`) loses `> 3 m` to a monument, un-gated wall, or un-bridged water unless listed under `enters`.
+  3. Any landmark's center (`> 0.5 m`), axis (`> 0.5°`), or dimensions (`> 0.5 m`) drift from the lock.
+- Builder rule: Every landmark shard stays inside its assigned `Placed` box (`p.c`, `p.L` along `p.rot`, `p.W` across); `WIDE_FRONT` types (civic basilicas, porticoes, palaces) rotate side-entered unless `entrance: "end"`.
+- Archaeological outlines: Excavated OSM footprints are often partial — anchor monuments to surviving architectural axes (temple podium, column line) rather than blindly fitting an oriented box around a partial ruin.
+- Walls & gates: Walls open `GATE_GAP = 9 m` visually and `GATE_PASSAGE = 14 m` in obstacles at every gate; documented roads cross through gates, under arches/aqueducts, and across bridges (`STREET_PASSES`). River harbour jetties extend at most `20%` (`open * 0.2`) across the river channel.
+- Only run `--update` after a deliberate, evidence-documented placement change — never to silence an overlap.
+
+## Plan-View Fabric Audit
+
+Generate north-up SVG/PNG plan overlays and check quantitative urban fabric gates:
+
+```bash
+bun .agents/skills/tiny-glade-city-generation/scripts/city_plan_audit.ts \
+  --city <slug> --year 320 \
+  --view core=0,0,700 --view quarter=380,-300,420 \
+  --out scratch/plan-audit
+```
+
+Hard gates enforced by `city_plan_audit.ts`:
+- `lotsInCarriageway == 0`
+- `lotsOnLandmarks == 0`
+- `streetMetresThroughLandmarks == 0`
+- `isolatedPct <= 12%` (dense urban eras)
+- `attachedPct >= 60%` (shared party-wall dense quarters)
+- `denseQuarterCoverage >= 0.42`
+
+## Fail-Loud & Tooling Policy
+
+- Use `pnpm` / `bun` for JS/TS and `uv` for Python scripts (**zero `try`/`except` in Python**).
+- Never use mock/fake data or silent fallbacks (e.g., never fall back from missing baked assets to client-side generation). Fail loudly so defects surface immediately.
+- Never accept a city solely because TypeScript compiles or builds: complete all deterministic gates, offline bake verification, and multi-era live browser audits (`tiny-glade-city-browser-audit`).

@@ -4,7 +4,7 @@
 import type { V2 } from './geo'
 import { centroid, clipLineToPolygon, dist, orientedBox, pointInPolygon, polylineLength, resample } from './geo'
 import type { Ground } from './ground'
-import type { Obstacles } from './obstacles'
+import { clearLine, type Obstacle, type Obstacles } from './obstacles'
 import type { Rng } from './rng'
 import type { Life } from './time'
 
@@ -39,12 +39,12 @@ export function districtAngle(poly: V2[], streets: StreetLine[]): number {
 }
 
 /**
- * Lanes inside a district: a grid turned to its angle, wavy if organic, broken wherever a landmark, wall
- * or water stands when the district is laid out, and only where this district owns the ground
+ * Lanes inside a district: a grid turned to its angle, wavy if organic, and only where this district owns the ground.
+ * Full-footprint, lifetime-aware clearance is applied to the finished network by clearStreets.
  */
 export function gridStreets(
   id: string, poly: V2[], angle: number, spacing: number, organic: boolean, rng: Rng, life: Life,
-  obstacles: Obstacles, owns: (p: V2) => boolean, width: number,
+  owns: (p: V2) => boolean, width: number,
 ): StreetLine[] {
   const out: StreetLine[] = []
   const box = orientedBox(poly)
@@ -71,8 +71,7 @@ export function gridStreets(
           run = []
         }
         for (const s of resample(pts, 4)) {
-          const blocked = obstacles.at(s.p).some(ob => ob.kind !== 'street' && ob.kind !== 'green' && ob.life.begun <= life.from && ob.life.to > life.from)
-          if (blocked || !owns(s.p)) flush()
+          if (!owns(s.p)) flush()
           else run.push(s.p)
         }
         flush()
@@ -80,6 +79,91 @@ export function gridStreets(
         if (organic && out.length && rng.chance(0.18)) out.pop()
       }
     }
+  }
+  return out
+}
+
+/**
+ * Lanes of an organic ancient quarter. Long streets run a block's depth apart and bend together, so the blocks between
+ * them keep their depth while the fabric curves; short alleys cross one block at a time and stagger from block to block
+ * (T-junctions, never a through grid). This is the pattern of the Severan Marble Plan's Subura and Trastevere fragments:
+ * elongated insula blocks lined with tabernae and cut by irregular angiportus.
+ */
+export function stripStreets(
+  id: string, poly: V2[], angle: number, blockDepth: number, rng: Rng, life: Life, owns: (p: V2) => boolean, width: number,
+): StreetLine[] {
+  const out: StreetLine[] = []
+  const box = orientedBox(poly)
+  const reach = Math.hypot(box.L, box.W) / 2 + blockDepth
+  const c = box.c
+  const dir: V2 = [Math.cos(angle), Math.sin(angle)], nrm: V2 = [-dir[1], dir[0]]
+  const TAU = Math.PI * 2
+  const bendA = blockDepth * rng.range(0.28, 0.52), bendL = rng.range(260, 430), bendP = rng() * TAU
+  const kinkA = blockDepth * rng.range(0.05, 0.12), kinkL = rng.range(95, 150), kinkP = rng() * TAU
+  const shared = (t: number) => Math.sin((t / bendL) * TAU + bendP) * bendA + Math.sin((t / kinkL) * TAU + kinkP) * kinkA
+  const lanes: { o: number; a: number; l: number; p: number }[] = []
+  for (let o = -reach + rng.range(0, blockDepth); o < reach; o += blockDepth * rng.range(0.84, 1.2)) {
+    lanes.push({ o, a: rng.range(0.5, 1.6), l: rng.range(55, 95), p: rng() * TAU })
+  }
+  const at = (k: number, t: number): V2 => {
+    const lane = lanes[k]
+    const off = lane.o + shared(t) + Math.sin((t / lane.l) * TAU + lane.p) * lane.a
+    return [c[0] + dir[0] * t + nrm[0] * off, c[1] + dir[1] * t + nrm[1] * off]
+  }
+  let n = 0
+  const emit = (pts: V2[], w: number, minLength: number) => {
+    let run: V2[] = []
+    const flush = () => {
+      if (run.length >= 2 && polylineLength(run) > minLength) out.push({ id: `${id}:${n++}`, pts: run, width: w, major: false, auto: true, life })
+      run = []
+    }
+    for (const s of resample(pts, 4)) {
+      if (!pointInPolygon(s.p, poly) || !owns(s.p)) flush()
+      else run.push(s.p)
+    }
+    flush()
+  }
+  for (let k = 0; k < lanes.length; k++) {
+    const pts: V2[] = []
+    for (let t = -reach; t <= reach; t += 8) pts.push(at(k, t))
+    emit(pts, width, blockDepth * 0.6)
+  }
+  const blockLength = Math.max(64, Math.min(130, blockDepth * 2.3))
+  const alleyWidth = Math.max(2.6, width * 0.7)
+  for (let k = 0; k + 1 < lanes.length; k++) {
+    for (let t = -reach + rng.range(0, blockLength); t < reach; t += blockLength * rng.range(0.62, 1.5)) {
+      const a = at(k, t), b = at(k + 1, t + rng.range(-5, 5))
+      // the alley meets each street at its kerb line, so both ends join the walking graph
+      emit([a, b], alleyWidth, 8)
+    }
+  }
+  return out
+}
+
+/** the share of a documented street's width that must stay clear of obstacles (the rest is footway) */
+const DOCUMENTED_CARRIAGEWAY = 0.6
+/** the keep-out every landmark, wall and water obstacle is registered with on each side (generate.ts) */
+const OBSTACLE_APRON = 2
+
+/** Clear every street corridor against dated solid ground uses without discarding its clear historical sections. */
+export function clearStreets(
+  streets: StreetLine[], obstacles: Obstacles, window: [number, number],
+  /** obstacles this street runs through rather than stopping at */
+  passes?: (o: Obstacle, s: StreetLine) => boolean,
+): StreetLine[] {
+  const out: StreetLine[] = []
+  for (const s of streets) {
+    // a documented street follows its surveyed course: its carriageway must not enter a monument, a wall or the water,
+    // but it may pass inside the 2 m apron those obstacles carry (generate.ts) and its footways may run along a podium
+    // or under a portico; generated lanes clear their full width and the aprons
+    const width = s.auto ? s.width + 0.2 : Math.max(1.2, s.width * DOCUMENTED_CARRIAGEWAY - 2 * OBSTACLE_APRON + 0.2)
+    const parts = clearLine(obstacles, s.pts, width, s.life,
+      o => o.kind === 'street' || o.life.to <= window[0] || o.life.begun >= window[1] || !!passes?.(o, s))
+    if (!parts.length) continue
+    const unchanged = parts.length === 1 && parts[0].life.begun === s.life.begun && parts[0].life.from === s.life.from
+      && parts[0].life.to === s.life.to && Math.abs(polylineLength(parts[0].pts) - polylineLength(s.pts)) < 1e-6
+    if (unchanged) { out.push(s); continue }
+    for (const [i, part] of parts.entries()) out.push({ ...s, id: parts.length > 1 ? `${s.id}:clear-${i}` : s.id, pts: part.pts, life: part.life })
   }
   return out
 }

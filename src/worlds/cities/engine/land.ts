@@ -21,7 +21,7 @@ interface BiomeLook {
 
 export const BIOMES: Record<Biome, BiomeLook> = {
   mediterranean: {
-    grass: '#93984e', dry: '#c0a75e', soil: '#a58560', rock: '#a59c8a', sand: '#d8c9a0', marsh: '#6f7a4a', forestFloor: '#5f6f3a',
+    grass: '#7c9a4c', dry: '#c3ad68', soil: '#b28758', rock: '#aba08b', sand: '#dcc99c', marsh: '#4f7344', forestFloor: '#476a3b',
     trees: ['stone_pine', 'holm_oak', 'cypress', 'olive', 'oak'], riverTrees: ['poplar', 'willow', 'plane'],
     countryside: { field: 0.35, olive: 0.15, vineyard: 0.15, pasture: 0.15, scrub: 0.1, forest: 0.1 },
   },
@@ -71,17 +71,18 @@ export const BIOMES: Record<Biome, BiomeLook> = {
 /** the colors a kind of land shows in a parcel (one is picked per parcel) */
 function parcelColors(kind: CountrysideKind, b: BiomeLook): string[] {
   switch (kind) {
-    case 'field': return ['#d4bf74', '#c9b062', '#a7b25a', '#93a650', '#9a7a52', '#b49c68', mix(b.grass, '#d4bf74', 0.4)]
-    case 'pasture': return [b.grass, shade(b.grass, 1.06), mix(b.grass, b.dry, 0.3)]
-    case 'vineyard': return [mix(b.soil, b.grass, 0.25), mix(b.soil, b.grass, 0.4)]
-    case 'orchard': return [shade(b.grass, 0.97), mix(b.grass, b.dry, 0.2)]
-    case 'olive': return [mix(b.dry, b.soil, 0.25), mix(b.dry, b.grass, 0.3)]
-    case 'forest': return [b.forestFloor, shade(b.forestFloor, 0.93)]
-    case 'marsh': return [b.marsh, shade(b.marsh, 0.9), mix(b.marsh, '#5f7f8f', 0.25)]
-    case 'scrub': return [mix(b.dry, b.grass, 0.5), mix(b.dry, b.rock, 0.3)]
+    // Campagna field crops, c. 700 BCE - AD 300: golden ripe emmer/bread wheat, sunlit barley, green legumes, warm sienna plowed loam
+    case 'field': return ['#dec26b', '#d4b35c', '#c9a354', '#b9b859', '#97ab54', '#c59960', '#d8bd73', '#b8945d']
+    case 'pasture': return [b.grass, shade(b.grass, 1.07), mix(b.grass, b.dry, 0.28)]
+    case 'vineyard': return [mix('#b08354', b.grass, 0.22), mix('#a87a4e', b.grass, 0.35)]
+    case 'orchard': return [shade(b.grass, 1.02), mix(b.grass, b.dry, 0.18)]
+    case 'olive': return [mix(b.dry, b.grass, 0.42), mix('#b8a566', b.grass, 0.35)]
+    case 'forest': return [b.forestFloor, shade(b.forestFloor, 0.94)]
+    case 'marsh': return ['#486d42', '#527848', '#446a53']
+    case 'scrub': return [mix(b.dry, b.grass, 0.45), mix(b.dry, b.rock, 0.25)]
     case 'desert': return [b.sand, shade(b.sand, 0.95), mix(b.sand, b.rock, 0.2)]
     case 'paddy': return ['#7fa36a', '#86a89a', '#93b070']
-    case 'suburb': return [mix(b.grass, '#a8a49a', 0.45), mix(b.grass, '#b0a898', 0.35)]
+    case 'suburb': return [mix(b.grass, '#b5a284', 0.4), mix(b.grass, '#b9a688', 0.32)]
   }
 }
 
@@ -149,6 +150,16 @@ export class GroundCover {
     this.sBase[k] = surface
   }
 
+  /** the era's countryside colour at vertex k, as hex */
+  baseHex(k: number): string {
+    const h = (v: number) => v.toString(16).padStart(2, '0')
+    return `#${h(this.base[k * 3])}${h(this.base[k * 3 + 1])}${h(this.base[k * 3 + 2])}`
+  }
+
+  baseSurface(k: number): GroundSurface {
+    return this.sBase[k] as GroundSurface
+  }
+
   private overlap(from: number, to: number) {
     return Math.max(0, Math.min(to, this.w1) - Math.max(from, this.w0))
   }
@@ -178,18 +189,67 @@ export class GroundCover {
     else if (s2 < s1 && mine > s2) put(this.c2, this.s2, this.l2, this.p2)
   }
 
-  coverPoly(poly: V2[], hex: string, life: Life, priority: number, vary = 0, surface = GroundSurface.Earth) {
+  coverPoly(
+    poly: V2[],
+    hex: string,
+    life: Life,
+    priority: number,
+    vary = 0,
+    surface = GroundSurface.Earth,
+    opts?: { feather?: number; mask?: (p: V2) => boolean },
+  ) {
     const g = this.ground
     let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity
     for (const [x, z] of poly) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z) }
     const half = g.size / 2
+    const feather = opts?.feather ?? 0
+    const mask = opts?.mask
     const i0 = Math.max(0, Math.floor((minX + half) / g.cell)), i1 = Math.min(g.n - 1, Math.ceil((maxX + half) / g.cell))
     const j0 = Math.max(0, Math.floor((minZ + half) / g.cell)), j1 = Math.min(g.n - 1, Math.ceil((maxZ + half) / g.cell))
     for (let j = j0; j <= j1; j++) {
       for (let i = i0; i <= i1; i++) {
         const x = -half + i * g.cell, z = -half + j * g.cell
-        if (!pointInPolygon([x, z], poly)) continue
-        this.cover(j * g.n + i, vary ? shade(hex, 1 + (cellNoise(i, j, 7) - 0.5) * vary) : hex, life, priority, surface)
+        const p: V2 = [x, z]
+        if (!pointInPolygon(p, poly)) continue
+        if (mask && !mask(p)) continue
+        const k = j * g.n + i
+        let cHex = vary ? shade(hex, 1 + (cellNoise(i, j, 7) - 0.5) * vary) : hex
+        let surf = surface
+        if (feather > 0) {
+          let ed = Infinity
+          for (let e = 0; e < poly.length; e++) {
+            const d = segDist(p, poly[e], poly[(e + 1) % poly.length])
+            if (d < ed) ed = d
+          }
+          const wobble = (smoothNoise(x / 26, z / 26, 307) - 0.5) * feather * 0.72
+          const t = saturate((ed + wobble) / feather)
+          if (t < 0.08) continue
+          if (t < 1) {
+            cHex = mix(this.baseHex(k), cHex, t * t * (3 - 2 * t))
+            if (t < 0.42) surf = this.baseSurface(k)
+          }
+        }
+        this.cover(k, cHex, life, priority, surf)
+      }
+    }
+  }
+
+  /** Soft organic feathered earth or garden disc (e.g. worn earth around Iron Age hilltop hut clusters). */
+  coverDisc(x: number, z: number, r: number, hex: string, life: Life, priority: number, surface = GroundSurface.Earth, strength = 0.72) {
+    const g = this.ground
+    const half = g.size / 2
+    const i0 = Math.max(0, Math.floor((x - r + half) / g.cell)), i1 = Math.min(g.n - 1, Math.ceil((x + r + half) / g.cell))
+    const j0 = Math.max(0, Math.floor((z - r + half) / g.cell)), j1 = Math.min(g.n - 1, Math.ceil((z + r + half) / g.cell))
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const px = -half + i * g.cell, pz = -half + j * g.cell
+        const d = Math.hypot(px - x, pz - z) / r
+        const wobble = (smoothNoise(px / 18, pz / 18, 311) - 0.5) * 0.35
+        const t = saturate(1 - (d + wobble))
+        if (t <= 0.05) continue
+        const k = j * g.n + i
+        const blend = t * t * (3 - 2 * t) * strength
+        this.cover(k, mix(this.baseHex(k), hex, blend), life, priority, blend > 0.36 ? surface : this.baseSurface(k))
       }
     }
   }
@@ -249,6 +309,8 @@ interface CountrysideInput {
   builtUp: { poly: V2[]; life: Life }[]
   /** water outlines and river lines (no fields, trees along the banks) */
   rivers: { pts: V2[]; width: number }[]
+  /** the ground of the city's monuments, their precincts and squares: never fields */
+  civic?: (p: V2) => boolean
   /** how far the detailed land reaches */
   extent: number
   window: [number, number]
@@ -267,36 +329,7 @@ export function countryside(inp: CountrysideInput): Countryside {
   const eraTrees = era.trees?.length ? era.trees : biome.trees
   const half = ground.size / 2
 
-  // natural ground first: grass, drier on slopes and heights, rock on cliffs, sand by the water
-  for (let j = 0; j < ground.n; j++) {
-    for (let i = 0; i < ground.n; i++) {
-      const x = -half + i * ground.cell, z = -half + j * ground.cell
-      const slope = ground.slope(x, z)
-      const n = cellNoise(Math.floor(x / 90), Math.floor(z / 90), 3)
-      let c = mix(biome.grass, biome.dry, Math.min(1, slope * 1.6 + n * 0.25))
-      let surface = GroundSurface.Meadow
-      if (slope > 0.55) {
-        c = mix(c, biome.rock, Math.min(1, (slope - 0.55) * 2))
-        surface = GroundSurface.Earth
-      }
-      // sand along the shore and under the shallows
-      const sea = ground.seaLevel()
-      if (sea !== null && ground.h[j * ground.n + i] < sea + 1.5) {
-        c = biome.sand
-        surface = GroundSurface.Sand
-      }
-      cover.setBase(j * ground.n + i, shade(c, 0.97 + cellNoise(i, j, 11) * 0.06), surface)
-    }
-  }
-  for (const river of inp.rivers) cover.baseLine(river.pts, river.width + 14, mix(biome.sand, biome.soil, 0.22))
-
-  // parcels on a jittered grid, turned to the lie of the land
-  const roman = romanCampagnaHeight(ground, 0, 0) !== null
-  const size = era.culture === 'modern' || era.culture === 'industrial' || era.culture === 'future' ? 150 : roman ? 86 : 95
-  const regionAngle = rng() * Math.PI
-  const cs = Math.cos(regionAngle), sn = Math.sin(regionAngle)
-  const lim = extent * 1.42
-  // the rivers' and shores' segments in cells of 200 m, so a parcel tests only the segments near it
+  // Index water first: it drives both regional moisture and the parcels' unobstructed bank margins.
   const RC = 200
   const riverCells = new Map<number, [V2, V2, number][]>()
   for (const r of inp.rivers) {
@@ -311,33 +344,100 @@ export function countryside(inp: CountrysideInput): Countryside {
       }
     }
   }
-  const nearRiver = (p: V2, d: number) => (riverCells.get((Math.floor(p[0] / RC) + 32768) * 65536 + (Math.floor(p[1] / RC) + 32768)) ?? [])
-    .some(([a, b, width]) => segDist(p, a, b) < width / 2 + d)
+  const riverDistance = (p: V2) => {
+    let distance = Infinity
+    const segments = riverCells.get((Math.floor(p[0] / RC) + 32768) * 65536 + (Math.floor(p[1] / RC) + 32768)) ?? []
+    for (const [a, b, width] of segments) distance = Math.min(distance, segDist(p, a, b) - width / 2)
+    return distance
+  }
+  // Broad regions set the palette; small noise only modulates them. Banks stay cooler and richer than dry heights.
+  for (let j = 0; j < ground.n; j++) {
+    for (let i = 0; i < ground.n; i++) {
+      const x = -half + i * ground.cell, z = -half + j * ground.cell, p: V2 = [x, z]
+      const slope = ground.slope(x, z)
+      const region = smoothNoise(x / 460, z / 460, 3), patch = smoothNoise(x / 115, z / 115, 13)
+      const moisture = saturate(1 - riverDistance(p) / 135)
+      let c = mix(biome.grass, biome.dry, saturate(slope * 1.35 + region * 0.28 + (patch - 0.5) * 0.18))
+      const shadeRegion = saturate((0.5 - region) * 0.85 + moisture * 0.72) * (1 - saturate(slope * 1.8))
+      c = mix(c, biome.forestFloor, shadeRegion * 0.3)
+      if (slope < 0.12) c = mix(c, biome.marsh, moisture * 0.12)
+      let surface = GroundSurface.Meadow
+      if (slope > 0.55) {
+        c = mix(c, biome.rock, Math.min(1, (slope - 0.55) * 2))
+        surface = GroundSurface.Earth
+      }
+      // sand along the shore and under the shallows
+      const sea = ground.seaLevel()
+      if (sea !== null && ground.h[j * ground.n + i] < sea + 1.5) {
+        c = biome.sand
+        surface = GroundSurface.Sand
+      }
+      cover.setBase(j * ground.n + i, shade(c, 0.975 + smoothNoise(x / 29, z / 29, 11) * 0.05), surface)
+    }
+  }
+  for (const river of inp.rivers) {
+    cover.baseLine(river.pts, river.width + 38, mix(biome.grass, biome.forestFloor, 0.32), GroundSurface.Meadow)
+    cover.baseLine(river.pts, river.width + 10, mix(biome.sand, biome.soil, 0.18), GroundSurface.Sand)
+  }
+
+  // Warped, uneven holdings share broad ecological regions rather than rolling independent land-use dice.
+  const roman = romanCampagnaHeight(ground, 0, 0) !== null
+  const size = era.culture === 'modern' || era.culture === 'industrial' || era.culture === 'future' ? 150 : roman ? 86 : 95
+  const regionAngle = rng() * Math.PI
+  const cs = Math.cos(regionAngle), sn = Math.sin(regionAngle)
+  const lim = extent * 1.42
+  // Reserve the first part of the tree budget for continuous ecological structure, not just parcel ornament.
+  for (const r of inp.rivers) {
+    for (let i = 1; i < r.pts.length; i++) {
+      const a = r.pts[i - 1], b = r.pts[i]
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1])
+      if (len < 0.01) continue
+      for (let t = 0; t < len; t += rng.range(7, 19)) {
+        const k = t / len
+        const nx = -(b[1] - a[1]) / len, nz = (b[0] - a[0]) / len
+        const x = a[0] + (b[0] - a[0]) * k, z = a[1] + (b[1] - a[1]) * k
+        const cluster = smoothNoise(x / 85, z / 85, 239)
+        if (cluster < 0.25) continue
+        for (const side of [-1, 1]) {
+          if (!rng.chance(0.38 + cluster * 0.5)) continue
+          const off = r.width / 2 + rng.range(5, 14)
+          const bank: V2 = [x + nx * off * side, z + nz * off * side]
+          addTree(trees, inp, rng.chance(0.48) ? 'shrub' : rng.pick(biome.riverTrees), bank, rng.range(0.48, 0.82))
+          if (cluster > 0.48) {
+            const outer = off + rng.range(7, 19)
+            addTree(trees, inp, rng.pick(biome.riverTrees), [x + nx * outer * side + rng.range(-4, 4), z + nz * outer * side + rng.range(-4, 4)], rng.range(0.72, 1.12))
+          }
+        }
+      }
+    }
+  }
+
   for (let u = -lim; u < lim;) {
-    const column = size * (roman ? rng.range(0.68, 1.32) : 1)
+    const column = size * rng.range(roman ? 0.68 : 0.82, 1.3)
     for (let v = -lim; v < lim;) {
-      const row = size * rng.range(0.42, 1.12)
-      const w = (roman ? column : size) * rng.range(0.68, 1.12)
-      const d = roman ? row * rng.range(0.82, 1.10) : size * rng.range(0.45, 0.8)
-      const cu = u + rng.range(-14, 14), cv = v + rng.range(-14, 14)
-      const warpU = roman ? (smoothNoise(u / 380, v / 380, 167) - 0.5) * 36 : 0
-      const warpV = roman ? (smoothNoise(u / 410, v / 410, 173) - 0.5) * 36 : 0
+      const row = size * rng.range(0.46, 1.16)
+      const w = column * rng.range(0.7, 1.08)
+      const d = row * rng.range(roman ? 0.78 : 0.7, 1.06)
+      const cu = u + rng.range(-size * 0.16, size * 0.16), cv = v + rng.range(-size * 0.16, size * 0.16)
+      const warpU = (smoothNoise(u / 380, v / 380, 167) - 0.5) * (roman ? 48 : 34) + (smoothNoise(u / 125, v / 125, 227) - 0.5) * 12
+      const warpV = (smoothNoise(u / 410, v / 410, 173) - 0.5) * (roman ? 48 : 34) + (smoothNoise(u / 137, v / 137, 229) - 0.5) * 12
       const c: V2 = [(cu + warpU) * cs - (cv + warpV) * sn, (cu + warpU) * sn + (cv + warpV) * cs]
       v += row
       if (Math.abs(c[0]) > half - 10 || Math.abs(c[1]) > half - 10) continue
       if (ground.wet(c[0], c[1])) continue
       const slope = ground.slope(c[0], c[1])
-      const wet = nearRiver(c, 120)
-      // Suitability acts inside coherent ecological regions, not as independent noise per holding.
+      const bankDistance = riverDistance(c), wet = bankDistance < 120
+      const riparian = saturate(1 - bankDistance / 105)
       const woodland = smoothNoise(cu / 310, cv / 310, 191), worked = smoothNoise(cu / 370, cv / 370, 197)
+      const ecotone = saturate(1 - Math.abs(woodland - 0.52) * 3.4)
       const weight = (k: CountrysideKind) => {
         const s = shares[k] ?? 0
         if (!s) return 0
         switch (k) {
           case 'field': case 'paddy': return s * (slope < 0.18 ? 1.4 : slope < 0.3 ? 0.6 : 0.1) * (0.45 + (1 - woodland) * 1.5)
           case 'vineyard': case 'olive': case 'orchard': return s * (slope < 0.4 ? 1 : 0.3) * (0.45 + worked * 1.55)
-          case 'forest': return s * (0.5 + slope * 3) * (0.25 + woodland * 3.2)
-          case 'scrub': return s * (0.4 + slope * 2) * (0.45 + woodland * 1.8)
+          case 'forest': return s * (0.45 + slope * 3.2 + riparian * 0.65) * (0.2 + woodland * 3.4)
+          case 'scrub': return s * (0.35 + slope * 2.1 + ecotone * 1.3) * (0.4 + woodland * 1.65)
           case 'marsh': return s * (wet && slope < 0.08 ? 6 : 0.05)
           case 'desert': return s * (wet ? 0.1 : 1.2)
           default: return s
@@ -346,89 +446,91 @@ export function countryside(inp: CountrysideInput): Countryside {
       let total = 0
       for (const k of kinds) total += weight(k)
       if (total <= 0) continue
-      let pick = rng() * total, kind: CountrysideKind = kinds[0]
+      const regionPick = saturate((smoothNoise(cu / 235, cv / 235, 211) - 0.18) / 0.64)
+      let pick = regionPick * total, kind: CountrysideKind = kinds[0]
       for (const k of kinds) { if ((pick -= weight(k)) <= 0) { kind = k; break } }
-      const rot = regionAngle + (roman ? (smoothNoise(cu / 540, cv / 540, 163) - 0.5) * 0.55 : 0)
-      const poly = roman ? fieldPoly(c, w, d, rot, rng) : rectPoly(c, w, d, rot)
-      // countryside is the base; built-up areas paint over it in their years
-      // a calm patchwork, after Townscaper's limited palette: each parcel's color drawn part way toward the
-      // natural ground, so from above the fields read as gentle variation rather than speckle
-      const col = mix(rng.pick(parcelColors(kind, biome)), biome.grass, kind === 'field' || kind === 'vineyard' || kind === 'olive' ? 0.78 : 0.62)
-      paintBase(cover, poly, col, parcelSurface(kind))
+      const e = Math.max(12, ground.cell * 2)
+      const gx = (ground.height(c[0] + e, c[1]) - ground.height(c[0] - e, c[1])) / (2 * e)
+      const gz = (ground.height(c[0], c[1] + e) - ground.height(c[0], c[1] - e)) / (2 * e)
+      const contour = Math.atan2(gz, gx) + Math.PI / 2
+      const contourTurn = Math.atan2(Math.sin(contour - regionAngle), Math.cos(contour - regionAngle))
+      // Coherent hillside agricultural belts: adjacent fields follow the same regional grain & gentle slope contour
+      const system = (smoothNoise(cu / 1450, cv / 1450, 157) - 0.5) * 0.95
+      const rot = regionAngle + system + (smoothNoise(cu / 720, cv / 720, 163) - 0.5) * 0.24 + contourTurn * Math.min(0.26, slope * 0.7)
+      const poly = fieldPoly(c, w, d, rot, rng)
+      // Rich sunlit wheat, barley, warm terracotta tilled earth, and olive/vineyard quilts — never washed into flat green soup!
+      const colors = parcelColors(kind, biome)
+      const colorRegion = saturate(smoothNoise(c[0] / 260, c[1] / 260, 149) * 0.76 + smoothNoise(cu / 90, cv / 90, 151) * 0.24)
+      const regional = mix(biome.grass, biome.dry, saturate(regionPick * 0.22 + slope * 0.65))
+      const calm = kind === 'field' ? 0.14 : kind === 'vineyard' || kind === 'olive' ? 0.22 : kind === 'forest' ? 0.18 : 0.42
+      const col = mix(colors[Math.min(colors.length - 1, Math.floor(colorRegion * colors.length))], regional, calm)
+      const wooded = kind === 'forest' || kind === 'scrub'
+      if (!wooded) paintBase(cover, poly, col, parcelSurface(kind), kind, biome, p => riverDistance(p) < 6 + smoothNoise(p[0] / 34, p[1] / 34, 233) * 11)
+      const before = trees.length
       plantParcel(trees, inp, kind, poly, c, w, d, rot, eraTrees)
-      // rows of crops drawn where they can be seen from the city (beyond, the parcels' colours carry them)
-      const seen = Math.hypot(c[0], c[1]) < extent * (roman ? 0.9 : 0.95)
-      if (seen && (kind === 'vineyard' || (kind === 'field' && rng.chance(roman ? 0.86 : 0.65)) || kind === 'paddy')) rows(solids, inp, kind, poly, c, rot)
+      // a wood is its trees: the ground darkens in soft discs under the trees placed, never as the parcel's square
+      // (when the tree budget has run out a wooded parcel stays meadow)
+      if (wooded) for (let t = before; t < trees.length; t++) shadeUnder(cover, trees[t].x, trees[t].z, kind === 'forest' ? 9 : 5, col)
+      // Close-up lush 3D grain & vine rows (`detail: true` so aerial views show the rich painterly wheat-furrow shader with ZERO sparse barcode sticks!)
+      const seen = Math.hypot(c[0], c[1]) < extent * (roman ? 0.85 : 0.9)
+      if (seen && (kind === 'vineyard' || (kind === 'field' && rng.chance(roman ? 0.88 : 0.65)) || kind === 'paddy')) rows(solids, inp, kind, poly, c, rot)
       const life = rowLife(inp, c)
       if (!life) continue
-      // These two crops get irregular masonry/hedge enclosures here; other parcels keep the prop system's fences.
-      const enclosed = roman && Math.hypot(c[0], c[1]) < extent * 0.72 && (kind === 'vineyard' || kind === 'olive')
-        && cellNoise(Math.floor(c[0] / 80), Math.floor(c[1] / 80), 179) < 0.52
+      // Soft Mediterranean hedgerows & occasional low mossy stone edges on select hillside olive/vineyard plots (never harsh wireframe boxes!)
+      const enclosed = roman && Math.hypot(c[0], c[1]) < extent * 0.68 && (kind === 'vineyard' || kind === 'olive')
+        && cellNoise(Math.floor(c[0] / 80), Math.floor(c[1] / 80), 179) < 0.34
       if (enclosed) fieldBoundaries(solids, inp, kind, poly, life)
-      if (roman && seen && (kind === 'field' || kind === 'pasture' || enclosed) && rng.chance(0.2)) ruralTrack(solids, inp, poly, life)
+      if (roman && seen && (kind === 'field' || kind === 'pasture' || enclosed) && rng.chance(0.14)) ruralTrack(solids, inp, poly, life)
       if (roman && seen && (kind === 'field' || kind === 'pasture' || kind === 'vineyard')) fieldEdgeTrees(trees, inp, poly, eraTrees)
       if (!enclosed) parcels.push({ kind, c, w, d, rot, life })
     }
     u += column
   }
 
-  // trees along the rivers and the edges of fields
-  for (const r of inp.rivers) {
-    for (let i = 1; i < r.pts.length; i++) {
-      const a = r.pts[i - 1], b = r.pts[i]
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1])
-      for (let t = 0; t < len; t += rng.range(9, 26)) {
-        const k = t / len
-        const nx = -(b[1] - a[1]) / len, nz = (b[0] - a[0]) / len
-        for (const side of [-1, 1]) {
-          if (!rng.chance(0.55)) continue
-          const off = r.width / 2 + rng.range(6, 22)
-          addTree(trees, inp, rng.pick(biome.riverTrees), [a[0] + (b[0] - a[0]) * k + nx * off * side, a[1] + (b[1] - a[1]) * k + nz * off * side])
-        }
-      }
-    }
-  }
   return { trees, solids, parcels, lifeAt: p => rowLife(inp, p) }
 }
 
 const MAX_COUNTRYSIDE_SOLIDS = 240000
 
-/** Vines, emmer/wheat, barley, or paddy rice in short rows which follow the ground. */
+/** Plush, continuous golden wheat/barley carpets and leafy Mediterranean vineyard trellises (close-range `detail: true`, zero sparse aerial barcode lines). */
 function rows(solids: Solid[], inp: CountrysideInput, kind: CountrysideKind, poly: V2[], c: V2, rot: number) {
   const { rng, ground } = inp
   if (solids.length >= MAX_COUNTRYSIDE_SOLIDS) return
   const roman = romanCampagnaHeight(ground, 0, 0) !== null
-  const gap = kind === 'vineyard' ? 3.8 : roman ? 3 : 2.4
+  const gap = kind === 'vineyard' ? 3.2 : 2.35
   const cs = Math.cos(rot), sn = Math.sin(rot)
   const local = poly.map(p => [(p[0] - c[0]) * cs + (p[1] - c[1]) * sn, -(p[0] - c[0]) * sn + (p[1] - c[1]) * cs] as V2)
   const minV = Math.min(...local.map(p => p[1])), maxV = Math.max(...local.map(p => p[1]))
-  const color = kind === 'vineyard' ? '#6f8a3e' : kind === 'paddy' ? '#8fb070' : rng.pick(['#c9b062', '#d4bf74', '#b99a50', '#a7b25a'])
-  const h = kind === 'vineyard' ? 1.3 : kind === 'paddy' ? 0.35 : 0.9
+  const color = kind === 'vineyard' ? rng.pick(['#5c7c33', '#6b8b3c', '#54732d']) : kind === 'paddy' ? '#86aa66' : rng.pick(['#dec167', '#d4b258', '#c6a04e', '#b6b858'])
+  const h = kind === 'vineyard' ? 1.25 : kind === 'paddy' ? 0.35 : 0.72
   const distance = Math.hypot(c[0], c[1]) / Math.max(1, inp.extent)
-  const coarse = roman && distance > 0.55
   let ri = 0
-  for (let v = minV + gap; v < maxV - gap / 2; v += gap, ri++) {
-    if (coarse && ri % 2) continue
-    const span = rowSpan(local, v)
+  for (let v = minV + gap; v < maxV - gap / 2; v += gap * (0.9 + smoothNoise(c[0] / 47 + ri * 0.19, c[1] / 47, 241) * 0.2), ri++) {
+    const rv = v + (smoothNoise(c[0] / 39, c[1] / 39 + ri * 0.17, 251) - 0.5) * gap * 0.28
+    const span = rowSpan(local, rv)
     if (!span) continue
-    const from = span[0] + 2, to = span[1] - 2
-    if (to - from < 1) continue
-    const piece = coarse ? 10000 : (roman ? 18 : 24) + Math.min(32, distance * 32)
+    const headland = (smoothNoise(c[0] / 53 + ri * 0.13, c[1] / 53, 257) - 0.5) * 4.2
+    const from = span[0] + 2 + headland, to = span[1] - 2 + headland * 0.45
+    if (to - from < 1.5) continue
+    v = rv
+    const piece = (roman ? 18 : 24) + Math.min(30, distance * 28)
     const n = Math.ceil((to - from) / piece)
     const step = (to - from) / n
     for (let k = 0; k < n && solids.length < MAX_COUNTRYSIDE_SOLIDS; k++) {
       const u = from + (k + 0.5) * step
       const x = c[0] + u * cs - v * sn, z = c[1] + u * sn + v * cs
       if (ground.wet(x, z)) continue
+      if (kind === 'field' && smoothNoise(x / 28, z / 28, 263) > 0.94) continue
       const life = rowLife(inp, [x, z])
       if (!life) continue
       const a = ground.height(c[0] + (u - step / 2) * cs - v * sn, c[1] + (u - step / 2) * sn + v * cs)
       const b = ground.height(c[0] + (u + step / 2) * cs - v * sn, c[1] + (u + step / 2) * sn + v * cs)
       const gy = ground.height(x, z), y = Math.min(a, gy, b) - 0.12
-      const height = h * rng.range(0.82, 1.16)
-      solids.push({ t: 'box', x, y, z, w: Math.max(0.2, step - 0.12), d: kind === 'vineyard' ? 0.85 : 1.25, h: height, rot, c: shade(color, rng.range(0.92, 1.06)), surf: { k: SURF.foliage }, life, g: gy, detail: kind !== 'vineyard' && ri % 3 !== 0 })
-      if (kind === 'vineyard' && (k + ri) % 6 === 0 && solids.length < MAX_COUNTRYSIDE_SOLIDS) {
-        solids.push({ t: 'cyl', x, y: gy - 0.08, z, r: 0.075, h: 1.55, seg: 5, c: '#756044', surf: { k: SURF.wood }, life, g: gy, detail: true })
+      const height = h * rng.range(0.84, 1.18)
+      // Continuous plush crop width (`d: 2.05m` for grain, `1.05m` for vines) & unified `detail: true` so distant views use the rich painterly wheat-furrow ground shader cleanly!
+      solids.push({ t: 'box', x, y, z, w: Math.max(0.2, step - 0.1), d: kind === 'vineyard' ? 1.05 : 2.05, h: height, rot, c: shade(color, rng.range(0.93, 1.07)), surf: { k: SURF.foliage }, life, g: gy, detail: true })
+      if (kind === 'vineyard' && (k + ri) % 5 === 0 && solids.length < MAX_COUNTRYSIDE_SOLIDS) {
+        solids.push({ t: 'cyl', x, y: gy - 0.08, z, r: 0.075, h: 1.5, seg: 5, c: '#756044', surf: { k: SURF.wood }, life, g: gy, detail: true })
       }
     }
   }
@@ -447,39 +549,30 @@ function rowSpan(poly: V2[], v: number): [number, number] | null {
   return Number.isFinite(lo) && hi - lo > 0.01 ? [lo, hi] : null
 }
 
-/** Irregular dry-stone or hedged enclosures, with a usable gate rather than a closed ring. */
+/** Soft Mediterranean hedgerows & occasional low mossy stone segments along 1-2 parcel edges (never rigid 4-sided wireframe boxes). */
 function fieldBoundaries(solids: Solid[], inp: CountrysideInput, kind: CountrysideKind, poly: V2[], life: Life) {
   if (solids.length >= MAX_COUNTRYSIDE_SOLIDS) return
   const center = poly.reduce((a, p) => [a[0] + p[0] / poly.length, a[1] + p[1] / poly.length] as V2, [0, 0] as V2)
-  const gate = Math.floor(cellNoise(Math.floor(center[0] / 80), Math.floor(center[1] / 80), 181) * 4) * 2
-  const stone = cellNoise(Math.floor(center[0] / 80), Math.floor(center[1] / 80), 183) < (kind === 'olive' ? 0.72 : 0.55)
+  const stone = cellNoise(Math.floor(center[0] / 80), Math.floor(center[1] / 80), 183) < (kind === 'olive' ? 0.36 : 0.22)
   for (let e = 0; e < poly.length && solids.length < MAX_COUNTRYSIDE_SOLIDS; e++) {
+    // Only dress roughly half of the irregular edge segments so fields breathe organically into the meadow!
+    if (cellNoise(Math.floor(center[0] / 40) + e * 3, Math.floor(center[1] / 40) - e * 5, 185) < 0.48) continue
     const a = poly[e], b = poly[(e + 1) % poly.length]
     const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz)
     if (len < 1) continue
-    const rot = Math.atan2(dz, dx), n = Math.max(1, Math.ceil(len / 9))
+    const rot = Math.atan2(dz, dx), n = Math.max(1, Math.ceil(len / 8))
     for (let k = 0; k < n && solids.length < MAX_COUNTRYSIDE_SOLIDS; k++) {
       const along = (k + 0.5) * len / n
-      if (e === gate && Math.abs(along - len / 2) < 2.8) continue
       const x = a[0] + dx * along / len, z = a[1] + dz * along / len
+      if (smoothNoise(x / 19, z / 19, 269) < 0.28) continue
       if (inp.ground.wet(x, z)) continue
       const open = rowLife(inp, [x, z])
       if (!open) continue
       const gy = inp.ground.height(x, z), y = gy - 0.14
       const use = { ...life, to: Math.min(life.to, open.to) }
       solids.push(stone
-        ? { t: 'box', x, y, z, w: len / n + 0.08, d: 0.72, h: 0.58, rot, c: shade(inp.biome.rock, 0.91 + cellNoise(k, e, 187) * 0.16), surf: { k: SURF.masonry, s: MASONRY.rustic, a: 0.22, b: 0.65 }, life: use, g: gy }
-        : { t: 'box', x, y, z, w: len / n + 0.12, d: 1.15, h: 0.9 + cellNoise(k, e, 189) * 0.35, rot, c: mix(inp.biome.forestFloor, inp.biome.grass, 0.35), surf: { k: SURF.foliage }, life: use, g: gy })
-    }
-    if (e !== gate || solids.length + 2 > MAX_COUNTRYSIDE_SOLIDS) continue
-    const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2
-    const open = rowLife(inp, [x, z])
-    if (!open) continue
-    const use = { ...life, to: Math.min(life.to, open.to) }
-    for (const side of [-1, 1]) {
-      const p: V2 = [x + dx / len * side * 2.25, z + dz / len * side * 2.25]
-      const gy = inp.ground.height(p[0], p[1])
-      solids.push({ t: 'box', x: p[0], y: gy - 0.1, z: p[1], w: 0.28, d: 0.28, h: 1.25, c: '#756044', surf: { k: SURF.wood }, life: use, g: gy, detail: true })
+        ? { t: 'box', x, y, z, w: len / n + 0.08, d: 0.65, h: 0.52, rot, c: shade(inp.biome.rock, 0.93 + cellNoise(k, e, 187) * 0.14), surf: { k: SURF.masonry, s: MASONRY.rustic, a: 0.22, b: 0.65 }, life: use, g: gy, detail: true }
+        : { t: 'box', x, y, z, w: len / n + 0.14, d: 1.25, h: 0.95 + cellNoise(k, e, 189) * 0.42, rot, c: shade(mix(inp.biome.forestFloor, inp.biome.grass, 0.35), 0.92 + cellNoise(k, e, 191) * 0.16), surf: { k: SURF.foliage }, life: use, g: gy, detail: true })
     }
   }
 }
@@ -518,7 +611,7 @@ function fieldEdgeTrees(trees: TreeInstance[], inp: CountrysideInput, poly: V2[]
   const preferred = eraTrees.filter(t => t === 'elm' || t === 'holm_oak' || t === 'oak' || t === 'stone_pine' || t === 'cypress' || t === 'plane')
   const species = preferred.length ? preferred : eraTrees
   if (!species.length) return
-  const start = inp.rng.int(0, 3) * 2
+  const start = inp.rng.int(0, Math.max(0, poly.length / 2 - 1)) * 2
   for (let k = 0; k < 3; k++) {
     if (!inp.rng.chance(0.32)) continue
     const p = poly[(start + k * 2) % poly.length]
@@ -548,6 +641,7 @@ function builtNear(inp: CountrysideInput, p: V2): CountrysideInput['builtUp'] {
 }
 
 function rowLife(inp: CountrysideInput, p: V2): { begun: number; from: number; to: number } | null {
+  if (inp.civic?.(p)) return null
   let to = ALWAYS
   for (const b of builtNear(inp, p)) {
     const bb = boxOf(b.poly)
@@ -588,29 +682,50 @@ function plantParcel(trees: TreeInstance[], inp: CountrysideInput, kind: Country
         if (pointInPolygon(p, poly) && smoothNoise(p[0] / 38, p[1] / 38, 167) > 0.3) addTree(trees, inp, 'olive', p, rng.range(0.65, 1.05))
       }, 11, 11, 2.8)
       break
-    case 'orchard': along(p => addTree(trees, inp, rng.pick(['citrus', 'fig', 'cherry', 'mulberry'].filter(t => eraTrees.includes(t as TreeKind)) as TreeKind[]) ?? 'fig', p, 0.75), 9, 9); break
+    case 'orchard': along(p => {
+      if (pointInPolygon(p, poly)) addTree(trees, inp, rng.pick(['citrus', 'fig', 'cherry', 'mulberry'].filter(t => eraTrees.includes(t as TreeKind)) as TreeKind[]) ?? 'fig', p, 0.75)
+    }, 9, 9); break
     case 'vineyard': break // drawn as rows of vines
     case 'forest': {
-      const n = Math.round((w * d) / 230)
+      const n = Math.round((w * d) / 205)
       for (let i = 0; i < n; i++) {
         const p = inPoly(c, w, d, rot, rng)
-        if (pointInPolygon(p, poly) && smoothNoise(p[0] / 52, p[1] / 52, 173) > 0.25) addTree(trees, inp, rng.pick(eraTrees), p, rng.range(0.75, 1.4))
+        if (!pointInPolygon(p, poly)) continue
+        const grove = smoothNoise(p[0] / 52, p[1] / 52, 173)
+        if (grove > 0.25) addTree(trees, inp, rng.pick(eraTrees), p, rng.range(0.72, 1.4))
+        else if (grove > 0.17 && rng.chance(0.5)) addTree(trees, inp, 'shrub', p, rng.range(0.55, 0.9))
       }
       break
     }
     case 'scrub': {
-      const n = Math.round((w * d) / 1600)
-      for (let i = 0; i < n; i++) addTree(trees, inp, rng.chance(0.6) ? 'shrub' : rng.pick(eraTrees), inPoly(c, w, d, rot, rng), rng.range(0.6, 1))
+      const n = Math.round((w * d) / 950)
+      for (let i = 0; i < n; i++) {
+        const p = inPoly(c, w, d, rot, rng)
+        if (pointInPolygon(p, poly) && smoothNoise(p[0] / 43, p[1] / 43, 271) > 0.31) {
+          addTree(trees, inp, rng.chance(0.74) ? 'shrub' : rng.pick(eraTrees), p, rng.range(0.5, 1))
+        }
+      }
       break
     }
     case 'pasture': case 'field': {
-      // a lone tree or two, and hedges in temperate lands
-      if (rng.chance(0.3)) addTree(trees, inp, rng.pick(eraTrees), inPoly(c, w, d, rot, rng))
+      if (rng.chance(0.24)) addTree(trees, inp, rng.pick(eraTrees), inPoly(c, w, d, rot, rng))
+      const wild = smoothNoise(c[0] / 310, c[1] / 310, 191)
+      const n = Math.floor((w * d) / 1700)
+      for (let i = 0; i < n; i++) {
+        const p = inPoly(c, w, d, rot, rng)
+        const copse = smoothNoise(p[0] / 48, p[1] / 48, 277)
+        if (pointInPolygon(p, poly) && copse > 0.59 && wild + copse > (kind === 'pasture' ? 0.92 : 1.08)) {
+          addTree(trees, inp, copse < 0.68 || rng.chance(0.62) ? 'shrub' : rng.pick(eraTrees), p, rng.range(0.48, 0.92))
+        }
+      }
       break
     }
     case 'marsh': {
       const n = Math.round((w * d) / 1400)
-      for (let i = 0; i < n; i++) addTree(trees, inp, rng.chance(0.7) ? 'shrub' : 'willow', inPoly(c, w, d, rot, rng), rng.range(0.5, 0.9))
+      for (let i = 0; i < n; i++) {
+        const p = inPoly(c, w, d, rot, rng)
+        if (pointInPolygon(p, poly)) addTree(trees, inp, rng.chance(0.7) ? 'shrub' : 'willow', p, rng.range(0.5, 0.9))
+      }
       break
     }
     default: break
@@ -635,34 +750,68 @@ function addTree(trees: TreeInstance[], inp: CountrysideInput, kind: TreeKind, p
   trees.push({ kind, x: p[0], y: inp.ground.height(p[0], p[1]), z: p[1], s: scale * inp.rng.range(0.8, 1.2), r: inp.rng() * Math.PI * 2, from: -ALWAYS, to: end })
 }
 
-function paintBase(cover: GroundCover, poly: V2[], hex: string, surface: GroundSurface) {
+function paintBase(cover: GroundCover, poly: V2[], hex: string, surface: GroundSurface, kind: CountrysideKind, biome: BiomeLook, preserve: (p: V2) => boolean) {
   const g = cover.ground
   const half = g.size / 2
   let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity
   for (const [x, z] of poly) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z) }
   const i0 = Math.max(0, Math.floor((minX + half) / g.cell)), i1 = Math.min(g.n - 1, Math.ceil((maxX + half) / g.cell))
   const j0 = Math.max(0, Math.floor((minZ + half) / g.cell)), j1 = Math.min(g.n - 1, Math.ceil((maxZ + half) / g.cell))
+  const worked = kind === 'field' || kind === 'vineyard' || kind === 'paddy' || kind === 'olive' || kind === 'orchard'
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    const x = -half + i * g.cell, z = -half + j * g.cell
-    if (pointInPolygon([x, z], poly)) cover.setBase(j * g.n + i, shade(hex, 0.99 + cellNoise(i, j, 5) * 0.02), surface)
+    const p: V2 = [-half + i * g.cell, -half + j * g.cell]
+    if (!pointInPolygon(p, poly) || preserve(p)) continue
+    // a headland shows on some edges only; elsewhere the crop runs to its neighbour (a quilt of outlined plots is what
+    // reads as a checkerboard from the air)
+    let edge = Infinity
+    for (let e = 0; e < poly.length; e++) {
+      const a = poly[e], b = poly[(e + 1) % poly.length]
+      if (cellNoise(Math.round((a[0] + b[0]) / 7), Math.round((a[1] + b[1]) / 7), 287) < 0.55) continue
+      edge = Math.min(edge, segDist(p, a, b))
+    }
+    if (!Number.isFinite(edge)) edge = 1e3
+    const margin = g.cell * (worked ? 0.4 : 0.2) + (worked ? 2.5 : 1.0)
+    if (edge < margin && smoothNoise(p[0] / 21, p[1] / 21, 281) < (worked ? 0.43 : 0.27)) continue
+    const feather = saturate(edge / (margin + g.cell * 0.75))
+    const local = mix(biome.grass, hex, 0.46 + feather * 0.54)
+    cover.setBase(j * g.n + i, shade(local, 0.985 + smoothNoise(p[0] / 48, p[1] / 48, 283) * 0.03), feather < 0.18 ? GroundSurface.Meadow : surface)
   }
 }
 
-function rectPoly(c: V2, w: number, d: number, rot: number): V2[] {
-  const cs = Math.cos(rot), sn = Math.sin(rot)
-  return ([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]] as V2[]).map(([u, v]) => [c[0] + u * cs - v * sn, c[1] + u * sn + v * cs] as V2)
+/** The ground under a tree of a wood or scrub: a soft disc of the wood's floor colour, feathered into what is there. */
+function shadeUnder(cover: GroundCover, x: number, z: number, r: number, hex: string) {
+  const g = cover.ground
+  const half = g.size / 2
+  const i0 = Math.max(0, Math.floor((x - r + half) / g.cell)), i1 = Math.min(g.n - 1, Math.ceil((x + r + half) / g.cell))
+  const j0 = Math.max(0, Math.floor((z - r + half) / g.cell)), j1 = Math.min(g.n - 1, Math.ceil((z + r + half) / g.cell))
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const px = -half + i * g.cell, pz = -half + j * g.cell
+    const d = Math.hypot(px - x, pz - z) / r
+    if (d >= 1) continue
+    const k = j * g.n + i
+    const cur = cover.baseHex(k)
+    cover.setBase(k, mix(cur, hex, (1 - d * d) * 0.55), cover.baseSurface(k))
+  }
 }
 
-/** A convex, slightly irregular holding: broad straight sides, independently clipped corners. */
+/** Clipped corners and bowed, broken sides keep a holding legible without leaving a rectangular stamp. */
 function fieldPoly(c: V2, w: number, d: number, rot: number, rng: Rng): V2[] {
-  const x = Array.from({ length: 4 }, () => w * rng.range(0.04, 0.18))
-  const z = Array.from({ length: 4 }, () => d * rng.range(0.05, 0.22))
-  const pts: V2[] = [
+  const x = Array.from({ length: 4 }, () => w * rng.range(0.05, 0.2))
+  const z = Array.from({ length: 4 }, () => d * rng.range(0.06, 0.24))
+  const corners: V2[] = [
     [-w / 2 + x[0], -d / 2], [w / 2 - x[1], -d / 2],
     [w / 2, -d / 2 + z[0]], [w / 2, d / 2 - z[1]],
     [w / 2 - x[2], d / 2], [-w / 2 + x[3], d / 2],
     [-w / 2, d / 2 - z[2]], [-w / 2, -d / 2 + z[3]],
   ]
+  const pts: V2[] = []
+  for (let i = 0; i < corners.length; i++) {
+    const a = corners[i], b = corners[(i + 1) % corners.length]
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1
+    const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2
+    const bow = (rng.range(-0.035, 0.065) + (smoothNoise((c[0] + mx) / 115, (c[1] + mz) / 115, 293) - 0.5) * 0.055) * Math.min(w, d)
+    pts.push(a, [mx - dz / len * bow, mz + dx / len * bow])
+  }
   const cs = Math.cos(rot), sn = Math.sin(rot)
   return pts.map(([u, v]) => [c[0] + u * cs - v * sn, c[1] + u * sn + v * cs] as V2)
 }
@@ -771,11 +920,13 @@ export function farLand(ground: Ground, biome: BiomeLook, era: Era, rng: Rng, se
       if (seaLevel !== null && y < seaLevel + 0.5) y = seaLevel - 1.5
       row.push(pos.length / 3)
       pos.push(x, y, z)
-      // countryside color by noise-made parcels, darker woods on the heights
+      // Broad ecological regions dominate; the old parcel cell only supplies a restrained local accent.
       const cell = cellNoise(Math.floor(x / 700), Math.floor(z / 700), 9)
-      let pick = cell * kinds.reduce((s0, k) => s0 + (shares[k] ?? 0), 0), kind: CountrysideKind = kinds[0] ?? 'pasture'
+      const region = saturate(smoothNoise(x / 2700, z / 2700, 9) * 0.8 + cell * 0.2)
+      let pick = region * kinds.reduce((s0, k) => s0 + (shares[k] ?? 0), 0), kind: CountrysideKind = kinds[0] ?? 'pasture'
       for (const k of kinds) { if ((pick -= shares[k] ?? 0) <= 0) { kind = k; break } }
-      let c = parcelColors(kind, biome)[Math.floor(cellNoise(Math.floor(x / 300), Math.floor(z / 300), 4) * 3) % 2]
+      const colors = parcelColors(kind, biome)
+      let c = colors[Math.min(colors.length - 1, Math.floor(smoothNoise(x / 950, z / 950, 4) * colors.length))]
       if (campagna !== null) c = romanFarColor(ground, biome, shares, kinds, x, z, y)
       else if (y > 180) c = mix(c, biome.forestFloor, Math.min(0.7, (y - 180) / 400))
       if (seaLevel !== null && y <= seaLevel - 1) c = biome.sand
@@ -802,17 +953,19 @@ export function farLand(ground: Ground, biome: BiomeLook, era: Era, rng: Rng, se
 
 /** Broad, warped holdings and tracks on the Campagna, with exposed dry heights and wooded slopes. */
 function romanFarColor(ground: Ground, biome: BiomeLook, shares: Partial<Record<CountrysideKind, number>>, kinds: CountrysideKind[], x: number, z: number, y: number): string {
-  const wx = x + (smoothNoise(x / 5100, z / 5100, 191) - 0.5) * 620
-  const wz = z + (smoothNoise(x / 5100, z / 5100, 193) - 0.5) * 620
+  const wx = x + (smoothNoise(x / 5100, z / 5100, 191) - 0.5) * 850 + (smoothNoise(x / 930, z / 930, 307) - 0.5) * 135
+  const wz = z + (smoothNoise(x / 5100, z / 5100, 193) - 0.5) * 850 + (smoothNoise(x / 1010, z / 1010, 311) - 0.5) * 135
   const angle = 0.2 + (smoothNoise(x / 12000, z / 12000, 197) - 0.5) * 0.5
   const cs = Math.cos(angle), sn = Math.sin(angle)
   const u = (wx * cs - wz * sn) / 570, v = (wx * sn + wz * cs) / 390
   const iu = Math.floor(u), iv = Math.floor(v)
   const cell = cellNoise(iu, iv, 199)
-  let pick = cell * kinds.reduce((sum, k) => sum + (shares[k] ?? 0), 0), kind: CountrysideKind = kinds[0] ?? 'pasture'
+  const region = saturate(smoothNoise(x / 1550, z / 1550, 199) * 0.74 + cell * 0.26)
+  let pick = region * kinds.reduce((sum, k) => sum + (shares[k] ?? 0), 0), kind: CountrysideKind = kinds[0] ?? 'pasture'
   for (const k of kinds) { if ((pick -= shares[k] ?? 0) <= 0) { kind = k; break } }
   const colors = parcelColors(kind, biome)
-  let c = colors[Math.min(colors.length - 1, Math.floor(cellNoise(iu, iv, 211) * colors.length))]
+  const colorRegion = saturate(smoothNoise(x / 1200, z / 1200, 211) * 0.85 + cellNoise(iu, iv, 213) * 0.15)
+  let c = colors[Math.min(colors.length - 1, Math.floor(colorRegion * colors.length))]
   const meadow = smoothNoise(x / 2600, z / 2600, 149)
   c = mix(c, biome.grass, kind === 'pasture' ? 0.28 + meadow * 0.25 : 0.08 + meadow * 0.16)
   const dry = Math.min(0.42, Math.max(0, y - 50) / 480) * (0.65 + meadow * 0.35)
@@ -820,11 +973,14 @@ function romanFarColor(ground: Ground, biome: BiomeLook, shares: Partial<Record<
   const groves = Math.max(0, smoothNoise(x / 3900, z / 3900, 151) - 0.54) * 1.65
   const highWood = Math.max(0, Math.min(0.52, (y - 135) / 420))
   c = mix(c, biome.forestFloor, Math.min(0.72, groves + highWood + (kind === 'forest' ? 0.28 : 0)))
+  const ecotone = saturate(1 - Math.abs(smoothNoise(x / 1050, z / 1050, 313) - 0.5) * 5.5)
+  c = mix(c, mix(biome.grass, biome.forestFloor, 0.42), ecotone * 0.2)
 
   const fu = u - iu, fv = v - iv
   const edge = Math.min(fu, 1 - fu, fv, 1 - fv)
-  const boundary = 1 - Math.max(0, Math.min(1, edge / 0.065))
-  c = mix(c, cellNoise(iu, iv, 223) < 0.58 ? biome.soil : biome.forestFloor, boundary * 0.18)
+  const broken = saturate((smoothNoise(x / 115, z / 115, 317) - 0.22) * 1.55)
+  const boundary = (1 - saturate(edge / 0.065)) * broken
+  c = mix(c, cellNoise(iu, iv, 223) < 0.58 ? biome.soil : biome.forestFloor, boundary * 0.13)
   if (Math.abs(fv - 0.5) < 0.014 && cellNoise(iu, iv, 227) > 0.8) c = mix(c, biome.dry, 0.5)
 
   const e = 180
@@ -845,6 +1001,10 @@ function hills(x: number, z: number): number {
     f *= 2.3
   }
   return h + 20
+}
+
+function saturate(v: number): number {
+  return Math.max(0, Math.min(1, v))
 }
 
 function smoothNoise(x: number, z: number, seed: number): number {

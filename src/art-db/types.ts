@@ -82,10 +82,25 @@ export interface MonumentBuildCtx {
   roof: string;
 }
 
+export interface QuayPlan {
+  edge: number;
+  yard: number;
+  cranes: number[];
+  /** the quay deck's height above the monument's ground */
+  top: number;
+}
+
 export interface MonumentBlueprint {
   meta: TinyGladeArtAssetMeta;
   /** Builds Tiny Glade `Solid[]` in the monument's `Placed` coordinate frame (`p.c`, `p.L`, `p.W`, `p.H`, `p.rot`, `p.y`) */
   build: (ctx: MonumentBuildCtx) => Solid[];
+  /**
+   * Harbours: where this builder's own quay stands in its frame (u along the bank, +v toward the water), so the
+   * city's props (cranes, cargo, carts) stand on its real quay and its own work yards rather than the generic plan's.
+   * edge: the v of the river wall's top; yard: the v of the haul road between the yards and the warehouses; cranes:
+   * the u of each crane stance on the quay.
+   */
+  quay?: (L: number, W: number, H: number) => QuayPlan;
 }
 
 export interface LinearSample {

@@ -5,6 +5,7 @@
 // basalt streets, serene cerulean-jade water, pillowy gouache trees, and Dusk-only casement glow.
 
 import {
+  Color,
   DataTexture,
   FloatType,
   InstancedBufferAttribute,
@@ -12,8 +13,10 @@ import {
   NearestFilter,
   RGBAFormat,
   RGBADepthPacking,
+  Vector3,
   type Material,
   type MeshStandardMaterial,
+  type ShaderMaterial,
   type Texture,
   type WebGLProgramParametersWithUniforms,
 } from 'three'
@@ -21,6 +24,7 @@ import {
   createTinyGladeCityMaterial,
   createTinyGladeFarMaterial,
   createTinyGladeGroundMaterial,
+  createTinyGladeLeafCardMaterial,
   createTinyGladeLifeDepthMaterial,
   createTinyGladePropMaterial,
   createTinyGladeTreeMaterial,
@@ -35,6 +39,11 @@ export const cityUniforms = {
   uTime: { value: 0 },
   /** the shown city's life table as a texture (4096 entries a row, RGBA: begun, from, to, ground) */
   uLifeTex: { value: null as Texture | null },
+  uSunDir: { value: new Vector3(0.6, 0.55, 0.45).normalize() },
+  uSunColor: { value: new Color('#ffe3bc') },
+  uSkyColor: { value: new Color('#b6c8e4') },
+  uFogColor: { value: new Color('#d6dfea') },
+  uSunIntensity: { value: 2.0 },
 }
 
 export function lifeDepthMaterial(): MeshDepthMaterial {
@@ -55,6 +64,10 @@ export function waterMaterial(color: string): MeshStandardMaterial {
 
 export function treeMaterial(): MeshStandardMaterial {
   return createTinyGladeTreeMaterial(cityUniforms)
+}
+
+export function treeLeafCardMaterial(): ShaderMaterial {
+  return createTinyGladeLeafCardMaterial(cityUniforms)
 }
 
 export function treeDepthMaterial(): MeshDepthMaterial {
@@ -79,8 +92,8 @@ function addInstanceLife(shader: WebGLProgramParametersWithUniforms) {
       }`)
 }
 
-export function propMaterial(float: boolean): MeshStandardMaterial {
-  return createTinyGladePropMaterial(cityUniforms, float)
+export function propMaterial(float: boolean, foliage = false): MeshStandardMaterial {
+  return createTinyGladePropMaterial(cityUniforms, float, foliage)
 }
 
 export function propDepthMaterial(float: boolean): MeshDepthMaterial {

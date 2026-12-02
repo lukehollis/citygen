@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rome UI concept 1 · Imperium (strategy console)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Concept 1: IMPERIUM. A strategy-game console in carved limestone, tufa, oak and gilt bronze.
+   Resource strip across the top, a heavy command console across the bottom (command grid, selected
+   figure, plan of the city), and stone-tablet windows. Static page: sample data, no engine. */
+:root {
+  --display: "Cinzel", "Trajan Pro", Georgia, serif;
+  --body: "Alegreya Sans", "Gill Sans", "Trebuchet MS", sans-serif;
+  --ink: #f4e8cc; --dim: #cdb98f; --ink-stone: #2b2014; --gold: #e6b84c; --red: #c0502f;
+  --good: #a6d36f; --bad: #ee7d62; --line: rgba(244, 222, 170, 0.24);
+  --tile: 128px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #14100d; color: var(--ink); font-family: var(--body); overflow: hidden; }
+button { font: inherit; color: inherit; cursor: pointer; }
+
+/* --- neutral review bar (not part of the design) --- */
+.review { position: fixed; inset: 0 0 auto 0; height: 34px; z-index: 50; display: flex; align-items: center; gap: 14px; padding: 0 12px;
+  background: #111; color: #cfcfcf; font: 500 12px/1 system-ui, sans-serif; border-bottom: 1px solid #333; }
+.review b { color: #fff; font-weight: 600; }
+.review a, .review button { color: #cfcfcf; text-decoration: none; padding: 5px 9px; border-radius: 5px; border: 1px solid transparent; background: none; font: inherit; }
+.review a:hover, .review button:hover { background: #222; }
+.review [aria-current], .review [aria-pressed="true"] { background: #2d2d2d; border-color: #555; color: #fff; }
+.review .sp { flex: 1; }
+.review small { color: #888; }
+
+/* --- stage --- */
+.stage { position: fixed; inset: 34px 0 0 0; overflow: hidden; user-select: none; }
+.backdrop { position: absolute; inset: 0; background: #2a2a2a center / cover no-repeat; }
+.stage[data-view="aerial"] .backdrop { background-image: url(assets/aerial-forum.jpg); }
+.stage[data-view="street"] .backdrop { background-image: url(assets/street.jpg); }
+.stage[data-view="time"] .backdrop { background-image: url(assets/time.jpg); }
+.stage[data-view="time"] :is(.topbar, .console, .window, .plate, .street-only) { display: none !important; }
+.stage:not([data-view="time"]) .time-only { display: none !important; }
+.stage:not([data-view="street"]) .street-only { display: none !important; }
+.stage:not([data-view="aerial"]) .aerial-only { display: none !important; }
+
+/* --- materials --- */
+.frame { border: 22px solid #6b5d45; border-image: var(--rh-tex-frame) 48 / 22px round;
+  background: #40362d var(--rh-tex-panel) 0 0 / var(--tile); background-clip: padding-box; box-shadow: 0 14px 34px rgba(0,0,0,.55); }
+.frame.slim { border-width: 11px; border-image-width: 11px; }
+.well { background: #201b18 var(--rh-tex-inset) 0 0 / var(--tile); box-shadow: inset 0 2px 5px rgba(0,0,0,.65), inset 0 -1px 0 rgba(255,255,255,.08); }
+.key { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 2px 11px;
+  border: 7px solid #8a7a5c; border-image: var(--rh-tex-btnframe) 14 / 7px round;
+  background: #c7b592 var(--rh-tex-btn) 0 0 / var(--tile); background-clip: padding-box;
+  color: var(--ink-stone); font: 700 13.5px/1.1 var(--body); letter-spacing: .02em; text-shadow: 0 1px 0 rgba(255,255,255,.3); white-space: nowrap; }
+.key:hover { filter: brightness(1.1); }
+.key:active { transform: translateY(1px); }
+.key.gold, .key[aria-pressed="true"] { background-image: var(--rh-tex-accent); background-color: var(--gold); color: #2a1b08; }
+.key.sm { min-height: 28px; padding: 1px 8px; font-size: 12.5px; }
+.ico { flex: none; }
+h1, h2, h3 { margin: 0; font-family: var(--display); letter-spacing: .07em; text-transform: uppercase; }
+
+/* --- top resource strip --- */
+.topbar { position: absolute; inset: 0 0 auto 0; height: 54px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 0 10px 5px;
+  background: #2a1c13 var(--rh-tex-bar) 0 0 / var(--tile); border-bottom: 5px solid #1a120c;
+  box-shadow: inset 0 -7px 0 -3px #c79a3a, inset 0 2px 0 rgba(255,235,190,.18), 0 6px 16px rgba(0,0,0,.55); }
+.res { display: flex; gap: 5px; margin: 0; padding: 0; list-style: none; overflow: hidden; }
+.res li { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px 0 7px; border-radius: 2px; background: rgba(0,0,0,.36);
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.7), 0 1px 0 rgba(255,230,180,.12); }
+.res .ico { color: var(--gold); }
+.res b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.res small { display: none; color: var(--dim); font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; }
+@media (min-width: 1700px) { .res small { display: inline; } }
+.era { justify-self: center; display: grid; grid-template-columns: auto auto auto; align-items: center; gap: 10px; height: 62px; margin-bottom: -14px; padding: 0 18px;
+  border: 11px solid #6b5d45; border-image: var(--rh-tex-frame) 48 / 11px round; background: #8c402b var(--rh-tex-head) 0 0 / var(--tile); background-clip: padding-box;
+  box-shadow: 0 6px 14px rgba(0,0,0,.6); }
+.era-copy { display: grid; justify-items: center; line-height: 1.05; white-space: nowrap; }
+.era-copy b { font: 700 22px/1 var(--display); letter-spacing: .08em; color: #fff3d6; text-shadow: 0 2px 3px rgba(0,0,0,.9); }
+.era-copy small { font-size: 11.5px; color: #f3dcc0; text-shadow: 0 1px 2px #000; }
+.era .ico { color: #ffe2a6; filter: drop-shadow(0 1px 1px #000); }
+.right { justify-self: end; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.clock { display: flex; align-items: baseline; gap: 6px; height: 34px; padding: 0 10px; background: rgba(0,0,0,.36); box-shadow: inset 0 1px 3px rgba(0,0,0,.7); }
+.clock .ico { align-self: center; color: var(--gold); }
+.clock b { font-size: 16px; }
+.clock small { color: var(--dim); font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; }
+.live { width: 8px; height: 8px; border-radius: 50%; background: #ff5a3c; box-shadow: 0 0 6px #ff5a3c; }
+.menu { font-family: var(--display); letter-spacing: .12em; text-transform: uppercase; }
+
+/* --- tablet window --- */
+.window { position: absolute; left: 12px; top: 78px; width: min(430px, calc(100vw - 24px)); max-height: calc(100% - 78px - 222px); display: flex; flex-direction: column; }
+.window[hidden] { display: none; }
+.win-head { display: flex; align-items: center; justify-content: space-between; padding: 5px 6px 5px 12px;
+  background: #8c402b var(--rh-tex-head) 0 0 / var(--tile); box-shadow: inset 0 -2px 4px rgba(0,0,0,.45), 0 2px 5px rgba(0,0,0,.4); }
+.win-head h2 { font-size: 16px; color: #fff6e2; text-shadow: 0 1px 2px rgba(0,0,0,.9), 0 0 8px rgba(0,0,0,.6); }
+.win-body { overflow-y: auto; padding: 12px 14px 14px; background: rgba(24,19,16,.72); font-size: 14.5px; line-height: 1.42; scrollbar-width: thin; scrollbar-color: var(--gold) transparent; }
+.win-body p { margin: 0 0 10px; }
+.sect { margin: 16px 0 7px; padding-bottom: 3px; border-bottom: 1px solid var(--line); color: var(--gold); font: 700 12.5px/1.2 var(--display); letter-spacing: .1em; text-transform: uppercase; }
+.dim { color: var(--dim); }
+.fine { color: var(--dim); font-size: 12px; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 0 0 12px; }
+.stats dt { color: var(--dim); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.stats dd { margin: 0; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stats small { display: block; color: var(--dim); font-size: 12px; font-weight: 400; }
+.meter { margin: 8px 0; }
+.meter-head { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 3px; }
+.meter-head span { color: var(--dim); }
+.meter-track { height: 11px; overflow: hidden; }
+.meter-fill { height: 100%; background: var(--gold) var(--rh-tex-accent) 0 0 / var(--tile); box-shadow: inset 0 1px 0 rgba(255,255,255,.4); }
+.meter.good .meter-fill { background: var(--good); }
+.list { margin: 0; padding: 0; list-style: none; }
+.list > li { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.list span { display: block; color: var(--dim); font-size: 13px; }
+.bars { margin: 0; padding: 0; list-style: none; }
+.bars li { margin-bottom: 9px; }
+.bars .lab { display: flex; align-items: center; gap: 7px; font-weight: 700; }
+.bars .sw { width: 11px; height: 11px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+.bars em { margin-left: auto; color: var(--good); font-size: 11px; font-style: normal; letter-spacing: .05em; text-transform: uppercase; }
+.bars .track { display: block; height: 10px; margin: 3px 0; overflow: hidden; }
+.bars .fill { display: block; height: 100%; box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.cards li { display: grid; gap: 2px; padding: 8px 10px; font-size: 13px; }
+.cards .ico { color: var(--gold); }
+.row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.person { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.person.away { opacity: .7; }
+.roundel { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #2a1b08;
+  background: #a8742c var(--rh-tex-accent) 0 0 / var(--tile); box-shadow: inset 0 2px 2px rgba(255,255,255,.4), inset 0 -3px 4px rgba(0,0,0,.5), 0 0 0 2px #1a120c, 0 2px 4px rgba(0,0,0,.6); }
+.person .copy { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.person .copy span, .person .copy small { color: var(--dim); font-size: 12.5px; }
+.person .acts { display: flex; flex-direction: column; gap: 4px; }
+.tabs { display: flex; gap: 3px; margin-bottom: 10px; }
+.tabs button { flex: 1; padding: 6px 4px; border: 0; border-bottom: 2px solid var(--line); background: rgba(0,0,0,.3); color: var(--dim); font: 700 12.5px/1.2 var(--display); letter-spacing: .06em; text-transform: uppercase; }
+.tabs [aria-selected="true"] { border-bottom-color: var(--gold); color: #2a1b08; background: var(--gold) var(--rh-tex-accent) 0 0 / var(--tile); }
+.quest { display: grid; gap: 6px; margin-bottom: 9px; padding: 10px 11px; }
+.quest.on { outline: 2px solid var(--gold); }
+.quest-head { display: flex; align-items: center; gap: 9px; }
+.quest-head .ico { color: var(--gold); }
+.quest-head div { flex: 1; display: grid; }
+.quest-head small { color: var(--dim); }
+.quest-head i { color: var(--gold); font-style: normal; font-size: 12.5px; white-space: nowrap; display: inline-flex; gap: 4px; align-items: center; }
+.quest p { margin: 0; font-size: 13.5px; }
+.steps { margin: 0; padding: 0; list-style: none; font-size: 13px; display: grid; gap: 2px; }
+.steps li { display: flex; gap: 5px; align-items: flex-start; }
+.steps .done { color: var(--good); text-decoration: line-through; }
+.slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.slot { position: relative; display: grid; place-items: center; aspect-ratio: 1; border: 1px solid var(--line); color: var(--gold); }
+.slot.sel { border-color: var(--gold); box-shadow: inset 0 2px 5px rgba(0,0,0,.6), 0 0 0 2px var(--gold); }
+.slot span { position: absolute; right: 4px; bottom: 2px; color: var(--ink); font: 700 12px/1 var(--body); text-shadow: 0 1px 2px #000; }
+.bigmap { display: grid; place-items: center; padding: 6px; }
+.bigmap canvas { width: 100%; aspect-ratio: 1; display: block; }
+.menu-list { display: grid; gap: 6px; }
+.menu-list .key { justify-content: flex-start; width: 100%; }
+
+/* --- name plates over the scene --- */
+.plate { position: absolute; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 7px; border: 1px solid var(--gold); border-radius: 999px;
+  background: rgba(22,16,10,.86); color: var(--gold); font: 600 12px/1.2 var(--display); letter-spacing: .05em; box-shadow: 0 3px 10px rgba(0,0,0,.5); transform: translate(-50%, -100%); white-space: nowrap; }
+.ring { position: absolute; width: 54px; height: 22px; border: 2px solid #7dff8a; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 8px rgba(125,255,138,.7); }
+
+/* --- bottom command console --- */
+.console { position: absolute; inset: auto 0 0 0; height: 210px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; padding: 26px 12px 12px;
+  background: #2a1c13 var(--rh-tex-bar) 0 0 / var(--tile); box-shadow: 0 -8px 20px rgba(0,0,0,.55); }
+.console::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 14px; background: #8c402b var(--rh-tex-head) 0 0 / var(--tile);
+  box-shadow: inset 0 2px 0 rgba(255,220,180,.3), inset 0 -3px 4px rgba(0,0,0,.6), 0 2px 0 #c79a3a; }
+.grid { display: grid; grid-template-columns: repeat(5, 58px); grid-auto-rows: 53px; gap: 5px; align-content: center; padding: 7px;
+  background: #8d7a56 var(--rh-tex-extra) 0 0 / var(--tile); box-shadow: inset 0 2px 6px rgba(0,0,0,.7), 0 0 0 2px #1a120c; }
+.grid .key { position: relative; flex-direction: column; gap: 1px; padding: 1px; min-height: 0; font-size: 9.5px; letter-spacing: .03em; text-transform: uppercase; }
+.grid kbd { position: absolute; top: 0; right: 2px; font: 700 8.5px/1.2 var(--body); opacity: .65; }
+.unit { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 10px 14px; border: 2px solid #1a120c; outline: 1px solid rgba(231,184,76,.5); outline-offset: -5px; }
+.portrait { display: grid; place-items: center; width: 104px; height: 124px; color: #2a1b08; background: #a8742c var(--rh-tex-accent) 0 0 / var(--tile);
+  border: 9px solid #6b5d45; border-image: var(--rh-tex-btnframe) 14 / 9px round; box-shadow: 0 3px 8px rgba(0,0,0,.6); }
+.unit-copy { display: grid; gap: 4px; min-width: 0; }
+.unit-copy h3 { font-size: 17px; color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.unit-copy .line { color: var(--dim); font-size: 13px; }
+.life { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-size: 12px; color: var(--dim); }
+.life .bar { height: 9px; background: #3a0f0a; box-shadow: inset 0 1px 3px #000; }
+.life .bar i { display: block; height: 100%; background: linear-gradient(#8fe07a, #4ea33c); }
+.day { position: relative; display: flex; height: 16px; overflow: hidden; box-shadow: inset 0 1px 3px #000; }
+.day i { display: block; height: 100%; border-right: 1px solid rgba(0,0,0,.5); }
+.day .now { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #fff; box-shadow: 0 0 5px #fff; }
+.unit-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.mini { position: relative; align-self: center; line-height: 0; margin-left: 34px; }
+.mini canvas { width: 150px; height: 150px; display: block; }
+.mini-btns { position: absolute; left: -38px; top: 0; bottom: 0; display: grid; gap: 4px; align-content: center; }
+.mini-btns .key { width: 30px; min-height: 30px; padding: 0; }
+
+/* --- street level --- */
+.compass { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); width: 340px; height: 28px; overflow: hidden; }
+.compass span { position: absolute; top: 50%; transform: translate(-50%, -50%); color: var(--dim); font: 600 11px/1 var(--body); }
+.compass .c { color: var(--ink); font: 700 14px/1 var(--display); }
+.compass .goal { top: 2px; transform: translateX(-50%); border: 6px solid transparent; border-top-color: var(--gold); }
+.objectives { position: absolute; right: 12px; top: 78px; width: 290px; padding: 9px 12px; background-image: none; background-color: rgba(24,19,16,.78); }
+.objectives h3 { font-size: 13.5px; color: var(--gold); margin-bottom: 5px; }
+.prompt { position: absolute; left: 50%; bottom: 300px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 6px 14px; background-image: none; background-color: rgba(24,19,16,.78); white-space: nowrap; }
+.prompt kbd { padding: 5px 9px; border: 1px solid var(--gold); background: rgba(0,0,0,.5); color: var(--gold); font: 700 14px/1 var(--body); }
+.prompt small { display: block; color: var(--dim); }
+.hotbar { position: absolute; left: 50%; bottom: 222px; transform: translateX(-50%); display: flex; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.hotbar .slot { width: 50px; }
+.waypoint { position: absolute; left: 61%; top: 33%; display: grid; justify-items: center; color: var(--gold); filter: drop-shadow(0 2px 4px #000); }
+.waypoint span { padding: 1px 7px; border-radius: 999px; background: rgba(15,11,8,.82); font: 700 12px/1.3 var(--body); }
+
+/* --- time control --- */
+.tm-readout { position: absolute; left: 14px; top: 14px; width: 330px; }
+.tm-readout .in { padding: 12px 14px; background: rgba(24,19,16,.72); }
+.tm-readout .k { color: var(--dim); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+.tm-readout .y { font: 700 46px/1 var(--display); letter-spacing: .04em; color: #fff3d6; text-shadow: 0 2px 4px #000; }
+.tm-readout .e { color: var(--gold); font-weight: 700; margin: 4px 0 2px; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+.chips span { padding: 3px 8px; background: rgba(0,0,0,.4); box-shadow: inset 0 1px 3px #000; font-size: 12.5px; }
+.tm-chron { position: absolute; right: 14px; top: 14px; width: 330px; }
+.tm-chron .in { padding: 10px 12px; background: rgba(24,19,16,.72); }
+.tm-chron li { padding: 5px 0 5px 9px; border-left: 3px solid var(--gold); margin-bottom: 6px; list-style: none; font-size: 13.5px; }
+.tm-chron ul { margin: 6px 0 0; padding: 0; }
+.tm-chron b { color: var(--gold); margin-right: 6px; }
+.tm-console { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(1280px, calc(100vw - 28px)); }
+.tm-console .in { padding: 12px 14px 10px; background: rgba(24,19,16,.6); }
+.transport { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.transport .key { min-width: 38px; }
+.transport .sp { flex: 1; }
+.track { position: relative; height: 104px; }
+.eras { position: absolute; inset: 0 0 auto 0; height: 22px; display: flex; }
+.eras span { height: 100%; overflow: hidden; padding: 4px 6px; font-size: 11px; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; border-right: 1px solid rgba(0,0,0,.6); color: #fff3d6; text-shadow: 0 1px 2px #000; }
+.track svg { position: absolute; left: 0; right: 0; top: 24px; width: 100%; height: 46px; }
+.ticks { position: absolute; left: 0; right: 0; top: 72px; height: 10px; }
+.ticks i { position: absolute; width: 4px; height: 10px; border-radius: 1px; transform: translateX(-50%); }
+.axis { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; color: var(--dim); font-size: 11px; }
+.axis span { position: absolute; transform: translateX(-50%); }
+.playhead { position: absolute; top: -6px; bottom: 14px; width: 2px; background: #fff3d6; box-shadow: 0 0 6px rgba(255,243,214,.9); }
+.playhead b { position: absolute; left: 50%; top: -22px; transform: translateX(-50%); padding: 3px 9px; border-radius: 999px; background: var(--gold); color: #2a1b08; font: 700 12.5px/1.2 var(--body); white-space: nowrap; }
+
+@media (max-width: 1500px) {
+  .clock small { display: none; }
+}
+@media (max-width: 1250px) {
+  .unit-acts { grid-template-columns: 1fr; }
+}
+@media (max-width: 1000px) {
+  .unit { grid-template-columns: minmax(0, 1fr); }
+  .portrait, .unit-acts { display: none; }
+  .tm-chron { display: none; }
+}
+</style>
+</head>
+<body>
+<nav class="review" aria-label="Review">
+  <b>Rome UI concepts</b>
+  <a href="imperium.html" aria-current="page">1 · Imperium</a>
+  <a href="aedile.html">2 · Aedile</a>
+  <a href="domus.html">3 · Domus</a>
+  <span class="sp"></span>
+  <span>View:</span>
+  <button data-view="aerial" aria-pressed="true">Bird's-eye</button>
+  <button data-view="street" aria-pressed="false">Street level</button>
+  <button data-view="time" aria-pressed="false">Time control</button>
+  <small>static mockup · sample data, AD 320</small>
+</nav>
+
+<div class="stage" id="stage" data-view="aerial">
+  <div class="backdrop"></div>
+
+  <span class="ring aerial-only" style="left:47.3%;top:51.5%"></span>
+  <span class="plate aerial-only" style="left:47.3%;top:48%" id="plate"></span>
+
+  <header class="topbar">
+    <ul class="res" id="res"></ul>
+    <button class="era" id="era" title="Open the time control">
+      <span id="eraL"></span>
+      <span class="era-copy"><b>AD 320</b><small>Late antique Christian Rome</small></span>
+      <span id="eraR"></span>
+    </button>
+    <div class="right">
+      <div class="clock" id="clock"></div>
+      <button class="key sm" aria-pressed="true"><i class="live"></i> Live · 2</button>
+      <button class="key sm" id="pause"></button>
+      <button class="key sm" aria-pressed="false">1×</button>
+      <button class="key sm">6×</button>
+      <button class="key sm">24×</button>
+      <button class="key gold menu" id="menu"></button>
+    </div>
+  </header>
+
+  <section class="window frame" id="window">
+    <header class="win-head"><h2 id="winTitle"></h2><button class="key sm" id="winClose" aria-label="Close"></button></header>
+    <div class="win-body" id="winBody"></div>
+  </section>
+
+  <!-- street level -->
+  <div class="compass well street-only">
+    <span style="left:14%">NW</span><span class="c" style="left:36%">N</span><span style="left:58%">NE</span><span class="c" style="left:80%">E</span>
+    <span class="goal" style="left:66%"></span>
+  </div>
+  <aside class="objectives frame slim street-only" id="objectives"></aside>
+  <div class="waypoint street-only" id="waypoint"></div>
+  <div class="prompt frame slim street-only"><kbd>E</kbd><span>Talk to <b>Flavia Paulla</b><small>wool-seller</small></span></div>
+  <ul class="hotbar street-only" id="hotbar"></ul>
+
+  <footer class="console">
+    <nav class="grid" id="grid" aria-label="Commands"></nav>
+    <section class="unit well" id="unit"></section>
+    <div class="mini frame slim">
+      <div class="mini-btns" id="miniBtns"></div>
+      <canvas id="mini"></canvas>
+    </div>
+  </footer>
+
+  <!-- time control -->
+  <section class="tm-readout frame time-only"><div class="in" id="tmReadout"></div></section>
+  <section class="tm-chron frame time-only"><div class="in"><h3 style="font-size:14px">Chronicle</h3><ul id="tmChron"></ul></div></section>
+  <footer class="tm-console frame time-only"><div class="in">
+    <div class="transport" id="transport"></div>
+    <div class="track well" id="track"></div>
+  </div></footer>
+</div>
+
+<script src="assets/data.js"></script>
+<script src="assets/icons.js"></script>
+<script src="assets/tex.js"></script>
+<script src="assets/mock.js"></script>
+<script>
+(function () {
+  var M = RomeMock, D = RomeData, I = RomeIcon, $ = function (id) { return document.getElementById(id); };
+  var stage = $("stage");
+  RomeTex.dress("imperium");
+
+  var MAP = { land: "#4c4433", quarter: "#6f6146", water: "#3f7896", street: "#b9a878", major: "#e4d3a1", wall: "#1d1611", site: "#f3dfa9", ruin: "#958870", green: "#56703f", mark: "#ff7a3d", view: "#ffd76a" };
+  var marks = M.notables.filter(function (n) { return n.here; });
+  var view = { x: 0, z: 0, bearing: 32, reach: 700 };
+
+  // --- top strip
+  $("res").innerHTML = M.resources.map(function (r) {
+    return '<li title="' + r.label + '">' + I(r.icon, 19) + "<b>" + r.value + "</b><small>" + r.label + "</small></li>";
+  }).join("");
+  $("eraL").innerHTML = I("back", 18);
+  $("eraR").innerHTML = I("hourglass", 20);
+  $("clock").innerHTML = I("sun", 18) + "<b>" + M.city.clock + "</b><small>" + M.city.hora + "</small>";
+  $("pause").innerHTML = I("pause", 15);
+  $("menu").innerHTML = I("menu", 19) + " Menu";
+  $("winClose").innerHTML = I("close", 15);
+  $("plate").innerHTML = I("people", 13) + M.selected.name;
+
+  // --- command grid
+  var extra = [
+    { id: "walk", label: "Walk", icon: "walk", key: "Tab" }, { id: "time", label: "Time", icon: "hourglass", key: "T" }, { id: "tour", label: "Tour", icon: "flag", key: "" },
+    { id: "labels", label: "Names", icon: "tag", key: "" }, { id: "routes", label: "Routes", icon: "routes", key: "" }, { id: "follow", label: "Follow", icon: "eye", key: "" },
+    { id: "talk", label: "Talk", icon: "talk", key: "E" }, { id: "menu", label: "Menu", icon: "menu", key: "Esc" },
+  ];
+  $("grid").innerHTML = M.dock.concat(extra).map(function (d) {
+    return '<button class="key" data-cmd="' + d.id + '" title="' + d.label + '">' + I(d.icon, 22) + "<span>" + d.label + "</span>" + (d.key ? "<kbd>" + d.key + "</kbd>" : "") + "</button>";
+  }).join("");
+  $("miniBtns").innerHTML = ["tag", "routes", "compass"].map(function (n) { return '<button class="key">' + I(n, 15) + "</button>"; }).join("");
+
+  // --- selected figure / player card
+  var KIND = { home: "#6d7ea8", errand: "#c9a14a", work: "#b5553a", meal: "#7fae5a", leisure: "#58a8b8" };
+  function unitCard() {
+    var s = M.selected;
+    if (stage.dataset.view === "street") {
+      var q = M.quests[0];
+      $("unit").innerHTML =
+        '<div class="portrait">' + I("walk", 54) + "</div>" +
+        '<div class="unit-copy"><h3>You · a steward on foot</h3>' +
+        '<div class="line">Subura, Clivus Suburanus · ' + M.city.purse + " " + M.city.coin + " in your purse</div>" +
+        '<div class="line"><b style="color:var(--ink)">' + q.title + ":</b> " + q.steps[0].t + "</div>" +
+        '<div class="fine">WASD walk · Shift run · drag to look · scroll to zoom · V first person · E talk · Tab fly</div></div>' +
+        '<div class="unit-acts"><button class="key sm" data-cmd="quests">' + I("scroll", 15) + ' Errands</button><button class="key sm" data-cmd="inventory">' + I("satchel", 15) + ' Inventory</button><button class="key sm">' + I("eye", 15) + ' First person</button><button class="key sm gold" data-cmd="fly">' + I("eagle", 15) + " Fly</button></div>";
+      return;
+    }
+    $("unit").innerHTML =
+      '<div class="portrait">' + I("people", 54) + "</div>" +
+      '<div class="unit-copy"><h3>' + s.name + "</h3>" +
+      '<div class="line">' + s.line + "</div>" +
+      '<div class="life"><span>' + s.born + '</span><span class="bar"><i style="width:' + s.lifePct + '%"></i></span><span>' + s.died + "</span></div>" +
+      '<div class="line"><b style="color:var(--ink)">Now (' + M.city.clock + "):</b> " + s.now + "</div>" +
+      '<div class="day well">' + s.plan.map(function (p) { return '<i title="' + p.label + '" style="width:' + ((p.to - p.from) / 24) * 100 + "%;background:" + KIND[p.kind] + '"></i>'; }).join("") + '<span class="now" style="left:' + (16.67 / 24) * 100 + '%"></span></div></div>' +
+      '<div class="unit-acts"><button class="key sm">' + I("target", 15) + ' Zoom</button><button class="key sm">' + I("eye", 15) + ' Follow</button><button class="key sm gold">' + I("talk", 15) + ' Talk</button><button class="key sm">' + I("routes", 15) + " Day route</button></div>";
+  }
+
+  // --- windows
+  function stat(l, v, n) { return "<div><dt>" + l + "</dt><dd>" + v + (n ? "<small>" + n + "</small>" : "") + "</dd></div>"; }
+  function meter(l, pct, t, cls) { return '<div class="meter ' + (cls || "") + '"><div class="meter-head"><span>' + l + "</span><b>" + t + '</b></div><div class="meter-track well"><div class="meter-fill" style="width:' + pct + '%"></div></div></div>'; }
+  var body = {
+    status: function () {
+      var c = M.city;
+      return "<p><b>" + c.era + "</b> — " + c.blurb + "</p><dl class='stats'>" +
+        stat("People", "c. " + c.people.toLocaleString(), c.popRange + " (estimate)") + stat("Trend", c.trend + "% a decade", "steady") +
+        stat("Houses and shops", c.buildings.toLocaleString()) + stat("Monuments", c.monuments, c.ruins + " in ruin · " + c.rising + " rising") +
+        stat("Streets", c.streetsKm + " km") + stat("Residents followed", c.residents.toLocaleString(), c.outdoors.toLocaleString() + " out of doors now") + "</dl>" +
+        meter("Monuments standing", c.intact, c.intact + "%", "good") + meter("Life expectancy at birth", (c.lifeBirth / 50) * 100, c.lifeBirth + " yrs · " + c.lifeAdult + " for adults") +
+        '<h3 class="sect">Chronicle</h3><ul class="list">' + M.chronicle.map(function (e) {
+          return "<li><div><b>" + M.fmtYear(e.year) + " · " + e.title + "</b><span>" + e.text + '</span></div><button class="key sm">' + M.fmtYear(e.year) + "</button></li>";
+        }).join("") + "</ul>";
+    },
+    economy: function () {
+      var e = M.economy, max = M.goods[0].n;
+      return '<div class="row"><button class="key">' + I("routes", 17) + " Show trade routes</button></div><dl class='stats'>" +
+        stat("Supply routes", e.routes) + stat("Deliveries", e.deliveries.toLocaleString(), "shops and sites supplied") + stat("Shops and workshops", e.shops.toLocaleString(), e.share + "% of buildings") + "</dl>" +
+        '<h3 class="sect">Goods moving through the city</h3><ul class="bars">' + M.goods.map(function (g) {
+          return '<li><span class="lab"><i class="sw" style="background:' + g.color + '"></i>' + g.label + (g.now ? "<em>moving now</em>" : "") + '</span><span class="track well"><span class="fill" style="width:' + (g.n / max) * 100 + "%;background:" + g.color + '"></span></span><span class="fine">' + g.n.toLocaleString() + " deliveries on " + g.routes + " routes, " + g.how + " · from " + g.from + "</span></li>";
+        }).join("") + "</ul>";
+    },
+    resources: function () {
+      return "<p>A city of about <b>800,000</b> eats roughly <b>" + M.grainTonnes.toLocaleString() + " tonnes</b> of grain a year (reckoned at 200 kg a head).</p>" +
+        '<h3 class="sect">Stores</h3><ul class="cards">' + M.goods.map(function (g) {
+          return '<li class="well">' + I(g.icon, 22) + "<b>" + g.label + "</b><span>" + g.n.toLocaleString() + " deliveries · " + g.routes + ' routes</span><span class="dim">from ' + g.from + "</span></li>";
+        }).join("") + '</ul><h3 class="sect">Works that keep the city fed and watered</h3><ul class="list">' + D.infrastructure.map(function (r) {
+          return "<li><div><b>" + r.count + " · " + r.label + "</b><span>" + r.names.join(", ") + (r.count > r.names.length ? ", and more" : "") + "</span></div></li>";
+        }).join("") + "</ul>";
+    },
+    map: function () {
+      return '<div class="row"><button class="key sm">Whole city</button><button class="key sm" aria-pressed="true">Centre</button><button class="key sm">Quarter</button></div>' +
+        '<div class="bigmap well"><canvas id="bigmap"></canvas></div><p class="fine" style="margin-top:8px">Click or drag on the plan to move the camera. Stars mark named figures.</p>' +
+        '<h3 class="sect">Go to</h3><div class="row">' + ["Forum", "Colosseum", "Pantheon", "Trajan", "Baths", "Circus", "Subura", "Emporium", "Trastevere", "Seven Hills"].map(function (p, i) {
+          return '<button class="key sm"' + (i ? "" : ' aria-pressed="true"') + ">" + p + "</button>";
+        }).join("") + "</div>";
+    },
+    people: function () {
+      return '<div class="tabs"><button aria-selected="true">Named (3)</button><button>Residents</button><button>Other ages</button></div>' +
+        M.notables.map(function (n) {
+          return '<div class="person' + (n.here ? "" : " away") + '"><span class="roundel">' + I("laurel", 22) + '</span><div class="copy"><b>' + n.name + "</b><span>" + n.title + " · " + n.age + "</span>" + n.status + (n.here ? "<small>At " + n.place + "</small>" : "") + "</div>" +
+            (n.here ? '<div class="acts"><button class="key sm">' + I("target", 14) + '</button><button class="key sm gold">' + I("talk", 14) + "</button></div>" : "") + "</div>";
+        }).join("") +
+        '<h3 class="sect">Residents nearby</h3>' + M.residents.map(function (r) {
+          return '<div class="person' + (r.out ? "" : " away") + '"><span class="roundel">' + I(r.out ? "walk" : "house", 20) + '</span><div class="copy"><b>' + r.name + "</b><span>" + r.job + " · " + r.rank + "</span>" + r.doing + "<small>" + r.where + " · " + r.dist + ' m away</small></div><div class="acts"><button class="key sm">' + I("eye", 14) + "</button></div></div>";
+        }).join("") +
+        '<h3 class="sect">Other ages</h3><ul class="list">' + M.otherAges.map(function (o) {
+          return "<li><div><b>" + o.name + "</b><span>" + o.title + '</span></div><button class="key sm">' + o.year + "</button></li>";
+        }).join("") + "</ul>";
+    },
+    quests: function () {
+      return M.quests.map(function (q) {
+        return '<div class="quest well' + (q.active ? " on" : "") + '"><div class="quest-head">' + I(q.icon, 22) + "<div><b>" + q.title + "</b><small>" + q.giver + "</small></div><i>" + I("coins", 15) + q.reward + " " + M.city.coin + "</i></div><p>" + q.brief + '</p><ul class="steps">' +
+          q.steps.map(function (s) { return '<li class="' + (s.done ? "done" : "") + '">' + I(s.done ? "check" : "pin", 14) + s.t + "</li>"; }).join("") + "</ul>" +
+          '<div><button class="key sm' + (q.active ? "" : " gold") + '">' + (q.active ? "Set aside" : "Take it") + "</button></div></div>";
+      }).join("") + '<button class="key">' + I("scroll", 17) + " Ask around for more</button>";
+    },
+    inventory: function () {
+      var cells = "";
+      for (var i = 0; i < 15; i++) {
+        var it = M.inventory[i];
+        cells += '<li class="slot well' + (i === 0 ? " sel" : "") + '">' + (it ? I(it.icon, 28) + (it.qty > 1 ? "<span>" + it.qty + "</span>" : "") : "") + "</li>";
+      }
+      return '<ul class="slots">' + cells + '</ul><h3 class="sect">' + M.inventory[0].name + "</h3><p class='dim'>" + M.inventory[0].note + "</p>";
+    },
+    menu: function () {
+      return '<div class="menu-list">' + [["play", "Return to Rome", "gold"], ["walk", "Walk the streets"], ["hourglass", "Time control"], ["flag", "Guided tour"], ["gear", "Display and clock"], ["palette", "Interface style"], ["eye", "Hide the interface"]].map(function (m) {
+        return '<button class="key ' + (m[2] || "") + '">' + I(m[0], 18) + " " + m[1] + "</button>";
+      }).join("") + "</div>";
+    },
+  };
+
+  function openPanel(id) {
+    var win = $("window");
+    if (!id) { win.hidden = true; return; }
+    win.hidden = false;
+    $("winTitle").textContent = M.titles[id];
+    $("winBody").innerHTML = body[id]();
+    $("winBody").scrollTop = 0;
+    document.querySelectorAll("#grid [data-cmd]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.cmd === id)); });
+    var big = $("bigmap");
+    if (big) M.drawPlan(big, MAP, { span: 3600, marks: marks, view: view });
+  }
+
+  // --- street level pieces
+  $("objectives").innerHTML = "<h3>" + M.quests[1].title + '</h3><ul class="steps">' + M.quests[1].steps.map(function (s) {
+    return '<li class="' + (s.done ? "done" : "") + '">' + I(s.done ? "check" : "pin", 14) + s.t + "</li>";
+  }).join("") + "</ul>";
+  $("waypoint").innerHTML = I("pin", 26) + "<span>412 m</span>";
+  $("hotbar").innerHTML = M.inventory.slice(0, 5).map(function (it) {
+    return '<li class="slot well">' + I(it.icon, 26) + (it.qty > 1 ? "<span>" + it.qty + "</span>" : "") + "</li>";
+  }).join("");
+
+  // --- time control
+  var Y = M.city.year;
+  $("tmReadout").innerHTML = '<div class="k">Time control · Rome</div><div class="y">' + M.fmtYear(Y) + '</div><div class="e">' + M.city.era + "</div><div>c. 800,000 people</div>" +
+    '<div class="chips"><span><b>158</b> monuments</span><span><b>6</b> in ruins</span><span><b>23</b> great streets</span></div><div class="fine">' + M.city.blurb + "</div>";
+  $("tmChron").innerHTML = M.chronicle.slice().reverse().map(function (e) { return "<li><b>" + M.fmtYear(e.year) + "</b>" + e.title + "</li>"; }).join("");
+  $("transport").innerHTML = ["back", "rewind", "play", "forward", "chevron"].map(function (n, i) {
+    return '<button class="key' + (i === 2 ? " gold" : "") + '">' + I(n, 17) + "</button>";
+  }).join("") + '<span style="width:10px"></span>' + [5, 10, 25, 50, 100].map(function (s) {
+    return '<button class="key sm"' + (s === 25 ? ' aria-pressed="true"' : "") + ">" + s + "</button>";
+  }).join("") + '<span class="fine">years / s</span><span class="sp"></span><button class="key gold">Enter Rome in ' + M.fmtYear(Y) + '</button><button class="key" data-cmd="fly">Close</button>';
+  var ERA = { prehistoric: ["#5f7046", "#6d7f50"], roman: ["#8c402b", "#a04e33"], medieval: ["#3f5f7c", "#4c6f8f"] };
+  var span = D.range[1] - D.range[0];
+  $("track").innerHTML =
+    '<div class="eras">' + D.eras.map(function (e, i) { return '<span style="width:' + ((Math.min(e.to, D.range[1]) - e.from) / span) * 100 + "%;background:" + ERA[e.culture][i % 2] + '">' + e.name + "</span>"; }).join("") + "</div>" +
+    '<svg viewBox="0 0 1000 46" preserveAspectRatio="none"><path d="' + M.popPath(1000, 46, true) + '" fill="rgba(230,184,76,.22)"/><path d="' + M.popPath(1000, 46) + '" fill="none" stroke="#e6b84c" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>' +
+    '<div class="ticks">' + D.events.map(function (e) { return '<i title="' + M.fmtYear(e.year) + " · " + e.title + '" style="left:' + M.yearT(e.year) * 100 + "%;background:" + (M.kindColor[e.kind] || "#d9d2c0") + '"></i>'; }).join("") + "</div>" +
+    '<div class="axis">' + [-1000, -800, -600, -400, -200, 1, 200, 400, 600, 800, 1000, 1200, 1400].map(function (y) { return '<span style="left:' + M.yearT(y) * 100 + '%">' + M.fmtYear(y) + "</span>"; }).join("") + "</div>" +
+    '<div class="playhead" style="left:' + M.yearT(Y) * 100 + '%"><b>' + M.fmtYear(Y) + "</b></div>";
+
+  // --- behaviour: enough to click through the states
+  function setView(v) {
+    stage.dataset.view = v;
+    document.querySelectorAll(".review [data-view]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.view === v)); });
+    unitCard();
+    var walkBtn = document.querySelector('#grid [data-cmd="walk"]');
+    walkBtn.innerHTML = I(v === "street" ? "eagle" : "walk", 22) + "<span>" + (v === "street" ? "Fly" : "Walk") + "</span><kbd>Tab</kbd>";
+    M.drawPlan($("mini"), MAP, v === "street" ? { span: 520, cx: 380, cz: -300, marks: marks, view: { x: 380, z: -300, bearing: 20, reach: 90 } } : { span: 7200, marks: marks, view: view });
+    openPanel(v === "aerial" ? "status" : v === "street" ? "inventory" : null);
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-view], [data-cmd], #menu, #winClose, #era");
+    if (!t) return;
+    if (t.dataset.view) return setView(t.dataset.view);
+    if (t.id === "menu") return openPanel("menu");
+    if (t.id === "winClose") return openPanel(null);
+    if (t.id === "era") return setView("time");
+    var c = t.dataset.cmd;
+    if (c === "walk") return setView(stage.dataset.view === "street" ? "aerial" : "street");
+    if (c === "fly") return setView("aerial");
+    if (c === "time") return setView("time");
+    if (body[c]) openPanel(c);
+  });
+  setView((location.hash || "#aerial").slice(1));
+})();
+</script>
+</body>
+</html>

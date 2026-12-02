@@ -1,8 +1,8 @@
 // The sky, after the Ancient Empire pack's: a gradient dome from deep blue overhead to a bright, pale
-// horizon with a warm glow toward a low sun, stars at night, and a ring of flat-bottomed faceted
-// cumulus drifting round the horizon. The fog takes the horizon's color, so distant land melts into it.
+// horizon with a warm glow toward a low sun, stars at night, and layered soft cumulus drifting round
+// the horizon. The fog takes the horizon's color, so distant land melts into it.
 import {
-  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CustomBlending, DoubleSide, Group, Mesh, MeshLambertMaterial, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SphereGeometry, SrcAlphaFactor, Vector3, ZeroFactor,
+  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CustomBlending, DoubleSide, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Mesh, Object3D, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SphereGeometry, SrcAlphaFactor, Vector3, ZeroFactor,
 } from 'three'
 import { makeRng } from './rng'
 
@@ -13,18 +13,20 @@ export interface SkyState {
   sun: Vector3
 }
 
-// Apollo's blues: the zenith a deep blue that comes well down the sky, the horizon a pale aqua that the fog shares
-// (the horizon a light blue, never near-white: a pale haze with clouds reads as glare)
-const ZENITH_DAY = new Color('#3c6f9f'), MID_DAY = new Color('#5fa3c6'), HORIZON_DAY = new Color('#8cc7d4')
-const ZENITH_NIGHT = new Color('#060b1c'), HORIZON_NIGHT = new Color('#1e2640')
-const GLOW = new Color('#f2b48a')
+// Tiny Glade / Villa Rustica painterly sky: crisp cerulean midday transitioning smoothly into
+// lavender zenith + rose-peach sunset horizon + warm apricot glow at golden hour, and jewel indigo at dusk.
+const ZENITH_DAY = new Color('#4786cc'), MID_DAY = new Color('#72a8db'), HORIZON_DAY = new Color('#c2e2f4')
+const ZENITH_SUNSET = new Color('#5b599c'), HORIZON_SUNSET = new Color('#ee98a2')
+const ZENITH_NIGHT = new Color('#131b42'), HORIZON_NIGHT = new Color('#2e3a70')
+const GLOW = new Color('#ff9e58')
 
 /** the color the sky has at the horizon away from the sun: the fog's color */
 export function horizonColor(s: SkyState, out = new Color()): Color {
   out.copy(HORIZON_NIGHT).lerp(HORIZON_DAY, s.day)
-  // warmer through the golden afternoon and at dawn/dusk
-  const low = Math.max(0, 1 - Math.abs(s.sun.y) * 1.65) * Math.min(1, s.day * 2)
-  return out.lerp(GLOW, low * 0.34)
+  // Smooth Villa Rustica sunset rose-apricot blend when the sun is low
+  const low = Math.max(0, 1 - Math.abs(s.sun.y) * 1.95) * Math.min(1, s.day * 2.2)
+  out.lerp(HORIZON_SUNSET, low * 0.68)
+  return out.lerp(GLOW, low * 0.24)
 }
 
 export function makeSkyDome(radius = 24000): Mesh {
@@ -33,6 +35,7 @@ export function makeSkyDome(radius = 24000): Mesh {
     uniforms: {
       uDay: { value: 1 }, uSun: { value: new Vector3(0, 1, 0) },
       uZenithDay: { value: ZENITH_DAY }, uMidDay: { value: MID_DAY }, uHorizonDay: { value: HORIZON_DAY },
+      uZenithSunset: { value: ZENITH_SUNSET }, uHorizonSunset: { value: HORIZON_SUNSET },
       uZenithNight: { value: ZENITH_NIGHT }, uHorizonNight: { value: HORIZON_NIGHT }, uGlow: { value: GLOW },
     },
     vertexShader: /* glsl */`
@@ -44,24 +47,29 @@ export function makeSkyDome(radius = 24000): Mesh {
       }`,
     fragmentShader: /* glsl */`
       uniform float uDay; uniform vec3 uSun;
-      uniform vec3 uZenithDay, uMidDay, uHorizonDay, uZenithNight, uHorizonNight, uGlow;
+      uniform vec3 uZenithDay, uMidDay, uHorizonDay, uZenithSunset, uHorizonSunset, uZenithNight, uHorizonNight, uGlow;
       varying vec3 vDir;
       float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       void main() {
         vec3 d = normalize(vDir);
         float h = clamp(d.y, -0.2, 1.0);
         float t = clamp(h, 0.0, 1.0);
-        vec3 day = mix(uHorizonDay, uMidDay, smoothstep(0.0, 0.12, t));
-        day = mix(day, uZenithDay, clamp(pow(t, 0.33) * 1.1 - 0.25, 0.0, 1.0));
-        // a faint lighter band along the horizon
-        day = mix(day, vec3(0.72, 0.86, 0.88), (1.0 - smoothstep(0.0, 0.04, abs(h))) * 0.3);
+        float sunsetAmt = clamp(1.0 - abs(uSun.y) * 1.95, 0.0, 1.0) * clamp(uDay * 2.2, 0.0, 1.0);
+        vec3 horCol = mix(uHorizonDay, uHorizonSunset, sunsetAmt * 0.78);
+        vec3 zenCol = mix(uZenithDay, uZenithSunset, sunsetAmt * 0.85);
+        vec3 midCol = mix(uMidDay, mix(uZenithSunset, uHorizonSunset, 0.45), sunsetAmt * 0.82);
+        vec3 day = mix(horCol, midCol, smoothstep(0.0, 0.14, t));
+        day = mix(day, zenCol, clamp(pow(max(t, 1e-5), 0.38) * 1.08 - 0.18, 0.0, 1.0));
+        // Warm golden-peach low mist band matching Villa Rustica
+        float lowMist = pow(max(1.0 - t, 1e-5), 5.5);
+        day = mix(day, mix(horCol, uGlow, 0.36), lowMist * (0.28 + 0.35 * sunsetAmt));
         vec3 night = mix(uHorizonNight, uZenithNight, smoothstep(0.0, 0.5, t));
         vec3 c = mix(night, day, uDay);
-        // the sun's glow, warm when it is low
+        // Apricot atmospheric halo around sun
         float s = max(0.0, dot(d, normalize(uSun)));
-        float low = 1.0 - clamp(abs(uSun.y) * 3.5, 0.0, 1.0);
-        c += uGlow * pow(s, 12.0) * (0.12 + 0.3 * low) * smoothstep(-0.1, 0.1, uSun.y + 0.1);
-        c += vec3(1.0, 0.95, 0.85) * smoothstep(0.9993, 0.9997, s) * step(0.0, uSun.y);
+        float low = 1.0 - clamp(abs(uSun.y) * 2.4, 0.0, 1.0);
+        c += uGlow * pow(max(s, 1e-5), 4.5) * (0.14 + 0.38 * low) * smoothstep(-0.1, 0.1, uSun.y + 0.1);
+        c += vec3(1.0, 0.95, 0.85) * smoothstep(0.9988, 0.9996, s) * step(0.0, uSun.y);
         // stars
         if (uDay < 0.35 && d.y > 0.0) {
           vec3 q = floor(d * 400.0);
@@ -69,7 +77,7 @@ export function makeSkyDome(radius = 24000): Mesh {
           c += vec3(st) * (0.35 - uDay) * 2.0;
         }
         // below the horizon, the haze
-        if (d.y < 0.0) c = mix(c, mix(uHorizonNight, uHorizonDay, uDay), clamp(-d.y * 8.0, 0.0, 1.0));
+        if (d.y < 0.0) c = mix(c, mix(uHorizonNight, horCol, uDay), clamp(-d.y * 8.0, 0.0, 1.0));
         gl_FragColor = vec4(c, 1.0);
       }`,
   })
@@ -193,116 +201,282 @@ export function disposeDistantHills(group: Group) {
 
 // --- clouds -------------------------------------------------------------------------------------------
 
-function cloudGeometry(seed: number): BufferGeometry {
+const CLOUD_LIGHT_DAY = new Color('#f2eee4'), CLOUD_SHADE_DAY = new Color('#9daeb5')
+const CLOUD_LIGHT_NIGHT = new Color('#26324a'), CLOUD_SHADE_NIGHT = new Color('#111a2c')
+
+/** One quad per cloud; the fragment shader supplies overlapping lobes, erosion and a soft vertical light ramp. */
+function cloudGeometry(radius: number, seed: number): BufferGeometry {
   const rng = makeRng(seed)
-  const pos: number[] = [], col: number[] = []
-  const puffs = 4 + Math.floor(rng() * 5)
-  const length = 260 + rng() * 520
-  for (let p = 0; p < puffs; p++) {
-    const cx = (p / (puffs - 1) - 0.5) * length * 0.8 + rng.range(-40, 40)
-    const r = (length / puffs) * rng.range(0.7, 1.3)
-    const cy = rng.range(0, r * 0.35), cz = rng.range(-r * 0.3, r * 0.3)
-    const lat = 4, lon = 7
-    const ring = (i: number) => {
-      const phi = (i / lat) * Math.PI * 0.5
-      return Array.from({ length: lon }, (_, j) => {
-        const th = (j / lon) * Math.PI * 2 + rng() * 0.25
-        const k = 0.85 + rng() * 0.3
-        return [cx + Math.cos(th) * Math.cos(phi) * r * k, cy + Math.sin(phi) * r * 0.62 * k, cz + Math.sin(th) * Math.cos(phi) * r * 0.55 * k]
-      })
+  const pos: number[] = [], uv: number[] = [], sizes: number[] = [], seeds: number[] = [], layers: number[] = [], idx: number[] = []
+  const add = (x: number, y: number, z: number, w: number, h: number, layer: number) => {
+    const b = pos.length / 3, sd = rng() * 97
+    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+      pos.push(x, y, z)
+      uv.push(u, v)
+      sizes.push(w, h)
+      seeds.push(sd)
+      layers.push(layer)
     }
-    const rings = Array.from({ length: lat + 1 }, (_, i) => ring(i))
-    const top = [cx, cy + r * 0.62, cz]
-    const push = (a: number[], b: number[], c: number[], shadeK: number) => {
-      pos.push(...a, ...b, ...c)
-      for (let i = 0; i < 3; i++) col.push(shadeK, shadeK, Math.min(1, shadeK * 1.02))
-    }
-    for (let i = 0; i < lat; i++) {
-      for (let j = 0; j < lon; j++) {
-        const j2 = (j + 1) % lon
-        const k = 0.86 + (i / lat) * 0.14
-        if (i === lat - 1) push(rings[i][j], top, rings[i][j2], k)
-        else { push(rings[i][j], rings[i + 1][j], rings[i + 1][j2], k); push(rings[i][j], rings[i + 1][j2], rings[i][j2], k) }
-      }
-    }
-    // the flat underside, a little grey
-    const base = [cx, cy, cz]
-    for (let j = 0; j < lon; j++) push(rings[0][(j + 1) % lon], base, rings[0][j], 0.74)
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3)
   }
+
+  const farN = 38
+  for (let i = 0; i < farN; i++) {
+    const a = (i / farN) * Math.PI * 2 + rng.range(-0.075, 0.075)
+    const r = radius * rng.range(0.62, 1.0), w = radius * rng.range(0.09, 0.2)
+    add(Math.cos(a) * r, radius * rng.range(0.045, 0.105), Math.sin(a) * r, w, w * rng.range(0.24, 0.36), rng.range(0.16, 0.4))
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = rng() * Math.PI * 2, r = radius * rng.range(0.18, 0.44), w = radius * rng.range(0.065, 0.13)
+    add(Math.cos(a) * r, radius * rng.range(0.1, 0.15), Math.sin(a) * r, w, w * rng.range(0.25, 0.38), 0.76)
+  }
+  // (the near and middle bands are volumetric cumulus: cumulusLobes)
+  // Thin, widely spaced high clouds give the horizon a second atmospheric depth without opaque slabs.
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + rng.range(-0.16, 0.16)
+    const r = radius * rng.range(0.72, 1.04), w = radius * rng.range(0.14, 0.26)
+    add(Math.cos(a) * r, radius * rng.range(0.12, 0.18), Math.sin(a) * r, w, w * rng.range(0.08, 0.13), 0.08)
+  }
+
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
-  g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3))
-  g.computeVertexNormals()
+  g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2))
+  g.setAttribute('aSize', new BufferAttribute(new Float32Array(sizes), 2))
+  g.setAttribute('aSeed', new BufferAttribute(new Float32Array(seeds), 1))
+  g.setAttribute('aLayer', new BufferAttribute(new Float32Array(layers), 1))
+  g.setIndex(idx)
+  g.computeBoundingSphere()
   return g
 }
 
-/** a ring of clouds around the horizon, a closer low-poly cumulus ring framing the city, and a few overhead */
+// Volumetric painterly cumulus after the villa's sky (src/scene/skyAndLighting.ts): each cloud a cluster of soft lobes
+// on a flat base, lit as one body (normals from the cloud's own centre), a wrapped sunlit crown, plum-grey shade
+// below, a silver rim toward the sun, and the horizon's haze with distance.
+const CUMULUS_VERT = /* glsl */`
+  attribute vec3 aCloudCenter;
+  attribute float aCloudSize;
+  varying vec3 vNormalW;
+  varying vec3 vWorldPos;
+  varying float vHeightInCloud;
+  void main() {
+    vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+    vec3 centre = (modelMatrix * vec4(aCloudCenter, 1.0)).xyz;
+    vec3 lobe = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+    vWorldPos = wp.xyz;
+    // each lobe keeps a little of its own roundness inside the cloud's one body, so the puffs read
+    vNormalW = normalize(mix(normalize(wp.xyz - lobe), normalize((wp.xyz - centre) * vec3(1.0, 1.4, 1.0)), 0.5));
+    vHeightInCloud = clamp((wp.y - centre.y) / max(1.0, aCloudSize), 0.0, 1.0);
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }`
+const CUMULUS_FRAG = /* glsl */`
+  uniform vec3 uSunDir;
+  uniform vec3 uLight;
+  uniform vec3 uShade;
+  uniform vec3 uHaze;
+  uniform float uDay;
+  varying vec3 vNormalW;
+  varying vec3 vWorldPos;
+  varying float vHeightInCloud;
+  void main() {
+    vec3 N = normalize(vNormalW);
+    vec3 L = normalize(uSunDir);
+    vec3 V = normalize(cameraPosition - vWorldPos);
+    float ndl = clamp(dot(N, L) * 0.5 + 0.5, 0.0, 1.0);
+    float crown = smoothstep(0.3, 0.95, ndl * 0.6 + vHeightInCloud * 0.5);
+    vec3 col = mix(uShade, uLight, crown);
+    // the flat underside in shade, and the folds between the puffs (rims seen edge-on) a little darker
+    col = mix(col, uShade * 0.92, (1.0 - smoothstep(0.0, 0.22, vHeightInCloud)) * 0.6);
+    float edgeF = max(1e-5, 1.0 - abs(dot(N, V)));
+    col = mix(col, uShade, pow(edgeF, 3.0) * 0.18);
+    float rim = pow(max(1e-5, clamp(dot(-V, L), 0.0, 1.0)), 3.0) * pow(edgeF, 1.8);
+    col += uLight * rim * 0.4;
+    float dist = length(vWorldPos - cameraPosition);
+    col = mix(col, uHaze, smoothstep(2500.0, 9000.0, dist) * 0.55 + (1.0 - uDay) * 0.2);
+    gl_FragColor = vec4(col, 1.0);
+  }`
+
+function cumulusLobes(radius: number, seed: number): InstancedMesh {
+  const rng = makeRng(seed * 7 + 3)
+  type Lobe = [number, number, number, number, number, number, number, number]
+  const lobes: Lobe[] = []
+  const cloud = (cx: number, cy: number, cz: number, width: number, facing: number) => {
+    // lobes along the cloud's length, tallest in the middle, on a flat base
+    const n = 6 + Math.floor(rng() * 5)
+    const tx = Math.cos(facing), tz = Math.sin(facing)
+    for (let l = 0; l < n; l++) {
+      const u = (l / (n - 1)) * 2 - 1
+      const arch = Math.cos(u * 1.3)
+      const r = width * (0.13 + arch * 0.13) * (0.85 + rng() * 0.3)
+      const lx = cx + tx * u * width * 0.42 + (rng() - 0.5) * width * 0.12
+      const lz = cz + tz * u * width * 0.42 + (rng() - 0.5) * width * 0.12
+      const ly = cy + r * 0.55 + arch * width * 0.06
+      lobes.push([lx, ly, lz, r, cx, cy, cz, width * 0.42])
+      // a second row of smaller lobes behind and above gives the cloud depth
+      if (rng() < 0.6) lobes.push([lx - tz * r * 0.6, ly + r * 0.35, lz + tx * r * 0.6, r * 0.75, cx, cy, cz, width * 0.42])
+    }
+  }
+  const near = 26
+  for (let i = 0; i < near; i++) {
+    const a = (i / near) * Math.PI * 2 + rng.range(-0.09, 0.09)
+    const r = rng.range(2500, 4050)
+    cloud(Math.cos(a) * r, rng.range(300, 470), Math.sin(a) * r, rng.range(520, 980), a + Math.PI / 2 + rng.range(-0.4, 0.4))
+  }
+  const mid = 22
+  for (let i = 0; i < mid; i++) {
+    const a = (i / mid) * Math.PI * 2 + rng.range(-0.1, 0.1)
+    const r = rng.range(4000, Math.max(4200, Math.min(6600, radius * 0.75)))
+    cloud(Math.cos(a) * r, rng.range(420, 650), Math.sin(a) * r, rng.range(780, 1400), a + Math.PI / 2 + rng.range(-0.4, 0.4))
+  }
+  // (detail 1: the lobes' normals are blended toward the cloud's own, so its facets do not show)
+  const geo = new IcosahedronGeometry(1, 1)
+  const centres = new Float32Array(lobes.length * 3), sizes = new Float32Array(lobes.length)
+  const mat = new ShaderMaterial({
+    vertexShader: CUMULUS_VERT, fragmentShader: CUMULUS_FRAG, fog: false,
+    uniforms: {
+      uSunDir: { value: new Vector3(0.4, 0.6, 0.3) },
+      uLight: { value: CLOUD_LIGHT_DAY.clone() },
+      uShade: { value: CLOUD_SHADE_DAY.clone() },
+      uHaze: { value: HORIZON_DAY.clone() },
+      uDay: { value: 1 },
+    },
+  })
+  const mesh = new InstancedMesh(geo, mat, lobes.length)
+  const o = new Object3D()
+  lobes.forEach(([x, y, z, r, cx, cy, cz, size], i) => {
+    o.position.set(x, y, z)
+    o.scale.set(r * 1.15, r * 0.88, r * 1.05)
+    o.updateMatrix()
+    mesh.setMatrixAt(i, o.matrix)
+    centres.set([cx, cy, cz], i * 3)
+    sizes[i] = size
+  })
+  geo.setAttribute('aCloudCenter', new InstancedBufferAttribute(centres, 3))
+  geo.setAttribute('aCloudSize', new InstancedBufferAttribute(sizes, 1))
+  mesh.instanceMatrix.needsUpdate = true
+  mesh.frustumCulled = false
+  mesh.name = 'Volumetric_Gouache_Cumulus'
+  return mesh
+}
+
+/** Soft cloud cards in five depth bands, batched into one transparent draw call. */
 export function makeClouds(radius: number, seed = 7): Group {
   const group = new Group()
-  const rng = makeRng(seed)
-  const mat = new MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false, emissive: new Color('#ffffff'), emissiveIntensity: 0.32 })
-  const geos = Array.from({ length: 6 }, (_, i) => cloudGeometry(seed * 31 + i))
-  const n = 34
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + rng.range(-0.06, 0.06)
-    const r = radius * rng.range(0.55, 1.0)
-    const m = new Mesh(geos[i % geos.length], mat)
-    m.position.set(Math.cos(a) * r, rng.range(radius * 0.05, radius * 0.11), Math.sin(a) * r)
-    m.rotation.y = -a + Math.PI / 2 + rng.range(-0.4, 0.4)
-    const s = rng.range(0.8, 1.9)
-    m.scale.set(s, s * rng.range(0.7, 1), s)
-    m.frustumCulled = false
-    group.add(m)
-  }
-  for (let i = 0; i < 11; i++) {
-    const a = rng() * Math.PI * 2, r = radius * rng.range(0.15, 0.45)
-    const m = new Mesh(geos[i % geos.length], mat)
-    m.position.set(Math.cos(a) * r, radius * rng.range(0.09, 0.14), Math.sin(a) * r)
-    m.rotation.y = rng() * Math.PI
-    m.frustumCulled = false
-    group.add(m)
-  }
-  // horizon-framing low-poly cumulus rings (r >= 2300m so they never pass beneath a top-down RTS camera, while sitting
-  // right in the sky band above the distant hills in landmark and cover views)
-  const nearN = 36
-  for (let i = 0; i < nearN; i++) {
-    const a = (i / nearN) * Math.PI * 2 + rng.range(-0.06, 0.06)
-    const r = rng.range(2400, 3950)
-    const m = new Mesh(geos[(i + 2) % geos.length], mat)
-    m.position.set(Math.cos(a) * r, rng.range(260, 420), Math.sin(a) * r)
-    m.rotation.y = -a + Math.PI / 2 + rng.range(-0.35, 0.35)
-    const s = rng.range(0.85, 1.55)
-    m.scale.set(s, s * rng.range(0.75, 1.0), s)
-    m.frustumCulled = false
-    group.add(m)
-  }
-  const midN = 28
-  for (let i = 0; i < midN; i++) {
-    const a = (i / midN) * Math.PI * 2 + rng.range(-0.08, 0.08)
-    const r = rng.range(3900, 6400)
-    const m = new Mesh(geos[(i + 4) % geos.length], mat)
-    m.position.set(Math.cos(a) * r, rng.range(360, 580), Math.sin(a) * r)
-    m.rotation.y = -a + Math.PI / 2 + rng.range(-0.35, 0.35)
-    const s = rng.range(1.1, 2.0)
-    m.scale.set(s, s * rng.range(0.75, 1.0), s)
-    m.frustumCulled = false
-    group.add(m)
-  }
+  const mat = new ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: true, side: DoubleSide, fog: false,
+    blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor,
+    blendSrcAlpha: OneFactor, blendDstAlpha: ZeroFactor,
+    uniforms: {
+      uDay: { value: 1 },
+      uLight: { value: CLOUD_LIGHT_DAY.clone() },
+      uShade: { value: CLOUD_SHADE_DAY.clone() },
+      uHaze: { value: HORIZON_DAY.clone() },
+    },
+    vertexShader: /* glsl */`
+      attribute vec2 aSize;
+      attribute float aSeed;
+      attribute float aLayer;
+      varying vec2 vUv;
+      varying float vSeed;
+      varying float vLayer;
+      void main() {
+        vUv = uv;
+        vSeed = aSeed;
+        vLayer = aLayer;
+        vec3 center = (modelMatrix * vec4(position, 1.0)).xyz;
+        vec3 toCam = cameraPosition - center;
+        vec3 right = cross(vec3(0.0, 1.0, 0.0), toCam);
+        float rl = length(right);
+        right = rl > 1e-3 ? right / rl : vec3(1.0, 0.0, 0.0);
+        vec3 worldPos = center + right * ((uv.x - 0.5) * aSize.x) + vec3(0.0, (uv.y - 0.5) * aSize.y, 0.0);
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      uniform float uDay;
+      uniform vec3 uLight;
+      uniform vec3 uShade;
+      uniform vec3 uHaze;
+      varying vec2 vUv;
+      varying float vSeed;
+      varying float vLayer;
+      float hash21(vec2 p) {
+        vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.x + p3.y) * p3.z);
+      }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + 1.0), u.x), u.y);
+      }
+      float fbm(vec2 p) {
+        return noise(p) * 0.57 + noise(p * 2.03 + 7.1) * 0.28 + noise(p * 4.11 + 17.7) * 0.15;
+      }
+      void main() {
+        vec2 p = (vUv - 0.5) * 2.0;
+        float sd = vSeed * 0.173;
+        float body = 0.0;
+        for (int i = 0; i < 6; i++) {
+          float f = float(i);
+          float hx = hash21(vec2(f + sd, sd + 3.1));
+          float hy = hash21(vec2(f + sd + 9.7, sd + 5.3));
+          float hz = hash21(vec2(f + sd + 19.1, sd + 11.9));
+          vec2 center = vec2((f - 2.5) * 0.275 + (hx - 0.5) * 0.18, -0.23 + hy * 0.34);
+          vec2 radius = vec2(0.34 + hy * 0.14, 0.34 + hz * 0.22);
+          vec2 q = (p - center) / radius;
+          body = max(body, exp(-dot(q, q) * 1.7));
+        }
+        vec2 base = (p - vec2(0.0, -0.3)) / vec2(0.96, 0.36);
+        body = max(body, exp(-dot(base, base) * 2.0) * 0.88);
+        float n = fbm(p * 2.7 + vec2(sd, -sd * 0.7));
+        float fine = fbm(p * 6.2 + vec2(-sd * 0.4, sd));
+        float density = body + (n - 0.5) * 0.26 + (fine - 0.5) * 0.07;
+        float alpha = smoothstep(0.16, 0.59, density);
+        alpha *= 1.0 - smoothstep(0.78, 1.0, abs(p.x));
+        alpha *= 1.0 - smoothstep(0.82, 1.0, abs(p.y));
+        alpha *= mix(0.42, 0.76, vLayer) * mix(0.55, 1.0, uDay);
+        if (alpha < 0.004) discard;
+        float lighting = clamp(vUv.y * 0.82 + n * 0.28, 0.0, 1.0);
+        vec3 color = mix(uShade, uLight, smoothstep(0.12, 0.88, lighting));
+        float softRim = smoothstep(0.2, 0.52, density) * (1.0 - smoothstep(0.52, 0.9, density));
+        color = mix(color, uLight, softRim * vUv.y * 0.16);
+        color = mix(color, uHaze, (1.0 - vLayer) * 0.3);
+        gl_FragColor = vec4(color, alpha);
+      }`,
+  })
+  const mesh = new Mesh(cloudGeometry(radius, seed), mat)
+  mesh.name = 'Layered_Gouache_Clouds'
+  mesh.frustumCulled = false
+  mesh.renderOrder = -5
+  group.add(mesh)
+  group.add(cumulusLobes(radius, seed))
   group.renderOrder = -5
   return group
 }
 
-/** clouds take the light of the hour: white by day, warm at dusk, dark blue at night */
+/** Clouds take the light of the hour: warm ivory by day, peach at dusk, and muted blue at night. */
 export function updateClouds(group: Group, s: SkyState, dt: number) {
-  group.rotation.y += dt * 0.0025
-  const mat = (group.children[0] as Mesh | undefined)?.material as MeshLambertMaterial | undefined
-  if (!mat) return
+  group.rotation.y += dt * 0.0018
+  const mat = (group.children[0] as Mesh | undefined)?.material as ShaderMaterial | undefined
+  if (!mat?.uniforms) return
   const low = Math.max(0, 1 - Math.abs(s.sun.y) * 4) * Math.min(1, s.day * 2)
-  mat.emissive.setRGB(0.55 + 0.45 * s.day, 0.55 + 0.4 * s.day - low * 0.1, 0.62 + 0.38 * s.day - low * 0.25)
-  // (at most about 0.88 of white: brighter clouds bloomed)
-  mat.emissiveIntensity = 0.1 + 0.14 * s.day
-  mat.color.setRGB(0.38 + 0.5 * s.day, 0.4 + 0.5 * s.day, 0.46 + 0.46 * s.day)
+  mat.uniforms['uDay'].value = s.day
+  const light = mat.uniforms['uLight'].value as Color
+  const shade = mat.uniforms['uShade'].value as Color
+  light.copy(CLOUD_LIGHT_NIGHT).lerp(CLOUD_LIGHT_DAY, s.day).lerp(GLOW, low * 0.2)
+  shade.copy(CLOUD_SHADE_NIGHT).lerp(CLOUD_SHADE_DAY, s.day).lerp(GLOW, low * 0.1)
+  ;(mat.uniforms['uHaze'].value as Color).copy(horizonColor(s))
+  const lobes = group.children[1] as Mesh | undefined
+  const lm = lobes?.material as ShaderMaterial | undefined
+  if (lm?.uniforms) {
+    ;(lm.uniforms['uSunDir'].value as Vector3).copy(s.sun)
+    ;(lm.uniforms['uLight'].value as Color).copy(light)
+    // the shaded underside a plum grey, warmer as the sun goes down (the villa's cumulus)
+    ;(lm.uniforms['uShade'].value as Color).copy(shade).lerp(LOBE_SHADE, s.day * 0.7)
+    ;(lm.uniforms['uHaze'].value as Color).copy(horizonColor(s))
+    lm.uniforms['uDay'].value = s.day
+  }
 }
+const LOBE_SHADE = new Color('#8f86ad')
 
 // --- volumetric sunbeams, mist, weather motes & birds -------------------------------------------------
 
@@ -479,13 +653,13 @@ export class AtmosphereLayer {
         varying float vCamDist;
         void main() {
           float edge = sin(clamp(vUv.x, 0.0, 1.0) * 3.14159265);
-          edge = pow(max(0.0, edge), 1.85);
-          float vert = smoothstep(0.0, 0.14, vUv.y) * pow(max(0.0, 1.0 - vUv.y), 1.25);
+          edge = pow(max(1e-5, edge), 1.85);
+          float vert = smoothstep(0.0, 0.14, vUv.y) * pow(max(1e-5, 1.0 - vUv.y), 1.25);
           float r1 = 0.5 + 0.5 * sin(vUv.x * 14.0 + vSeed * 6.283 + uTime * 0.32);
           float r2 = 0.5 + 0.5 * cos(vUv.x * 7.0 - vSeed * 3.141 - uTime * 0.21);
-          float rays = 0.32 + 0.68 * pow(r1 * r2, 1.35);
+          float rays = 0.32 + 0.68 * pow(max(1e-5, r1 * r2), 1.35);
           float pulse = 0.82 + 0.18 * sin(uTime * 0.28 + vSeed * 12.0);
-          float pool = smoothstep(0.24, 0.04, vUv.y) * smoothstep(0.0, 0.04, vUv.y) * 0.28;
+          float pool = (1.0 - smoothstep(0.04, 0.24, vUv.y)) * smoothstep(0.0, 0.04, vUv.y) * 0.28;
           float nearFade = smoothstep(22.0, 75.0, vCamDist) * (1.0 - smoothstep(680.0, 1150.0, vCamDist));
           float dayVis = smoothstep(0.15, 0.55, uDay);
           float alpha = (edge * vert * rays + edge * pool * 0.45) * pulse * nearFade * dayVis * uStrength * 0.085;
@@ -567,8 +741,8 @@ export class AtmosphereLayer {
         void main() {
           vec2 d = (vUv - 0.5) * 2.0;
           float r2 = dot(d, d);
-          if (r2 > 1.0) discard;
-          float rad = pow(1.0 - r2, 2.5);
+          if (r2 >= 1.0) discard;
+          float rad = pow(max(1e-5, 1.0 - r2), 2.5);
           float wisp = 0.65 + 0.35 * sin(vUv.x * 6.28 + uTime * 0.25 + vSeed * 6.0);
           float alpha = rad * wisp * uStrength * smoothstep(0.15, 0.55, uDay) * 0.05;
           gl_FragColor = vec4(uColor, clamp(alpha, 0.0, 0.075));

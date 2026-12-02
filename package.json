@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "bake:rome": "bun scripts/bake_city_worlds.ts --city rome --until 1419",
+    "bake:rome:verify": "bun scripts/bake_city_worlds.ts --city rome --verify",
+    "bake:city": "bun scripts/bake_city_worlds.ts"
   },
   "dependencies": {
     "@oddbird/popover-polyfill": "^0.7.3",

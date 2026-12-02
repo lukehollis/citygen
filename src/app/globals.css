@@ -142,6 +142,41 @@ body {
   gap: 0.28rem;
 }
 
+@media (max-width: 1720px) {
+  .glade-toolbar {
+    flex-wrap: wrap;
+    justify-content: center;
+    width: min(1240px, calc(100dvw - 1.5rem));
+    gap: 0.2rem 0.36rem;
+    padding: 0.3rem 0.55rem;
+    border-radius: 1.1rem;
+    overflow: hidden;
+  }
+
+  .glade-camera-group {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    max-width: 100%;
+    justify-content: safe center;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .glade-camera-group::-webkit-scrollbar {
+    display: none;
+  }
+
+  .glade-toolbar > .glade-sep:first-of-type {
+    display: none;
+  }
+
+  .glade-toolbar .glade-btn {
+    min-block-size: 1.95rem;
+    padding: 0.2rem 0.5rem;
+    font-size: 0.72rem;
+  }
+}
+
 @media (max-width: 980px) {
   .glade-toolbar {
     flex-wrap: wrap;
@@ -259,7 +294,7 @@ body {
 .glade-popover {
   inset: auto;
   position: fixed;
-  bottom: 4.5rem;
+  bottom: 7.6rem;
   right: 1.25rem;
   margin: 0;
   width: min(21rem, calc(100dvw - 2rem));
@@ -863,13 +898,15 @@ input[type="range"]:focus-visible {
 
 .glade-day-plan li {
   display: grid;
-  grid-template-columns: 5.4rem 1fr;
-  gap: 0.4rem;
+  grid-template-columns: 6.4rem 1fr;
+  gap: 0.45rem;
+  align-items: start;
 }
 
 .glade-day-plan time {
   color: #d7bd9d;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .glade-talk-panel {
@@ -980,17 +1017,18 @@ input[type="range"]:focus-visible {
 
 .glade-interior-panel {
   position: fixed;
+  top: 4.9rem;
   left: 1.15rem;
-  bottom: 5.6rem;
-  z-index: 30;
+  z-index: 22;
   pointer-events: auto;
-  width: min(25rem, calc(100dvw - 2.3rem));
-  max-height: 42dvh;
+  width: min(24.5rem, calc(100dvw - 2.3rem));
+  max-height: calc(100dvh - 13.5rem);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0.85rem 1rem;
   border: 1px solid var(--hud-border);
   border-radius: 1rem;
-  background: rgba(31, 24, 28, 0.9);
+  background: rgba(31, 24, 28, 0.92);
   backdrop-filter: blur(14px);
   color: #ebd9ca;
 }
@@ -1033,4 +1071,647 @@ input[type="range"]:focus-visible {
     bottom: 5rem;
     width: calc(100dvw - 1.5rem);
   }
+}
+
+/* Review captures (/rome?hud=0): the bare scene, for before/after comparison against reference images. */
+.glade-shell[data-hud="off"] .glade-badge,
+.glade-shell[data-hud="off"] .glade-toolbar,
+.glade-shell[data-hud="off"] .glade-world-header,
+.glade-shell[data-hud="off"] .glade-loader,
+.glade-shell[data-hud="off"] .glade-inspect-card,
+.glade-shell[data-hud="off"] .glade-interior-panel,
+.glade-shell[data-hud="off"] .glade-talk-panel,
+.glade-shell[data-hud="off"] .glade-overlay-layer,
+.glade-shell[data-hud="off"] .glade-popover {
+  display: none !important;
+}
+
+/* Overhead Day-Plan Route Pins & 3D Cutaway Room Labels */
+.glade-overlay-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+  overflow: hidden;
+}
+
+.glade-route-pin {
+  position: absolute;
+  transform: translate(-50%, -110%);
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.25rem 0.55rem 0.25rem 0.28rem;
+  border-radius: 999px;
+  border: 2px solid #f3b848;
+  background: rgba(25, 19, 22, 0.92);
+  color: #f9ede0;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48);
+  cursor: pointer;
+  white-space: nowrap;
+  font-size: 0.7rem;
+  line-height: 1.2;
+}
+
+.glade-route-pin.is-current {
+  box-shadow: 0 0 0 3px rgba(255, 240, 180, 0.45), 0 8px 22px rgba(0, 0, 0, 0.6);
+}
+
+.glade-route-pin-num {
+  display: inline-grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 999px;
+  color: #1c1411;
+  font-weight: 800;
+  font-size: 0.72rem;
+  flex-shrink: 0;
+}
+
+.glade-route-pin-copy {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+.glade-route-pin-copy strong {
+  font-size: 0.7rem;
+  font-weight: 650;
+  color: #fff3e4;
+}
+
+.glade-route-pin-copy small {
+  font-size: 0.6rem;
+  color: #d7c0ab;
+  font-variant-numeric: tabular-nums;
+}
+
+.glade-room-tag {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0.22rem 0.5rem;
+  border-radius: 0.5rem;
+  background: rgba(26, 20, 23, 0.88);
+  border: 1px solid rgba(243, 184, 72, 0.58);
+  color: #fff2e1;
+  font-size: 0.68rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+}
+
+.glade-room-occ {
+  padding: 0.08rem 0.35rem;
+  border-radius: 999px;
+  background: #e59650;
+  color: #1d1410;
+  font-weight: 700;
+  font-size: 0.6rem;
+}
+
+/* 3D-Projected Urban Atlas World Labels (villages, guild quarters, parks, streets, clearings, shops) */
+.glade-atlas-label {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: auto;
+  cursor: pointer;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.06rem;
+  padding: 0.2rem 0.52rem;
+  border-radius: 999px;
+  background: rgba(25, 20, 23, 0.78);
+  border: 1px solid rgba(242, 206, 152, 0.42);
+  color: #fff4e6;
+  font-family: inherit;
+  line-height: 1.18;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.36);
+  transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.glade-atlas-label:hover {
+  transform: translate(-50%, -108%) scale(1.04);
+  background: rgba(38, 28, 30, 0.94);
+  border-color: rgba(248, 202, 118, 0.85);
+}
+
+.glade-atlas-label strong {
+  font-size: 0.67rem;
+  font-weight: 680;
+  letter-spacing: 0.01em;
+}
+
+.glade-atlas-label small {
+  font-size: 0.56rem;
+  color: #dec8ae;
+  font-weight: 500;
+}
+
+.glade-atlas-label--park {
+  background: rgba(24, 42, 29, 0.82);
+  border-color: rgba(145, 204, 140, 0.58);
+}
+
+.glade-atlas-label--park small {
+  color: #c2e3ba;
+}
+
+.glade-atlas-label--zone {
+  background: rgba(43, 27, 22, 0.84);
+  border-color: rgba(242, 178, 96, 0.62);
+}
+
+.glade-atlas-label--street {
+  background: rgba(27, 25, 34, 0.78);
+  border-color: rgba(178, 198, 230, 0.45);
+  border-radius: 0.48rem;
+}
+
+.glade-atlas-label--clearing {
+  background: rgba(39, 31, 21, 0.82);
+  border-color: rgba(235, 198, 128, 0.55);
+}
+
+.glade-atlas-label--site {
+  background: rgba(46, 26, 20, 0.88);
+  border-color: rgba(248, 196, 102, 0.72);
+}
+
+.glade-atlas-label--lot {
+  padding: 0.16rem 0.44rem;
+  border-radius: 0.45rem;
+  background: rgba(28, 22, 24, 0.82);
+  border-color: rgba(226, 174, 118, 0.46);
+}
+
+.glade-atlas-label--lot strong {
+  font-size: 0.63rem;
+}
+
+.glade-atlas-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+  margin: 0.4rem 0;
+}
+
+.glade-atlas-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.44rem;
+  border-radius: 999px;
+  font-size: 0.63rem;
+  font-weight: 600;
+  background: rgba(243, 184, 72, 0.14);
+  border: 1px solid rgba(243, 184, 72, 0.34);
+  color: #f8e2c4;
+}
+
+.glade-atlas-box {
+  margin: 0.45rem 0;
+  padding: 0.48rem 0.62rem;
+  border-radius: 0.6rem;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(243, 184, 72, 0.24);
+}
+
+.glade-atlas-box p {
+  margin: 0.22rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.38;
+  color: #e9d9c8;
+}
+
+.glade-room-dir-floor {
+  margin-top: 0.4rem;
+}
+
+.glade-room-dir-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-bottom: 0.2rem;
+  font-size: 0.7rem;
+  color: #f4dcc0;
+}
+
+/* Rich Citizen / Lot / Interior Dossier Extensions */
+.glade-inspect-card-rich {
+  width: min(25.5rem, calc(100dvw - 2.3rem));
+  max-height: calc(100dvh - 11.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.glade-subline {
+  display: block;
+  margin-top: 0.15rem;
+  color: #d6beaa;
+  font-size: 0.71rem;
+}
+
+.glade-lifespan-box {
+  margin: 0.45rem 0;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.65rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(243, 184, 72, 0.28);
+}
+
+.glade-lifespan-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #fce9d4;
+}
+
+.glade-lifespan-head small {
+  color: #d9bf9d;
+  font-weight: 500;
+}
+
+.glade-lifespan-bar {
+  height: 0.32rem;
+  margin: 0.35rem 0 0.25rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.glade-lifespan-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f3b848, #e85d3f);
+}
+
+.glade-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.5rem 0;
+}
+
+.glade-action-row .glade-btn {
+  border: 1px solid var(--hud-border);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.glade-action-row .glade-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.glade-action-row .glade-btn-accent {
+  border-color: rgba(240, 164, 93, 0.72);
+  background: rgba(240, 164, 93, 0.18);
+}
+
+.glade-inspect-card-rich {
+  width: min(25rem, calc(100dvw - 2.3rem));
+  max-height: calc(100dvh - 13.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.glade-act-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  margin-right: 0.3rem;
+  vertical-align: middle;
+}
+
+.glade-day-plan li.is-now {
+  background: rgba(243, 184, 72, 0.14);
+  border-radius: 0.4rem;
+  padding: 0.2rem 0.35rem;
+}
+
+.glade-stop-link {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 0;
+  color: #f6e7d6;
+  cursor: pointer;
+  font: inherit;
+}
+
+.glade-stop-link:hover strong {
+  color: #f3b848;
+  text-decoration: underline;
+}
+
+.glade-stop-link span {
+  font-size: 0.68rem;
+  color: #c9b29d;
+}
+
+.glade-genealogy {
+  margin: 0.5rem 0;
+  border-top: 1px solid var(--hud-border);
+  padding-top: 0.45rem;
+}
+
+.glade-genealogy summary {
+  cursor: pointer;
+  color: var(--hud-accent);
+  font-weight: 650;
+  font-size: 0.76rem;
+}
+
+.glade-muted-note {
+  margin: 0.3rem 0;
+  font-size: 0.7rem;
+  color: #cbb5a2;
+  font-style: italic;
+}
+
+.glade-rel-list {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.72rem;
+}
+
+.glade-rel-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.2rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.glade-rel-tag {
+  display: inline-block;
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.35rem;
+  background: rgba(243, 184, 72, 0.18);
+  color: #f3c474;
+  font-size: 0.63rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.glade-mini-btn {
+  flex-shrink: 0;
+  padding: 0.16rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid rgba(243, 184, 72, 0.45);
+  background: rgba(243, 184, 72, 0.12);
+  color: #fde9d0;
+  font-size: 0.65rem;
+  cursor: pointer;
+}
+
+.glade-mini-btn:hover {
+  background: rgba(243, 184, 72, 0.28);
+}
+
+.glade-interior-rooms-rich {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.73rem;
+}
+
+.glade-interior-rooms-rich > li {
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.6rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glade-room-row-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.glade-room-kind {
+  font-size: 0.64rem;
+  color: #d9bf9d;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.glade-room-purpose {
+  margin: 0.2rem 0 0;
+  color: #dfd0c1;
+  font-size: 0.71rem;
+  line-height: 1.38;
+}
+
+.glade-room-history {
+  margin-top: 0.3rem;
+  font-size: 0.68rem;
+  color: #cbb5a2;
+}
+
+.glade-room-history summary {
+  cursor: pointer;
+  color: #f0bc6e;
+}
+
+.glade-room-history ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1rem;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.glade-interior-occupants {
+  margin-top: 0.55rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--hud-border);
+  font-size: 0.72rem;
+}
+
+.glade-talk-section {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glade-talk-section strong {
+  display: block;
+  margin-bottom: 0.2rem;
+  color: var(--hud-accent);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.glade-talk-section p {
+  margin: 0.25rem 0;
+}
+
+.glade-talk-section ul {
+  margin: 0.2rem 0 0;
+  padding-left: 1.05rem;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.glade-talk-memory {
+  margin-top: 0.35rem;
+  padding: 0.35rem 0.55rem;
+  border-inline-start: 2px solid var(--hud-accent);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.glade-talk-met {
+  align-self: center;
+  font-size: 0.68rem;
+  color: #cfb7a1;
+}
+
+.glade-live-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: 0.55rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 500;
+  vertical-align: middle;
+  color: var(--hud-muted);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(244, 219, 194, 0.18);
+}
+
+.glade-live-tag.is-live {
+  color: #d9f9e4;
+  background: rgba(54, 166, 98, 0.24);
+  border-color: rgba(114, 232, 158, 0.42);
+}
+
+.glade-live-dot {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 999px;
+  background: #5ee391;
+  box-shadow: 0 0 6px rgba(94, 227, 145, 0.85);
+}
+
+.glade-btn[aria-pressed="true"] .glade-live-dot {
+  background: #1a5c32;
+  box-shadow: none;
+}
+
+.glade-econ-box {
+  margin: 0.45rem 0 0.55rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.65rem;
+  background: rgba(255, 240, 215, 0.05);
+  border: 1px solid rgba(244, 219, 194, 0.16);
+  display: grid;
+  gap: 0.25rem;
+}
+
+.glade-econ-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.7rem;
+  color: var(--hud-muted);
+}
+
+.glade-tx-pos {
+  color: #7ee3a2;
+  font-weight: 600;
+}
+
+.glade-tx-neg {
+  color: #f39a7d;
+  font-weight: 600;
+}
+
+.glade-econ-crisis {
+  font-size: 0.68rem;
+  color: #ffb878;
+}
+
+.glade-stock-list {
+  list-style: none;
+  margin: 0.3rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.glade-stock-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  color: var(--hud-text);
+}
+
+.glade-stock-head small {
+  color: var(--hud-muted);
+}
+
+.glade-stock-bar {
+  height: 0.3rem;
+  margin-top: 0.14rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.glade-stock-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.glade-econ-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.35rem;
+}
+
+.glade-inv-tag--cargo,
+.glade-inv-tag--token {
+  background: rgba(240, 164, 93, 0.24);
+  color: #ffd9a8;
+}
+
+.glade-inv-tag--food,
+.glade-inv-tag--good {
+  background: rgba(78, 201, 120, 0.2);
+  color: #a9f0c1;
+}
+
+.glade-rel-tag--rival,
+.glade-rel-tag--creditor,
+.glade-rel-tag--debtor {
+  background: rgba(232, 72, 88, 0.22);
+  color: #ffb0b8;
+}
+
+.glade-rel-tag--patron,
+.glade-rel-tag--client {
+  background: rgba(154, 124, 240, 0.24);
+  color: #d6c8ff;
 }

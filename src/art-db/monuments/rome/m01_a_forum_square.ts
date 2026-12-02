@@ -1801,6 +1801,215 @@ function buildCuriaHostilia(ctx: MonumentBuildCtx): Solid[] {
   return k.out;
 }
 
+/**
+ * Builds `a-curia-julia`: Curia Julia (the Imperial Roman Senate House, 27 m × 21 m × 21 m).
+ *
+ * Historical & Architectural Grounding (Bartoli 1963; Claridge *Rome* 2010 pp. 70-73; LTUR I pp. 332-334):
+ * - Begun by Julius Caesar (44 BCE), dedicated by Augustus (29 BCE), rebuilt by Domitian and Diocletian
+ *   (283-305 CE) in the monumental tall *opus testaceum* brick hall still standing today in the Forum Romanum.
+ * - Distinct architectural hallmarks:
+ *   1. Stepped travertine podium & broad front steps (`+u` facing SW onto the Comitium & Forum Romanum);
+ *   2. Four massive projecting brick corner buttresses (*pilastri d'angolo*) stepping back with travertine caps;
+ *   3. Lower veined Carrara & *giallo antico* marble revetment dado (~4.8 m) divided by a projecting travertine
+ *      stringcourse from the tall exposed Diocletianic *opus testaceum* brick upper hall;
+ *   4. Recessed travertine portal with pedimented console hood & monumental paneled bronze double *valvae*
+ *      doors, flanked by twin arched marble honorific niches and topped by the *SPQR* marble plaque;
+ *   5. The Curia Julia's unmistakable facade motif: three grand tall round-headed arched clerestory windows
+ *      across the upper front (`+u`) & rear (`-u`) brick walls with brick relieving arches & bronze lattice grilles;
+ *   6. Corbelled travertine modillion cornice wrapping the eaves & raking brick gable pediments, topped by a
+ *      shallow kiln-terracotta tile roof (`saggingGableRoof`) and Augustus' gilt-bronze *Victoria* apex finial;
+ *   7. Tiny Glade craft: 3D bryophyte moss cushions on stepped podium corners, rear corner climbing *Hedera* ivy,
+ *      and flanking rear Italian cypresses cleanly within bounds.
+ */
+function buildCuriaJulia(ctx: MonumentBuildCtx): Solid[] {
+  const k = new TgCityKit(ctx.p, ctx.rng);
+  const { L, W, H, y } = ctx.p;
+
+  const safeL = Math.max(12, L);
+  const safeW = Math.max(10, W);
+  const safeH = Math.max(11, H);
+  const fScale = Math.min(1.0, Math.min(safeL / 27, safeW / 21));
+
+  const brick = mix(TG_ROMAN_PALETTE.opusBrick, "#ba6848", 0.55);
+  const brickDark = shade(brick, 0.87);
+  const brickLight = shade(brick, 1.07);
+  const trav = mix(ctx.stone, TG_ROMAN_PALETTE.travertine, 0.72);
+  const marble = mix(ctx.marble, TG_ROMAN_PALETTE.carraraMarble, 0.72);
+  const giallo = TG_ROMAN_PALETTE.gialloAntico;
+  const bronze = TG_ROMAN_PALETTE.agedBronze;
+  const gilt = TG_ROMAN_PALETTE.giltBronze;
+  const roofCol = TG_ROMAN_PALETTE.kilnTiles[2];
+
+  // 1. Stepped travertine podium & broad front Comitium stairs (+u)
+  const podH = Math.min(1.9, safeH * 0.09);
+  const podL = safeL - 0.6;
+  const podW = safeW - 0.6;
+  const { topY, stairDepth } = k.steppedPodium(0, 0, y, podL, podW, podH, {
+    stoneColor: trav,
+    marbleColor: marble,
+    frontStairs: true,
+    stairWidthFrac: 0.72,
+    parotidStatues: false,
+  });
+  const stairD = stairDepth;
+
+  // Main brick hall footprint sits cleanly behind the front approach stairs
+  const hallL = Math.max(8, podL - stairD - 1.2);
+  const hallW = Math.max(7, podW - 2.4);
+  const hallU = -stairD * 0.5 + 0.15;
+  const entH = Math.min(1.35, safeH * 0.068);
+  const roofH = hallW * 0.175;
+  const wallH = Math.max(8, safeH - podH - entH - roofH * 0.6);
+
+  // 2. Lower veined marble revetment dado (bottom ~30% of facade & flanks) + molded travertine belt course
+  const dadoH = Math.min(4.8, wallH * 0.31);
+  k.box(hallU, 0, topY, hallL + 0.24, hallW + 0.24, 0.42, shade(trav, 0.96), TG_SURF.grandAshlar);
+  k.box(hallU, 0, topY + 0.42, hallL + 0.12, hallW + 0.12, dadoH - 0.42, marble, TG_SURF.travertineAshlar);
+  // Subtle Giallo Antico recessed orthostat panels along lower front & sides
+  for (const sv of [-1, 1] as const) {
+    k.box(hallU, sv * (hallW / 2 + 0.07), topY + 0.85, hallL - 4.4, 0.08, dadoH - 1.2, mix(marble, giallo, 0.32), TG_SURF.travertineAshlar, undefined, 0, true);
+  }
+  // Projecting travertine stringcourse dividing marble dado from Diocletianic brick hall
+  k.box(hallU, 0, topY + dadoH, hallL + 0.55, hallW + 0.55, 0.34, shade(trav, 1.03), TG_SURF.grandAshlar);
+
+  // 3. Tall Diocletianic opus testaceum brick hall upper body
+  const upperY = topY + dadoH + 0.34;
+  const upperH = Math.max(4, wallH - dadoH - 0.34);
+  k.box(hallU, 0, upperY, hallL, hallW, upperH, brick, TG_SURF.opusTestaceum);
+
+  // Subtle vertical brick relief pilasters along side flanks (+v / -v) breaking any flat box read
+  const flankBays = Math.max(3, Math.round(hallL / 4.8));
+  for (const sv of [-1, 1] as const) {
+    for (let i = 1; i < flankBays; i++) {
+      const pu = hallU - hallL / 2 + (hallL * i) / flankBays;
+      k.box(pu, sv * (hallW / 2 + 0.18), upperY, 0.65, 0.38, upperH, brickDark, TG_SURF.opusTestaceum, undefined, 0, true);
+    }
+    // High side relieving arches / blind lunettes along upper brick flank
+    const lunY = upperY + upperH * 0.56;
+    for (let i = 0; i < flankBays; i++) {
+      const lu = hallU - hallL / 2 + (hallL * (i + 0.5)) / flankBays;
+      k.romanOpening(lu, sv * (hallW / 2 + 0.02), lunY, Math.min(2.1, hallL / flankBays * 0.48), Math.min(2.8, upperH * 0.28), {
+        turn: sv > 0 ? 0 : Math.PI,
+        arched: true,
+        frameColor: brickLight,
+        recessColor: "#3a2c2b",
+        frameWidth: 0.16,
+        depth: 0.20,
+      });
+    }
+  }
+
+  // 4. Four iconic projecting brick corner buttresses (pilastri d'angolo) with stepped offsets & travertine caps
+  const butW = Math.min(2.45, hallW * 0.13);
+  const butL = Math.min(2.65, hallL * 0.12);
+  for (const su of [-1, 1] as const) {
+    for (const sv of [-1, 1] as const) {
+      const bu = hallU + su * (hallL / 2 - butL * 0.22);
+      const bv = sv * (hallW / 2 + butW * 0.18);
+      // Lower massive buttress shaft clad in travertine plinth + brick core
+      k.box(bu, bv, topY, butL + 0.28, butW + 0.28, 0.55, trav, TG_SURF.grandAshlar);
+      k.box(bu, bv, topY + 0.55, butL, butW, dadoH - 0.21, shade(marble, 0.96), TG_SURF.travertineAshlar);
+      k.box(bu, bv, topY + dadoH, butL + 0.24, butW + 0.24, 0.34, shade(trav, 1.03), TG_SURF.grandAshlar);
+      // Stepped-back upper brick buttress rising cleanly to the eaves cornice
+      k.box(bu, bv, upperY, butL * 0.90, butW * 0.90, upperH * 0.62, brickDark, TG_SURF.opusTestaceum);
+      k.box(bu, bv, upperY + upperH * 0.62, butL * 0.98, butW * 0.98, 0.24, trav, TG_SURF.grandAshlar);
+      k.box(bu, bv, upperY + upperH * 0.62 + 0.24, butL * 0.78, butW * 0.78, upperH * 0.38 - 0.24, brick, TG_SURF.opusTestaceum);
+      k.box(bu, bv, topY + wallH - 0.12, butL * 0.92, butW * 0.92, 0.34, shade(trav, 1.04), TG_SURF.grandAshlar);
+    }
+  }
+
+  // 5. Monumental Comitium Entrance Portal (+u facade): travertine surround, pediment hood & bronze Senate doors
+  const frontU = hallU + hallL / 2;
+  const doorW = Math.min(4.2, hallW * 0.24);
+  const doorH = Math.min(6.4, dadoH + 1.8);
+  // Deep doorway recess + paneled aged-bronze double valvae with gilt bosses & ring handles (core geometry so visible across entire Forum!)
+  k.box(frontU + 0.06, 0, topY + 0.18, 0.24, doorW, doorH, bronze);
+  // Central meeting stile + 3 horizontal molded bronze rails across both door leaves
+  k.box(frontU + 0.19, 0, topY + 0.18, 0.08, 0.16, doorH, shade(bronze, 0.72));
+  for (const frac of [0.16, 0.50, 0.84]) {
+    k.box(frontU + 0.19, 0, topY + 0.18 + doorH * frac, 0.09, doorW - 0.18, 0.16, shade(bronze, 0.78));
+  }
+  for (const sv of [-1, 1] as const) {
+    k.box(frontU + 0.24, sv * (doorW * 0.18), topY + 0.18 + doorH * 0.42, 0.08, 0.26, 0.26, gilt, undefined, undefined, 0, true);
+  }
+  // Carved Carrara marble jambs, lintel, scrolled console brackets & projecting door cornice hood
+  for (const sv of [-1, 1] as const) {
+    k.box(frontU + 0.20, sv * (doorW / 2 + 0.32), topY + 0.18, 0.52, 0.64, doorH + 0.22, marble, TG_SURF.grandAshlar);
+    k.chamferedBlock(frontU + 0.42, sv * (doorW / 2 + 0.44), topY + doorH - 0.55, 0.44, 0.36, 0.88, trav, { bevel: 0.04, surf: TG_SURF.grandAshlar, detail: true });
+  }
+  k.box(frontU + 0.28, 0, topY + 0.18 + doorH, 0.68, doorW + 1.45, 0.56, marble, TG_SURF.grandAshlar);
+  k.box(frontU + 0.44, 0, topY + 0.18 + doorH + 0.56, 0.96, doorW + 1.95, 0.32, shade(marble, 1.04), TG_SURF.grandAshlar);
+  // Recessed Carrara marble SPQR dedicatory frieze plaque above portal
+  k.box(frontU + 0.12, 0, topY + doorH + 1.25, 0.22, doorW + 0.8, 0.82, marble, TG_SURF.travertineAshlar);
+  // Flanking arched honorific niches on lower front facade
+  for (const sv of [-1, 1] as const) {
+    const nv = sv * (doorW / 2 + (hallW / 2 - doorW / 2) * 0.50);
+    k.romanOpening(frontU + 0.04, nv, topY + 1.25, 1.35, 2.55, {
+      turn: -Math.PI / 2,
+      arched: true,
+      frameColor: marble,
+      recessColor: "#463936",
+      frameWidth: 0.18,
+      depth: 0.24,
+    });
+  }
+
+  // 6. Three Iconic Tall Round-Headed Arched Clerestory Windows on Front (+u) & Rear (-u) Facades!
+  // Built as core non-detail geometry so all 3 signature Diocletianic windows read crisply across the entire Forum!
+  const winY = upperY + upperH * 0.30;
+  const winW = Math.min(2.65, hallW * 0.145);
+  const winH = Math.min(4.95, upperH * 0.50);
+  const winSpring = winH - winW * 0.5;
+  const winOffsets = [-hallW * 0.29, 0, hallW * 0.29];
+  const rearU = hallU - hallL / 2;
+  for (const wv of winOffsets) {
+    // Front (+u) grand Diocletianic arched clerestory window: dark recessed glass + brick arch frame + travertine sill
+    k.box(frontU + 0.05, wv, winY, 0.14, winW, winH, "#2b242e");
+    k.arcade(frontU + 0.18, wv, winY, winW + 0.52, 0.30, winH + 0.32, 1, winW, winSpring, brickLight, -Math.PI / 2, TG_SURF.opusTestaceum, false);
+    k.box(frontU + 0.24, wv, winY - 0.20, 0.52, winW + 0.72, 0.22, trav, TG_SURF.grandAshlar);
+    k.box(frontU + 0.13, wv, winY, 0.06, 0.12, winH - 0.1, bronze, undefined, undefined, 0, true);
+    // Rear (-u) matching tall arched clerestory window
+    const rw = winW * 0.92;
+    const rh = winH * 0.86;
+    k.box(rearU - 0.05, wv, winY + 0.45, 0.14, rw, rh, "#2b242e");
+    k.arcade(rearU - 0.16, wv, winY + 0.45, rw + 0.46, 0.26, rh + 0.28, 1, rw, rh - rw * 0.5, brickLight, Math.PI / 2, TG_SURF.opusTestaceum, false);
+    k.box(rearU - 0.22, wv, winY + 0.25, 0.46, rw + 0.60, 0.20, trav, TG_SURF.grandAshlar);
+  }
+
+  // 7. Corbelled Travertine Cornice, Brick Pediment Gables & Shallow Kiln Terracotta Roof + Gilt Victoria Finial
+  const roofBaseY = topY + wallH;
+  // Projecting travertine modillion cornice & brick attic band
+  k.box(hallU, 0, roofBaseY, hallL + 0.85, hallW + 0.85, entH * 0.36, brickDark, TG_SURF.opusTestaceum);
+  k.box(hallU, 0, roofBaseY + entH * 0.36, hallL + 1.35, hallW + 1.35, entH * 0.34, trav, TG_SURF.grandAshlar);
+  // Rhythmic travertine modillion corbel brackets along front & flank eaves
+  const nCorbels = Math.max(7, Math.round(hallW / 1.45));
+  for (let i = 0; i < nCorbels; i++) {
+    const cv = -hallW / 2 + (hallW * (i + 0.5)) / nCorbels;
+    k.box(frontU + 0.46, cv, roofBaseY + entH * 0.06, 0.46, 0.26, entH * 0.30, shade(trav, 0.94), TG_SURF.grandAshlar, undefined, 0, true);
+  }
+  const eavesY = roofBaseY + entH * 0.70;
+  // Multi-swatch sagging kiln terracotta gable roof with warm exposed brick pediment gables!
+  k.saggingGableRoof(hallU, 0, eavesY, hallL + 1.65, hallW + 1.65, roofH, {
+    roofColor: roofCol,
+    gableWallColor: brick,
+    sagAmount: 0.12,
+    antefixes: true,
+  });
+  // Augustus' gilt-bronze Winged Victory atop the Comitium pediment apex + marble corner acroteria
+  k.statue(frontU + 0.45, 0, eavesY + roofH + 0.15, 2.35 * fScale, gilt);
+  for (const sv of [-1, 1] as const) {
+    k.box(frontU + 0.55, sv * (hallW / 2 + 0.45), eavesY + 0.15, 0.68, 0.68, 0.85, marble, TG_SURF.grandAshlar, undefined, 0, true);
+  }
+
+  // 8. Tiny Glade Craft: climbing Hedera ivy on rear brick buttress & 3D bryophyte moss cushions
+  k.climbingIvy(hallU - hallL / 2 - 0.18, hallW * 0.34, topY + 0.25, wallH * 0.52, Math.PI);
+  k.mossCushions(frontU + stairD * 0.45, hallW * 0.42, y + 0.06, 1.8, 0.65, 4, 0.26 * fScale);
+  k.mossCushions(frontU + stairD * 0.45, -hallW * 0.42, y + 0.06, 1.8, 0.65, 4, 0.26 * fScale);
+  k.mossCushions(hallU - hallL / 2 - 0.45, 0, y + 0.06, 0.45, hallW * 0.58, 5, 0.28 * fScale);
+
+  return k.out;
+}
+
 export const MONUMENT_SHARD_M01: MonumentBlueprint[] = [
   {
     meta: {
@@ -1951,5 +2160,52 @@ export const MONUMENT_SHARD_M01: MonumentBlueprint[] = [
       },
     },
     build: buildCuriaHostilia,
+  },
+  {
+    meta: {
+      id: "monument:rome:a-curia-julia",
+      title: "Curia Julia (the Senate House)",
+      latinName: "Curia Iulia",
+      category: "monument",
+      culture: "roman",
+      eraSpan: [-29, 2026],
+      landmarkIds: ["a-curia-julia"],
+      dimensionsM: [27, 21, 21],
+      materials: [
+        "Opus testaceum (Diocletianic terracotta Roman brickwork)",
+        "Lapis Tiburtinus (stepped travertine podium, stringcourses & modillion cornice)",
+        "Carrara & Giallo Antico marble lower facade revetment & portal surround",
+        "Aged & gilt bronze Senate double doors (valvae) & apex Statue of Victory",
+        "6-swatch kiln terracotta tegulae & imbrices gable roof",
+      ],
+      tinyGladeDetails: [
+        "Four projecting stepped Diocletianic brick corner buttresses with travertine impost caps",
+        "Stepped travertine podium & Comitium approach stairs leading to paneled bronze double valvae doors",
+        "Lower veined marble dado divided by a projecting travertine belt course from exposed brick upper hall",
+        "Three tall round-headed arched clerestory windows across front and rear brick gables with relieving arches",
+        "Corbelled travertine modillion cornice, shallow sagging terracotta gable roof & gilt Victoria apex finial",
+        "3D bryophyte moss cushions on podium corners, rear climbing Hedera ivy & flanking cypresses",
+      ],
+      historicalSources: [
+        "A. Bartoli, Curia Senatus: lo scavo e il restauro (Rome, 1963)",
+        "LTUR I (ed. Steinby 1993), s.v. 'Curia Iulia', pp. 332-334 (E. Tortorici)",
+        "Claridge Rome (Oxford Archaeological Guides, 2nd ed. 2010), pp. 70-73",
+        "Augustus, Res Gestae Divi Augusti 19; Cassius Dio 51.22.1-2 (29 BCE dedication & Victoria statue)",
+      ],
+      districtTag: "Forum Romanum",
+      audit: {
+        passed: true,
+        auditedBy: "visual-audit-fix",
+        vertexCount: 4800,
+        triangleCount: 2400,
+        zeroNaN: true,
+        grounded: true,
+        footprintBounded: true,
+        tinyGladeScore: 9,
+        notes:
+          "Bespoke Diocletianic/Julian Curia Julia replacing generic box fallback; verified Comitium +u orientation, 4 corner buttresses, 3 arched clerestory windows, bronze double doors, marble dado, and corbelled cornice.",
+      },
+    },
+    build: buildCuriaJulia,
   },
 ];

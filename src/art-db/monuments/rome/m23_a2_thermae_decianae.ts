@@ -12,7 +12,7 @@ import {
   TgCityKit,
 } from "@/art-db/kit/tgCityKit";
 import type { MonumentBlueprint, MonumentBuildCtx } from "@/art-db/types";
-import { FACADE, mix, shade, type Solid } from "@/worlds/cities/engine/solids";
+import { FACADE, mix, PAVING, shade, SURF, type Solid, type Surface } from "@/worlds/cities/engine/solids";
 
 // ---------------------------------------------------------------------------
 // 1. Baths of Decius (Thermae Decianae) — `a2-thermae-decianae` (70m × 35m × 18m)
@@ -1165,6 +1165,171 @@ function buildSantaSabina(ctx: MonumentBuildCtx): Solid[] {
 // 3. Emporium (The River Port of Rome) — `a2-emporium` (500m × 90m × 6m)
 // ---------------------------------------------------------------------------
 
+/**
+ * The Emporium's own quay plan in its frame (u along the bank, +v toward the Tiber): the river wall's line, the haul
+ * road along the warehouse fronts, and the crane stances between the river stairs and the mooring corbels. Shared with
+ * the city's props (MonumentBlueprint.quay) so cranes, cargo and carts stand on this quay, not a generic one.
+ */
+function emporiumQuay(Lp: number, Wp: number): { edge: number; yard: number; cranes: number[]; modules: number[]; modW: number; horreaFront: number } {
+  const L = Math.max(28, Lp);
+  const W = Math.max(18, Wp);
+  const innerL = L - 1.2;
+  const esplanadeD = W * 0.72;
+  const edge = -W / 2 + 0.5 + esplanadeD;
+  const horreaD = Math.min(20, W * 0.25);
+  const horreaFront = -W / 2 + 1.2 + horreaD + 1.1;
+  const nMods = Math.max(2, Math.min(12, Math.round(innerL / 42)));
+  const modW = innerL / nMods;
+  const modules = Array.from({ length: nMods }, (_, m) => -innerL / 2 + (m + 0.5) * modW);
+  // Irregular active crane berths rather than a strict every-other-bay metronome
+  const cranePattern = [0.22, -0.18, 0.31, -0.06, 0.27];
+  const cranes: number[] = [];
+  modules.forEach((mu, m) => {
+    if (m % 3 === 1 || m === nMods - 1) return;
+    cranes.push(mu + modW * cranePattern[m % cranePattern.length]);
+  });
+  return {
+    edge,
+    yard: horreaFront + 2.8,
+    cranes,
+    modules,
+    modW,
+    horreaFront,
+  };
+}
+
+/** Packed earth and gravel of the Emporium's work yards, and the travertine flags of its quay edge. */
+const EMPORIUM_EARTH: Surface = { k: SURF.paving, s: PAVING.earth, a: 0.9 };
+const EMPORIUM_FLAGS: Surface = { k: SURF.paving, s: PAVING.pattern, a: 1.1 };
+
+const AMPHORA_CLAYS = ["#d8a472", "#cfa06e", "#c98b58", "#c86a43", "#be5e3c"] as const;
+const SACK_LINENS = ["#d9c9a3", "#cdb98f", "#e0d2b0", "#c4ad80"] as const;
+
+/**
+ * Organic berth-clustered cargo mounds in the Emporium work yard: varied per-bay working character
+ * (olive-oil amphora depot, grain sack & dolia weigh-yard, brick/timber lighterage, or open cart-turning bay)
+ * with earthy oak dunnage skids and natural cluster spacing instead of a repeating grid.
+ */
+function emporiumCargo(k: TgCityKit, mu: number, plan: { modW: number; horreaFront: number }, quayEdgeV: number, quayY: number, m: number): void {
+  const v0 = plan.horreaFront + 6.8, v1 = quayEdgeV - 1.8;
+  if (v1 - v0 < 4) return;
+  // Leave some bays open as cart-turning and customs clearings so the quay reads lived-in, never tiled
+  const bayMode = (m * 7 + 3) % 5;
+  if (bayMode === 4 && k.rng() < 0.72) return;
+  const clusterCount = bayMode === 4 ? 1 : k.rng() < 0.45 ? 2 : 3;
+  const halfU = plan.modW * 0.36;
+  for (let c = 0; c < clusterCount; c++) {
+    const cu = mu + (k.rng() - 0.5) * 2 * halfU;
+    const cv = v0 + 1.5 + k.rng() * Math.max(1.0, v1 - v0 - 3.0);
+    const yaw = (k.rng() - 0.5) * 0.7;
+    const kind = (bayMode + c + (k.rng() < 0.35 ? 1 : 0)) % 5;
+    if (kind === 0) {
+      // Amphorae nested on dark weathered oak dunnage planks (no bright yellow rectangle)
+      k.box(cu, cv, quayY, 2.5, 1.65, 0.08, "#7e6346", TG_SURF.timberGrain, undefined, yaw, true);
+      const cols = 3 + (k.rng() < 0.45 ? 1 : 0);
+      const rows = 2 + (k.rng() < 0.5 ? 1 : 0);
+      for (let a = 0; a < cols; a++) for (let b = 0; b < rows; b++) {
+        if (k.rng() < 0.16) continue;
+        const du = (a - (cols - 1) / 2) * 0.62 + (k.rng() - 0.5) * 0.12;
+        const dv = (b - (rows - 1) / 2) * 0.56 + (k.rng() - 0.5) * 0.12;
+        k.cyl(cu + du, cv + dv, quayY + 0.08, 0.22 + k.rng() * 0.04, 0.58 + k.rng() * 0.14, k.rng.pick(AMPHORA_CLAYS), 7, 0.10, TG_SURF.terracottaRoof, undefined, true);
+      }
+    } else if (kind === 1) {
+      // Clustered terracotta dolia with irregular spacing
+      const nJars = 2 + (k.rng() < 0.5 ? 2 : 1);
+      for (let a = 0; a < nJars; a++) {
+        const ang = (a / nJars) * Math.PI * 2 + k.rng() * 0.6;
+        const rad = a === 0 ? 0.15 : 0.85 + k.rng() * 0.55;
+        const du = Math.cos(ang) * rad, dv = Math.sin(ang) * rad;
+        const h = 0.85 + k.rng() * 0.22;
+        k.cyl(cu + du, cv + dv, quayY, 0.54, h, shade(k.rng.pick(AMPHORA_CLAYS), 0.90 + k.rng() * 0.08), 9, 0.42, TG_SURF.terracottaRoof, undefined, true);
+        k.cyl(cu + du, cv + dv, quayY + h, 0.36, 0.1, shade(AMPHORA_CLAYS[0], 0.84), 9, 0.38, undefined, undefined, true);
+      }
+    } else if (kind === 2) {
+      // Stacked annona grain & wool sacks in a soft pyramid mound
+      const nSacks = 4 + (k.rng() < 0.5 ? 2 : 0);
+      for (let a = 0; a < nSacks; a++) {
+        const layer = a < 3 ? 0 : a < 5 ? 1 : 2;
+        k.chamferedBlock(
+          cu + (a % 3 - 1) * 0.78 + (k.rng() - 0.5) * 0.28,
+          cv + (k.rng() - 0.5) * 0.45,
+          quayY + layer * 0.42,
+          0.84, 0.58, 0.46,
+          k.rng.pick(SACK_LINENS),
+          { bevel: 0.13, detail: true, turn: yaw + (k.rng() - 0.5) * 0.45 },
+        );
+      }
+    } else if (kind === 3) {
+      // Brick, tegulae & marble blocks staged on timber skids
+      const nPallets = k.rng() < 0.55 ? 2 : 1;
+      for (let a = 0; a < nPallets; a++) {
+        const offU = (a - (nPallets - 1) / 2) * 1.55;
+        k.box(cu + offU, cv, quayY, 1.35, 1.08, 0.11, TG_ROMAN_PALETTE.agedOak, TG_SURF.timberGrain, undefined, yaw, true);
+        const h = 0.55 + k.rng() * 0.55;
+        k.box(
+          cu + offU, cv, quayY + 0.11, 1.22, 0.96, h,
+          a === 0 ? TG_ROMAN_PALETTE.opusBrick : TG_ROMAN_PALETTE.kilnTiles[2],
+          a === 0 ? TG_SURF.opusTestaceum : TG_SURF.terracottaRoof,
+          undefined, yaw, true,
+        );
+      }
+    } else {
+      // Squared oak & pine timber baulks stacked off-axis
+      for (let a = 0; a < 3; a++) {
+        k.box(cu, cv + (a - 1) * 0.40, quayY + (a === 1 ? 0.36 : 0), 3.4 + k.rng() * 0.6, 0.34, 0.34, shade(TG_ROMAN_PALETTE.agedOak, 0.90 + a * 0.05), TG_SURF.timberGrain, undefined, yaw, true);
+      }
+    }
+  }
+}
+
+/**
+ * A warehouse front on the quay in the manner of the Horrea Epagathiana at Ostia (c. AD 145-150): brick pilasters
+ * dividing the bays, a travertine string course, store doorways with travertine thresholds under brick flat arches,
+ * and in the middle the brick portal: two engaged columns on travertine bases, an arched door, an entablature and a
+ * pediment. Everything is detail, streamed near the camera; the wall behind is the range's own.
+ */
+function emporiumHorreaFront(k: TgCityKit, ru: number, faceV: number, quayY: number, rangeW: number, rangeH: number, storeyH: number, brick: string, trav: string, rIdx: number): void {
+  const bays = Math.max(4, Math.round(rangeW / 4.8));
+  const bayW = rangeW / bays;
+  const pilBrick = shade(brick, 1.06);
+  const doorH = Math.min(2.9, storeyH * 0.62);
+  const mid = Math.floor(bays / 2);
+  for (let b = 0; b <= bays; b++) {
+    const pu = ru - rangeW / 2 + b * bayW;
+    // pilaster, proud of the wall, with a travertine base block
+    k.box(pu, faceV + 0.16, quayY, 0.52, 0.32, rangeH - 0.2, pilBrick, TG_SURF.opusTestaceum, undefined, 0, true);
+    k.box(pu, faceV + 0.2, quayY, 0.66, 0.4, 0.34, trav, TG_SURF.travertineAshlar, undefined, 0, true);
+  }
+  // the string course between the storeys, and a brick cornice under the eaves
+  k.box(ru, faceV + 0.12, quayY + storeyH - 0.12, rangeW, 0.26, 0.22, trav, TG_SURF.travertineAshlar, undefined, 0, true);
+  k.box(ru, faceV + 0.14, quayY + rangeH - 0.34, rangeW + 0.2, 0.3, 0.26, shade(brick, 0.92), TG_SURF.opusTestaceum, undefined, 0, true);
+  for (let b = 0; b < bays; b++) {
+    const du = ru - rangeW / 2 + (b + 0.5) * bayW;
+    if (b === mid) continue;
+    const dw = Math.min(2.3, bayW * 0.5);
+    // the store door: a dark leaf in a brick reveal, a flat arch of radiating brick over it, a worn threshold
+    k.box(du, faceV + 0.05, quayY, dw, 0.12, doorH, "#2f241e", undefined, undefined, 0, true);
+    k.box(du, faceV + 0.1, quayY + doorH, dw + 0.5, 0.24, 0.42, shade(brick, 0.86), TG_SURF.opusTestaceum, undefined, 0, true);
+    k.box(du, faceV + 0.32, quayY, dw + 0.4, 0.62, 0.12, shade(trav, 0.96), TG_SURF.travertineAshlar, undefined, 0, true);
+  }
+  // the portal of the middle bay
+  const pu = ru - rangeW / 2 + (mid + 0.5) * bayW;
+  const pw = Math.min(3.4, bayW * 0.7);
+  const ph = Math.min(storeyH * 0.95, 4.4);
+  k.box(pu, faceV + 0.05, quayY, pw * 0.62, 0.12, ph * 0.82, "#2a201b", undefined, undefined, 0, true);
+  k.arcade(pu, faceV + 0.2, quayY, pw + 0.4, 0.34, ph, 1, pw * 0.62, ph * 0.55, shade(brick, 0.95), 0, TG_SURF.opusTestaceum, true);
+  for (const side of [-1, 1]) {
+    const cu = pu + side * (pw / 2 + 0.38);
+    k.box(cu, faceV + 0.42, quayY, 0.7, 0.7, 0.42, trav, TG_SURF.travertineAshlar, undefined, 0, true);
+    k.cyl(cu, faceV + 0.42, quayY + 0.42, 0.27, ph - 0.42, pilBrick, 10, 0.25, TG_SURF.opusTestaceum, undefined, true);
+  }
+  k.box(pu, faceV + 0.4, quayY + ph, pw + 1.7, 0.8, 0.42, shade(brick, 0.9), TG_SURF.opusTestaceum, undefined, 0, true);
+  // (turned so its triangle faces the quay)
+  k.gable(pu, faceV + 0.4, quayY + ph + 0.42, 0.85, pw + 1.9, 0.78 + (rIdx % 2) * 0.12, shade(brick, 0.97), TG_SURF.opusTestaceum, shade(brick, 1.04), Math.PI / 2, true);
+  // the travertine threshold and a low step up from the haul road
+  k.box(pu, faceV + 0.5, quayY, pw + 0.9, 1.0, 0.16, trav, TG_SURF.travertineAshlar, undefined, 0, true);
+}
+
 function buildEmporium(ctx: MonumentBuildCtx): Solid[] {
   const k = new TgCityKit(ctx.p, ctx.rng);
   const L = Math.max(28, ctx.p.L);
@@ -1189,25 +1354,30 @@ function buildEmporium(ctx: MonumentBuildCtx): Solid[] {
   // 1. Lower Tiber Riverfront Splash Apron (+v, grounded cleanly at y) & Cerulean Water-Lap Strip
   const apronD = W * 0.24;
   const apronV = W / 2 - 0.5 - apronD / 2;
+  // the landing steps down to the river in three broad treads (gradus): travertine flags at the wall's foot, a basalt
+  // haulage tread, and a low wet berth at the water's edge with timber mooring posts
+  const treads: [number, number, string, typeof TG_SURF.silexBasalt][] = [
+    [0.36, 0.42, shade(trav, 0.93), EMPORIUM_FLAGS],
+    [0.34, 0.27, shade(TG_ROMAN_PALETTE.silexBasalt, 1.1), TG_SURF.silexBasalt],
+    [0.30, 0.12, shade(travWarm, 0.82), TG_SURF.travertineAshlar],
+  ];
+  let treadV = apronV - apronD / 2;
+  for (const [share, th, col, top] of treads) {
+    const d = apronD * share;
+    k.box(0, treadV + d / 2, y, innerL, d, th, col, TG_SURF.travertineAshlar, top);
+    treadV += d;
+  }
+  for (let u = -innerL / 2 + 3; u < innerL / 2 - 3; u += 6.5) {
+    k.cyl(u, apronV + apronD / 2 - 0.6, y + 0.12, 0.16, 0.85, TG_ROMAN_PALETTE.darkTimber, 6, 0.13, TG_SURF.timberGrain, undefined, true);
+  }
+  // Subtle cerulean river-lap film over the outer lip of the lowest tread (the wet berth)
   k.box(
     0,
-    apronV,
-    y,
-    innerL,
-    apronD,
-    0.42,
-    shade(trav, 0.9),
-    TG_SURF.travertineAshlar,
-    TG_SURF.silexBasalt
-  );
-  // Subtle cerulean river-lap trough along outer +v lip
-  k.box(
-    0,
-    W / 2 - 2.1,
-    y + 0.42,
+    W / 2 - 1.4,
+    y + 0.12,
     innerL - 0.8,
-    2.6,
-    0.1,
+    1.6,
+    0.03,
     TG_ROMAN_PALETTE.ceruleanWater
   );
 
@@ -1228,7 +1398,8 @@ function buildEmporium(ctx: MonumentBuildCtx): Solid[] {
     tufa,
     TG_SURF.opusReticulatum
   );
-  // Heavy travertine quay coping & silex basalt haulage deck
+  // Heavy travertine quay coping over a packed-earth work yard (not one basalt slab: the Emporium's area was beaten earth
+  // and gravel between paved quay edges, cart roads and the marble depot's flags)
   k.box(
     0,
     esplanadeV,
@@ -1240,6 +1411,23 @@ function buildEmporium(ctx: MonumentBuildCtx): Solid[] {
     TG_SURF.grandAshlar,
     TG_SURF.silexBasalt
   );
+  const plan = emporiumQuay(ctx.p.L, ctx.p.W);
+  k.box(0, esplanadeV - 0.2, quayY, innerL - 0.6, esplanadeD - 0.5, 0.04, "#b59a72", undefined, EMPORIUM_EARTH);
+  // the quay's edge band of travertine flags along the river wall, where cargo comes off the boats
+  const quayBandD = 6.5;
+  k.box(0, riverWallV - quayBandD / 2 - 0.2, quayY, innerL - 0.4, quayBandD, 0.12, travWarm, TG_SURF.travertineAshlar, EMPORIUM_FLAGS);
+  // the haul road of basalt along the warehouse fronts
+  const haulD = 5.6;
+  k.box(0, plan.horreaFront + haulD / 2, quayY, innerL - 0.4, haulD, 0.12, TG_ROMAN_PALETTE.silexBasalt, TG_SURF.grandAshlar, TG_SURF.silexBasalt);
+  // cart roads of basalt from each river stair to the haul road, across the work yards
+  for (const mu of plan.modules) {
+    for (const su of [-1, 1]) {
+      const laneU = mu + su * plan.modW * 0.14;
+      const laneV0 = plan.horreaFront + haulD, laneV1 = riverWallV - quayBandD - 0.2;
+      if (laneV1 - laneV0 < 2) continue;
+      k.box(laneU, (laneV0 + laneV1) / 2, quayY, 3.2, laneV1 - laneV0, 0.11, TG_ROMAN_PALETTE.silexBasalt, TG_SURF.grandAshlar, TG_SURF.silexBasalt);
+    }
+  }
 
   // 3. Rhythmic Lungotevere Testaccio Modules: Diagonal Cordonate Ramps, Gradus Stairs, & Pierced Travertine Mooring Corbels
   const nMods = Math.max(2, Math.min(12, Math.round(innerL / 42)));
@@ -1270,10 +1458,10 @@ function buildEmporium(ctx: MonumentBuildCtx): Solid[] {
       k.box(
         mu,
         riverWallV + runD / 2 - 0.15,
-        y + 0.4,
+        y,
         rampSpanU * 0.48,
         Math.max(0.5, runD),
-        Math.max(0.18, (quayH - 0.4) * frac),
+        Math.max(0.18, (quayH - 0.4) * frac) + 0.4,
         shade(trav, 0.96),
         TG_SURF.travertineAshlar,
         TG_SURF.marblePaving
@@ -1285,10 +1473,10 @@ function buildEmporium(ctx: MonumentBuildCtx): Solid[] {
       k.frustum(
         ru,
         riverWallV + rampOutD * 0.42,
-        y + 0.4,
+        y,
         rampSpanU * 0.32,
         rampOutD * 0.92,
-        quayH - 0.4,
+        quayH,
         rampSpanU * 0.28,
         rampOutD * 0.32,
         travWarm,
@@ -1432,56 +1620,10 @@ function buildEmporium(ctx: MonumentBuildCtx): Solid[] {
       }
     }
 
-    // Roman Timber Polyspaston Treadwheel Crane at alternating quay bays
-    if (m % 2 === 0) {
-      const craneU = mu + modW * 0.24;
-      const craneV = riverWallV - 2.6;
-      const mastH = Math.max(3.4, H * 0.78);
-      // Heavy oak base sill
-      k.box(craneU, craneV, quayY, 3.2, 3.8, 0.32, darkOak, TG_SURF.timberGrain);
-      // Slatted oak treadwheel drum (calcantes wheel)
-      k.cyl(craneU, craneV - 0.65, quayY + 0.32, 1.45, 0.95, oak, 12, undefined, TG_SURF.timberGrain);
-      // Inclined sheerleg A-frame jib extending toward river edge
-      k.frustum(
-        craneU,
-        craneV + 0.65,
-        quayY + 0.32,
-        1.65,
-        1.5,
-        mastH,
-        0.52,
-        0.65,
-        darkOak,
-        TG_SURF.timberGrain
-      );
-      // Bronze pulley block & suspended travertine ashlar block
-      k.box(
-        craneU,
-        craneV + 1.35,
-        quayY + 0.32 + mastH - 0.35,
-        0.48,
-        1.25,
-        0.38,
-        TG_ROMAN_PALETTE.agedBronze,
-        undefined,
-        undefined,
-        0,
-        true
-      );
-      k.box(
-        craneU,
-        craneV + 1.65,
-        quayY + 1.15,
-        1.1,
-        0.95,
-        0.85,
-        TG_ROMAN_PALETTE.cipollino,
-        TG_SURF.grandAshlar,
-        undefined,
-        0,
-        true
-      );
-    }
+    // (the treadwheel cranes are the city's polyspastos props, set on this quay at plan.cranes)
+
+    // The work yard of this bay: cargo landed and waiting for the carts, piled between the cart roads
+    emporiumCargo(k, mu, plan, riverWallV - quayBandD - 0.2, quayY, m);
   }
 
   // 4. Landward Vaulted Quay Cryptoporticus & Horrea Ranges (-v side) + Central Statio Annonae Portico
@@ -1549,49 +1691,75 @@ function buildEmporium(ctx: MonumentBuildCtx): Solid[] {
     }
 
     const rangeW = slotW * 0.84;
-    k.quoinedWallBox(ru, horreaV, quayY, rangeW, horreaD, horreaWallH, {
-      wallColor: mix(tufa, brick, 0.38),
+    // the ranges are not one shed repeated: some are two storeys of brick (the upper floor lit by high slit windows,
+    // as at the Horrea Epagathiana in Ostia), their brick and tile from different kilns
+    const twoStorey = rIdx % 3 !== 1;
+    const rangeH = twoStorey ? horreaWallH * 1.55 : horreaWallH;
+    const rangeBrick = mix(mix(tufa, brick, 0.38), k.rng.pick([brick, TG_ROMAN_PALETTE.opusBrickDark, tufa]), 0.3);
+    k.quoinedWallBox(ru, horreaV, quayY, rangeW, horreaD, rangeH, {
+      wallColor: rangeBrick,
       quoinColor: trav,
       dadoColor: TG_ROMAN_PALETTE.pompeianOchre,
       surf: TG_SURF.opusTestaceum,
-      floors: 1,
+      floors: twoStorey ? 2 : 1,
     });
-    // Multi-bay vaulted Roman cargo loggia facing +v onto the quay
-    const loggiaSpan = rangeW * 0.94;
-    const loggiaBays = Math.max(5, Math.min(11, Math.round(loggiaSpan / 5.2)));
-    const loggiaH = horreaWallH * 0.88;
-    const loggiaAw = Math.min(
-      (loggiaSpan / Math.max(1, loggiaBays)) * 0.62,
-      Math.max(0.85, (loggiaH - 0.65) * 1.2)
-    );
-    const loggiaAh = Math.max(0.45, Math.min(loggiaH * 0.56, loggiaH - loggiaAw / 2 - 0.34));
-    k.arcade(
-      ru,
-      horreaV + horreaD / 2 + 0.22,
-      quayY,
-      loggiaSpan,
-      0.85,
-      loggiaH,
-      loggiaBays,
-      loggiaAw,
-      loggiaAh,
-      travWarm,
-      0,
-      TG_SURF.travertineAshlar
-    );
-    k.saggingGableRoof(
-      ru,
-      horreaV,
-      quayY + horreaWallH,
-      rangeW,
-      horreaD,
-      Math.min(2.1, horreaD * 0.13),
-      {
-        gableWallColor: tufa,
-        eaveOverhang: 0.36,
-        segments: 3,
+    if (twoStorey) {
+      const nWin = Math.max(3, Math.floor(rangeW / 4.2));
+      for (let wi = 0; wi < nWin; wi++) {
+        const wu = ru - rangeW / 2 + (wi + 0.5) * (rangeW / nWin);
+        // a slit window high in the upper storey: dark void in a travertine frame, on the quay face and the rear
+        for (const side of [1, -1]) {
+          const wv = horreaV + side * (horreaD / 2 + 0.03);
+          k.box(wu, wv, quayY + rangeH * 0.72, 0.62, 0.12, 1.05, trav, TG_SURF.travertineAshlar, undefined, 0, true);
+          k.box(wu, wv + side * 0.02, quayY + rangeH * 0.72 + 0.12, 0.34, 0.12, 0.8, "#2e2420", undefined, undefined, 0, true);
+        }
       }
-    );
+    }
+    const faceV = horreaV + horreaD / 2;
+    if (rIdx % 3 === 2) {
+      // Multi-bay vaulted Roman cargo loggia facing +v onto the quay
+      const loggiaSpan = rangeW * 0.94;
+      const loggiaBays = Math.max(5, Math.min(11, Math.round(loggiaSpan / 5.2)));
+      const loggiaH = horreaWallH * 0.88;
+      const loggiaAw = Math.min(
+        (loggiaSpan / Math.max(1, loggiaBays)) * 0.62,
+        Math.max(0.85, (loggiaH - 0.65) * 1.2)
+      );
+      const loggiaAh = Math.max(0.45, Math.min(loggiaH * 0.56, loggiaH - loggiaAw / 2 - 0.34));
+      k.arcade(
+        ru,
+        faceV + 0.22,
+        quayY,
+        loggiaSpan,
+        0.85,
+        loggiaH,
+        loggiaBays,
+        loggiaAw,
+        loggiaAh,
+        travWarm,
+        0,
+        TG_SURF.travertineAshlar
+      );
+    } else {
+      emporiumHorreaFront(k, ru, faceV, quayY, rangeW, rangeH, horreaWallH, rangeBrick, trav, rIdx);
+    }
+    if (rIdx % 4 === 3) {
+      k.hippedTileRoof(ru, horreaV, quayY + rangeH, rangeW + 0.7, horreaD + 0.7, Math.min(2.6, horreaD * 0.15), k.pickKilnTile());
+    } else {
+      k.saggingGableRoof(
+        ru,
+        horreaV,
+        quayY + rangeH,
+        rangeW,
+        horreaD,
+        Math.min(2.1, horreaD * (twoStorey ? 0.15 : 0.13)),
+        {
+          gableWallColor: rangeBrick,
+          eaveOverhang: 0.36,
+          segments: 3,
+        }
+      );
+    }
   }
 
   // Twin travertine harbor beacon brazier piers flanking central river ramp
@@ -2127,6 +2295,11 @@ export const MONUMENT_SHARD_M23: MonumentBlueprint[] = [
       },
     },
     build: buildEmporium,
+    quay: (L: number, W: number, H: number) => {
+      const q = emporiumQuay(L, W);
+      // the deck stands quayH (buildEmporium) above the ground, its flags and roads 0.12 m over that
+      return { edge: q.edge, yard: q.yard, cranes: q.cranes, top: Math.min(2.4, Math.max(4.5, H) * 0.4) + 0.12 };
+    },
   },
   {
     meta: {

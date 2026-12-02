@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rome UI concept 3 · Domus (Roman house)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* Concept 3: DOMUS. The interface is a piece of Roman architecture: you look out at the city
+   through a marble portico. The entablature above carries the date and the city's stores as
+   metopes, fluted columns frame the view, bronze medallions sit on the stylobate below, and the
+   panels are fresco walls with mosaic borders, wax tablets and papyrus. Static page, no engine. */
+:root {
+  --display: "Cinzel", "Trajan Pro", Georgia, serif;
+  --body: "EB Garamond", "Iowan Old Style", Georgia, serif;
+  --ink: #f8eed9; --dim: #e0c8a8; --ink-bronze: #2a1c0c; --gold: #e8c170; --minium: #a3261c; --marble-ink: #3a2d26;
+  --good: #b4d184; --line: rgba(247, 226, 190, 0.3); --tile: 128px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #171110; color: var(--ink); font-family: var(--body); font-size: 16px; overflow: hidden; }
+button { font: inherit; color: inherit; cursor: pointer; }
+
+.review { position: fixed; inset: 0 0 auto 0; height: 34px; z-index: 50; display: flex; align-items: center; gap: 14px; padding: 0 12px;
+  background: #111; color: #cfcfcf; font: 500 12px/1 system-ui, sans-serif; border-bottom: 1px solid #333; }
+.review b { color: #fff; font-weight: 600; }
+.review a, .review button { color: #cfcfcf; text-decoration: none; padding: 5px 9px; border-radius: 5px; border: 1px solid transparent; background: none; font: inherit; }
+.review a:hover, .review button:hover { background: #222; }
+.review [aria-current], .review [aria-pressed="true"] { background: #2d2d2d; border-color: #555; color: #fff; }
+.review .sp { flex: 1; }
+.review small { color: #888; }
+
+.stage { position: fixed; inset: 34px 0 0 0; overflow: hidden; user-select: none; }
+.backdrop { position: absolute; inset: 0; background: #2a2a2a center / cover no-repeat; }
+.stage[data-view="aerial"] .backdrop { background-image: url(assets/aerial-colosseum.jpg); }
+.stage[data-view="street"] .backdrop { background-image: url(assets/street.jpg); }
+.stage[data-view="time"] .backdrop { background-image: url(assets/time.jpg); }
+.stage[data-view="time"] :is(.wall, .titulus, .tondo, .street-only, .medals, .metopes) { display: none !important; }
+.stage:not([data-view="time"]) .time-only { display: none !important; }
+.stage:not([data-view="street"]) .street-only { display: none !important; }
+.stage:not([data-view="aerial"]) .aerial-only { display: none !important; }
+
+/* --- materials --- */
+.marble { background: #ebe6da var(--rh-tex-head) 0 0 / var(--tile); color: var(--marble-ink); }
+.mosaic-frame { border: 24px solid #d8d0bd; border-image: var(--rh-tex-frame) 48 / 24px round; background: #6c241d var(--rh-tex-panel) 0 0 / var(--tile); background-clip: padding-box; box-shadow: 0 14px 34px rgba(0,0,0,.55); }
+.mosaic-frame.slim { border-width: 13px; border-image-width: 13px; }
+.wax { background: #2a1f18 var(--rh-tex-inset) 0 0 / var(--tile); border: 4px solid #6b4a2a; border-radius: 2px; box-shadow: inset 0 2px 5px rgba(0,0,0,.6), 0 1px 0 rgba(255,220,170,.2); }
+.papyrus { background: #d9c69a var(--rh-tex-extra) 0 0 / var(--tile); color: #3a2a18; box-shadow: 0 6px 16px rgba(0,0,0,.5); }
+.plaque { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 2px 11px; white-space: nowrap;
+  border: 2px solid #4a3112; border-radius: 3px; background: #b88a45 var(--rh-tex-btn) 0 0 / var(--tile);
+  color: var(--ink-bronze); font: 700 14.5px/1.1 var(--body); text-shadow: 0 1px 0 rgba(255,230,170,.4);
+  box-shadow: inset 0 2px 2px rgba(255,236,190,.5), inset 0 -3px 5px rgba(0,0,0,.45), 0 2px 4px rgba(0,0,0,.5); }
+.plaque:hover { filter: brightness(1.1); }
+.plaque.purple, .plaque[aria-pressed="true"] { background-image: var(--rh-tex-accent); background-color: #5a2132; color: #f6e2b4; text-shadow: 0 1px 2px rgba(0,0,0,.9), 0 0 6px rgba(0,0,0,.7); border-color: #e8c170; }
+.plaque.sm { min-height: 27px; padding: 1px 8px; font-size: 13.5px; }
+h1, h2, h3 { margin: 0; font-family: var(--display); letter-spacing: .08em; text-transform: uppercase; }
+.incised { color: var(--minium); text-shadow: 0 1px 0 rgba(255,255,255,.85), 0 -1px 0 rgba(0,0,0,.22); }
+.ico { flex: none; }
+
+/* --- entablature: architrave inscription and frieze of metopes --- */
+.entab { position: absolute; inset: 0 0 auto 0; height: 78px; z-index: 4; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 0 12px;
+  border-style: solid; border-width: 0 0 14px 0; border-image: var(--rh-tex-frame) 48 / 0 0 14px 0 round;
+  box-shadow: 0 8px 18px rgba(0,0,0,.55), inset 0 -3px 0 rgba(0,0,0,.18), inset 0 3px 0 rgba(255,255,255,.6); }
+.entab .side { display: flex; align-items: center; gap: 0; min-width: 0; }
+.entab .side.r { justify-content: flex-end; }
+.metopes { display: flex; margin: 0; padding: 0; list-style: none; overflow: hidden; }
+.metopes li { display: grid; justify-items: center; align-content: center; gap: 1px; width: 66px; height: 52px; position: relative;
+  box-shadow: inset 0 0 0 1px rgba(58,45,38,.28), inset 0 2px 4px rgba(0,0,0,.14); }
+.metopes li + li { margin-left: 18px; }
+/* triglyph between metopes */
+.metopes li + li::before { content: ""; position: absolute; left: -16px; top: 0; bottom: 0; width: 14px;
+  background: repeating-linear-gradient(90deg, rgba(58,45,38,.55) 0 2px, rgba(255,255,255,.5) 2px 3px, transparent 3px 5px); }
+.metopes .ico { color: var(--minium); }
+.metopes b { font: 700 15px/1 var(--display); letter-spacing: .03em; }
+.metopes small { font-size: 11px; font-style: italic; line-height: 1; }
+.tabula { display: grid; justify-items: center; padding: 6px 44px 7px; border: 0; background: none; color: var(--marble-ink); white-space: nowrap;
+  clip-path: polygon(26px 0, calc(100% - 26px) 0, calc(100% - 26px) 30%, 100% 14%, 100% 86%, calc(100% - 26px) 70%, calc(100% - 26px) 100%, 26px 100%, 26px 70%, 0 86%, 0 14%, 26px 30%);
+  background: #f3efe4 var(--rh-tex-head) 40px 20px / var(--tile); box-shadow: inset 0 0 0 2px rgba(58,45,38,.35); }
+.tabula b { font: 700 23px/1.1 var(--display); letter-spacing: .14em; }
+.tabula small { font-size: 14px; font-style: italic; }
+.menu { margin-right: 14px; font-family: var(--display); letter-spacing: .14em; text-transform: uppercase; }
+.sundial { display: grid; justify-items: end; margin-right: 12px; line-height: 1.05; white-space: nowrap; }
+.sundial b { font: 700 19px/1 var(--display); }
+.sundial small { font-style: italic; font-size: 13px; }
+.live { width: 8px; height: 8px; border-radius: 50%; background: #ff5a3c; box-shadow: 0 0 6px #ff5a3c; }
+
+/* --- columns --- */
+.col { position: absolute; top: 92px; bottom: 100px; width: 46px; z-index: 3;
+  background: repeating-linear-gradient(90deg, rgba(40,30,24,.34) 0 1px, rgba(255,255,255,.55) 2px 4px, rgba(0,0,0,0) 4px 7.6px), #e6e0d2 var(--rh-tex-head) 0 0 / var(--tile);
+  box-shadow: inset 7px 0 9px -4px rgba(0,0,0,.45), inset -7px 0 9px -4px rgba(0,0,0,.45), 0 0 18px rgba(0,0,0,.5); }
+.col.l { left: 8px; } .col.r { right: 8px; }
+.col::before, .col::after { content: ""; position: absolute; left: -8px; right: -8px; height: 20px; background: #ebe6da var(--rh-tex-head) 0 0 / var(--tile);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.7), inset 0 -3px 4px rgba(0,0,0,.3), 0 3px 6px rgba(0,0,0,.45); }
+.col::before { top: -4px; border-radius: 2px 2px 9px 9px; }
+.col::after { bottom: -4px; border-radius: 9px 9px 2px 2px; }
+
+/* --- stylobate with medallions --- */
+.stylo { position: absolute; inset: auto 0 0 0; height: 104px; z-index: 4; }
+.stylo .step1 { position: absolute; inset: 0 0 34px 0; box-shadow: inset 0 3px 0 rgba(255,255,255,.7), inset 0 -4px 6px rgba(0,0,0,.28), 0 -8px 18px rgba(0,0,0,.5); }
+.stylo .step2 { position: absolute; inset: auto 0 0 0; height: 34px; background: #e5ddca var(--rh-tex-bar) 0 0 / var(--tile); box-shadow: inset 0 4px 6px rgba(0,0,0,.4); }
+.medals { position: absolute; left: 50%; top: -16px; transform: translateX(-50%); display: flex; gap: 12px; }
+.medal { display: grid; justify-items: center; gap: 3px; border: 0; background: none; padding: 0; color: var(--marble-ink); font: italic 500 13px/1 var(--body); }
+.medal span { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; border: 2px solid #4a3112; color: var(--ink-bronze);
+  background: #b88a45 var(--rh-tex-btn) 0 0 / var(--tile);
+  box-shadow: inset 0 2px 3px rgba(255,236,190,.55), inset 0 -4px 6px rgba(0,0,0,.5), 0 4px 7px rgba(0,0,0,.6); }
+.medal[aria-pressed="true"] span { background-image: var(--rh-tex-accent); background-color: #5a2132; color: #f6e2b4; border-color: #e8c170; }
+.medal:hover span { filter: brightness(1.12); }
+.medal.sep { margin-left: 14px; }
+
+/* --- the round plan --- */
+.tondo { position: absolute; left: 66px; bottom: 24px; z-index: 5; padding: 10px; border-radius: 50%; line-height: 0;
+  background: #5a2132 var(--rh-tex-accent) 0 0 / var(--tile);
+  box-shadow: inset 0 2px 3px rgba(255,220,200,.4), inset 0 -3px 6px rgba(0,0,0,.6), 0 0 0 2px #e8c170, 0 6px 16px rgba(0,0,0,.6); }
+.tondo canvas { width: 150px; height: 150px; display: block; border-radius: 50%; box-shadow: 0 0 0 2px #1f1b1b; }
+
+/* --- fresco wall panel --- */
+.wall { position: absolute; right: 66px; top: 106px; width: min(440px, calc(100vw - 132px)); max-height: calc(100% - 106px - 122px); display: flex; flex-direction: column; z-index: 2; }
+.wall[hidden] { display: none; }
+.wall-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 7px 6px 14px; box-shadow: inset 0 -2px 4px rgba(0,0,0,.2), 0 2px 5px rgba(0,0,0,.4); }
+.wall-head h2 { font-size: 17px; }
+.wall-body { overflow-y: auto; padding: 13px 15px 15px; line-height: 1.38; scrollbar-width: thin; scrollbar-color: var(--gold) transparent;
+  background: rgba(40,14,11,.5); box-shadow: inset 0 0 0 3px rgba(31,27,27,.55), inset 0 0 0 4px rgba(232,193,112,.5); }
+.wall-body::after { content: ""; display: block; height: 16px; margin: 14px -11px -11px; background: #1d1917 var(--tx-black) 0 0 / var(--tile); box-shadow: inset 0 1px 0 rgba(232,193,112,.6); }
+.wall-body p { margin: 0 0 10px; }
+.sect { margin: 16px 0 8px; text-align: center; color: var(--gold); font: 700 13px/1.2 var(--display); letter-spacing: .12em; text-transform: uppercase; }
+.sect::after { content: ""; display: block; height: 6px; margin-top: 4px;
+  background: linear-gradient(90deg, transparent, var(--gold) 20% 80%, transparent) 0 50% / 100% 1px no-repeat, radial-gradient(circle, var(--gold) 0 2.5px, transparent 3px) 50% 50% / 12px 6px no-repeat; }
+.dim { color: var(--dim); }
+.fine { color: var(--dim); font-size: 13.5px; font-style: italic; }
+.census { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 14px; margin: 0 0 12px; }
+.census dt { color: var(--dim); font-size: 13px; font-style: italic; }
+.census dd { margin: 0; font: 700 18px/1.15 var(--display); letter-spacing: .03em; }
+.census small { display: block; color: var(--dim); font: 400 13px/1.2 var(--body); letter-spacing: 0; }
+.band { margin: 8px 0; }
+.band-head { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 3px; }
+.band-head span { color: var(--dim); font-style: italic; }
+.band-track { height: 12px; border: 1px solid #1f1b1b; background: rgba(0,0,0,.4); }
+.band-fill { height: 100%; background: #d9b56a var(--tx-giallo) 0 0 / var(--tile); box-shadow: inset 0 1px 0 rgba(255,255,255,.5); }
+.fasti { margin: 0; padding: 0; list-style: none; }
+.fasti li { display: grid; grid-template-columns: auto 1fr; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.fasti b.y { font: 700 13.5px/1.5 var(--display); color: var(--gold); white-space: nowrap; }
+.fasti span { display: block; color: var(--dim); font-size: 14.5px; }
+.goods { margin: 0; padding: 0; list-style: none; }
+.goods li { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.goods .ico { color: var(--gold); }
+.goods .bar { display: block; height: 7px; margin-top: 3px; border: 1px solid rgba(0,0,0,.5); }
+.goods small { display: block; color: var(--dim); font-size: 13px; font-style: italic; }
+.goods b.n { font: 700 15px/1 var(--display); }
+.tablets { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tablet { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; color: #eadcc3; }
+.tablet.away { opacity: .72; }
+.tablet .seal { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 2px solid #4a3112; color: var(--ink-bronze); background: #b88a45 var(--rh-tex-btn) 0 0 / var(--tile);
+  box-shadow: inset 0 2px 2px rgba(255,236,190,.5), inset 0 -3px 4px rgba(0,0,0,.5); }
+.tablet b { font-size: 16.5px; }
+.tablet span, .tablet small { display: block; color: #c9b596; font-size: 14px; }
+.tablet em { font-style: italic; }
+.tabs { display: flex; justify-content: center; gap: 4px; margin-bottom: 10px; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cards li { display: grid; gap: 1px; padding: 8px 10px; color: #eadcc3; font-size: 14.5px; }
+.cards .ico { color: var(--gold); }
+.cards small { color: #c9b596; font-style: italic; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.scroll { margin-bottom: 10px; padding: 11px 14px; border-radius: 2px; position: relative; }
+.scroll::before, .scroll::after { content: ""; position: absolute; left: -5px; right: -5px; height: 8px; border-radius: 4px; background: linear-gradient(#7a5a34, #4a3112); box-shadow: 0 2px 4px rgba(0,0,0,.5); }
+.scroll::before { top: -4px; } .scroll::after { bottom: -4px; }
+.scroll.on { outline: 2px solid var(--minium); outline-offset: 2px; }
+.scroll h3 { font-size: 15px; color: var(--minium); }
+.scroll .who { font-style: italic; font-size: 14px; }
+.scroll p { margin: 4px 0 6px; }
+.scroll .pay { float: right; font: 700 13.5px/1.4 var(--display); color: #6b3a12; }
+.steps { margin: 0 0 8px; padding: 0; list-style: none; font-size: 15px; display: grid; gap: 2px; }
+.steps li { display: flex; gap: 6px; align-items: flex-start; }
+.steps .done { opacity: .6; text-decoration: line-through; }
+.floor { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; margin: 0; padding: 8px; list-style: none; background: #e5ddca var(--rh-tex-bar) 0 0 / var(--tile); border: 3px solid #1f1b1b; }
+.floor li { position: relative; display: grid; place-items: center; aspect-ratio: 1; color: #3a2d26; box-shadow: inset 0 0 0 1px rgba(31,27,27,.5); }
+.floor li.sel { box-shadow: inset 0 0 0 3px var(--minium); }
+.floor span { position: absolute; right: 5px; bottom: 3px; font: 700 13px/1 var(--display); }
+.bigmap { padding: 8px; border: 3px solid #1f1b1b; }
+.bigmap canvas { width: 100%; aspect-ratio: 1; display: block; }
+.menu-list { display: grid; gap: 7px; }
+.menu-list .plaque { justify-content: flex-start; width: 100%; }
+
+/* --- titulus: the selected resident, as an inscribed plaque --- */
+.titulus { position: absolute; left: 66px; top: 106px; width: 320px; padding: 12px 14px; z-index: 2; box-shadow: 0 10px 24px rgba(0,0,0,.55), inset 0 0 0 2px rgba(58,45,38,.3), inset 0 0 0 5px rgba(255,255,255,.35); }
+.titulus h3 { font-size: 17px; text-align: center; }
+.titulus .l { text-align: center; font-style: italic; font-size: 14.5px; margin: 2px 0 8px; }
+.titulus .life { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font: 700 12px/1 var(--display); }
+.titulus .life span { height: 7px; border: 1px solid #3a2d26; }
+.titulus .life i { display: block; height: 100%; background: var(--minium); }
+.titulus p { margin: 8px 0; font-size: 15px; }
+.laurel { position: absolute; display: grid; justify-items: center; transform: translate(-50%, -100%); color: var(--gold); filter: drop-shadow(0 2px 4px #000); }
+.laurel span { padding: 2px 10px; border-radius: 999px; background: rgba(38,16,12,.88); border: 1px solid var(--gold); font: 600 12.5px/1.3 var(--display); letter-spacing: .05em; white-space: nowrap; }
+
+/* --- street level --- */
+.compass { position: absolute; left: 50%; top: 104px; transform: translateX(-50%); width: 340px; height: 28px; overflow: hidden; z-index: 2; border: 3px solid #1f1b1b; background: #e5ddca var(--rh-tex-bar) 0 0 / var(--tile); color: #3a2d26; }
+.compass span { position: absolute; top: 50%; transform: translate(-50%, -50%); font: italic 500 13px/1 var(--body); }
+.compass .c { font: 700 14px/1 var(--display); }
+.compass .goal { top: 0; transform: translateX(-50%); border: 6px solid transparent; border-top-color: var(--minium); }
+.errand { position: absolute; left: 66px; top: 110px; width: 300px; z-index: 2; }
+.prompt { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 6px 14px; white-space: nowrap; z-index: 2; background-color: rgba(60,18,14,.9); }
+.prompt kbd { padding: 4px 9px; border: 1px solid var(--gold); color: var(--gold); font: 700 14px/1 var(--display); }
+.prompt small { color: var(--dim); font-style: italic; margin-left: 6px; }
+.hotbar { position: absolute; right: 70px; bottom: 44px; z-index: 5; display: flex; margin: 0; padding: 5px; list-style: none; background: #e5ddca var(--rh-tex-bar) 0 0 / var(--tile); border: 3px solid #1f1b1b; box-shadow: 0 4px 10px rgba(0,0,0,.5); }
+.hotbar li { position: relative; display: grid; place-items: center; width: 46px; height: 46px; color: #3a2d26; box-shadow: inset 0 0 0 1px rgba(31,27,27,.5); }
+.hotbar span { position: absolute; right: 4px; bottom: 2px; font: 700 12px/1 var(--display); }
+.waypoint { position: absolute; left: 61%; top: 36%; display: grid; justify-items: center; color: var(--gold); filter: drop-shadow(0 2px 4px #000); z-index: 1; }
+.waypoint span { padding: 1px 8px; border-radius: 999px; background: rgba(38,16,12,.88); font: 700 12.5px/1.3 var(--display); }
+
+/* --- time control: the fasti --- */
+.tm-tab { position: absolute; left: 66px; top: 110px; width: 340px; padding: 14px 16px; box-shadow: 0 10px 24px rgba(0,0,0,.55), inset 0 0 0 2px rgba(58,45,38,.3), inset 0 0 0 5px rgba(255,255,255,.35); }
+.tm-tab .k { font: 700 12px/1 var(--display); letter-spacing: .16em; }
+.tm-tab .y { font: 700 44px/1.05 var(--display); letter-spacing: .08em; }
+.tm-tab .a { font-style: italic; margin-bottom: 6px; }
+.tm-tab ul { margin: 8px 0 0; padding: 0; list-style: none; font-size: 15px; }
+.tm-tab li b { font: 700 15px/1 var(--display); }
+.tm-roll { position: absolute; right: 66px; top: 114px; width: 320px; }
+.slab { position: absolute; left: 66px; right: 66px; bottom: 16px; z-index: 5; padding: 12px 16px 10px; box-shadow: 0 12px 28px rgba(0,0,0,.6), inset 0 0 0 2px rgba(58,45,38,.3), inset 0 0 0 6px rgba(255,255,255,.35); }
+.transport { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.transport .sp { flex: 1; }
+.transport .fine { color: var(--marble-ink); }
+.strip { position: relative; height: 112px; }
+.strip .eras { position: absolute; inset: 0 0 auto 0; height: 30px; display: flex; border-top: 2px solid var(--marble-ink); border-bottom: 1px solid var(--marble-ink); }
+.strip .eras span { height: 100%; overflow: hidden; padding: 6px 6px; font: 700 11.5px/1.3 var(--display); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; text-overflow: ellipsis; border-right: 1px solid var(--marble-ink); }
+.strip .eras span:nth-child(odd) { background: rgba(58,45,38,.08); }
+.strip svg { position: absolute; left: 0; right: 0; top: 34px; width: 100%; height: 44px; }
+.strip .ticks { position: absolute; left: 0; right: 0; top: 80px; height: 10px; }
+.strip .ticks i { position: absolute; width: 0; height: 0; border: 4px solid transparent; border-bottom: 9px solid var(--marble-ink); transform: translateX(-50%); top: -2px; }
+.strip .ax { position: absolute; left: 0; right: 0; bottom: 0; height: 16px; border-top: 1px solid var(--marble-ink); font: 700 11px/1.6 var(--display); letter-spacing: .04em; }
+.strip .ax span { position: absolute; transform: translateX(-50%); }
+.gnomon { position: absolute; top: -8px; bottom: 16px; width: 5px; border-radius: 2px; background: #b88a45 var(--rh-tex-btn) 0 0 / var(--tile); border: 1px solid #4a3112; box-shadow: 4px 2px 6px rgba(0,0,0,.45); transform: translateX(-50%); }
+.gnomon b { position: absolute; left: 50%; top: -30px; transform: translateX(-50%); padding: 4px 11px; border: 2px solid #e8c170; border-radius: 3px; background: #5a2132 var(--rh-tex-accent) 0 0 / var(--tile); color: #f6e2b4; font: 700 13px/1.2 var(--display); letter-spacing: .08em; white-space: nowrap; text-shadow: 0 1px 2px #000; }
+
+@media (max-width: 1320px) { .metopes li { width: 56px; } .metopes small { display: none; } .medal { font-size: 0; } }
+@media (max-width: 1080px) { .titulus, .tm-roll { display: none; } .metopes li:nth-child(n+4) { display: none; } }
+</style>
+</head>
+<body>
+<nav class="review" aria-label="Review">
+  <b>Rome UI concepts</b>
+  <a href="imperium.html">1 · Imperium</a>
+  <a href="aedile.html">2 · Aedile</a>
+  <a href="domus.html" aria-current="page">3 · Domus</a>
+  <span class="sp"></span>
+  <span>View:</span>
+  <button data-view="aerial" aria-pressed="true">Bird's-eye</button>
+  <button data-view="street" aria-pressed="false">Street level</button>
+  <button data-view="time" aria-pressed="false">Time control</button>
+  <small>static mockup · sample data, AD 320</small>
+</nav>
+
+<div class="stage" id="stage" data-view="aerial">
+  <div class="backdrop"></div>
+
+  <span class="laurel aerial-only" style="left:45%;top:57%" id="laurel"></span>
+
+  <header class="entab marble">
+    <div class="side">
+      <button class="plaque purple menu" id="menu"></button>
+      <ul class="metopes" id="metL"></ul>
+    </div>
+    <button class="tabula" id="tabula" title="Open the time control">
+      <b class="incised" id="auc"></b>
+      <small>AD 320 · Late antique Christian Rome</small>
+    </button>
+    <div class="side r">
+      <ul class="metopes" id="metR"></ul>
+      <span style="width:16px"></span>
+      <span class="sundial"><b>16:40</b><small>hora undecima</small></span>
+      <button class="plaque sm purple"><i class="live"></i> Live · 2</button>
+    </div>
+  </header>
+
+  <div class="col l"></div>
+  <div class="col r"></div>
+
+  <aside class="titulus marble aerial-only" id="titulus"></aside>
+
+  <section class="wall mosaic-frame" id="wall">
+    <header class="wall-head marble"><h2 class="incised" id="wallTitle"></h2><button class="plaque sm" id="wallClose" aria-label="Close"></button></header>
+    <div class="wall-body" id="wallBody"></div>
+  </section>
+
+  <!-- street level -->
+  <div class="compass street-only">
+    <span style="left:14%">NW</span><span class="c" style="left:36%">N</span><span style="left:58%">NE</span><span class="c" style="left:80%">E</span>
+    <span class="goal" style="left:66%"></span>
+  </div>
+  <aside class="errand papyrus scroll street-only" id="errand"></aside>
+  <div class="waypoint street-only" id="waypoint"></div>
+  <div class="prompt mosaic-frame slim street-only"><kbd>E</kbd><span>Talk to <b>Flavia Paulla</b><small>wool-seller</small></span></div>
+  <ul class="hotbar street-only" id="hotbar"></ul>
+
+  <div class="tondo"><canvas id="mini"></canvas></div>
+
+  <footer class="stylo">
+    <div class="step1 marble"></div>
+    <div class="step2"></div>
+    <nav class="medals" id="medals" aria-label="Panels and views"></nav>
+  </footer>
+
+  <!-- time control -->
+  <section class="tm-tab marble time-only" id="tmTab"></section>
+  <aside class="tm-roll papyrus scroll time-only" id="tmRoll"></aside>
+  <footer class="slab marble time-only">
+    <div class="transport" id="transport"></div>
+    <div class="strip" id="strip"></div>
+  </footer>
+</div>
+
+<script src="assets/data.js"></script>
+<script src="assets/icons.js"></script>
+<script src="assets/tex.js"></script>
+<script src="assets/mock.js"></script>
+<script>
+(function () {
+  var M = RomeMock, D = RomeData, I = RomeIcon, L = RomeTex.lib, $ = function (id) { return document.getElementById(id); };
+  var stage = $("stage"), root = document.documentElement;
+  RomeTex.dress("domus");
+  // two more painted and quarried surfaces for this page: the black dado, and giallo antico marble
+  root.style.setProperty("--tx-black", RomeTex.url(L.plaster({ base: "#1d1917", shade: "#0f0d0c", cracks: 4, seed: 91 }), { relief: 1.2, ambient: 0.6 }));
+  root.style.setProperty("--tx-giallo", RomeTex.url(L.marble({ base: "#dcb96c", cloud: "#c99a4a", vein: "#8a3b2a", bands: [2, 1], turbulence: 1.1, sharpness: 9, strength: 0.6, seed: 92 }), { relief: 1.1, ambient: 0.62, spec: 0.1, specPow: 20 }));
+
+  var MAP = { land: "#e7e0d1", quarter: "#d2c7b1", water: "#7fa3b5", street: "#8a7868", major: "#4f4036", wall: "#8e2b22", site: "#3a2d26", ruin: "#a59c8c", green: "#9aa77a", mark: "#b8860b", view: "#a3261c" };
+  var marks = M.notables.filter(function (n) { return n.here; });
+  var view = { x: 620, z: 190, bearing: -42, reach: 700 };
+  var c = M.city;
+
+  // --- entablature
+  $("menu").innerHTML = I("menu", 18) + " Menu";
+  $("auc").textContent = "A·V·C " + M.toRoman(M.auc(c.year));
+  function metope(r) { return '<li title="' + r.label + '">' + I(r.icon, 18) + "<b>" + r.value + "</b><small>" + r.label + "</small></li>"; }
+  $("metL").innerHTML = M.resources.slice(0, 4).map(metope).join("");
+  $("metR").innerHTML = M.resources.slice(4).map(metope).join("");
+  $("wallClose").innerHTML = I("close", 14);
+  $("laurel").innerHTML = I("laurel", 22) + "<span>" + M.selected.name + "</span>";
+
+  // --- medallions on the stylobate
+  var more = [{ id: "walk", label: "Walk", icon: "walk", sep: true }, { id: "time", label: "Time", icon: "hourglass" }, { id: "tour", label: "Tour", icon: "flag" }];
+  $("medals").innerHTML = M.dock.concat(more).map(function (d) {
+    return '<button class="medal' + (d.sep ? " sep" : "") + '" data-cmd="' + d.id + '" title="' + d.label + '"><span>' + I(d.icon, 26) + "</span>" + d.label + "</button>";
+  }).join("");
+
+  // --- titulus
+  var s = M.selected;
+  $("titulus").innerHTML = '<h3 class="incised">' + s.name + '</h3><div class="l">' + s.line + '</div><div class="life">' + s.born + '<span><i style="width:' + s.lifePct + '%"></i></span>' + s.died + "</div>" +
+    "<p><b>Now, " + c.hora + ":</b> " + s.now + '.</p><div class="row" style="justify-content:center;margin-bottom:0"><button class="plaque sm">' + I("target", 14) + ' Go to</button><button class="plaque sm">' + I("eye", 14) + ' Follow</button><button class="plaque sm purple">' + I("talk", 14) + " Converse</button></div>";
+
+  // --- walls
+  function census(l, v, n) { return "<div><dt>" + l + "</dt><dd>" + v + (n ? "<small>" + n + "</small>" : "") + "</dd></div>"; }
+  function band(l, pct, t) { return '<div class="band"><div class="band-head"><span>' + l + "</span><b>" + t + '</b></div><div class="band-track"><div class="band-fill" style="width:' + pct + '%"></div></div></div>'; }
+  function tablet(icon, name, a, b, d, away, act) {
+    return '<li class="tablet wax' + (away ? " away" : "") + '"><span class="seal">' + I(icon, 20) + "</span><div><b>" + name + "</b><span>" + a + "</span><em>" + b + "</em>" + (d ? "<small>" + d + "</small>" : "") + "</div>" + (act || "") + "</li>";
+  }
+  var body = {
+    status: function () {
+      return "<p><b>" + c.era + "</b> — " + c.blurb + "</p><dl class='census'>" +
+        census("People", "c. 800,000", c.popRange + " (estimate)") + census("Trend", c.trend + "% a decade", "steady") +
+        census("Houses and shops", c.buildings.toLocaleString()) + census("Monuments", c.monuments, c.ruins + " in ruin · " + c.rising + " rising") +
+        census("Streets", c.streetsKm + " km") + census("Residents followed", "1,600", c.outdoors.toLocaleString() + " out of doors now") + "</dl>" +
+        band("Monuments standing", c.intact, c.intact + "%") + band("Life expectancy at birth", (c.lifeBirth / 50) * 100, c.lifeBirth + " years · " + c.lifeAdult + " for adults") +
+        '<h3 class="sect">Fasti</h3><ul class="fasti">' + M.chronicle.map(function (e) {
+          return '<li><b class="y">' + M.fmtYear(e.year) + "</b><div><b>" + e.title + "</b><span>" + e.text + "</span></div></li>";
+        }).join("") + "</ul>";
+    },
+    economy: function () {
+      var e = M.economy, max = M.goods[0].n;
+      return "<dl class='census'>" + census("Supply routes", e.routes) + census("Deliveries", e.deliveries.toLocaleString(), "shops and sites supplied") + census("Shops and workshops", e.shops.toLocaleString(), e.share + "% of buildings") + "</dl>" +
+        '<div class="row"><button class="plaque">' + I("routes", 16) + " Show the carriers' routes</button></div>" +
+        '<h3 class="sect">What the carters and porters bring</h3><ul class="goods">' + M.goods.map(function (g) {
+          return "<li>" + I(g.icon, 22) + "<div><b>" + g.label + "</b>" + (g.now ? ' <em style="color:var(--good)">on the road now</em>' : "") + '<span class="bar" style="width:' + (g.n / max) * 100 + "%;background:" + g.color + '"></span><small>' + g.how + ", from " + g.from + '</small></div><b class="n">' + g.n.toLocaleString() + "</b></li>";
+        }).join("") + "</ul>";
+    },
+    resources: function () {
+      return "<p>A city of about <b>800,000</b> eats roughly <b>" + M.grainTonnes.toLocaleString() + " tonnes</b> of grain a year (reckoned at 200 kg a head).</p>" +
+        '<h3 class="sect">In the storehouses</h3><ul class="cards">' + M.goods.map(function (g) {
+          return '<li class="wax">' + I(g.icon, 22) + "<b>" + g.label + "</b><span>" + g.n.toLocaleString() + " deliveries · " + g.routes + " routes</span><small>from " + g.from + "</small></li>";
+        }).join("") + '</ul><h3 class="sect">Public works</h3><ul class="fasti">' + D.infrastructure.map(function (r) {
+          return '<li><b class="y">' + M.toRoman(r.count) + "</b><div><b>" + r.label + "</b><span>" + r.names.join(", ") + (r.count > r.names.length ? ", and more" : "") + "</span></div></li>";
+        }).join("") + "</ul>";
+    },
+    map: function () {
+      return '<div class="tabs"><button class="plaque sm">Whole city</button><button class="plaque sm purple">Centre</button><button class="plaque sm">Quarter</button></div><div class="bigmap marble"><canvas id="bigmap"></canvas></div>' +
+        '<p class="fine" style="margin-top:8px">The plan is cut in marble, like the Severan Forma Urbis. Click or drag to move the view; stars mark named figures.</p><h3 class="sect">Go to</h3><div class="row" style="justify-content:center">' +
+        ["Forum", "Colosseum", "Pantheon", "Trajan", "Baths", "Circus", "Subura", "Emporium", "Trastevere", "Seven Hills"].map(function (p, i) { return '<button class="plaque sm' + (i === 1 ? " purple" : "") + '">' + p + "</button>"; }).join("") + "</div>";
+    },
+    people: function () {
+      var go = '<button class="plaque sm">' + I("target", 14) + "</button>";
+      return '<div class="tabs"><button class="plaque sm purple">Named (III)</button><button class="plaque sm">Residents</button><button class="plaque sm">Other ages</button></div><ul class="tablets">' +
+        M.notables.map(function (n) { return tablet("laurel", n.name, n.title + " · " + n.age, n.status, n.here ? "At " + n.place : "", !n.here, n.here ? go : ""); }).join("") + "</ul>" +
+        '<h3 class="sect">In the streets nearby</h3><ul class="tablets">' + M.residents.slice(0, 4).map(function (r) { return tablet(r.out ? "walk" : "house", r.name, r.job + " · " + r.rank, r.doing, r.where + " · " + r.dist + " paces", !r.out, go); }).join("") + "</ul>" +
+        '<h3 class="sect">Other ages</h3><ul class="fasti">' + M.otherAges.map(function (o) { return '<li><b class="y">' + o.year + "</b><div><b>" + o.name + "</b><span>" + o.title + "</span></div></li>"; }).join("") + "</ul>";
+    },
+    quests: function () {
+      return M.quests.map(function (q) {
+        return '<div class="scroll papyrus' + (q.active ? " on" : "") + '"><span class="pay">' + q.reward + " " + c.coin + "</span><h3>" + q.title + '</h3><div class="who">' + q.giver + "</div><p>" + q.brief + '</p><ul class="steps">' +
+          q.steps.map(function (x) { return '<li class="' + (x.done ? "done" : "") + '">' + I(x.done ? "check" : "pin", 15) + x.t + "</li>"; }).join("") + '</ul><button class="plaque sm' + (q.active ? "" : " purple") + '">' + (q.active ? "Set aside" : "Take it") + "</button></div>";
+      }).join("");
+    },
+    inventory: function () {
+      var cells = "";
+      for (var i = 0; i < 15; i++) {
+        var it = M.inventory[i];
+        cells += '<li class="' + (i === 0 ? "sel" : "") + '">' + (it ? I(it.icon, 30) + (it.qty > 1 ? "<span>" + it.qty + "</span>" : "") : "") + "</li>";
+      }
+      return '<ul class="floor">' + cells + '</ul><h3 class="sect">' + M.inventory[0].name + '</h3><p class="dim" style="text-align:center">' + M.inventory[0].note + "</p>";
+    },
+    menu: function () {
+      return '<div class="menu-list">' + [["play", "Return to Rome", "purple"], ["walk", "Walk the streets"], ["hourglass", "Time control"], ["flag", "Guided tour"], ["gear", "Display and clock"], ["palette", "Interface style"], ["eye", "Hide the interface"]].map(function (m) {
+        return '<button class="plaque ' + (m[2] || "") + '">' + I(m[0], 18) + " " + m[1] + "</button>";
+      }).join("") + "</div>";
+    },
+  };
+
+  function openWall(id) {
+    var el = $("wall");
+    document.querySelectorAll("#medals [data-cmd]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.cmd === id)); });
+    if (!id) { el.hidden = true; return; }
+    el.hidden = false;
+    $("wallTitle").textContent = M.titles[id];
+    $("wallBody").innerHTML = body[id]();
+    $("wallBody").scrollTop = 0;
+    var big = $("bigmap");
+    if (big) M.drawPlan(big, MAP, { span: 3600, cx: 300, cz: 100, marks: marks, view: view });
+  }
+
+  // --- street pieces
+  var q = M.quests[1];
+  $("errand").innerHTML = '<span class="pay">' + q.reward + " " + c.coin + "</span><h3>" + q.title + '</h3><ul class="steps" style="margin:6px 0 0">' + q.steps.map(function (x) {
+    return '<li class="' + (x.done ? "done" : "") + '">' + I(x.done ? "check" : "pin", 15) + x.t + "</li>";
+  }).join("") + "</ul>";
+  $("waypoint").innerHTML = I("pin", 26) + "<span>412 m</span>";
+  $("hotbar").innerHTML = M.inventory.slice(0, 5).map(function (it) { return "<li>" + I(it.icon, 26) + (it.qty > 1 ? "<span>" + it.qty + "</span>" : "") + "</li>"; }).join("");
+
+  // --- time control
+  var Y = c.year, span = D.range[1] - D.range[0];
+  $("tmTab").innerHTML = '<div class="k">Tempora · the time control</div><div class="y incised">' + M.toRoman(M.auc(Y)) + '</div><div class="a">ab urbe condita · ' + M.fmtYear(Y) + "</div><div><b>" + c.era + "</b></div>" +
+    "<ul><li><b>c. 800,000</b> people</li><li><b>CLVIII</b> monuments, <b>VI</b> in ruins</li><li><b>XXIII</b> great streets</li></ul>";
+  $("tmRoll").innerHTML = "<h3>Chronicle</h3>" + M.chronicle.slice().reverse().map(function (e) { return '<p style="margin:5px 0"><b>' + M.fmtYear(e.year) + "</b> · " + e.title + "</p>"; }).join("");
+  $("transport").innerHTML = ["back", "rewind", "play", "forward", "chevron"].map(function (n, i) { return '<button class="plaque' + (i === 2 ? " purple" : "") + '">' + I(n, 16) + "</button>"; }).join("") +
+    '<span style="width:10px"></span>' + ["V", "X", "XXV", "L", "C"].map(function (v) { return '<button class="plaque sm' + (v === "XXV" ? " purple" : "") + '">' + v + "</button>"; }).join("") +
+    '<span class="fine">years a second</span><span class="sp"></span><button class="plaque purple">Enter Rome in ' + M.fmtYear(Y) + '</button><button class="plaque" data-cmd="fly">Close</button>';
+  $("strip").innerHTML =
+    '<div class="eras">' + D.eras.map(function (e) { return '<span style="width:' + ((Math.min(e.to, D.range[1]) - e.from) / span) * 100 + '%">' + e.name + "</span>"; }).join("") + "</div>" +
+    '<svg viewBox="0 0 1000 44" preserveAspectRatio="none"><path d="' + M.popPath(1000, 44, true) + '" fill="rgba(163,38,28,.14)"/><path d="' + M.popPath(1000, 44) + '" fill="none" stroke="#a3261c" stroke-width="1.8" vector-effect="non-scaling-stroke"/></svg>' +
+    '<div class="ticks">' + D.events.map(function (e) { return '<i title="' + M.fmtYear(e.year) + " · " + e.title + '" style="left:' + M.yearT(e.year) * 100 + '%"></i>'; }).join("") + "</div>" +
+    '<div class="ax">' + [-1000, -800, -600, -400, -200, 1, 200, 400, 600, 800, 1000, 1200, 1400].map(function (y) { return '<span style="left:' + M.yearT(y) * 100 + '%">' + M.fmtYear(y) + "</span>"; }).join("") + "</div>" +
+    '<div class="gnomon" style="left:' + M.yearT(Y) * 100 + '%"><b>' + M.fmtYear(Y) + "</b></div>";
+
+  // --- behaviour
+  function setView(v) {
+    stage.dataset.view = v;
+    document.querySelectorAll(".review [data-view]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.view === v)); });
+    var w = document.querySelector('#medals [data-cmd="walk"]');
+    w.innerHTML = "<span>" + I(v === "street" ? "eagle" : "walk", 26) + "</span>" + (v === "street" ? "Fly" : "Walk");
+    M.drawPlan($("mini"), MAP, v === "street" ? { span: 520, cx: 380, cz: -300, marks: marks, view: { x: 380, z: -300, bearing: 20, reach: 90 } } : { span: 7200, marks: marks, view: view });
+    openWall(v === "aerial" ? "people" : v === "street" ? "inventory" : null);
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-view], [data-cmd], #menu, #wallClose, #tabula");
+    if (!t) return;
+    if (t.dataset.view) return setView(t.dataset.view);
+    if (t.id === "menu") return openWall("menu");
+    if (t.id === "wallClose") return openWall(null);
+    if (t.id === "tabula") return setView("time");
+    var cmd = t.dataset.cmd;
+    if (cmd === "walk") return setView(stage.dataset.view === "street" ? "aerial" : "street");
+    if (cmd === "fly") return setView("aerial");
+    if (cmd === "time") return setView("time");
+    if (body[cmd]) openWall(cmd);
+  });
+  setView((location.hash || "#aerial").slice(1));
+})();
+</script>
+</body>
+</html>

@@ -5,7 +5,7 @@
 // side solarium, and varied lightwell proportions framing a marble-paved court with cylindrical
 // cistern wellhead (puteal), damp 3D bryophyte moss cushions, climbing Hedera
 // ivy, ground-floor tabernae & courtyard brick arcades, brick relieving lintels (piattabande),
-// travertine stringcourses (marcapiani), corner quoins, and cantilevered oak maeniana balconies.
+// travertine stringcourses (marcapiani), corner quoins, cantilevered oak maeniana balconies and hooded ridge smoke vents.
 
 import {
   TG_ROMAN_PALETTE,
@@ -17,7 +17,8 @@ import {
   type RomanWallOpening,
 } from "@/art-db/kit/windowedWall";
 import type { VernacularBlueprint, VernacularBuildCtx } from "@/art-db/types";
-import { mix, shade, SURF, type Solid, type Surface } from "@/worlds/cities/engine/solids";
+import { cellNoise } from "@/worlds/cities/engine/rng";
+import { mix, shade, type Solid, type Surface } from "@/worlds/cities/engine/solids";
 
 interface InsulaFrame {
   y: number;
@@ -50,7 +51,8 @@ interface InsulaFrame {
 
 const HERB_BLOSSOMS = ["#d96c5a", "#e8c45e", "#e69a74"] as const;
 const SHUTTER_MODES = ["open", "half", "closed"] as const;
-const PLASTER_SURF = { k: SURF.plain } as Surface;
+// Lime render over the brick: the city shader weathers it and wears it back at the corners and the foot.
+const PLASTER_SURF = TG_SURF.renderOverBrick;
 
 interface LocalRomanAnchor {
   u: number;
@@ -228,6 +230,13 @@ function buildCourtyardWellhead(k: TgCityKit, f: InsulaFrame): void {
     k.cyl(au, av, courtTopY + step1H, 0.15, 0.42, jarC, 8, 0.1, undefined, undefined, true);
     k.cyl(au, av, courtTopY + step1H + 0.4, 0.075, 0.15, shade(jarC, 0.94), 8, 0.095, undefined, undefined, true);
   }
+  // potted laurel, myrtle and roses inside the channel's corners (no random draws: a position hash picks them)
+  const [hx, hz] = k.at(0, vCenter);
+  [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([su, sv], i) => {
+    const h = cellNoise(Math.round(hx * 4) + i * 5, Math.round(hz * 4), 67);
+    if (h < 0.25 || chanW < 3.0 || chanD < 2.6) return;
+    k.plant(h > 0.78 ? "pot-laurel" : h > 0.55 ? "pot-rose" : "pot-myrtle", su * (chanW / 2 - 0.42), vCenter + sv * (chanD / 2 - 0.42), courtTopY, 0, 0.8 + h * 0.25);
+  });
 }
 
 /**
@@ -768,7 +777,7 @@ function buildInwardCourtyardRoofs(
 ): [number, number, number][] {
   const {
     y, fv, variant, totalH, frontH, leftH, rightH, outerW, outerD, vFront, vRear, vCenter,
-    wingU, wingV, courtW, courtD, brickColor, brickDark, plasterColor, travertine, roofBase,
+    wingU, wingV, courtW, courtD, brickColor, plasterColor, travertine, roofBase,
   } = f;
 
   const roofY = y + totalH;
@@ -843,6 +852,20 @@ function buildInwardCourtyardRoofs(
       k.box(pu, v, deckY + 0.12, 0.2, Math.max(0.3, terraceD - 0.4), 0.56, plasterColor, TG_SURF.travertineAshlar, undefined, 0, true);
       k.box(pu, v, deckY + 0.68, 0.24, Math.max(0.34, terraceD - 0.36), 0.08, roofBase, TG_SURF.terracottaRoof, undefined, 0, true);
     }
+    // the terrace's garden (Seneca, Ep. 122.8; Pliny, NH 19.59): pots along the parapet, and a vine pergola where
+    // there is room for one; a position hash, not the shared random stream, decides
+    const [tx, tz] = k.at(u, v);
+    const h = cellNoise(Math.round(tx * 4), Math.round(tz * 4), 71);
+    const nPots = Math.max(1, Math.floor(terraceW / 2.4));
+    for (let i = 0; i < nPots; i++) {
+      const pu = u - terraceW / 2 + 0.7 + ((terraceW - 1.4) * (i + 0.5)) / nPots;
+      const hp = cellNoise(Math.round(tx * 4) + i * 3, Math.round(tz * 4), 73);
+      if (hp < 0.3) continue;
+      k.plant(hp > 0.75 ? "pot-rose" : "pot-myrtle", pu, v + (terraceD / 2 - 0.55) * (i % 2 === 0 ? 1 : -1), deckY + 0.14, 0, 0.8 + hp * 0.2);
+    }
+    if (terraceW >= 3.6 && terraceD >= 3.0 && h > 0.35) {
+      k.plant("vine-pergola", u, v, deckY + 0.14, terraceW >= terraceD ? 0 : Math.PI / 2, Math.min(1, Math.min(terraceW, terraceD) / 3.2));
+    }
   };
 
   const frontRearW = Math.max(6.0, outerW - 0.18);
@@ -887,19 +910,13 @@ function buildInwardCourtyardRoofs(
   k.mossCushions(-courtW / 2 + 0.12, courtRearV + fv * 0.12, roofY + 0.06, 0.65, 0.65, 2, 0.25);
   k.mossCushions(courtW / 2 - 0.12, courtRearV + fv * 0.12, roofY + 0.06, 0.65, 0.65, 2, 0.24);
 
-  // The hearth stack stays anchored to the full-height rear corner wing in every variant.
+  // A hooded smoke vent on the rear wing's ridge: Ostian insulae had no chimney stacks (they are medieval); braziers and
+  // hearths smoked out through vent tiles, windows and the lightwell.
   const chimneys: [number, number, number][] = [];
   const stackSide = k.rng.chance(0.5) ? 1 : -1;
-  const cu = stackSide * (outerW / 2 - wingU * 0.52);
-  const cv = vRear + fv * (wingV * 0.52);
-  const stackH = roofH + 1.05;
-  k.box(cu, cv, roofY + 0.15, 0.72, 0.72, stackH, brickDark, TG_SURF.opusTestaceum, undefined, 0, true);
-  k.box(cu, cv, roofY + 0.15 + stackH, 0.86, 0.86, 0.14, travertine, TG_SURF.travertineAshlar, undefined, 0, true);
-  k.cyl(cu, cv, roofY + 0.29 + stackH, 0.2, 0.34, TG_ROMAN_PALETTE.kilnTiles[2], 8, 0.16, undefined, undefined, true);
-  if (emitSmoke) {
-    const [wx, wz] = k.at(cu, cv);
-    chimneys.push([wx, roofY + 0.65 + stackH, wz]);
-  }
+  const cu = stackSide * Math.min(outerW / 2 - 1.2, outerW / 2 - wingU * 0.52);
+  const vent = k.roofSmokeVent(cu, vRear + fv * (wingV / 2), roofY + roofH - 0.12, 0, 1.0, mix(roofBase, TG_ROMAN_PALETTE.kilnTiles[3], 0.5));
+  if (emitSmoke) chimneys.push(vent);
 
   return chimneys;
 }

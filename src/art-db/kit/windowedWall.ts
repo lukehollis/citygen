@@ -1,5 +1,5 @@
 import type { V2 } from "@/worlds/cities/engine/geo";
-import type { Solid, Surface } from "@/worlds/cities/engine/solids";
+import { SURF, type Solid, type Surface } from "@/worlds/cities/engine/solids";
 
 export interface RomanWallOpening {
   /** Horizontal center relative to the wall center, in meters. */
@@ -26,6 +26,9 @@ export interface RomanWindowedWallOptions {
   /** Which local depth side faces the street. */
   front?: 1 | -1;
   openings: RomanWallOpening[];
+  /** Which of the wall's ends (1 its -u end, 2 its +u end) are a building's corners, where plaster wears back to the
+   * stone; default both. The piers between openings never are. */
+  corners?: number;
 }
 
 export interface RomanOpeningAnchor {
@@ -77,15 +80,25 @@ export function buildRomanWindowedWall(options: RomanWindowedWallOptions): {
     const p = rotated(c, u, v, rot);
     solids.push({ t: "box", x: p[0], y: base, z: p[1], w, d, h, rot, c: tone, surf: surface });
   };
+  // Plaster strips carry which of their ends is a building corner, so the render wears back only there and not at
+  // every jamb line where two strips meet.
+  const wallCorners = options.corners ?? 3;
+  const stripSurf = (i: number, last: number): Surface => {
+    if (surf.k !== SURF.plaster) return surf;
+    const ends = (i === 0 ? wallCorners & 1 : 0) | (i === last ? wallCorners & 2 : 0);
+    return { ...surf, corners: ends };
+  };
+  const lastStrip = uniqueCuts.length - 2;
   for (let i = 0; i < uniqueCuts.length - 1; i++) {
     const left = uniqueCuts[i], right = uniqueCuts[i + 1], u = (left + right) / 2, w = right - left;
     const opening = openings.find(candidate => u > candidate.u - candidate.width / 2 - 1e-6 && u < candidate.u + candidate.width / 2 + 1e-6);
+    const strip = stripSurf(i, lastStrip);
     if (!opening) {
-      box(u, 0, y, w, thickness, height, color);
+      box(u, 0, y, w, thickness, height, color, strip);
       continue;
     }
-    box(u, 0, y, w, thickness, opening.bottom, color);
-    box(u, 0, y + opening.bottom + opening.height, w, thickness, height - opening.bottom - opening.height, color);
+    box(u, 0, y, w, thickness, opening.bottom, color, strip);
+    box(u, 0, y + opening.bottom + opening.height, w, thickness, height - opening.bottom - opening.height, color, strip);
   }
   const anchors: RomanOpeningAnchor[] = openings.map(opening => {
     if (opening.leafColor) {

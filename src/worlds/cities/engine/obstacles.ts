@@ -1,7 +1,7 @@
-// What occupies the ground, and when: landmarks, walls, streets, water. Houses ask it whether a lot is
+// What occupies the ground, and when: landmarks, buildings, walls, streets, water and planting. Houses ask it whether a lot is
 // free when they would be built, and learn when a later street or monument will clear them away.
 import type { V2 } from './geo'
-import { distToSegment, pointInPolygon } from './geo'
+import { dist, distToSegment, pointInPolygon, segmentIntersection } from './geo'
 import type { Life } from './time'
 
 export interface Obstacle {
@@ -81,10 +81,56 @@ export class Obstacles {
     return out
   }
 
-  /**
-   * For something standing over `pts` from `life.from`: null if the ground is taken then, otherwise the
-   * year it must give way (the start of the first later obstacle), or its own end
-   */
+  /** Obstacles intersecting the full width of a line, found through the same spatial index as point queries. */
+  intersecting(line: V2[], width = 0, skip?: (o: Obstacle) => boolean): Obstacle[] {
+    if (line.length < 2) return []
+    const pad = width / 2
+    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity
+    for (const [x, z] of line) {
+      minX = Math.min(minX, x - pad); maxX = Math.max(maxX, x + pad)
+      minZ = Math.min(minZ, z - pad); maxZ = Math.max(maxZ, z + pad)
+    }
+    const seen = new Set<Obstacle>()
+    const out: Obstacle[] = []
+    for (let i = Math.floor(minX / CELL); i <= Math.floor(maxX / CELL); i++) {
+      for (let j = Math.floor(minZ / CELL); j <= Math.floor(maxZ / CELL); j++) {
+        const k = this.key(i, j)
+        for (const o of [...(this.full.get(k) ?? []), ...(this.cells.get(k) ?? [])]) {
+          if (seen.has(o) || (skip && skip(o))) continue
+          seen.add(o)
+          if (maxX < o.minX || minX > o.maxX || maxZ < o.minZ || minZ > o.maxZ) continue
+          if (lineIntersectsObstacle(line, width, o)) out.push(o)
+        }
+      }
+    }
+    return out
+  }
+
+  /** Obstacles intersecting a filled polygon, including containment and edge-only crossings. */
+  intersectingPolygon(poly: V2[], skip?: (o: Obstacle) => boolean): Obstacle[] {
+    if (poly.length < 3) return []
+    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity
+    for (const [x, z] of poly) {
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x)
+      minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z)
+    }
+    const seen = new Set<Obstacle>()
+    const out: Obstacle[] = []
+    for (let i = Math.floor(minX / CELL); i <= Math.floor(maxX / CELL); i++) {
+      for (let j = Math.floor(minZ / CELL); j <= Math.floor(maxZ / CELL); j++) {
+        const k = this.key(i, j)
+        for (const o of [...(this.full.get(k) ?? []), ...(this.cells.get(k) ?? [])]) {
+          if (seen.has(o) || (skip && skip(o))) continue
+          seen.add(o)
+          if (maxX < o.minX || minX > o.maxX || maxZ < o.minZ || minZ > o.maxZ) continue
+          if (o.poly && polygonsIntersect(poly, o.poly)) out.push(o)
+          else if (o.line && lineIntersectsPolygon(o.line, (o.width ?? 0) / 2, poly)) out.push(o)
+        }
+      }
+    }
+    return out
+  }
+
   /** the obstacles over any of `pts` */
   covering(pts: V2[], skip?: (o: Obstacle) => boolean): Obstacle[] {
     const seen = new Set<Obstacle>()
@@ -138,6 +184,133 @@ export function clearSpan(obstacles: Obstacles, pts: V2[], life: Life, skip?: (o
   return to > Math.max(begun, life.from) ? { begun, to } : null
 }
 
+export interface ClearLinePart {
+  pts: V2[]
+  life: Life
+}
+
+/**
+ * Split a line around the full footprints of obstacles throughout its life. Only intersecting fragments are removed;
+ * later construction and demolition produce separate dated parts rather than deleting or blocking the whole route.
+ */
+export function clearLine(
+  obstacles: Obstacles, pts: V2[], width: number, life: Life, skip?: (o: Obstacle) => boolean,
+): ClearLinePart[] {
+  const out: ClearLinePart[] = []
+  const push = (a: V2, b: V2, span: Life) => {
+    if (dist(a, b) < 1e-6 || span.to <= span.begun) return
+    const last = out[out.length - 1]
+    if (last && dist(last.pts[last.pts.length - 1], a) < 1e-6
+      && last.life.begun === span.begun && last.life.from === span.from && last.life.to === span.to) {
+      last.pts.push(b)
+    } else out.push({ pts: [a, b], life: span })
+  }
+  const emit = (a: V2, b: V2, span: Life, blockers: Obstacle[], depth: number) => {
+    const hits = blockers.filter(o => lineIntersectsObstacle([a, b], width, o))
+    if (!hits.length) { push(a, b, span); return }
+    // A fragment still touching an obstacle at the resolution limit is withheld, never emitted speculatively.
+    if (depth >= 8 || dist(a, b) <= 0.0625) return
+    const m: V2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+    emit(a, m, span, hits, depth + 1)
+    emit(m, b, span, hits, depth + 1)
+  }
+  for (let i = 1; i < pts.length; i++) {
+    const start = pts[i - 1], end = pts[i]
+    const length = dist(start, end)
+    if (length < 1e-6) continue
+    const pieces = Math.max(1, Math.ceil(length / 8))
+    for (let k = 0; k < pieces; k++) {
+      const t0 = k / pieces, t1 = (k + 1) / pieces
+      const a: V2 = [start[0] + (end[0] - start[0]) * t0, start[1] + (end[1] - start[1]) * t0]
+      const b: V2 = [start[0] + (end[0] - start[0]) * t1, start[1] + (end[1] - start[1]) * t1]
+      const hits = obstacles.intersecting([a, b], width, skip)
+        .filter(o => o.life.begun < life.to && o.life.to > life.begun)
+      if (!hits.length) { push(a, b, life); continue }
+      const years = [life.begun, life.to]
+      for (const o of hits) {
+        if (o.life.begun > life.begun && o.life.begun < life.to) years.push(o.life.begun)
+        if (o.life.to > life.begun && o.life.to < life.to) years.push(o.life.to)
+      }
+      years.sort((x, y) => x - y)
+      for (let y = 1; y < years.length; y++) {
+        const from = years[y - 1], to = years[y]
+        if (to <= from) continue
+        const span: Life = {
+          begun: Math.max(life.begun, from),
+          from: Math.min(to, Math.max(life.from, from)),
+          to,
+        }
+        const active = hits.filter(o => o.life.begun <= from && o.life.to > from)
+        if (!active.length) push(a, b, span)
+        else emit(a, b, span, active, 0)
+      }
+    }
+  }
+  const spans = new Map<string, ClearLinePart[]>()
+  for (const part of out) {
+    const key = `${part.life.begun}|${part.life.from}|${part.life.to}`
+    const group = spans.get(key)
+    if (group) group.push(part)
+    else spans.set(key, [part])
+  }
+  const merged: ClearLinePart[] = []
+  for (const group of spans.values()) {
+    const combined: ClearLinePart[] = []
+    for (const part of group) {
+      const last = combined[combined.length - 1]
+      if (last && dist(last.pts[last.pts.length - 1], part.pts[0]) < 1e-6) {
+        for (let i = 1; i < part.pts.length; i++) last.pts.push(part.pts[i])
+      } else combined.push({ pts: [...part.pts], life: part.life })
+    }
+    for (const part of combined) merged.push(part)
+  }
+  return merged
+}
+
+function lineIntersectsObstacle(line: V2[], width: number, o: Obstacle): boolean {
+  const half = width / 2
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], b = line[i]
+    if (o.poly) {
+      const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz)
+      if (length < 1e-9) continue
+      const nx = -dz / length * half, nz = dx / length * half
+      const quad: V2[] = [[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz], [a[0] - nx, a[1] - nz]]
+      if (polygonsIntersect(quad, o.poly)) return true
+    } else if (o.line) {
+      for (let j = 1; j < o.line.length; j++) {
+        if (segmentDistance(a, b, o.line[j - 1], o.line[j]) <= half + (o.width ?? 0) / 2 + 1e-7) return true
+      }
+    }
+  }
+  return false
+}
+
+function polygonsIntersect(a: V2[], b: V2[]): boolean {
+  if (a.some(p => pointInPolygon(p, b)) || b.some(p => pointInPolygon(p, a))) return true
+  for (let i = 0; i < a.length; i++) {
+    for (let j = 0; j < b.length; j++) {
+      if (segmentIntersection(a[i], a[(i + 1) % a.length], b[j], b[(j + 1) % b.length])) return true
+    }
+  }
+  return false
+}
+
+function segmentDistance(a: V2, b: V2, c: V2, d: V2): number {
+  if (segmentIntersection(a, b, c, d)) return 0
+  return Math.min(distToSegment(a, c, d), distToSegment(b, c, d), distToSegment(c, a, b), distToSegment(d, a, b))
+}
+
+function lineIntersectsPolygon(line: V2[], radius: number, poly: V2[]): boolean {
+  if (line.some(p => pointInPolygon(p, poly))) return true
+  for (let i = 1; i < line.length; i++) {
+    for (let j = 0; j < poly.length; j++) {
+      if (segmentDistance(line[i - 1], line[i], poly[j], poly[(j + 1) % poly.length]) <= radius + 1e-7) return true
+    }
+  }
+  return false
+}
+
 function covers(o: Obstacle, p: V2): boolean {
   if (o.poly) return pointInPolygon(p, o.poly)
   if (o.line) {
@@ -148,12 +321,12 @@ function covers(o: Obstacle, p: V2): boolean {
 }
 
 /** Points spread over a rotated rectangle, to test it against the obstacles */
-export function rectSamples(c: V2, w: number, d: number, rot: number, n = 3): V2[] {
+export function rectSamples(c: V2, w: number, d: number, rot: number, n = 3, cover = 0.96): V2[] {
   const cs = Math.cos(rot), sn = Math.sin(rot)
   const out: V2[] = []
   for (let a = 0; a < n; a++) {
     for (let b = 0; b < n; b++) {
-      const u = (a / (n - 1) - 0.5) * w * 0.96, v = (b / (n - 1) - 0.5) * d * 0.96
+      const u = (a / (n - 1) - 0.5) * w * cover, v = (b / (n - 1) - 0.5) * d * cover
       out.push([c[0] + u * cs - v * sn, c[1] + u * sn + v * cs])
     }
   }

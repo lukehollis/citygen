@@ -7,7 +7,7 @@
 
 import { makeFacadeSurf, TG_ROMAN_PALETTE, TG_SURF, TgCityKit } from "@/art-db/kit/tgCityKit";
 import type { VernacularBlueprint, VernacularBuildCtx } from "@/art-db/types";
-import { FACADE, mix, shade, SURF, type Solid } from "@/worlds/cities/engine/solids";
+import { FACADE, mix, shade, type Solid } from "@/worlds/cities/engine/solids";
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -183,7 +183,7 @@ function buildPatricianPeristyleDomus(ctx: VernacularBuildCtx): {
   const domusSurf = makeFacadeSurf(FACADE.domus, atriumH / nFloors, floorY, 3.6, true);
 
   // --- 3. Austere Limewash Street Front, Flanking Alae Wings & Axial Tablinum ----------------------
-  k.quoinedWallBox(0, vOf(frontWingD / 2), floorY, wEnv, frontWingD, atriumH, { wallColor, quoinColor: stone, surf: { k: SURF.plain }, floors: nFloors, quoins: false });
+  k.quoinedWallBox(0, vOf(frontWingD / 2), floorY, wEnv, frontWingD, atriumH, { wallColor, quoinColor: stone, surf: TG_SURF.limewashRender, floors: nFloors, quoins: false });
   for (const su of [-1, 1]) {
     k.quoinedWallBox(su * (halfU - sideWingW / 2), vOf(atriumCenterS), floorY, sideWingW, atriumCourtD, atriumH, { wallColor: shade(wallColor, 0.985), quoinColor: stone, surf: domusSurf, floors: nFloors, quoins: false });
     addCornerQuoins(k, su * halfU, vOf(0), su, fv, floorY, atriumH, stone);
@@ -416,7 +416,7 @@ function buildPatricianPeristyleDomus(ctx: VernacularBuildCtx): {
     k.cypress(cu, vOf(cs), gardenSoilY + 0.02, baseCyH * (0.9 + ctx.rng() * 0.22));
   }
 
-  // --- 7. Tiny Glade Moss Cushions, Climbing Ivy, Krater Urns & Culina Hearth Chimney --------------
+  // --- 7. Tiny Glade Moss Cushions, Climbing Ivy, Krater Urns & Culina Smoke Vent --------------------
   k.mossCushions(labrumR * 0.72, vOf(gardenCenterS - labrumR * 0.52), gardenSoilY + 0.36, 0.55, 0.55, 3, 0.19);
   k.mossCushions(-colU + 0.28, vOf(gardenCenterS + gardenD * 0.24), ambTopY, 0.32, 1.4, 3, 0.2);
   k.climbingIvy(-(halfU - periWallT - 0.04), vOf(gardenCenterS + gardenD * 0.22), floorY + 0.24, periWallH * 0.78, 0);
@@ -428,19 +428,14 @@ function buildPatricianPeristyleDomus(ctx: VernacularBuildCtx): {
     k.dome(su * (pathW / 2 + 0.42), vOf(gardenStartS + 0.28), gardenSoilY + 0.42, 0.24, 0.2, TG_ROMAN_PALETTE.mossCrown, 7, TG_SURF.shrubFoliage, true);
   }
 
-  // Culina kitchen / private balneum hypocaust brick chimney stack with terracotta cap
-  const chimU = -(halfU - Math.min(1.45, sideWingW * 0.52));
-  const chimV = vOf(atriumD - tablinumD * 0.52);
-  const chimBaseY = atriumTopY + 0.2;
-  const chimH = outerRoofH + 0.95;
-  k.box(chimU, chimV, chimBaseY, 0.68, 0.68, chimH, TG_ROMAN_PALETTE.opusBrick, TG_SURF.opusTestaceum, undefined, 0, true);
-  k.box(chimU, chimV, chimBaseY + chimH, 0.8, 0.8, 0.14, shade(stone, 0.95), TG_SURF.travertineAshlar, undefined, 0, true);
-  k.gable(chimU, chimV, chimBaseY + chimH + 0.14, 0.84, 0.82, 0.28, shade(roofBase, 0.9), TG_SURF.terracottaRoof, TG_ROMAN_PALETTE.opusBrick, 0, true);
-
-  const [chimWx, chimWz] = k.at(chimU, chimV);
+  // Kitchen smoke leaves through a hooded vent tile on the tablinum roof's ridge (a domus had no chimney stack; those
+  // are medieval)
+  const tabRise = clamp(tablinumD * 0.38, 0.7, 1.24);
+  const ventU = clamp(-(halfU - Math.min(1.45, sideWingW * 0.52)), -wEnv / 2 + 1.2, wEnv / 2 - 1.2);
+  const vent = k.roofSmokeVent(ventU, vOf(tabCenterS), atriumTopY + tabRise - 0.1, 0, 0.9, mix(roofBase, TG_ROMAN_PALETTE.kilnTiles[3], 0.5));
   return {
     solids: k.out,
-    chimneys: [[chimWx, chimBaseY + chimH + 0.44, chimWz]],
+    chimneys: [vent],
   };
 }
 
