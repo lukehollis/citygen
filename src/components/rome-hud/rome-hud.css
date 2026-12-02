@@ -21,7 +21,7 @@
   --rh-font-body: var(--font-alegreya-sans), "Gill Sans", "Trebuchet MS", sans-serif;
   --rh-ink: #f4e8cc;
   --rh-ink-dim: #cdb98f;
-  --rh-ink-btn: #2b2014;
+  --rh-ink-btn: #1d140a;
   --rh-ink-on-accent: #2a1b08;
   --rh-accent: #e6b84c;
   --rh-accent-2: #c0502f;
@@ -32,7 +32,7 @@
   --rh-btn-face: #c7b592;
   --rh-line: rgba(244, 222, 170, 0.24);
   --rh-radius: 2px;
-  --rh-veil: rgba(24, 19, 16, 0.7);
+  --rh-veil: rgba(16, 12, 10, 0.74);
 }
 
 .glade-shell[data-hud-theme="aedile"] {
@@ -40,7 +40,7 @@
   --rh-font-body: var(--font-barlow), system-ui, sans-serif;
   --rh-ink: #e8f4ff;
   --rh-ink-dim: #a3c2da;
-  --rh-ink-btn: #17232d;
+  --rh-ink-btn: #0e1820;
   --rh-ink-on-accent: #03213a;
   --rh-accent: #58c8ff;
   --rh-accent-2: #9be564;
@@ -55,7 +55,7 @@
   --rh-frame-slice: 32;
   --rh-btnframe-w: 6px;
   --rh-btnframe-slice: 12;
-  --rh-veil: rgba(8, 24, 40, 0.62);
+  --rh-veil: rgba(5, 17, 30, 0.68);
 }
 
 .glade-shell[data-hud-theme="domus"] {
@@ -78,7 +78,7 @@
   --rh-frame-slice: 48;
   --rh-btnframe-w: 6px;
   --rh-btnframe-slice: 12;
-  --rh-veil: rgba(40, 14, 11, 0.55);
+  --rh-veil: rgba(30, 10, 8, 0.62);
 }
 
 /* --- primitives ------------------------------------------------------------------------------------ */

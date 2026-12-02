@@ -1,5 +1,6 @@
 import { connection } from 'next/server'
 import {
+  buildSanitizedDistrictRumor,
   WORLD_CLOCK_EPOCH_MS,
   WORLD_DAY_SECONDS,
   worldDayIndexAt,
@@ -63,33 +64,6 @@ function cleanSessionId(raw: unknown): string | null {
   const trimmed = raw.trim()
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(trimmed)) return null
   return trimmed
-}
-
-function cleanShortLabel(raw: unknown, fallback: string, maxLen = 40): string {
-  if (typeof raw !== 'string') return fallback
-  const cleaned = raw
-    .replace(/[\u0000-\u001f\u007f<>`]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, maxLen)
-  return cleaned.length > 0 ? cleaned : fallback
-}
-
-function classifyRumorTopic(raw: unknown): string {
-  const s = typeof raw === 'string' ? raw.toLowerCase() : ''
-  if (/\b(grain|bread|wheat|food|market|price|oil|wine|shop|coin|tax|wage)\b/.test(s)) {
-    return 'market prices and daily provisions'
-  }
-  if (/\b(family|father|mother|child|wife|husband|gens|ancestor|lineage)\b/.test(s)) {
-    return 'family lineages and neighborhood households'
-  }
-  if (/\b(emperor|senate|pope|baron|war|plague|fire|law|court|consul|faction|circus|games)\b/.test(s)) {
-    return 'public affairs and news across the hills'
-  }
-  if (/\b(temple|church|god|pray|feast|festival|ludi|bath|thermae)\b/.test(s)) {
-    return 'festivals, shrines, and civic customs'
-  }
-  return 'daily life and news in the district'
 }
 
 function buildPayload(nowMs: number, filterYear?: number | null): WorldClockSyncPayload {
@@ -187,19 +161,17 @@ export async function POST(request: Request) {
   // Optional sanitized cross-visitor district rumor ripple (template-bound, zero raw user PII)
   if (body.rumor && typeof body.rumor === 'object' && (!lastRumorAtMs || nowMs - lastRumorAtMs >= RUMOR_COOLDOWN_MS)) {
     const rObj = body.rumor as Record<string, unknown>
-    const district = cleanShortLabel(rObj.district, 'Rome', 36)
-    const residentName = cleanShortLabel(rObj.residentName, 'a local citizen', 40)
-    const topicPhrase = classifyRumorTopic(rObj.topic)
-    const text = `Word in ${district}: a visitor stopped to ask ${residentName} about ${topicPhrase}.`
-    rumors.push({
-      id: `${year}:${nowMs.toString(36)}:${rumors.length}`,
-      year,
-      district,
-      residentName,
-      text,
-      createdAtMs: nowMs,
-      expiresAtMs: nowMs + RUMOR_TTL_MS,
-    })
+    rumors.push(
+      buildSanitizedDistrictRumor({
+        year,
+        district: rObj.district,
+        residentName: rObj.residentName,
+        topic: rObj.topic,
+        nowMs,
+        ttlMs: RUMOR_TTL_MS,
+        seq: rumors.length,
+      }),
+    )
     lastRumorAtMs = nowMs
   }
 

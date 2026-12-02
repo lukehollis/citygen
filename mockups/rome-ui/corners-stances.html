@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roma · Corners · 5 Two stances</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/roma.css">
+<link rel="stylesheet" href="assets/play.css">
+<link rel="stylesheet" href="assets/play2.css">
+<style>
+/* Corners 5: TWO STANCES (hybrid of Command and Wayfarer). The player is two people: an overseer
+   above and a citizen on foot, and each wants a different screen. The four corner anchors never
+   move (menu and date, plan, sidebar handle, bottom centre), but what fills them changes with the
+   stance. Above: stores, a selection card and its commands. On foot: a compass with places on it,
+   the errand, the satchel and the keys you can press. */
+.stage[data-view="aerial"] .backdrop { background-image: url(assets/aerial-forum.jpg); }
+.tl { position: absolute; left: 16px; top: 14px; display: grid; gap: 9px; justify-items: start; }
+.tl .line { display: flex; align-items: center; gap: 10px; }
+.tl .tabula { filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); }
+.tl .tabula b { font-size: 17px; }
+.tl .objective { margin-left: 4px; }
+.tc { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); }
+.tr { position: absolute; right: 16px; top: 14px; display: grid; justify-items: center; gap: 8px; }
+.tr .tondo { --t: 146px; }
+.hour { display: flex; align-items: center; gap: 9px; padding: 4px 11px; }
+.bl { position: absolute; left: 16px; bottom: 16px; }
+.bc { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: grid; justify-items: center; gap: 8px; }
+.bc .selcard { width: min(470px, calc(100vw - 520px)); }
+.br { position: absolute; right: 18px; bottom: 18px; display: grid; justify-items: end; gap: 10px; }
+.stance { display: flex; }
+.stance .plaque + .plaque { margin-left: -2px; }
+.ring-sel { position: absolute; left: 47.3%; top: 52%; width: 56px; height: 22px; border: 2px solid #7dff8a; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 8px rgba(125,255,138,.7); }
+.tag-sel { left: 47.3%; top: 48.5%; }
+.nameplate { left: 50%; top: 46%; }
+.panel { position: absolute; left: 16px; top: 132px; width: min(430px, calc(100vw - 32px)); max-height: calc(100% - 132px - 200px); z-index: 3 !important; }
+.stage[data-view="street"] .panel { max-height: calc(100% - 132px - 60px); }
+.stage[data-side="open"][data-view="street"] .tl .objective { display: none; }
+</style>
+</head>
+<body>
+<nav class="review" id="review" data-page="corners-stances" aria-label="Review"></nav>
+<div class="stage" id="stage" data-view="aerial" data-side="closed">
+  <div class="backdrop"></div>
+  <span class="ring-sel aerial-only"></span>
+  <span class="tag pinmark tag-sel aerial-only">Titus Licinius Priscus</span>
+  <span class="nameplate shade street-only"><b>Flavia Paulla</b><small>wool-seller</small></span>
+  <span class="cross street-only"></span>
+
+  <div class="tl not-time">
+    <div class="line">
+      <button class="plaque purple seal-btn" id="menu" data-bare title="Menu"></button>
+      <button class="tabula marble" id="date" title="Open the time control"></button>
+    </div>
+    <div class="chips aerial-only" data-res="people,grain,water,purse"></div>
+    <div class="objective shade street-only" data-part="objective"></div>
+  </div>
+  <div class="tc street-only"><div class="cbar" data-part="cbar"></div></div>
+  <div class="tr not-time">
+    <div class="tondo"><canvas id="mini"></canvas></div>
+    <div class="hour marble float"><span class="sundial" id="clock"></span><span class="live" title="Live clock"></span></div>
+    <div class="lenses aerial-only" data-part="lenses"></div>
+  </div>
+
+  <button class="handle not-time" data-side="open" title="Open the sidebar"><span data-ico></span><i>Dossier · Codex</i></button>
+  <section class="panel mosaic fresco not-time" id="panel" hidden>
+    <header class="panel-head marble"><h2 class="incised" id="panelTitle"></h2><button class="plaque sm" id="panelClose" aria-label="Close"></button></header>
+    <div class="panel-body veil scrolly" id="panelBody"></div>
+  </section>
+
+  <div class="bl aerial-only"><div class="cmd tesserae" data-part="cmd"></div></div>
+  <div class="bc not-time">
+    <div class="selcard marble float aerial-only" data-part="sel"></div>
+    <div class="street-only" style="display:grid;gap:4px">
+      <div class="vitals shade" data-part="vitals"></div>
+      <ul class="hot hot9 tesserae" data-part="hot9" aria-label="Satchel"></ul>
+    </div>
+  </div>
+  <div class="br not-time">
+    <div class="keys shade street-only" data-part="keys"></div>
+    <span class="stance"><button class="plaque sm" data-view="aerial" id="sAir"></button><button class="plaque sm" data-view="street" id="sFoot"></button></span>
+  </div>
+
+  <section class="tm-read marble slab time-only" id="tmRead"></section>
+  <footer class="tm-slab marble slab time-only" id="tmSlab"></footer>
+</div>
+<script src="assets/data.js"></script>
+<script src="assets/icons.js"></script>
+<script src="assets/tex.js"></script>
+<script src="assets/mock.js"></script>
+<script src="assets/play.js"></script>
+<script src="assets/play2.js"></script>
+<script>
+  document.querySelectorAll("[data-ico]").forEach(function (el) { el.innerHTML = RomeIcon("tablet", 18); });
+  document.getElementById("sAir").innerHTML = RomeIcon("eagle", 15) + " Overseer";
+  document.getElementById("sFoot").innerHTML = RomeIcon("walk", 15) + " Citizen";
+  RomePlay.boot({
+    place: ["Forum Romanum", "Forum, Capitol and Palatine"], view: { x: 0, z: 0, bearing: 32, reach: 600 }, sidebar: { aerial: "dossier", street: "codex" },
+    onView: function (v) {
+      RomeParts.fill(v);
+      document.getElementById("sAir").setAttribute("aria-pressed", String(v === "aerial"));
+      document.getElementById("sFoot").setAttribute("aria-pressed", String(v === "street"));
+    },
+  });
+</script>
+</body>
+</html>

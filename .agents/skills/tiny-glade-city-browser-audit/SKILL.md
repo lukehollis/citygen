@@ -55,16 +55,19 @@ Keep the browser tab **visible** during animated verification (hidden tabs throt
 
 Each shard must inspect and report concrete evidence on all 7 checks:
 
-1. **Overview & Horizon**: Whole-city aerial + oblique horizon (`view('aerial')`, `view('horizon')`). Confirm zero ghost holes inside active districts, no terrain/cloud seam clipping the city, crisp fortification silhouette, finite max zoom.
+1. **Overview, Horizon & Far-Back Hinterland (`campagna` / `aerial` / `horizon`)**: Whole-city aerial, far-back regional preset (`view('campagna')`), oblique horizon (`view('horizon')`), and Time Machine. Confirm:
+   - Distinct forested regions vs golden agricultural mosaics vs hillside vineyards/olives that visibly evolve across prehistoric, peak, and medieval eras (zero global-rotation swirls, zero bald forest halves, zero sharp rectangular brightness seam at `±extent`).
+   - Unbroken trunk/consular roads from city gates across `Ground` onto `farLand` (zero dotted clipping, zero early road cutoffs), continuous 3D rivers & crater lakes, real extramural suburbs/bridgeheads/villas/*borghi*, and real 3D distant neighboring cities on `farLand`.
+   - Zero ghost holes inside active districts, no low-hanging clouds cutting across the horizon, crisp fortification silhouette, finite max zoom.
 2. **Civic Core & Vernacular Close-Ups**: Monuments sit cleanly on flat travertine aprons (no orphan auto-street slivers); dense streets show contiguous party walls, weathered plaster, real recessed apertures, grounded resident feet, and zero tree trunks/canopies poking through roofs.
-3. **Parks, Pleasure Estates (*Horti*) & Countryside**: Curved organic park/lake edges (zero sharp square tree stamps), estate pavilions & pools intact where expected, zero commercial stalls/crates inside protected parks, countryside fields free of wireframe boxes and aerial barcode crop lines.
-4. **Click-Anywhere Street & Zone Inspector**: Trigger `selectAtlasPoint(x, z)` on a street, a guild quarter, and a protected park. Verify era-accurate naming, non-empty canonical street story, and zero anachronistic copy.
+3. **Parks, Pleasure Estates (*Horti*) & Countryside**: Curved organic park/lake edges (zero sharp square tree stamps), estate pavilions & pools intact where expected, zero commercial stalls/crates inside protected parks, countryside fields free of wireframe stone fence boxes and aerial barcode crop lines.
+4. **Click-Anywhere Street & Zone Inspector**: Trigger `selectAtlasPoint(x, z)` on a street, a guild quarter, a protected park, and an extramural suburb/forest/farm region. Verify era-accurate naming, non-empty canonical street story, and zero anachronistic copy.
 5. **Building Story & Floor-by-Floor Cutaway Interior**: Trigger `selectLotAt(x, z)` and `openInterior(lot, 0)` + upper floor (`openInterior(lot, 1)`). Verify:
    - Ground-floor room kind matches the building's active trade and keeper (or domestic rooms when no trade exists).
    - Every room displays a clear plain-language **role badge** (`Artisan Shop`, `Family Living Area`, `Kitchen & Hearth`, `Stairs & Landing`, `Family Hearth Room`, etc.).
    - Multi-flat floors show distinct room stories (no repetitive identical blurbs).
    - Cutaway retains rear/side walls tall, cuts front/left walls low, and targets upper-floor camera to floor elevation.
-6. **Floating Atlas Labels**: Verify `<= 22` crisp labels, zero overlap with top-left/top-right HUD chrome, zero exact-name duplicates (e.g., repeated synthetic lane names), and era-accurate building tags up close.
+6. **Floating Atlas & Far-Back Cartographic Labels**: Verify `<= 24` crisp labels on far-back views (displaying balanced nearby cities, named forests, farming regions, extramural villages, and consular roads with era-accurate titles — e.g. zero classical vineyards in Iron Age) and `<= 22` in close-ups, zero overlap with HUD chrome (including Time Machine readout/chronicle cards), zero exact-name or doubled-word duplicates, and era-accurate building tags up close.
 7. **Console, Network & Baked Streaming Health**: Verify `0` console errors, `0` uncaught exceptions, `0` failed (`4xx`/`5xx`) network requests on `/api/<slug>/world`, `era.meta.json`, `era.bin`, and lazy `chunks/<i_j>.bin` detail fetches, and confirm `renderInfo()` reports healthy draw calls and triangle counts.
 
 ## Stage 3 — Structured Defect Rubric & Closure Loop

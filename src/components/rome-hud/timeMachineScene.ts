@@ -4,14 +4,19 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import {
+  activePhaseAt,
+  buildCampagnaAtlasZones,
   cellNoise,
+  createRegionalLandscape,
   eraAt,
   hashString,
   makeFrame,
   orientedBox,
   pointInPolygon,
+  sampleCampagnaRegion,
   timelineOf,
   toLocal,
+  type AtlasZone,
   type CityPlan,
   type Culture,
   type Dated,
@@ -210,6 +215,16 @@ const HILLS: { at: LatLng; height: number; rx: number; rz: number; rotation: num
   { at: [41.905, 12.453], height: 42, rx: 940, rz: 1080, rotation: 0.2 },
 ];
 
+const OUTER_HILLS: { at: LatLng; height: number; rx: number; rz: number; rotation: number }[] = [
+  { at: [41.9245, 12.4470], height: 74, rx: 1400, rz: 1600, rotation: -0.32 },
+  { at: [41.9265, 12.4875], height: 36, rx: 1100, rz: 750, rotation: 0.18 },
+  { at: [41.9345, 12.5015], height: 40, rx: 720, rz: 620, rotation: -0.14 },
+  { at: [41.9395, 12.5360], height: 38, rx: 940, rz: 800, rotation: 0.25 },
+  { at: [41.8685, 12.4425], height: 44, rx: 1350, rz: 1450, rotation: -0.22 },
+  { at: [41.9035, 12.4235], height: 50, rx: 1400, rz: 1300, rotation: 0.10 },
+  { at: [41.8520, 12.5330], height: 30, rx: 1400, rz: 1100, rotation: -0.45 },
+];
+
 interface HeightField {
   n: number;
   cell: number;
@@ -223,10 +238,12 @@ function buildHeightField(toL: (p: LatLng) => V2, rivers: SegIndex): HeightField
   const half = GROUND_SIZE / 2;
   const cell = GROUND_SIZE / (n - 1);
   const h = new Float32Array(n * n);
-  const hills = HILLS.map((hill) => {
+  const prep = (list: typeof HILLS) => list.map((hill) => {
     const [x, z] = toL(hill.at);
     return { ...hill, x, z, cs: Math.cos(hill.rotation), sn: Math.sin(hill.rotation) };
   });
+  const hills = prep(HILLS);
+  const outerHills = prep(OUTER_HILLS);
   const [coreX, coreZ] = toL([41.8932, 12.4865]);
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
@@ -247,14 +264,29 @@ function buildHeightField(toL: (p: LatLng) => V2, rivers: SegIndex): HeightField
       const cx = (x - coreX) / 620,
         cz = (z - coreZ) / 470;
       const civicCalm = 1 - 0.52 * Math.exp(-2.2 * (cx * cx + cz * cz));
-      const outside = smoothstep(1300, 5200, Math.hypot(x - coreX, z - coreZ));
+      const distCore = Math.hypot(x - coreX, z - coreZ);
+      const outside = smoothstep(1300, 5200, distCore);
+      let outerRelief = 0;
+      const outerMask = smoothstep(2350, 3250, distCore);
+      if (outerMask > 0.001) {
+        let or = 0, ow = 0;
+        for (const hill of outerHills) {
+          const dx = x - hill.x, dz = z - hill.z;
+          const u = (dx * hill.cs - dz * hill.sn) / hill.rx;
+          const v = (dx * hill.sn + dz * hill.cs) / hill.rz;
+          const w = Math.exp(-1.8 * (u * u + v * v));
+          or += hill.height * w;
+          ow += w;
+        }
+        outerRelief = outerMask * (or / Math.max(1, ow));
+      }
       const undulation =
         outside *
         ((smoothNoise(x / 3600, z / 3600, 97) - 0.5) * 15 +
           (smoothNoise(x / 2100, z / 2100, 101) - 0.5) * 10 +
           (smoothNoise(x / 870, z / 870, 103) - 0.5) * 4.5);
       const plain = 6 + (smoothNoise(x / 560, z / 560, 107) - 0.5) * 1.2;
-      let y = Math.max(WATER_Y + 4, (plain + relief * civicCalm + undulation) * HILL_EXAG);
+      let y = Math.max(WATER_Y + 4, (plain + relief * civicCalm + outerRelief + undulation) * HILL_EXAG);
       // the river's bed and its banks: the ground crosses the water's level at the bank, so the shore is where the
       // (wider) sheet of water meets it
       const gap = rivers.gap(x, z);
@@ -1187,6 +1219,7 @@ const STATIC_VERT = /* glsl */ `
   varying float vRuin;
   varying float vH;
   varying float vMode;
+  varying vec3 vRegion;
   ${EASE}
   void main() {
     float a0 = aLife.x;
@@ -1198,7 +1231,12 @@ const STATIC_VERT = /* glsl */ `
     vec3 p = position;
     vFade = 1.0;
     vH = 100.0;
-    if (aMode < 0.5) {
+    vRegion = vec3(0.0);
+    if (aMode > 3.5) {
+      // Ground terrain carrying live macro-ecology weights (forest, farm, orchard) in aBase!
+      vRegion = aBase;
+      vH = 100.0;
+    } else if (aMode < 0.5) {
       p.y = aBase.y + (p.y - aBase.y) * grow * mix(1.0, 0.62, ruin);
       vH = p.y - aBase.y;
     } else if (aMode < 1.5) {
@@ -1236,6 +1274,7 @@ const INSTANCE_VERT = /* glsl */ `
   varying float vRuin;
   varying float vH;
   varying float vMode;
+  varying vec3 vRegion;
   ${EASE}
   void main() {
     float g = clamp((uYear - aSpan.x) / uSpan, 0.0, 1.0);
@@ -1257,12 +1296,14 @@ const INSTANCE_VERT = /* glsl */ `
     vRuin = 0.0;
     vH = local.y + uUniformGrow * 6.0;
     vMode = 0.0;
+    vRegion = vec3(0.0);
     gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
     if (g <= 0.0 || gone >= 1.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   }
 `;
 
 const FRAG = /* glsl */ `
+  uniform float uYear;
   uniform vec3 uSunDir;
   uniform vec3 uSunCol;
   uniform vec3 uSkyCol;
@@ -1278,8 +1319,19 @@ const FRAG = /* glsl */ `
   varying float vRuin;
   varying float vH;
   varying float vMode;
+  varying vec3 vRegion;
   float ign(vec2 p) {
     return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+  }
+  float th2(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+  float tn2(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(th2(i), th2(i + vec2(1.0, 0.0)), u.x), mix(th2(i + vec2(0.0, 1.0)), th2(i + vec2(1.0, 1.0)), u.x), u.y);
   }
   void main() {
     if (length(vWorld.xz) > uTableR) discard;
@@ -1287,9 +1339,46 @@ const FRAG = /* glsl */ `
     vec3 n = normalize(vNormal);
     if (!gl_FrontFacing) n = -n;
     vec3 base = vColor;
+    // Live time-evolving Campagna forests, golden agricultural quilts & medieval Agro Romano pastures!
+    if (vMode > 3.5) {
+      float farmEra = smoothstep(-780.0, -60.0, uYear) * (1.0 - smoothstep(420.0, 740.0, uYear) * 0.56);
+      float forestEra = mix(1.0, 0.28, smoothstep(-850.0, -80.0, uYear)) + smoothstep(450.0, 760.0, uYear) * 0.45;
+      float outer = smoothstep(1450.0, 2600.0, length(vWorld.xz));
+      vec2 g = vWorld.xz;
+      vec2 warp = (vec2(tn2(g / 420.0), tn2(g / 420.0 + 13.7)) - 0.5) * 34.0;
+      vec2 fp = mat2(0.92, -0.39, 0.39, 0.92) * ((g + warp) / vec2(210.0, 155.0));
+      vec2 fid = floor(fp), ff = fract(fp);
+      float d1 = 10.0, d2 = 10.0;
+      vec2 cid = fid;
+      for (int vy = -1; vy <= 1; vy++) for (int vx = -1; vx <= 1; vx++) {
+        vec2 o = vec2(float(vx), float(vy));
+        vec2 r = o + vec2(0.14) + vec2(th2(fid + o), th2(fid + o + 7.3)) * 0.72 - ff;
+        float dd = dot(r, r);
+        if (dd < d1) { d2 = d1; d1 = dd; cid = fid + o; }
+        else if (dd < d2) { d2 = dd; }
+      }
+      float h1 = th2(cid + 5.1);
+      // Proper linear-space values so forests are rich dark woodland green & imperial wheat glows golden!
+      vec3 wheat = vec3(0.48, 0.36, 0.11);
+      vec3 barley = vec3(0.39, 0.31, 0.10);
+      vec3 loam = vec3(0.28, 0.16, 0.07);
+      vec3 olive = vec3(0.19, 0.28, 0.08);
+      vec3 plotCol = h1 < 0.36 ? wheat : h1 < 0.62 ? barley : h1 < 0.84 ? loam : olive;
+      float edge = sqrt(d2) - sqrt(d1);
+      float hedge = (1.0 - smoothstep(0.02, 0.08, edge)) * smoothstep(0.3, 0.72, tn2(g / 70.0));
+      float farmW = clamp(vRegion.y * farmEra * 1.55, 0.0, 1.0) * outer;
+      base = mix(base, plotCol, farmW * 0.76);
+      base = mix(base, vec3(0.08, 0.17, 0.05), hedge * farmW * 0.48);
+      float orchW = clamp(vRegion.z * (0.35 + farmEra * 0.85), 0.0, 1.0) * outer;
+      base = mix(base, vec3(0.25, 0.32, 0.10), orchW * 0.48);
+      float crown = tn2(g / 75.0) * 0.6 + tn2(g / 30.0 + 7.2) * 0.4;
+      vec3 forestCol = mix(vec3(0.055, 0.145, 0.042), vec3(0.115, 0.235, 0.068), smoothstep(0.22, 0.82, crown));
+      float woodW = clamp(vRegion.x * (0.62 + forestEra * 0.70) + max(0.0, forestEra - 0.52) * 0.50 * tn2(g / 650.0 + 3.1), 0.0, 1.0) * outer;
+      base = mix(base, forestCol, smoothstep(0.18, 0.68, woodW) * 0.86);
+    }
     float luma = dot(base, vec3(0.299, 0.587, 0.114));
     base = mix(base, vec3(luma) * 0.86 + vec3(0.03, 0.028, 0.02), vRuin * 0.62);
-    if (vMode > 2.5) {
+    if (vMode > 2.5 && vMode < 3.5) {
       float w = sin(vWorld.x * 0.013 + vWorld.z * 0.007 + uTime * 0.6) + sin(vWorld.z * 0.017 - vWorld.x * 0.005 - uTime * 0.45);
       base += vec3(0.012, 0.02, 0.024) * w;
       n = vec3(0.0, 1.0, 0.0);
@@ -1316,6 +1405,15 @@ export interface TimeMachineViewOptions {
   year: number;
 }
 
+export interface TimeMachineLabel {
+  id: string;
+  kind: "village" | "city" | "forest" | "region" | "road";
+  name: string;
+  subtitle: string;
+  x: number;
+  y: number;
+}
+
 export interface TimeMachineView {
   /** the year the model shows (fractional years animate) */
   setYear: (year: number) => void;
@@ -1323,6 +1421,8 @@ export interface TimeMachineView {
   setSpan: (years: number) => void;
   /** a ring spreading on the model where something happened */
   pulse: (at: LatLng, color: THREE.ColorRepresentation) => void;
+  /** project live era-evolving cartographic labels for surrounding villages, forests, farms, roads & nearby cities */
+  projectLabels: (year: number) => TimeMachineLabel[];
   resize: (width: number, height: number) => void;
   /** advance the camera, the rings and the water, and draw */
   render: (dt: number) => void;
@@ -1348,6 +1448,7 @@ export interface TimeMachineModel {
   treeBase: THREE.BufferGeometry;
   houses: THREE.InstancedBufferGeometry;
   trees: THREE.InstancedBufferGeometry;
+  atlasZones: AtlasZone[];
   toL: (p: LatLng) => V2;
   hAt: (x: number, z: number) => number;
   stats: { houses: number; trees: number; vertices: number; cellSize: number; buildMs: number };
@@ -1360,6 +1461,8 @@ export function buildTimeMachineModel(plan: CityPlan, opts: { minYear: number; m
   const toL = (p: LatLng): V2 => toLocal(frame, p);
   const timeline = timelineOf(plan);
   const shown = (l: LifeSpan) => l.begun <= maxYear && l.to > minYear;
+  const campagna = createRegionalLandscape(frame, plan.name, eraAt(timeline, 120), 120, TABLE_R);
+  const atlasZones = buildCampagnaAtlasZones(campagna);
 
   // --- rivers first: the ground is cut to them
   const rivers = new SegIndex(400);
@@ -1393,21 +1496,28 @@ export function buildTimeMachineModel(plan: CityPlan, opts: { minYear: number; m
       lakes.push({ poly: pts, life });
     }
   }
+  // Regional tributaries on the Time Machine table (e.g., Rome's Aniene River)
+  for (const rr of campagna.rivers) {
+    if (!rr.inNearGround || rr.pts.length < 2) continue;
+    const line = densify(rr.pts, 60);
+    const hw = rr.width * 0.5;
+    riverLines.push({ pts: line, hw, life: FOREVER });
+    for (let i = 1; i < line.length; i++) rivers.add(line[i - 1], line[i], hw, -ALWAYS, ALWAYS, 180);
+  }
 
   const field = buildHeightField(toL, rivers);
   const hAt = field.at;
 
-  // --- the ground and the edge of the table
+  // --- the ground and the edge of the table (encoding macro forest/farm/orchard weights in aBase for live uYear evolution!)
   const groundGeo = (() => {
     const n = field.n;
     const pos = new Float32Array(n * n * 3),
-      col = new Float32Array(n * n * 3);
-    const meadow = C("#93a85c"),
-      valley = C("#6f8a4c"),
-      crest = C("#b9b274"),
-      wheat = C("#c9b96f"),
-      fallow = C("#a89a62"),
-      bank = C("#8a8f5e");
+      col = new Float32Array(n * n * 3),
+      regionAttr = new Float32Array(n * n * 3);
+    const meadow = C("#8da258"),
+      valley = C("#6a8548"),
+      crest = C("#b6ae70"),
+      bank = C("#818c5a");
     const tmp = new THREE.Color();
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
@@ -1421,19 +1531,17 @@ export function buildTimeMachineModel(plan: CityPlan, opts: { minYear: number; m
         const e = smoothstep(14, 110, y);
         const n1 = smoothNoise(x / 420, z / 420, 211),
           n2 = smoothNoise(x / 130, z / 130, 223);
-        tmp.copy(valley).lerp(meadow, smoothstep(0.25, 0.7, n1 * 0.7 + e * 0.6)).lerp(crest, e * 0.55);
-        // the fields of the Campagna, a patchwork beyond the hills
-        const far = smoothstep(1700, 3600, Math.hypot(x, z));
-        const fi = Math.floor((x * 0.94 + z * 0.34) / 210),
-          fj = Math.floor((z * 0.94 - x * 0.34) / 170);
-        const patch = cellNoise(fi, fj, 229);
-        if (patch > 0.45) tmp.lerp(patch > 0.75 ? wheat : fallow, far * 0.38);
+        tmp.copy(valley).lerp(meadow, smoothstep(0.25, 0.7, n1 * 0.7 + e * 0.6)).lerp(crest, e * 0.45);
         const gap = rivers.gap(x, z);
         if (gap < 150) tmp.lerp(bank, 1 - smoothstep(0, 150, gap));
         tmp.multiplyScalar(0.94 + n2 * 0.12);
         col[k * 3] = tmp.r;
         col[k * 3 + 1] = tmp.g;
         col[k * 3 + 2] = tmp.b;
+        const reg = sampleCampagnaRegion(campagna, x, z, Math.max(0, (y - 30) / 420), y / HILL_EXAG, gap);
+        regionAttr[k * 3] = reg.forest;
+        regionAttr[k * 3 + 1] = reg.field;
+        regionAttr[k * 3 + 2] = reg.orchard;
       }
     }
     const idx = new Uint32Array((n - 1) * (n - 1) * 6);
@@ -1459,17 +1567,15 @@ export function buildTimeMachineModel(plan: CityPlan, opts: { minYear: number; m
     g.computeVertexNormals();
     const count = n * n;
     const life = new Float32Array(count * 4),
-      base = new Float32Array(count * 3),
-      mode = new Float32Array(count);
+      mode = new Float32Array(count).fill(4);
     for (let k = 0; k < count; k++) {
       life[k * 4] = -ALWAYS;
       life[k * 4 + 1] = -ALWAYS;
       life[k * 4 + 2] = ALWAYS;
       life[k * 4 + 3] = ALWAYS;
-      base[k * 3 + 1] = pos[k * 3 + 1] - 100;
     }
     g.setAttribute("aLife", new THREE.BufferAttribute(life, 4));
-    g.setAttribute("aBase", new THREE.BufferAttribute(base, 3));
+    g.setAttribute("aBase", new THREE.BufferAttribute(regionAttr, 3));
     g.setAttribute("aMode", new THREE.BufferAttribute(mode, 1));
     return g;
   })();
@@ -1563,6 +1669,27 @@ export function buildTimeMachineModel(plan: CityPlan, opts: { minYear: number; m
     flat.begin({ ...life, begun: life.from }, 2);
     ribbon(flat, pts, hw, (x, z) => hAt(x, z) + 2.6, C(SURFACE_HEX[s.surface ?? "stone"] ?? SURFACE_HEX.stone));
     for (let i = 1; i < pts.length; i++) streetIndex.add(pts[i - 1], pts[i], hw, life.from, life.to, 30);
+  }
+  // Continuing regional Consular Highways radiating across the Time Machine Campagna table
+  for (const rd of campagna.roads) {
+    const life: LifeSpan = { begun: rd.from, from: rd.from, ruin: ALWAYS, to: rd.to };
+    if (!shown(life)) continue;
+    const inside: V2[] = [];
+    for (let i = 0; i < rd.pts.length; i++) {
+      const p = rd.pts[i];
+      if (Math.hypot(p[0], p[1]) <= TABLE_R + 250) inside.push(p);
+      else if (inside.length > 0) {
+        // One segment past rim so table circle clip cuts it cleanly
+        inside.push(p);
+        break;
+      }
+    }
+    if (inside.length < 2) continue;
+    const pts = densify(inside, 45);
+    const hw = Math.max(10, rd.width * 1.35);
+    flat.begin({ ...life, begun: life.from }, 2);
+    ribbon(flat, pts, hw, (x, z) => hAt(x, z) + 2.9, C("#a29482"));
+    for (let i = 1; i < pts.length; i++) streetIndex.add(pts[i - 1], pts[i], hw + 4, life.from, life.to, 30);
   }
 
   // --- greenery
@@ -1928,20 +2055,80 @@ export function buildTimeMachineModel(plan: CityPlan, opts: { minYear: number; m
     houses = buildHouses(cellSize);
   }
 
-  // --- trees: the woods of the Campagna, felled as the city reaches them, and the trees of its gardens
+  // --- extramural settlements outside the walls (bridges, basilica borghi, ribbon suburbs, villas & casali)
+  {
+    const extWall = C("#dfc8a4");
+    const extRoof = C("#c4633c");
+    const medWall = C("#bfa686");
+    const medRoof = C("#a35736");
+    const bridgeStone = C("#d6c5a7");
+    for (let ci = 0; ci < campagna.clusters.length; ci++) {
+      const cl = campagna.clusters[ci];
+      const life: LifeSpan = { begun: cl.from, from: cl.from, ruin: ALWAYS, to: cl.to };
+      if (!shown(life)) continue;
+      if (Math.hypot(cl.center[0], cl.center[1]) > TABLE_R - 140) continue;
+      if (cl.bridge && cl.bridge.from <= maxYear) {
+        const blife: LifeSpan = { begun: cl.bridge.from, from: cl.bridge.from, ruin: ALWAYS, to: cl.to };
+        const pts = densify([cl.bridge.a, cl.bridge.b], 35);
+        solid.begin(blife, 0);
+        ribbonWall(solid, pts, cl.bridge.width * 1.1, () => WATER_Y - 2, () => WATER_Y + 24, bridgeStone, shade(bridgeStone, 1.08));
+      }
+      const cs = Math.cos(cl.rot), sn = Math.sin(cl.rot);
+      const nH = Math.min(48, Math.max(12, cl.count));
+      for (let k = 0; k < nH; k++) {
+        const r1 = cellNoise(ci * 97 + k, 1, 701);
+        const r2 = cellNoise(ci * 97 + k, 2, 701);
+        const r3 = cellNoise(ci * 97 + k, 3, 701);
+        let u: number, v: number;
+        if (cl.kind === "ribbon") {
+          u = (r1 - 0.5) * cl.spanL;
+          v = (k % 2 === 0 ? 1 : -1) * (24 + r2 * (cl.spanW * 0.45));
+        } else {
+          const ang = r1 * Math.PI * 2;
+          const rr = Math.sqrt(r2);
+          u = Math.cos(ang) * rr * cl.spanL * 0.5;
+          v = Math.sin(ang) * rr * cl.spanW * 0.5;
+        }
+        const x = cl.center[0] + u * cs - v * sn;
+        const z = cl.center[1] + u * sn + v * cs;
+        if (Math.hypot(x, z) > TABLE_R - 120) continue;
+        if (rivers.gap(x, z) < 20 || streetIndex.gap(x, z) < 12) continue;
+        const y = hAt(x, z) - 0.6;
+        const stagger = r3 * 65;
+        const from = cl.from + stagger;
+        const isMedOnly = cl.kind === "basilica_borgo" && k > nH * 0.55;
+        const w = 16 + r1 * 12;
+        const dd = 12 + r2 * 10;
+        const wallH = (8 + r3 * 8) * H_EXAG;
+        const roofH = dd * 0.25;
+        const wCol = shade(isMedOnly ? medWall : extWall, 0.92 + r2 * 0.16);
+        const rCol = shade(isMedOnly ? medRoof : extRoof, 0.9 + r1 * 0.18);
+        houses.add(x, y, z, cl.rot + (r2 - 0.5) * 0.25, w, wallH, dd, roofH, isMedOnly ? Math.max(from, 500) : from, cl.to, wCol, rCol);
+      }
+      // Medieval fortified tower accent on Campagna borghi & bridges
+      if (cl.towerAt && cl.towerFrom !== undefined && cl.towerFrom <= maxYear) {
+        const [tx, tz] = cl.towerAt;
+        if (Math.hypot(tx, tz) <= TABLE_R - 120) {
+          houses.add(tx, hAt(tx, tz) - 0.6, tz, cl.rot, 16, 36 * H_EXAG, 16, 1, cl.towerFrom, cl.to, medWall, medRoof);
+        }
+      }
+    }
+  }
+
+  // --- trees: distinct Campagna forest regions that clear for Roman farms and regrow in the Middle Ages!
   const trees = new InstanceWriter();
   {
-    const TS = 68;
+    const TS = 64;
     const N = Math.ceil(TABLE_R / TS);
-    const greensHex = ["#5f8a46", "#6b9650", "#4f7a40", "#789c52"];
+    const greensHex = ["#4f7a3e", "#5b8646", "#3f6a34", "#6b924c"];
     const addTree = (x: number, z: number, from: number, to: number, seed: number) => {
       const r1 = cellNoise(seed, 1, 301),
         r2 = cellNoise(seed, 2, 301),
         r3 = cellNoise(seed, 3, 301);
-      const cypress = r3 > 0.86;
-      const w = cypress ? 9 + r1 * 4 : 20 + r1 * 16;
-      const h = cypress ? 30 + r2 * 14 : 16 + r2 * 12;
-      const col = shade(C(cypress ? "#4a7a44" : greensHex[Math.floor(r3 * 4.6) % 4]), 1.0 + r1 * 0.25);
+      const cypress = r3 > 0.85;
+      const w = cypress ? 9 + r1 * 4 : 21 + r1 * 17;
+      const h = cypress ? 30 + r2 * 14 : 17 + r2 * 13;
+      const col = shade(C(cypress ? "#3d6b38" : greensHex[Math.floor(r3 * 4.6) % 4]), 0.96 + r1 * 0.24);
       trees.add(x, hAt(x, z) - 1, z, r2 * 6.28, w, h, w, 0, from, to, col, col);
     };
     for (let i = -N; i <= N; i++) {
@@ -1950,19 +2137,40 @@ export function buildTimeMachineModel(plan: CityPlan, opts: { minYear: number; m
           lz = (j + (cellNoise(i, j, 32) - 0.5) * 0.9) * TS;
         const x = lx * 0.89 + lz * 0.45,
           z = -lx * 0.45 + lz * 0.89;
-        if (x * x + z * z > (TABLE_R - 90) ** 2) continue;
-        const wood = smoothNoise(x / 820, z / 820, 311) * 0.7 + smoothNoise(x / 260, z / 260, 313) * 0.3;
-        if (cellNoise(i, j, 33) > 0.05 + 0.55 * smoothstep(0.46, 0.72, wood)) continue;
-        if (rivers.gap(x, z) < 14) continue;
+        const distR = Math.hypot(x, z);
+        if (distR > TABLE_R - 95) continue;
+        if (rivers.gap(x, z) < 16) continue;
+        const reg = sampleCampagnaRegion(campagna, x, z, Math.max(0, (hAt(x, z) - 30) / 420), hAt(x, z) / HILL_EXAG, rivers.gap(x, z));
+        const rPick = cellNoise(i, j, 33);
+        const rEra = cellNoise(i, j, 37);
+        const inCoreForest = reg.forest > 0.26;
+        const inFarmPlain = reg.field > 0.28 && !inCoreForest;
         let to = ALWAYS;
         for (const d of districts) {
           if (d.from >= to) break;
           if (x < d.bb[0] || x > d.bb[2] || z < d.bb[1] || z > d.bb[3]) continue;
           if (pointInPolygon([x, z], d.poly)) to = d.from + cellNoise(i, j, 34) * 50;
         }
-        for (const b of blockersAt(x, z, 14, false)) to = Math.min(to, b.from);
+        for (const b of blockersAt(x, z, 15, false)) to = Math.min(to, b.from);
         if (to <= minYear) continue;
-        addTree(x, z, -ALWAYS, to, i * 131 + j * 17);
+
+        if (inCoreForest) {
+          // Dense enduring woodlands (Silva Maesia / Monte Mario, Aniene Woods, Lucus Deae Diae, Vatican Ridge!)
+          if (rPick < 0.24 + reg.forest * 0.72) {
+            addTree(x, z, -ALWAYS, to, i * 131 + j * 17);
+          }
+        } else if (inFarmPlain) {
+          // Primeval Iron Age trees cleared for Roman farming (-650..-150), with scattered medieval regrowth after 560 CE!
+          if (rPick < 0.46) {
+            const clearedAt = Math.min(to, -620 + rEra * 480);
+            if (clearedAt > minYear) addTree(x, z, -ALWAYS, clearedAt, i * 131 + j * 17);
+            if (distR > 2600 && rPick < 0.22 && to > 900) {
+              addTree(x, z, 540 + rEra * 240, Math.min(to, 1560), i * 137 + j * 29);
+            }
+          }
+        } else if (rPick < 0.16 + reg.orchard * 0.36) {
+          addTree(x, z, -ALWAYS, to, i * 131 + j * 17);
+        }
       }
     }
     for (const t of greenTrees) {
@@ -1988,6 +2196,7 @@ export function buildTimeMachineModel(plan: CityPlan, opts: { minYear: number; m
     treeBase,
     houses: houses.attach(houseBase),
     trees: trees.attach(treeBase),
+    atlasZones,
     toL,
     hAt,
     stats: {
@@ -2175,6 +2384,67 @@ export function createTimeMachineView(
   resize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
 
 
+  const tmpV = new THREE.Vector3();
+  const projectLabels = (year: number): TimeMachineLabel[] => {
+    if (viewW < 200 || viewH < 200) return [];
+    const yr = Math.round(year);
+    const cands: (TimeMachineLabel & { score: number })[] = [];
+    for (const zn of model.atlasZones) {
+      if (yr < zn.from || yr >= zn.to) continue;
+      const ph = activePhaseAt(zn.phases, yr);
+      if (!ph) continue;
+      let kind: TimeMachineLabel["kind"] = "region";
+      if (zn.category === "suburb_village") kind = "village";
+      else if (zn.category === "nearby_city") kind = "city";
+      else if (zn.category === "forest_region") kind = "forest";
+      else if (zn.category === "consular_road") kind = "road";
+
+      let wx = zn.center[0], wz = zn.center[1];
+      const rad = Math.hypot(wx, wz);
+      let name = ph.label.replace(/\s*\(.*\)$/, "");
+      let subtitle = kind === "village" ? (ph.stage === "medieval" ? "Extramural Borgo" : ph.stage === "village" ? "Outer Hamlet" : "Suburbium")
+        : kind === "forest" ? (yr < -500 ? "Primeval Forest" : "Forest")
+          : kind === "road" ? "Consular Road"
+            : kind === "city" ? `${Math.round(rad / 1000)} km`
+              : yr < -350 ? "Pastures" : yr >= 540 ? "Agro Romano" : "Farmlands";
+      // Place distant cities beyond the circular table cleanly on the table's outer rim as directional pointers!
+      if (rad > TABLE_R - 180) {
+        if (kind !== "city") continue;
+        const rim = TABLE_R - 140;
+        wx = (wx / rad) * rim;
+        wz = (wz / rad) * rim;
+        name = `→ ${name}`;
+        subtitle = `${Math.round(rad / 1000)} km`;
+      }
+      const wy = hAt(wx, wz) + (kind === "city" ? 90 : kind === "village" ? 55 : 42);
+      tmpV.set(wx, wy, wz).project(camera);
+      if (tmpV.z < -1 || tmpV.z > 1) continue;
+      const sx = (tmpV.x * 0.5 + 0.5) * viewW;
+      const sy = (-tmpV.y * 0.5 + 0.5) * viewH;
+      // Keep cleanly outside the top-left readout card, top-right chronicle card (including pill half-width!), and bottom console!
+      if (sx < 110 || sx > viewW - 110 || sy < 72 || sy > viewH - 235) continue;
+      if (sx < 455 && sy < 410) continue;
+      if (sx > viewW - 475 && sy < 410) continue;
+      const baseScore = kind === "village" ? 90 : kind === "city" ? 86 : kind === "forest" ? 80 : kind === "road" ? 72 : 68;
+      cands.push({ id: zn.id, kind, name, subtitle, x: sx, y: sy, score: baseScore - tmpV.z * 20 });
+    }
+    cands.sort((a, b) => b.score - a.score);
+    const out: TimeMachineLabel[] = [];
+    const quotas = { village: 0, city: 0, forest: 0, region: 0, road: 0 };
+    for (const c of cands) {
+      if (out.length >= 16) break;
+      if (c.kind === "village" && quotas.village >= 5) continue;
+      if (c.kind === "city" && quotas.city >= 4) continue;
+      if (c.kind === "forest" && quotas.forest >= 3) continue;
+      if (c.kind === "region" && quotas.region >= 2) continue;
+      if (c.kind === "road" && quotas.road >= 3) continue;
+      if (out.some((o) => Math.abs(o.x - c.x) < 142 && Math.abs(o.y - c.y) < 36)) continue;
+      quotas[c.kind]++;
+      out.push({ id: c.id, kind: c.kind, name: c.name, subtitle: c.subtitle, x: c.x, y: c.y });
+    }
+    return out;
+  };
+
   return {
     stats: model.stats,
     setYear: (year) => {
@@ -2195,6 +2465,7 @@ export function createTimeMachineView(
       for (const r of p.rings) r.material.color.set(color);
       p.beam.material.color.set(color);
     },
+    projectLabels,
     resize,
     render: (dt) => {
       clock += dt;

@@ -1257,6 +1257,76 @@ input[type="range"]:focus-visible {
   font-size: 0.63rem;
 }
 
+/* Regional Campagna / Far-Back Cartographic Labels */
+.glade-atlas-label--village {
+  background: rgba(54, 34, 22, 0.86);
+  border-color: rgba(235, 178, 108, 0.72);
+}
+
+.glade-atlas-label--village small {
+  color: #f0cba0;
+}
+
+.glade-atlas-label--city {
+  padding: 0.24rem 0.62rem;
+  background: rgba(34, 24, 19, 0.90);
+  border-color: rgba(248, 206, 114, 0.84);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.44);
+}
+
+.glade-atlas-label--city strong {
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #ffefd2;
+}
+
+.glade-atlas-label--city small {
+  color: #e9c987;
+}
+
+.glade-atlas-label--forest {
+  background: rgba(18, 42, 24, 0.84);
+  border-color: rgba(128, 198, 134, 0.65);
+}
+
+.glade-atlas-label--forest strong {
+  color: #e6f6e4;
+}
+
+.glade-atlas-label--forest small {
+  color: #a9d9a8;
+  font-style: italic;
+}
+
+.glade-atlas-label--region {
+  background: rgba(48, 40, 22, 0.80);
+  border-color: rgba(226, 196, 116, 0.58);
+}
+
+.glade-atlas-label--region small {
+  color: #e6d49c;
+  font-style: italic;
+}
+
+.glade-atlas-label--road {
+  padding: 0.14rem 0.46rem;
+  border-radius: 0.36rem;
+  background: rgba(31, 29, 35, 0.80);
+  border-color: rgba(206, 196, 178, 0.54);
+}
+
+.glade-atlas-label--road strong {
+  font-size: 0.60rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #ebe3d5;
+}
+
+.glade-atlas-label--road small {
+  display: none;
+}
+
 .glade-atlas-pills {
   display: flex;
   flex-wrap: wrap;

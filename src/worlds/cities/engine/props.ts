@@ -2189,7 +2189,7 @@ export function placeProps(inp: PropInput): PropInstance[] {
       : region === 'northamerica' ? [{ id: 'fence-rail', from: 1625, w: 3 }, { id: 'wall-stone', from: 1650, w: 1 }]
         : region === 'mexico' ? [{ id: 'wall-stone', from: 1530 }, { id: 'fence-rail', from: 1600, w: 0.5 }]
           : region === 'china' || region === 'japan' ? [{ id: 'fence-wattle', w: 1 }, { id: 'hedge', w: 0.5 }]
-            : [{ id: 'hedge', w: 2.8 }, { id: 'wall-stone', w: 1.4 }, { id: 'fence-wattle', w: 0.3, to: 1850 }]
+            : [{ id: 'hedge', w: 3.6 }, { id: 'fence-wattle', w: 0.9, to: 1850 }]
   let herdN = 0, fenceN = 0
   const parcels = [...inp.parcels].sort((a, b) => Math.hypot(...a.c) - Math.hypot(...b.c))
   for (const [pi, pc] of parcels.entries()) {
@@ -2317,18 +2317,20 @@ export function placeProps(inp: PropInput): PropInstance[] {
       const a = at(17, 0), b = at(17, towardCity)
       if (l) put([{ id: 'track' }], { ...flife, to: Math.min(flife.to, l.to) }, p, ground.height(p[0], p[1]) - 0.02, turn([b[0] - a[0], b[1] - a[1]]), 1)
     }
-    // the paddock: fenced, crowded
-    const pw = Math.min(34, pc.w * 0.45), pd = Math.min(24, pc.d * 0.55), pu = 34 + pw / 2
+    // Soft organic paddock hedgerow (broken timber/hedge edges — never harsh white stone rectangles!)
+    const paddockFenceOpts: Option[] = [{ id: 'hedge', w: 2.4 }, { id: 'fence-wattle', w: 1.8 }]
+    const pw = Math.min(30, pc.w * 0.42), pd = Math.min(22, pc.d * 0.5), pu = 34 + pw / 2
     const pk = (u: number, v: number) => at(pu + u, v)
     for (const [a, b] of [[[-pw / 2, -pd / 2], [pw / 2, -pd / 2]], [[pw / 2, -pd / 2], [pw / 2, pd / 2]], [[pw / 2, pd / 2], [-pw / 2, pd / 2]], [[-pw / 2, pd / 2], [-pw / 2, -pd / 2]]] as [V2, V2][]) {
-      const len = dist(a, b), n = Math.max(1, Math.floor(len / 4))
+      const len = dist(a, b), n = Math.max(1, Math.floor(len / 4.4))
       for (let k = 0; k < n; k++) {
         if (a[0] === -pw / 2 && b[0] === -pw / 2 && k === Math.floor(n / 2)) continue // the gate toward the yard
+        if (!fr.chance(0.76)) continue
         const t = (k + 0.5) / n
         const p = pk(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
         const pa = pk(a[0], a[1]), pb = pk(b[0], b[1])
         const l = inp.lifeAt(p)
-        if (l) put(fenceOpts, { ...pc.life, to: Math.min(pc.life.to, l.to) }, p, ground.height(p[0], p[1]) - 0.05, turn([pb[0] - pa[0], pb[1] - pa[1]]), 1, `${inp.seed}|farm${pi}|fence`)
+        if (l) put(paddockFenceOpts, { ...pc.life, to: Math.min(pc.life.to, l.to) }, p, ground.height(p[0], p[1]) - 0.05, turn([pb[0] - pa[0], pb[1] - pa[1]]), 0.92, `${inp.seed}|farm${pi}|fence`)
       }
     }
     const beasts = Math.round((pw * pd) / 45)

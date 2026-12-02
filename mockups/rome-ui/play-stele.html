@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roma · game screen 3 · Stele</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/roma.css">
+<link rel="stylesheet" href="assets/play.css">
+<style>
+/* Game screen 3: STELE. One upright marble stele down the left edge holds every button, top to
+   bottom; a thin marble fascia across the top holds the date, the city's figures and the hour.
+   Together they make an L, leaving the right and bottom of the view open. The round plan sits
+   bottom right and the satchel bottom centre. */
+.stage[data-view="aerial"] .backdrop { background-image: url(assets/aerial-wide.jpg); }
+
+.stele { position: absolute; inset: 0 auto 0 0; width: 96px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 10px 0 12px;
+  border-style: solid; border-width: 0 14px 0 0; border-image: var(--rh-tex-frame) 48 / 0 14px 0 0 round; box-shadow: 8px 0 20px rgba(0,0,0,.5); }
+.stele #menu { flex-direction: column; gap: 2px; width: 62px; min-height: 52px; padding: 4px 0; font-size: 11px; }
+.stele hr, .stele .sep { width: 54px; height: 1px; border: 0; margin: 2px 0; background: var(--stone-line); }
+.stele .dock { display: contents; }
+.stele .medal { --m: 50px; gap: 2px; font-size: 12.5px; }
+.stele .grow { flex: 1; }
+
+.fascia { position: absolute; left: 96px; right: 0; top: 0; height: 46px; z-index: 4; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 14px; padding: 0 14px 0 18px;
+  box-shadow: 0 6px 16px rgba(0,0,0,.5), inset 0 -3px 0 rgba(0,0,0,.12), inset 0 2px 0 rgba(255,255,255,.75); }
+.fascia .figs { display: flex; gap: 18px; overflow: hidden; }
+.fascia .tabula { margin-bottom: -22px; padding-top: 8px; padding-bottom: 9px; background-position: 30px 12px; box-shadow: inset 0 0 0 2px rgba(58,45,38,.3); filter: drop-shadow(0 5px 6px rgba(0,0,0,.5)); }
+.fascia .right { display: flex; justify-content: flex-end; align-items: center; gap: 18px; }
+.fascia .sundial { grid-auto-flow: column; align-items: baseline; gap: 8px; }
+
+.tondo { position: absolute; right: 18px; bottom: 18px; z-index: 3; --t: 160px; }
+.hot { position: absolute; left: calc(96px + (100% - 96px) / 2); bottom: 16px; transform: translateX(-50%); z-index: 3; }
+#place { position: absolute; left: 118px; bottom: 18px; z-index: 3; }
+#tracker { position: absolute; right: 20px; top: 66px; width: 300px; z-index: 2; }
+.compass { position: absolute; left: calc(96px + (100% - 96px) / 2); top: 84px; transform: translateX(-50%); z-index: 2; }
+.prompt { left: calc(96px + (100% - 96px) / 2); bottom: 96px; transform: translateX(-50%); z-index: 2; }
+.waypoint { left: 63%; top: 34%; }
+.scene-tag { left: 58%; top: 52%; }
+.panel { position: absolute; left: 116px; top: 62px; width: min(430px, calc(100vw - 132px)); max-height: calc(100% - 62px - 20px); z-index: 4; }
+
+@media (max-width: 1280px) { .fascia .res small { display: none; } }
+@media (max-width: 1040px) { .fascia .figs .res:nth-child(n+4) { display: none; } #place { display: none; } }
+</style>
+</head>
+<body>
+<nav class="review" aria-label="Review">
+  <b>Roma · the game screen</b>
+  <a href="play-portico.html">1 · Portico</a>
+  <a href="play-corners.html">2 · Corners</a>
+  <a href="play-stele.html" aria-current="page">3 · Stele</a>
+  <a href="index.html">All</a>
+  <span class="sp"></span>
+  <button data-view="aerial" aria-pressed="true">Bird's-eye</button>
+  <button data-view="street" aria-pressed="false">On foot</button>
+  <button data-view="time" aria-pressed="false">Time control</button>
+</nav>
+
+<div class="stage" id="stage" data-view="aerial">
+  <div class="backdrop"></div>
+  <span class="tag pinmark scene-tag aerial-only">Pantheon</span>
+
+  <nav class="stele marble not-time" aria-label="Menu, panels and views">
+    <button class="plaque purple caps" id="menu"></button>
+    <hr>
+    <div class="dock" data-dock="status,economy,resources,map,people,|,quests,inventory" data-ico="23"></div>
+    <span class="grow"></span>
+    <div class="dock" data-dock="walk,time,tour" data-ico="23"></div>
+  </nav>
+
+  <header class="fascia marble not-time">
+    <div class="figs" data-res="people,houses,monuments,grain"></div>
+    <button class="tabula marble" id="date" title="Open the time control"></button>
+    <div class="right"><div class="figs" data-res="water,purse"></div><span class="sundial" id="clock"></span><button class="plaque sm purple"><i class="live"></i> Live</button></div>
+  </header>
+
+  <aside class="errand papyrus scroll street-only" id="tracker"></aside>
+  <div class="compass marble street-only" id="compass"></div>
+  <div class="pinmark waypoint street-only" id="waypoint"></div>
+  <div class="prompt mosaic slim street-only"><kbd>E</kbd><span>Talk to <b>Flavia Paulla</b><small>wool-seller</small></span></div>
+
+  <section class="panel mosaic fresco not-time" id="panel" hidden>
+    <header class="panel-head marble"><h2 class="incised" id="panelTitle"></h2><button class="plaque sm" id="panelClose" aria-label="Close"></button></header>
+    <div class="panel-body veil scrolly" id="panelBody"></div>
+  </section>
+
+  <span class="place marble not-time" id="place"></span>
+  <ul class="hot tesserae not-time" data-hot aria-label="Satchel"></ul>
+  <div class="tondo not-time"><canvas id="mini"></canvas></div>
+
+  <section class="tm-read marble slab time-only" id="tmRead"></section>
+  <footer class="tm-slab marble slab time-only" id="tmSlab"></footer>
+</div>
+
+<script src="assets/data.js"></script>
+<script src="assets/icons.js"></script>
+<script src="assets/tex.js"></script>
+<script src="assets/mock.js"></script>
+<script src="assets/play.js"></script>
+<script>
+  RomePlay.boot({ place: ["Campus Martius", "Campus North"], view: { x: -720, z: -760, bearing: 18, reach: 900 } });
+</script>
+</body>
+</html>

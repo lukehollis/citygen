@@ -40,13 +40,26 @@ import { RomanInteriorLibrary } from './interiorLibrary'
 import { validateRomanInterior, type InteriorDestination, type RomanInterior, type RoomEvolutionPhase } from './interiors'
 import { cityMaterial, cityUniforms, farMaterial, groundMaterial, lifeDepthMaterial, lifeTexture, waterMaterial } from './materials'
 import { paletteFor } from './palette'
-import { Places, type LotInfo } from './places'
+import { houseKind, Places, type LotInfo } from './places'
 import { hydrateLifeTable, MeshBuilder, meshSolid, type Solid } from './solids'
 import { roomRoleAndStory } from './stories'
 import { PropLayer } from './propLayer'
 import { CityLivingNatureLayer } from './livingNature'
 import type { AgentEconomySnapshot, CityEconomySummary, ShopEconomySnapshot } from './livingWorld'
+import { BASELINE_REALITY_ID, RealityEngine } from './realityEngine'
+import type {
+  CounterfactualComparison,
+  ForkPresetOptions,
+  ForkRealityOptions,
+  LotRealityState,
+  RealityBranch,
+  RealityPresetId,
+  RealityYearState,
+  SiteRealityState,
+} from './realityTypes'
+import { RealityVisualLayer, type RealityVisualStats } from './realityVisuals'
 import { romanCalendarFor, type RomanCalendarDay } from './romanCalendar'
+import { romanCampagnaHeightAt } from './romanTerrain'
 import { AtmosphereLayer, disposeDistantHills, horizonColor, makeClouds, makeDistantHills, makeSkyDome, updateClouds, updateDistantHills, updateSky, type SkyState } from './sky'
 import { SmokeLayer } from './smoke'
 import { personFor, regionOf, type Person, type Region } from './society'
@@ -80,8 +93,8 @@ export interface MusedCityCameraSpec {
 
 export type MusedCitySelection =
   | { kind: 'person'; index: number; person: Person; activity: string; activityShown: string; carrying: string | null; schedule: DayPlanStop[]; inside?: InteriorDestination; economy?: AgentEconomySnapshot; x: number; y: number; z: number }
-  | { kind: 'lot'; index: number; lot: LotInfo; shopEconomy?: ShopEconomySnapshot; x: number; z: number }
-  | { kind: 'site'; index: number; site: GeneratedCity['sites'][number] }
+  | { kind: 'lot'; index: number; lot: LotInfo; shopEconomy?: ShopEconomySnapshot; realityState?: LotRealityState; x: number; z: number }
+  | { kind: 'site'; index: number; site: GeneratedCity['sites'][number]; realityState?: SiteRealityState }
   | { kind: 'flow'; index: number; flow: Flow }
   | {
       kind: 'atlas'
@@ -101,7 +114,7 @@ export type MusedCitySelection =
 
 export interface ProjectedAtlasLabel {
   id: string
-  kind: 'zone' | 'park' | 'street' | 'clearing' | 'site' | 'lot'
+  kind: 'zone' | 'park' | 'street' | 'clearing' | 'site' | 'lot' | 'village' | 'city' | 'forest' | 'region' | 'road'
   category: string
   name: string
   subtitle: string
@@ -264,6 +277,26 @@ export interface MusedCitySceneController {
   shopEconomy: (lotIndex: number) => ShopEconomySnapshot | null
   /** City-wide economic & social pulse for the current year and Roman hour */
   cityEconomy: () => CityEconomySummary | null
+  /** Counterfactual reality branching & spatial-temporal urban simulation engine */
+  readonly realities: RealityEngine
+  /** Currently active reality branch ID (`'baseline'` by default) */
+  readonly activeRealityId: string
+  /** Latest evaluated counterfactual state snapshot for `(activeRealityId, year)` */
+  readonly realityState: RealityYearState | null
+  /** Fork a new counterfactual reality branch from `'baseline'` or any existing branch */
+  forkReality: (options: ForkRealityOptions) => RealityBranch
+  /** Fork a scientifically calibrated counterfactual scenario preset (invasion, plague, infinite_money, fire, etc.) */
+  forkRealityPreset: (preset: RealityPresetId, options: ForkPresetOptions) => RealityBranch
+  /** Switch the live 3D city, shaders, crowd, and economy instantaneously to another reality branch */
+  setReality: (branchId: string) => RealityYearState
+  /** Compare two reality branches year-by-year for causal treatment-effect analysis */
+  compareRealities: (treatmentBranchId: string, controlBranchId?: string, years?: number[]) => CounterfactualComparison
+  /** Inspect the simulated physical/operational state of any lot in the active reality */
+  lotRealityState: (lotIndex: number) => LotRealityState | null
+  /** Inspect the simulated physical/operational state of any monument/site in the active reality */
+  siteRealityState: (siteId: string) => SiteRealityState | null
+  /** Live 3D counterfactual overlay instance counts & GPU field statistics */
+  realityVisualStats: () => RealityVisualStats
   /** Multiplier for 24-hour clock speed (default 1) */
   setTimeScale: (scale: number) => void
   /** Render selected agents through an external high-quality R15 rig instead of the crowd mesh */
@@ -289,6 +322,11 @@ const HEMI_GROUND = new Color('#aa7354')
 const NIGHT_SKY = new Color('#444d8a')
 const NIGHT_GROUND = new Color('#2e2244')
 const BOUNCE_WARM = new Color('#ffb98a')
+const SMOKE_HAZE_COLOR = new Color('#5a4942')
+const FIRE_SUN_COLOR = new Color('#e87b3a')
+const FIRE_HORIZON_GLOW = new Color('#b8441e')
+const PLAGUE_MIST_COLOR = new Color('#9da494')
+const PROSPERITY_SUN_COLOR = new Color('#fff3d4')
 
 /** Fetch a `CityPlan` JSON by slug (`rome` -> `/worlds/cities/plans/rome.json`) or full URL. */
 export async function loadMusedCityPlan(slugOrUrl: string): Promise<CityPlan> {
@@ -525,6 +563,7 @@ interface EraRuntime {
   trees: TreeLayer
   props: PropLayer | null
   livingNature: CityLivingNatureLayer
+  realityVisuals: RealityVisualLayer
   smoke: SmokeLayer
   places: Places
   interiors: RomanInteriorLibrary
@@ -663,6 +702,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     const waterMat = waterMaterial('#' + new Color(pal.water).lerp(new Color('#a4dddb'), 0.25).getHexString())
 
     const farGeo = meshDataToGeometry(city.far)
+    farGeo.computeVertexNormals()
     const groundGeo = groundMeshToGeometry(city.ground)
     const waterGeo = meshDataToGeometry(city.water)
 
@@ -732,7 +772,8 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
 
     const heightAt = createGroundHeightSampler(city.ground)
     const livingNature = new CityLivingNatureLayer(city, heightAt)
-    eraGroup.add(livingNature.group)
+    const realityVisuals = new RealityVisualLayer(city, heightAt)
+    eraGroup.add(livingNature.group, realityVisuals.group)
     const places = new Places(city, plan.name, region, demographics)
     const interiors = new RomanInteriorLibrary(city, heightAt, Math.round(atYear))
     const flowYear = Math.max(city.window[0], Math.min(city.window[1] - 1, Math.round(atYear)))
@@ -796,6 +837,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       trees,
       props,
       livingNature,
+      realityVisuals,
       smoke,
       places,
       interiors,
@@ -828,6 +870,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
         trees.dispose()
         props?.dispose()
         livingNature.dispose()
+        realityVisuals.dispose()
         smoke.dispose()
         rt.crowd.setFootSurfaceSampler(null)
         rt.crowd.dispose()
@@ -856,6 +899,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
         upgraded.setSelectedAgent(selectedAgentIndex)
         upgraded.setHeroAgents(heroAgentIndices)
         upgraded.setEngagedAgents(engagedAgentIndices)
+        upgraded.setRealityState(currentRealityState)
         upgraded.repositionForHour(currentHour)
         upgraded.setFootSurfaceSampler(sampleFootSurface)
         rt.crowd = upgraded
@@ -878,10 +922,47 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     return rt
   }
 
+  let currentRealityState: RealityYearState | null = null
   let runtime = buildEraRuntime(currentYear)
   root.add(runtime.eraGroup)
+  const realities = new RealityEngine(plan.name, runtime.city, timeline, frame, runtime.heightAt)
+
+  const syncRealityState = (): RealityYearState => {
+    realities.bindCity(runtime.city, runtime.heightAt)
+    const nextState = realities.evaluate(realities.activeId, currentYear)
+    currentRealityState = nextState
+    runtime.realityVisuals.applyState(nextState)
+    runtime.crowd.setRealityState(nextState)
+    if (activeInterior) runtime.realityVisuals.group.visible = false
+    return nextState
+  }
+
+  const forkReality = (forkOpts: ForkRealityOptions): RealityBranch => realities.fork(forkOpts)
+  const forkRealityPreset = (preset: RealityPresetId, forkOpts: ForkPresetOptions): RealityBranch =>
+    realities.forkPreset(preset, forkOpts)
+  const setReality = (branchId: string): RealityYearState => {
+    realities.setActiveBranch(branchId)
+    return syncRealityState()
+  }
+  const compareRealities = (
+    treatmentBranchId: string,
+    controlBranchId = BASELINE_REALITY_ID,
+    years?: number[],
+  ): CounterfactualComparison => {
+    realities.bindCity(runtime.city, runtime.heightAt)
+    return realities.compareRealities(treatmentBranchId, controlBranchId, years)
+  }
+  const lotRealityState = (lotIndex: number): LotRealityState | null => {
+    const st = currentRealityState ?? realities.evaluate(realities.activeId, currentYear)
+    return st.getLotState(lotIndex)
+  }
+  const siteRealityState = (siteId: string): SiteRealityState | null => {
+    const st = currentRealityState ?? realities.evaluate(realities.activeId, currentYear)
+    return st.getSiteState(siteId)
+  }
+  const realityVisualStats = (): RealityVisualStats => runtime.realityVisuals.getStats()
   const distantHills = includeSky
-    ? makeDistantHills(Math.max(9000, runtime.city.extent * 1.65))
+    ? makeDistantHills(Math.max(42000, runtime.city.extent * 7.2))
     : null
   if (distantHills) root.add(distantHills)
 
@@ -1119,7 +1200,8 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
         index: floor.index,
         y: floor.y,
         rooms: floor.rooms.map(room => {
-          const rs = roomRoleAndStory(room.kind, room.nameShown, room.purpose, floor.index, `${plan.key}|${room.id}|${Math.round(currentYear)}`)
+          const lotCulture = plan.lot !== undefined ? runtime.places.cultureOfLot(plan.lot, runtime.city.era.culture) : runtime.city.era.culture
+          const rs = roomRoleAndStory(room.kind, room.nameShown, room.purpose, floor.index, `${plan.key}|${room.id}|${Math.round(currentYear)}`, { culture: lotCulture, year: Math.round(currentYear) })
           return {
             id: room.id,
             name: room.name,
@@ -1149,6 +1231,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     runtime.chunksGroup.visible = true
     if (runtime.props) runtime.props.group.visible = true
     runtime.livingNature.group.visible = true
+    runtime.realityVisuals.group.visible = Boolean(currentRealityState && !currentRealityState.isBaseline)
     runtime.crowd.setInteriorLocation(null)
     if (selectedAgentIndex >= 0) routeOverlay.group.visible = true
   }
@@ -1200,6 +1283,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     runtime.chunksGroup.visible = false
     if (runtime.props) runtime.props.group.visible = false
     runtime.livingNature.group.visible = false
+    runtime.realityVisuals.group.visible = false
     routeOverlay.group.visible = false
     runtime.crowd.setInteriorLocation(plan.key, clampedFloor)
     activeInterior = { plan, group, activeFloor: clampedFloor, targetRef: lotOrSite }
@@ -1223,7 +1307,8 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       v.set(room.center[0], floor.y + 1.85, room.center[1]).project(camera)
       const visible = v.z >= -1 && v.z <= 1 && v.x >= -1.05 && v.x <= 1.05 && v.y >= -1.05 && v.y <= 1.05
       const count = occupants.filter(o => o.roomId === room.id || o.room === room.nameShown).length
-      const rs = roomRoleAndStory(room.kind, room.nameShown, room.purpose, floor.index, `${activeInterior!.plan.key}|${room.id}|${Math.round(currentYear)}`)
+      const lotCulture = activeInterior!.plan.lot !== undefined ? runtime.places.cultureOfLot(activeInterior!.plan.lot, runtime.city.era.culture) : runtime.city.era.culture
+      const rs = roomRoleAndStory(room.kind, room.nameShown, room.purpose, floor.index, `${activeInterior!.plan.key}|${room.id}|${Math.round(currentYear)}`, { culture: lotCulture, year: Math.round(currentYear) })
       return {
         id: room.id,
         x: (v.x * 0.5 + 0.5) * width,
@@ -1369,6 +1454,13 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     }
     cityUniforms.uYear.value = currentYear
     cityUniforms.uLifeTex.value = runtime.lifeTex
+    if (realities.activeId !== BASELINE_REALITY_ID) {
+      syncRealityState()
+    } else {
+      realities.bindCity(runtime.city, runtime.heightAt)
+      currentRealityState = null
+      runtime.realityVisuals.applyState(null)
+    }
   }
 
   const setYearAsync = async (year: number): Promise<void> => {
@@ -1542,20 +1634,44 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
 
     const target = focusTarget ?? defaultFocus.set(0, runtime.heightAt(0, 0), 0)
     runtime.livingNature.update(target, currentYear)
+    runtime.realityVisuals.update(clampedDt)
     if (skyDome) updateSky(skyDome, skyState)
     if (clouds) {
-      clouds.visible = camera.position.y < 2200
+      clouds.visible = camera.position.y < 1450
       updateClouds(clouds, skyState, clampedDt)
     }
     if (distantHills) updateDistantHills(distantHills, skyState, target)
     if (atmosphere) atmosphere.update(target, skyState, cityUniforms.uTime.value)
     horizonColor(skyState, horizon)
+
+    const rAtmo = currentRealityState && !currentRealityState.isBaseline ? currentRealityState.atmosphereMod : null
+    if (rAtmo) {
+      if (rAtmo.smokeHaze > 0.01) {
+        horizon.lerp(SMOKE_HAZE_COLOR, Math.min(0.62, rAtmo.smokeHaze * 0.58))
+      }
+      if (rAtmo.fireGlow > 0.01) {
+        horizon.lerp(FIRE_HORIZON_GLOW, Math.min(0.42, rAtmo.fireGlow * (0.16 + cityUniforms.uNight.value * 0.34)))
+      }
+      if (rAtmo.plaguePallor > 0.01) {
+        horizon.lerp(PLAGUE_MIST_COLOR, Math.min(0.45, rAtmo.plaguePallor * 0.42))
+      }
+    }
     fog.color.copy(horizon)
 
     const lookDist = camera.position.distanceTo(target)
-    const nearFog = Math.max(240, lookDist * 1.25)
-    const fogLimit = Math.min(64000, Math.max(16000, runtime.city.extent * 5.0))
-    const farFog = Math.min(fogLimit, nearFog + Math.max(10000, lookDist * 2.2))
+    const fogSmokeTighten = rAtmo ? 1 - Math.min(0.42, rAtmo.smokeHaze * 0.38 + rAtmo.plaguePallor * 0.16) : 1
+    const isFarView = lookDist >= 1100 || camera.position.y >= 850
+    const nearFog = rAtmo
+      ? Math.max(160, lookDist * 1.25 * fogSmokeTighten)
+      : isFarView
+        ? Math.max(3200, lookDist * 1.45)
+        : Math.max(320, lookDist * 1.35)
+    const fogLimit = Math.min(72000, Math.max(26000, runtime.city.extent * 10.5))
+    const farFog = rAtmo
+      ? Math.min(fogLimit, nearFog + Math.max(7000, lookDist * 2.8) * fogSmokeTighten)
+      : isFarView
+        ? Math.min(fogLimit, nearFog + Math.max(34000, lookDist * 5.2))
+        : Math.min(fogLimit, nearFog + Math.max(20000, lookDist * 3.8))
     // (a frozen scene has no time to ease in: the fog follows the camera at once, or a jump would leave it wrong)
     const fogEase = clampedDt > 0 ? Math.min(1, clampedDt * 3) : 1
     fog.near += (nearFog - fog.near) * fogEase
@@ -1569,6 +1685,20 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       sunLight.intensity = day > 0.02 ? 0.35 + day * (2.55 + Math.max(0, 1 - high) * 0.75) : 0.65
       if (day > 0.02) sunLight.color.copy(SUN_LOW).lerp(SUN_HIGH, high)
       else sunLight.color.setRGB(0.45, 0.56, 0.88)
+      if (rAtmo) {
+        if (rAtmo.smokeHaze > 0.01) {
+          sunLight.color.lerp(FIRE_SUN_COLOR, Math.min(0.55, rAtmo.smokeHaze * 0.5))
+          sunLight.intensity *= 1 - Math.min(0.32, rAtmo.smokeHaze * 0.3)
+        }
+        if (rAtmo.plaguePallor > 0.01) {
+          sunLight.color.lerp(PLAGUE_MIST_COLOR, Math.min(0.32, rAtmo.plaguePallor * 0.28))
+          sunLight.intensity *= 1 - Math.min(0.2, rAtmo.plaguePallor * 0.18)
+        }
+        if (rAtmo.prosperityGlow > 0.05) {
+          sunLight.color.lerp(PROSPERITY_SUN_COLOR, Math.min(0.24, rAtmo.prosperityGlow * 0.22))
+          sunLight.intensity *= 1 + Math.min(0.1, rAtmo.prosperityGlow * 0.08)
+        }
+      }
 
       const span = Math.max(85, Math.min(280, lookDist * 0.62))
       const sc = sunLight.shadow.camera
@@ -1697,13 +1827,24 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
         index: bestIdx,
         lot: runtime.places.lot(bestIdx, yr, runtime.city.era.culture),
         shopEconomy: runtime.crowd.shopEconomy(bestIdx, currentHour) ?? undefined,
+        realityState: currentRealityState && !currentRealityState.isBaseline
+          ? (currentRealityState.getLotState(bestIdx) ?? undefined)
+          : undefined,
         x: f[bestIdx * 8],
         z: f[bestIdx * 8 + 1],
       }
     }
     if (bestKind === 'site' && bestIdx >= 0) {
       clearSelectedRoute()
-      return { kind: 'site', index: bestIdx, site: runtime.city.sites[bestIdx] }
+      const st = runtime.city.sites[bestIdx]
+      return {
+        kind: 'site',
+        index: bestIdx,
+        site: st,
+        realityState: currentRealityState && !currentRealityState.isBaseline
+          ? (currentRealityState.getSiteState(st.id) ?? undefined)
+          : undefined,
+      }
     }
     if (bestT < Infinity) {
       const gx = o.x + d.x * bestT
@@ -1761,44 +1902,109 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     const yr = Math.round(currentYear)
     const camPos = camera.position
     const camAlt = Math.max(20, camPos.y - runtime.heightAt(camPos.x, camPos.z))
+    const camRadial = Math.hypot(camPos.x, camPos.z)
+    const isFarBack = camAlt >= 900 || camRadial > 2200
+    const extentLim = runtime.city.extent - 50
+    const elevAt = (wx: number, wz: number): number => {
+      if (Math.abs(wx) <= extentLim && Math.abs(wz) <= extentLim) return runtime.heightAt(wx, wz)
+      return plan.name === 'Rome' ? romanCampagnaHeightAt(wx, wz) : runtime.heightAt(wx, wz)
+    }
     const v = new Vector3()
     const candidates: (ProjectedAtlasLabel & { sortScore: number })[] = []
 
-    const project = (wx: number, wy: number, wz: number): [number, number] | null => {
+    const project = (wx: number, wy: number, wz: number, topMin = 108): [number, number] | null => {
       v.set(wx, wy, wz).project(camera)
       if (v.z < -1 || v.z > 1) return null
       const sx = (v.x * 0.5 + 0.5) * width
       const sy = (-v.y * 0.5 + 0.5) * height
-      if (sx < 92 || sx > width - 92 || sy < 68 || sy > height - 118) return null
-      // Keep floating labels clear of the top-left title badge & top-right world-nav pill
-      if (sx < 510 && sy < 104) return null
-      if (sx > width - 480 && sy < 104) return null
+      // Safe HUD frame margins: pill anchors bottom-center (translateY -100%), so top needs >= 94..108px clearance!
+      if (sx < 96 || sx > width - 96 || sy < topMin || sy > height - 196) return null
       return [sx, sy]
     }
 
-    // 1. Urban Atlas zones: Protected Parks/Horti, Merging Villages/Pagi, Guild Quarters, Markets & Districts
+    // 1. Urban & Regional Atlas zones: Protected Parks, Guild Quarters, Districts + Extramural Villages,
+    //    Nearby Cities, Forested Areas, Farming Plains, and Consular Roads on far-back zoom!
     for (const zn of atlas.zones) {
       if (yr < zn.from || yr >= zn.to) continue
       const ph = activePhaseAt(zn.phases, yr)
       if (!ph) continue
       const distCam = Math.hypot(zn.center[0] - camPos.x, zn.center[1] - camPos.z)
-      if (zn.priority < 50 && camAlt < 210) continue
-      if (distCam > Math.max(900, camAlt * 3.4)) continue
-      const gy = runtime.heightAt(zn.center[0], zn.center[1])
-      const sp = project(zn.center[0], gy + (zn.priority >= 95 ? 18 : 26), zn.center[1])
+      const isRegional = zn.category === 'suburb_village' || zn.category === 'nearby_city'
+        || zn.category === 'forest_region' || zn.category === 'farm_region'
+        || zn.category === 'consular_road' || zn.category === 'river_hill'
+
+      if (isRegional) {
+        if (zn.category === 'nearby_city' || zn.category === 'river_hill') {
+          if (!isFarBack && distCam > 4800) continue
+          if (distCam > 44000) continue
+        } else if (zn.category === 'forest_region' || zn.category === 'farm_region') {
+          if (!isFarBack && distCam > 2400) continue
+          if (distCam > 24000) continue
+        } else {
+          // Extramural villages & consular roads appear at both mid-Campagna and far-back views
+          if (distCam > Math.max(2600, camAlt * 4.8)) continue
+        }
+      } else {
+        if (zn.priority < 50 && camAlt < 210) continue
+        if (distCam > Math.max(900, camAlt * 3.4)) continue
+      }
+
+      const gy = elevAt(zn.center[0], zn.center[1])
+      const yLift = zn.category === 'nearby_city' ? 110
+        : zn.category === 'forest_region' || zn.category === 'farm_region' || zn.category === 'river_hill' ? 55
+          : zn.category === 'suburb_village' ? 32
+            : zn.priority >= 95 ? 18 : 26
+      const sp = project(zn.center[0], gy + yLift, zn.center[1], zn.category === 'nearby_city' ? 92 : 108)
       if (!sp) continue
+
+      let kind: ProjectedAtlasLabel['kind'] = zn.priority >= 95 ? 'park' : 'zone'
+      if (zn.category === 'suburb_village') kind = 'village'
+      else if (zn.category === 'nearby_city') kind = 'city'
+      else if (zn.category === 'forest_region') kind = 'forest'
+      else if (zn.category === 'farm_region' || zn.category === 'river_hill') kind = 'region'
+      else if (zn.category === 'consular_road') kind = 'road'
+
       const hasArrow = zn.name.includes('→')
-      const shortName = hasArrow
-        ? (ph.latinLabel ?? ph.label)
+      let shortName = hasArrow || zn.phases.length > 1
+        ? (ph.latinLabel ?? zn.name.split('—')[0].trim())
         : zn.name.split('—')[0].trim()
-      const subtitle = ph.stage === 'village'
-        ? `Village · ${ph.label}`
-        : ph.stage === 'merging'
-          ? `Merging · ${ph.label}`
-          : ph.label
+      if (isRegional) {
+        // Show clean era-aware historical place name on ALL regional cartographic badges (zero anachronistic names!)
+        shortName = ph.label.replace(/\s*\(.*\)$/, '')
+      } else {
+        shortName = shortName
+          .replace(/\s*\(.*\)$/, '')
+          .replace(/^Public lawns of the northern\s+/i, '')
+          .replace(/^Gardens of the Baths of Caracalla$/i, 'Caracalla Gardens')
+          .replace(/^Vineyards and convent gardens of the\s+/i, 'Vineyards of the ')
+          .replace(/^Vineyards and monasteries of the\s+/i, 'Vineyards of the ')
+      }
+      const subtitle = zn.category === 'nearby_city'
+        ? (ph.stage === 'medieval' ? 'Town · Medieval' : ph.stage === 'contracted' ? 'Town · Ruins' : 'Nearby City')
+        : zn.category === 'suburb_village'
+          ? (ph.stage === 'medieval' ? 'Extramural Borgo' : ph.stage === 'village' ? 'Outer Hamlet' : 'Suburbium')
+          : zn.category === 'forest_region'
+            ? (yr < -500 ? 'Primeval Forest' : 'Forest')
+            : zn.category === 'farm_region'
+              ? (yr < -350 ? 'Pastures & Clearings' : yr >= 540 ? 'Agro Romano' : zn.id.startsWith('orchard-') ? 'Vineyards & Olives' : 'Farmlands')
+              : zn.category === 'consular_road'
+                ? 'Consular Road'
+                : zn.category === 'river_hill'
+                  ? (ph.latinLabel ?? 'Region')
+                  : ph.stage === 'village'
+                    ? `Village · ${ph.label}`
+                    : ph.stage === 'merging'
+                      ? `Merging · ${ph.label}`
+                      : ph.label
+
+      // On far-back views, boost regional labels so nearby cities, forests, villages, farms & roads ALL shine cleanly!
+      const farBoost = isFarBack && isRegional
+        ? (kind === 'city' ? 280 : kind === 'forest' ? 235 : kind === 'village' ? 215 : kind === 'region' ? 195 : 165)
+        : 0
+      const distPenalty = isRegional ? distCam * 0.004 : distCam * 0.04
       candidates.push({
         id: zn.id,
-        kind: zn.priority >= 95 ? 'park' : 'zone',
+        kind,
         category: zn.category,
         name: shortName,
         subtitle,
@@ -1807,7 +2013,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
         worldX: zn.center[0],
         worldZ: zn.center[1],
         priority: zn.priority + (ph.stage === 'village' || ph.stage === 'merging' ? 12 : 0),
-        sortScore: zn.priority * 10 - distCam * 0.04,
+        sortScore: zn.priority * 10 + farBoost - distPenalty,
       })
     }
 
@@ -1880,7 +2086,17 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
         const gy = runtime.heightAt(lx, lz)
         const sp = project(lx, gy + f[i * 8 + 7] * 3.2 + 3.2, lz)
         if (!sp) continue
-        const labelName = trade ? trade.label : `${Math.round(f[i * 8 + 7])}-storey ${f[i * 8 + 7] >= 3 ? 'Insula' : 'Domus'}`
+        const floors = Math.round(f[i * 8 + 7])
+        const lotCulture = runtime.places.cultureOfLot(i, runtime.city.era.culture)
+        const lotKind = houseKind(lotCulture, floors, runtime.places.wealthOf(i))
+        const capKind = lotKind.replace(/\b\w/g, m => m.toUpperCase())
+        const labelName = trade
+          ? trade.label
+          : lotCulture === 'prehistoric'
+            ? 'Hilltop Hut'
+            : lotCulture === 'medieval'
+              ? `${floors}-storey ${lotKind === 'tower house' ? 'Medieval Tower House' : 'Medieval House'}`
+              : `${floors}-storey ${capKind}`
         candidates.push({
           id: `lot:${i}`,
           kind: 'lot',
@@ -1924,21 +2140,35 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       })
     }
 
-    // Screen-space collision decluttering & exact-name deduplication (never show "Semita Pagi" x3 at once!)
+    // Screen-space collision decluttering & balanced category quotas on far-back views
     candidates.sort((a, b) => b.sortScore - a.sortScore)
     const accepted: ProjectedAtlasLabel[] = []
-    const seenStreetOrZoneNames = new Set<string>()
+    const seenNames = new Set<string>()
+    const maxLabels = isFarBack ? 24 : 22
+    const counts = { urban: 0, village: 0, city: 0, forest: 0, region: 0, road: 0 }
     for (const c of candidates) {
-      if (accepted.length >= 22) break
-      if (c.kind === 'street' || c.kind === 'clearing' || c.kind === 'zone') {
-        const key = `${c.kind}:${c.name.toLowerCase()}`
-        if (seenStreetOrZoneNames.has(key)) continue
+      if (accepted.length >= maxLabels) break
+      if (isFarBack) {
+        if ((c.kind === 'site' || c.kind === 'zone' || c.kind === 'park') && counts.urban >= 4) continue
+        if (c.kind === 'village' && counts.village >= 5) continue
+        if (c.kind === 'city' && counts.city >= 5) continue
+        if (c.kind === 'forest' && counts.forest >= 4) continue
+        if (c.kind === 'region' && counts.region >= 3) continue
+        if (c.kind === 'road' && counts.road >= 4) continue
       }
-      const overlaps = accepted.some(o => Math.abs(o.x - c.x) < 156 && Math.abs(o.y - c.y) < 40)
+      const dedupeKey = `${c.kind}:${c.name.toLowerCase()}`
+      if (c.kind !== 'lot' && seenNames.has(dedupeKey)) continue
+      const padX = c.kind === 'road' ? 148 : 196
+      const padY = c.kind === 'road' ? 36 : 44
+      const overlaps = accepted.some(o => Math.abs(o.x - c.x) < padX && Math.abs(o.y - c.y) < padY)
       if (overlaps) continue
-      if (c.kind === 'street' || c.kind === 'clearing' || c.kind === 'zone') {
-        seenStreetOrZoneNames.add(`${c.kind}:${c.name.toLowerCase()}`)
-      }
+      if (c.kind !== 'lot') seenNames.add(dedupeKey)
+      if (c.kind === 'site' || c.kind === 'zone' || c.kind === 'park') counts.urban++
+      else if (c.kind === 'village') counts.village++
+      else if (c.kind === 'city') counts.city++
+      else if (c.kind === 'forest') counts.forest++
+      else if (c.kind === 'region') counts.region++
+      else if (c.kind === 'road') counts.road++
       accepted.push({
         id: c.id,
         kind: c.kind,
@@ -2055,6 +2285,20 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     agentEconomy: (agentIndex: number) => runtime.crowd.agentEconomy(agentIndex, currentHour),
     shopEconomy: (lotIndex: number) => runtime.crowd.shopEconomy(lotIndex, currentHour),
     cityEconomy: () => runtime.crowd.cityEconomy(currentHour),
+    realities,
+    get activeRealityId() {
+      return realities.activeId
+    },
+    get realityState() {
+      return currentRealityState
+    },
+    forkReality,
+    forkRealityPreset,
+    setReality,
+    compareRealities,
+    lotRealityState,
+    siteRealityState,
+    realityVisualStats,
     setTimeScale,
     setHeroAgents: indices => {
       heroAgentIndices.clear()

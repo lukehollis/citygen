@@ -19,12 +19,9 @@ import {
   type DistrictRealityMetrics,
   type ForkPresetOptions,
   type ForkRealityOptions,
-  type InterventionKind,
-  type InterventionParams,
   type InvasionFrontAnchor,
   type LotRealityBuffers,
   type LotRealityState,
-  type RealityAtmosphereModifiers,
   type RealityBranch,
   type RealityCrowdModifiers,
   type RealityIntervention,
@@ -903,10 +900,16 @@ export class RealityEngine {
     const branch = this.branches.get(branchId)
     if (!branch) throw new Error(`Unknown reality branch "${branchId}".`)
     const nextIdx = branch.interventions.length + 1
+    const startYear = Math.round(intervention.startYear)
+    if (startYear < branch.forkYear) {
+      throw new Error(
+        `Intervention "${intervention.label}" startYear (${startYear}) cannot precede branch "${branchId}" forkYear (${branch.forkYear}).`,
+      )
+    }
     branch.interventions.push({
       ...intervention,
       id: intervention.id?.trim() || `${branchId}:iv-${nextIdx}-${intervention.kind}`,
-      startYear: Math.round(intervention.startYear),
+      startYear,
       durationYears:
         intervention.durationYears !== undefined && Number.isFinite(intervention.durationYears)
           ? Math.max(1, Math.round(intervention.durationYears))
@@ -1996,11 +1999,12 @@ export class RealityEngine {
       }
 
       const activePlague = plagueIvs.length > 0
-      const baseR0 = activePlague ? Math.max(1.4, plagueR0) : 0.85
+      const baseR0 = activePlague ? Math.max(1.5, plagueR0) : 0.75
       const sanitationMod = clamp(1 - maxPlagueSanitation - policySanitation * 0.35 - (run.infrastructureHealth - 0.8) * 0.25, 0.35, 1.45)
-      const quarantineMod = clamp(1 - maxPlagueQuarantine * 0.52, 0.32, 1.0)
-      const gamma = 0.72 // recovery/removal fraction per quarter-step
-      const cfr = activePlague ? plagueCfr : 0.24
+      const quarantineMod = clamp(1 - maxPlagueQuarantine * 0.42, 0.38, 1.0)
+      // Quarterly sub-step epidemic time constants calibrated for multi-year urban waves (2-5 yr arc)
+      const gammaStep = 0.22
+      const cfr = activePlague ? plagueCfr : 0.22
 
       let rWeightedSum = 0
       let rPopWeight = 0
@@ -2016,13 +2020,13 @@ export class RealityEngine {
           for (let o = 0; o < dCount; o++) {
             if (o === d || run.distI[o] <= 0.001) continue
             const distM = sp.districtDistMatrix[d * dCount + o]
-            extForce += run.distI[o] * Math.exp(-distM / 780) * 0.22
+            extForce += run.distI[o] * Math.exp(-distM / 900) * 0.28
           }
-          const crowding = clamp(0.68 + dm.densityFactor * 0.42 + (1 - dm.wealth) * 0.34, 0.55, 1.95)
+          const crowding = clamp(0.74 + dm.densityFactor * 0.38 + (1 - dm.wealth) * 0.32, 0.62, 1.85)
           const rLocal = baseR0 * crowding * sanitationMod * quarantineMod
-          const beta = rLocal * gamma * 0.55
-          const newlyInf = Math.min(run.distS[d], beta * run.distS[d] * clamp(run.distI[d] + extForce, 0, 1))
-          const removed = run.distI[d] * gamma * 0.65
+          const betaStep = rLocal * gammaStep * 0.92
+          const newlyInf = Math.min(run.distS[d], betaStep * run.distS[d] * clamp(run.distI[d] + extForce, 0, 1))
+          const removed = run.distI[d] * gammaStep
           nextS[d] = clamp(run.distS[d] - newlyInf, 0, 1)
           nextI[d] = clamp(run.distI[d] + newlyInf - removed, 0, 1)
           nextR[d] = clamp(run.distR[d] + removed * (1 - cfr), 0, 1)

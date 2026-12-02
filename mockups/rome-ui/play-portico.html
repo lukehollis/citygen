@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roma · game screen 1 · Portico</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/roma.css">
+<link rel="stylesheet" href="assets/play.css">
+<style>
+/* Game screen 1: PORTICO. A full architectural frame: marble entablature above (date and the
+   city's figures), fluted columns at the sides, and a stylobate below carrying the bronze
+   medallions, the round plan and the satchel. The city is seen through the colonnade. */
+.stage[data-view="aerial"] .backdrop { background-image: url(assets/aerial-colosseum.jpg); }
+
+.entab { position: absolute; inset: 0 0 auto 0; height: 78px; z-index: 4; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 0 12px;
+  border-style: solid; border-width: 0 0 14px 0; border-image: var(--rh-tex-frame) 48 / 0 0 14px 0 round;
+  box-shadow: 0 8px 18px rgba(0,0,0,.55), inset 0 -3px 0 rgba(0,0,0,.14), inset 0 3px 0 rgba(255,255,255,.7); }
+.entab .side { display: flex; align-items: center; min-width: 0; }
+.entab .side.r { justify-content: flex-end; gap: 14px; }
+.entab #menu { margin-right: 14px; }
+.metopes { display: flex; overflow: hidden; }
+.metopes .res { display: grid; justify-items: center; align-content: center; gap: 1px; width: 66px; height: 52px; position: relative; box-shadow: inset 0 0 0 1px var(--stone-line), inset 0 2px 4px rgba(0,0,0,.1); }
+.metopes .res + .res { margin-left: 18px; }
+.metopes .res + .res::before { content: ""; position: absolute; left: -16px; top: 0; bottom: 0; width: 14px; background: repeating-linear-gradient(90deg, rgba(58,45,38,.5) 0 2px, rgba(255,255,255,.6) 2px 3px, transparent 3px 5px); }
+.metopes .res small { font-size: 11px; line-height: 1; }
+.tabula { background-position: 40px 20px; box-shadow: inset 0 0 0 2px rgba(58,45,38,.3); }
+
+.col { position: absolute; top: 92px; bottom: 100px; width: 46px; z-index: 3;
+  background: repeating-linear-gradient(90deg, rgba(40,30,24,.3) 0 1px, rgba(255,255,255,.6) 2px 4px, rgba(0,0,0,0) 4px 7.6px), #f2efe7 var(--rh-tex-head) 0 0 / var(--tile);
+  box-shadow: inset 7px 0 9px -4px rgba(0,0,0,.4), inset -7px 0 9px -4px rgba(0,0,0,.4), 0 0 18px rgba(0,0,0,.5); }
+.col.l { left: 8px; } .col.r { right: 8px; }
+.col::before, .col::after { content: ""; position: absolute; left: -8px; right: -8px; height: 20px; background: #f8f6f0 var(--rh-tex-head) 0 0 / var(--tile);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.8), inset 0 -3px 4px rgba(0,0,0,.25), 0 3px 6px rgba(0,0,0,.45); }
+.col::before { top: -4px; border-radius: 2px 2px 9px 9px; }
+.col::after { bottom: -4px; border-radius: 9px 9px 2px 2px; }
+
+.stylo { position: absolute; inset: auto 0 0 0; height: 104px; z-index: 4; }
+.stylo .step1 { position: absolute; inset: 0 0 34px 0; box-shadow: inset 0 3px 0 rgba(255,255,255,.8), inset 0 -4px 6px rgba(0,0,0,.22), 0 -8px 18px rgba(0,0,0,.5); }
+.stylo .step2 { position: absolute; inset: auto 0 0 0; height: 34px; box-shadow: inset 0 4px 6px rgba(0,0,0,.35); }
+.medals { position: absolute; left: 50%; top: -16px; transform: translateX(-50%); display: flex; gap: 12px; }
+.medals .sep { width: 8px; }
+.medals .medal { --m: 60px; }
+.medals .medal i { font-style: italic; }
+
+.tondo { position: absolute; left: 66px; bottom: 22px; z-index: 5; }
+.hot { position: absolute; right: 70px; bottom: 42px; z-index: 5; }
+#place { position: absolute; left: 66px; top: 106px; z-index: 2; }
+#tracker { position: absolute; left: 66px; top: 148px; width: 300px; z-index: 2; }
+.compass { position: absolute; left: 50%; top: 104px; transform: translateX(-50%); z-index: 2; }
+.prompt { left: 50%; bottom: 148px; transform: translateX(-50%); z-index: 2; }
+.waypoint { left: 61%; top: 36%; }
+.scene-tag { left: 45%; top: 56%; }
+
+.panel { position: absolute; right: 66px; top: 106px; width: min(440px, calc(100vw - 132px)); max-height: calc(100% - 106px - 122px); z-index: 2; }
+
+@media (max-width: 1320px) { .metopes .res { width: 56px; } .metopes .res small { display: none; } .medals .medal i { display: none; } }
+@media (max-width: 1080px) { .metopes .res:nth-child(n+3) { display: none; } .hot { display: none; } }
+</style>
+</head>
+<body>
+<nav class="review" aria-label="Review">
+  <b>Roma · the game screen</b>
+  <a href="play-portico.html" aria-current="page">1 · Portico</a>
+  <a href="play-corners.html">2 · Corners</a>
+  <a href="play-stele.html">3 · Stele</a>
+  <a href="index.html">All</a>
+  <span class="sp"></span>
+  <button data-view="aerial" aria-pressed="true">Bird's-eye</button>
+  <button data-view="street" aria-pressed="false">On foot</button>
+  <button data-view="time" aria-pressed="false">Time control</button>
+</nav>
+
+<div class="stage" id="stage" data-view="aerial">
+  <div class="backdrop"></div>
+  <span class="tag pinmark scene-tag aerial-only">Flavian Amphitheatre</span>
+
+  <header class="entab marble not-time">
+    <div class="side">
+      <button class="plaque purple caps" id="menu"></button>
+      <div class="metopes" data-res="people,houses,monuments,grain"></div>
+    </div>
+    <button class="tabula marble" id="date" title="Open the time control"></button>
+    <div class="side r">
+      <div class="metopes" data-res="water,wine,works,purse"></div>
+      <span class="sundial" id="clock" style="justify-items:end"></span>
+      <button class="plaque sm purple"><i class="live"></i> Live</button>
+    </div>
+  </header>
+  <div class="col l not-time"></div>
+  <div class="col r not-time"></div>
+
+  <span class="place marble not-time" id="place"></span>
+  <aside class="errand papyrus scroll street-only" id="tracker"></aside>
+  <div class="compass marble street-only" id="compass"></div>
+  <div class="pinmark waypoint street-only" id="waypoint"></div>
+  <div class="prompt mosaic slim street-only"><kbd>E</kbd><span>Talk to <b>Flavia Paulla</b><small>wool-seller</small></span></div>
+
+  <section class="panel mosaic fresco not-time" id="panel" hidden>
+    <header class="panel-head marble"><h2 class="incised" id="panelTitle"></h2><button class="plaque sm" id="panelClose" aria-label="Close"></button></header>
+    <div class="panel-body veil scrolly" id="panelBody"></div>
+  </section>
+
+  <div class="tondo not-time"><canvas id="mini"></canvas></div>
+  <ul class="hot tesserae not-time" data-hot aria-label="Satchel"></ul>
+  <footer class="stylo not-time">
+    <div class="step1 marble"></div>
+    <div class="step2 tesserae"></div>
+    <nav class="medals" data-dock="status,economy,resources,map,people,|,quests,inventory,|,walk,time,tour" aria-label="Panels and views"></nav>
+  </footer>
+
+  <section class="tm-read marble slab time-only" id="tmRead"></section>
+  <footer class="tm-slab marble slab time-only" id="tmSlab"></footer>
+</div>
+
+<script src="assets/data.js"></script>
+<script src="assets/icons.js"></script>
+<script src="assets/tex.js"></script>
+<script src="assets/mock.js"></script>
+<script src="assets/play.js"></script>
+<script>
+  RomePlay.boot({ place: ["Flavian Amphitheatre", "Colosseum valley"], view: { x: 620, z: 190, bearing: -42, reach: 700 } });
+</script>
+</body>
+</html>

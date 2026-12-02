@@ -126,6 +126,26 @@ const RELATED_ROOM_KINDS: Record<string, readonly string[]> = {
   taberna: ['taberna', 'thermopolium', 'market'],
 }
 
+const MEDIEVAL_SHOP_META: Partial<Record<string, { latin: string; label: string; purpose: string }>> = {
+  pistrinum: { latin: 'forno', label: 'Medieval Bakery (Forno)', purpose: 'Wood-fired brick bread oven baking daily wheat loaves and hearth flatbreads for the rione' },
+  thermopolium: { latin: 'osteria', label: 'Medieval Tavern & Wine Cellar (Osteria)', purpose: 'Pouring Castelli wine from banded oak casks and ladling hot bean stew at wooden trestle tables' },
+  fullonica: { latin: 'tintoria', label: 'Medieval Cloth & Dye Workshop (Bottega)', purpose: 'Washing, carding, dyeing, and pressing wool cloth for neighborhood tailors' },
+  tinctoria: { latin: 'tintoria', label: 'Medieval Dyeworks (Tintoria)', purpose: 'Steeping wool and linen bolts in madder, woad, and weld dye vats' },
+  vestiaria: { latin: 'drapperia', label: 'Medieval Cloth & Tailor Shop (Bottega)', purpose: 'Measuring woven wool, linen, and merchant silk for cloaks and tunics' },
+  coriaria: { latin: 'conceria', label: 'Medieval Tannery & Cobbler Shop (Conceria)', purpose: 'Tanning hides in river-fed pits and stitching sturdy leather boots and belts' },
+  faber: { latin: 'bottega del fabbro', label: 'Medieval Blacksmith Forge (Fabbro)', purpose: 'Hammering iron door fittings, horseshoes, wagon rims, and tools over a charcoal hearth' },
+  aeraria: { latin: 'fonderia', label: 'Medieval Bronze & Bell Foundry (Fonderia)', purpose: 'Casting bronze church bells, oil lamps, hardware, and household basins' },
+  aurifex: { latin: 'oreficeria', label: 'Medieval Goldsmith Workshop (Oreficeria)', purpose: 'Chasing silver chalices, reliquary fittings, rings, and guild seals' },
+  figulus: { latin: 'bottega del vasaio', label: 'Medieval Potter & Tile Shop (Vasaio)', purpose: 'Throwing glazed majolica pitchers, cooking pots, and roof tiles' },
+  marmoraria: { latin: 'bottega dello scalpellino', label: 'Medieval Stonecutter & Lime Yard (Scalpellino)', purpose: 'Recutting ancient marble spolia for parish churches, door lintels, and lime mortar' },
+  medica: { latin: 'spezieria', label: 'Medieval Apothecary (Spezieria)', purpose: 'Compounding dried herbs, spices, salves, and wax candles in a stone-arched shop' },
+  scriba: { latin: 'studio notarile', label: 'Medieval Notary Office (Notaio)', purpose: 'Drafting parchment property charters, dowries, and guild contracts with iron-gall ink' },
+  argentarius: { latin: 'banco', label: 'Medieval Money-Changer Bench (Banco)', purpose: 'Weighing silver grossi and gold florins on brass scales for pilgrims and merchants' },
+  market: { latin: 'bottega alimentare', label: 'Medieval Provision Shop (Bottega)', purpose: 'Selling Tiber fish, garden vegetables, salted cheese, and oil from vaulted street bays' },
+  taberna: { latin: 'bottega', label: 'Medieval Artisan Workshop (Bottega)', purpose: 'Vaulted streetfront artisan shop crafting and retailing wares beneath wooden shutters' },
+  store: { latin: 'cantina', label: 'Vaulted Storage Cellar (Cantina)', purpose: 'Cool masonry cellar storing wine barrels, grain sacks, olive oil, and salvaged building stone' },
+}
+
 /** Evolving ground-floor shop purpose across the building's lifespan. */
 export function evolveLotShopRoom(
   baseTradeId: string,
@@ -142,30 +162,41 @@ export function evolveLotShopRoom(
   const resolved = tradeIn(baseTradeId, culture, year, seedOf('lot-trade', lotIndex))
   const baseKind = tradeToRoomKind(resolved?.id ?? baseTradeId, use)
 
-  // Breakpoints where a Roman shop naturally changed hands or trade (post-64 CE rebuild, 3rd c., post-410 CE, Medieval)
-  const pivots = [-133, 65, 220, 415, 550, 1100, 1500, 1870].filter(p => p > start + 25 && p < end - 15)
+  // Breakpoints where a shop naturally changed hands or era phase (post-64 CE rebuild, 3rd c., post-415 CE, Medieval)
+  const pivots = [-133, 65, 220, 415, 600, 1100, 1500, 1870].filter(p => p > start + 25 && p < end - 15)
   const bounds = [start, ...pivots, end]
   const history: RoomEvolutionPhase[] = []
   let prevKind = baseKind
   const family = RELATED_ROOM_KINDS[baseKind] ?? [baseKind, 'taberna']
   for (let i = 0; i < bounds.length - 1; i++) {
     const segFrom = bounds[i], segTo = bounds[i + 1]
+    const isActiveSeg = year >= segFrom && year < segTo
     let kind = i === 0 ? baseKind : prevKind
-    if (i > 0 && segFrom >= 415 && segFrom < 1100 && rng.chance(0.32)) {
+    if (isActiveSeg) {
+      // Keep the active era's ground-floor shop room strictly synchronized with the building's active trade, keeper, and economy ledger!
+      kind = baseKind
+    } else if (i > 0 && segFrom >= 415 && segFrom < 1100 && rng.chance(0.32)) {
       kind = 'store'
-    } else if (i > 0 && rng.chance(0.28)) {
+    } else if (i > 0 && rng.chance(0.24)) {
       kind = family[Math.floor(rng() * family.length)]
     }
     prevKind = kind
-    const meta = SHOP_META[kind] ?? {
-      latin: kind === 'store' ? 'cella mercis' : 'taberna',
-      label: kind === 'store' ? 'Converted Storage Cellar (Cella)' : 'Shop & Workshop (Taberna)',
+    const isMedievalPhase = segFrom >= 600 || culture === 'medieval'
+    const meta = (isMedievalPhase ? MEDIEVAL_SHOP_META[kind] : undefined) ?? SHOP_META[kind] ?? {
+      latin: kind === 'store' ? (isMedievalPhase ? 'cantina' : 'cella mercis') : isMedievalPhase ? 'bottega' : 'taberna',
+      label: kind === 'store'
+        ? (isMedievalPhase ? 'Vaulted Storage Cellar (Cantina)' : 'Converted Storage Cellar (Cella)')
+        : isMedievalPhase ? 'Medieval Artisan Workshop (Bottega)' : 'Shop & Workshop (Taberna)',
       purpose: kind === 'store'
-        ? 'Repurposed streetfront vault storing grain sacks, wine amphorae, and salvaged timber'
-        : 'Neighborhood craft workshop and retail counter opening onto the street',
+        ? (isMedievalPhase
+          ? 'Cool stone-vaulted medieval cellar storing wine casks, grain sacks, and firewood'
+          : 'Repurposed streetfront vault storing grain sacks, wine amphorae, and salvaged timber')
+        : isMedievalPhase
+          ? 'Medieval streetfront artisan bottega opening onto the cobbled lane beneath wooden shutters'
+          : 'Neighborhood craft workshop and retail counter opening onto the street',
     }
     const eraTag = segFrom < -27 ? 'Republican' : segFrom < 212 ? 'High Imperial' : segFrom < 476 ? 'Late Antique' : segFrom < 1420 ? 'Medieval' : 'Later'
-    const label = (i === 0 || kind === baseKind) && resolved
+    const label = (isActiveSeg || i === 0 || kind === baseKind) && resolved
       ? (resolved.label.includes('(') ? cap(resolved.label) : `${cap(resolved.label)} (${meta.latin})`)
       : meta.label
     history.push({
@@ -174,7 +205,7 @@ export function evolveLotShopRoom(
       kind,
       name: meta.latin,
       nameShown: label,
-      purpose: i === 0 ? meta.purpose : `${eraTag} phase: ${meta.purpose}`,
+      purpose: i === 0 || isActiveSeg ? meta.purpose : `${eraTag} phase: ${meta.purpose}`,
     })
   }
   const active = history.find(h => year >= h.from && year < h.to) ?? history[history.length - 1]
@@ -192,29 +223,44 @@ export function evolveDomesticRoom(
   fromYear: number,
   toYear: number,
   year: number,
+  culture?: Culture,
 ): RoomEvolutionState {
   const rng = makeRng(seedOf('dom-room-evolve', lotIndex, floorIndex, baseName))
   const start = Math.max(-900, Math.round(fromYear))
   const end = Math.min(2050, Math.round(toYear))
   const history: RoomEvolutionPhase[] = []
+  const isMedieval = culture === 'medieval' || year >= 600
 
   const pushPhase = (f: number, t: number, kind: string, name: string, nameShown: string, purpose: string) => {
     const lo = Math.max(start, f), hi = Math.min(end, t)
     if (hi > lo) history.push({ from: lo, to: hi, kind, name, nameShown, purpose })
   }
 
-  if (baseKind === 'cenaculum' && floorIndex >= 2) {
+  if (isMedieval && start >= 550) {
+    if (baseKind === 'cenaculum') {
+      const medLabel = baseName.endsWith('-1') ? 'Main Family Hall (Sala)' : `Family Chamber (${baseName.replace('cenaculum', 'camera')})`
+      pushPhase(start, end, 'cenaculum', baseName.replace('cenaculum', 'sala'), medLabel, 'Timber-beamed medieval family living hall and sleeping chamber above the rione lane')
+    } else if (baseKind === 'culina') {
+      pushPhase(start, end, 'culina', 'cucina', 'Medieval Kitchen & Hearth (Cucina)', 'Open stone hearth with iron cauldrons, firewood stack, and earthenware pitchers')
+    } else if (baseKind === 'store') {
+      pushPhase(start, end, 'store', 'cantina', 'Vaulted Cellar & Pantry (Cantina)', 'Cool stone-vaulted cellar holding oak wine barrels, grain sacks, and dried provisions')
+    } else if (baseKind === 'cubiculum') {
+      pushPhase(start, end, 'cubiculum', baseName.replace('cubiculum', 'camera'), baseLabel.replace('Cubiculum', 'Camera'), 'Shuttered medieval family bedchamber with oak bedframe and cassone dowry chest')
+    } else {
+      pushPhase(start, end, baseKind, baseName, baseLabel, ROOM_PURPOSE_DEFAULTS[baseKind] ?? 'Medieval domestic chamber')
+    }
+  } else if (baseKind === 'cenaculum' && floorIndex >= 2) {
     pushPhase(start, 420, 'cenaculum', baseName, baseLabel, 'Walk-up rental apartment housing a working Roman family under timber eaves')
     pushPhase(420, 1050, 'store', `${baseName}-deserta`, `Upper Storage Loft (${baseName})`, 'Vacated upper tenement converted to dry storage as Late Antique Rome shrank into the river bend')
-    pushPhase(1050, end, 'cenaculum', baseName, `Reoccupied Upper Chamber (${baseName})`, 'Rebuilt medieval and later family quarters above the street')
+    pushPhase(1050, end, 'cenaculum', baseName.replace('cenaculum', 'sala'), `Medieval Family Chamber (${baseName.replace('cenaculum', 'camera')})`, 'Rebuilt medieval family quarters with chestnut beams and shuttered lane windows')
   } else if (wealthy && baseKind === 'cubiculum' && baseName.endsWith('-2') && rng.chance(0.45)) {
     pushPhase(start, 313, 'cubiculum', baseName, `${baseLabel} (Cubiculum)`, 'Private painted bedchamber opening off the atrium with woven hangings and bronze lamp')
     pushPhase(313, 600, 'oratorium', 'oratorium', 'Household Christian Chapel (Oratorium)', 'Former atrium bedchamber rededicated after 313 CE for household Christian prayer and scripture reading')
-    pushPhase(600, end, 'cubiculum', baseName, `Family Chamber (${baseName})`, 'Subdivided domestic chamber in the enduring masonry core')
+    pushPhase(600, end, 'cubiculum', baseName.replace('cubiculum', 'camera'), `Medieval Family Chamber`, 'Subdivided domestic chamber in the enduring masonry core')
   } else if (wealthy && baseKind === 'atrium') {
     pushPhase(start, 391, 'atrium', 'atrium', 'Atrium, Impluvium & Lararium', 'Formal reception hall where the paterfamilias greets morning salutatio clients beside the ancestral lararium')
     pushPhase(391, 600, 'atrium', 'atrium', 'Christianized Atrium Court', 'Rain-catching court where the pagan lararium has been plastered over and clients gather beneath Christian frescoes')
-    pushPhase(600, end, 'atrium', 'atrium', 'Subdivided Courtyard Hall', 'Ancient atrium partitioned into workshops and family dwellings around the old stone cistern')
+    pushPhase(600, end, 'atrium', 'cortile', 'Subdivided Medieval Courtyard Hall', 'Ancient atrium partitioned into workshops and family dwellings around the old stone cistern')
   } else if (wealthy && baseKind === 'tablinum') {
     pushPhase(start, 313, 'tablinum', 'tablinum', 'Master Study & Archive (Tablinum)', 'Family archive of wax-tablet accounts, ancestral wax masks (imagines), and client petitions')
     pushPhase(313, end, 'tablinum', 'tablinum', 'Reception & Estate Ledger Room (Tablinum)', 'Estate stewardship desk overseeing rents, grain distributions, and family charters')
@@ -348,6 +394,8 @@ export const ROOM_PURPOSE_DEFAULTS: Record<string, string> = {
   columbarium: 'Funerary chamber lined with arched urn niches and family memorial tablets',
   castellum_aquae: 'Aqueduct distribution tank settling silt and feeding public neighborhood basins',
   oratorium: 'Household Christian prayer room lit by suspended bronze oil lamps',
+  hut_hearth: 'Central beaten-earth hearth room for baking emmer flatbread, spinning wool, and family shelter',
+  hut_storage: 'Wattle-and-daub rear alcove holding emmer wheat dolia, dried figs, loom weights, and herding tools',
 }
 
 function cap(s: string): string {

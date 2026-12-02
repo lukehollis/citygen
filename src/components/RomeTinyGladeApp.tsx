@@ -43,6 +43,7 @@ import {
   fetchBakedEra,
   fetchBakedWorldState,
   formatLifespan,
+  formatTradeLabel,
   formatYear,
   loadMusedCityPlan,
   timelineOf,
@@ -202,6 +203,11 @@ const ROME_PRESETS: RomeDistrictPreset[] = [
     id: "horizon",
     label: "Horizon",
     spec: { x: -150, z: 200, distance: 2850, pitch: -22, heading: 38 },
+  },
+  {
+    id: "campagna",
+    label: "Campagna",
+    spec: { x: 380, z: 320, distance: 8200, pitch: -34, heading: 28 },
   },
 ];
 
@@ -1063,14 +1069,14 @@ export default function RomeTinyGladeApp() {
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(42, width / height, 1.5, 64000);
+    const camera = new THREE.PerspectiveCamera(42, width / height, 1.5, 76000);
     cameraRef.current = camera;
 
     const controls = new MapControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.07;
     controls.minDistance = 20;
-    controls.maxDistance = Math.min(6200, ROME_PLAN_RADIUS * 1.4);
+    controls.maxDistance = Math.min(8800, ROME_PLAN_RADIUS * 1.95);
     controls.maxPolarAngle = Math.PI * 0.475;
     controlsRef.current = controls;
 
@@ -3212,7 +3218,7 @@ export default function RomeTinyGladeApp() {
                 <div className="glade-atlas-pills">
                   {selection.dominantTrades.map((tr) => (
                     <span key={tr} className="glade-atlas-pill">
-                      Trade: {tr}
+                      {formatTradeLabel(tr)}
                     </span>
                   ))}
                 </div>
@@ -3293,7 +3299,11 @@ export default function RomeTinyGladeApp() {
                   {formatYear(interiorView.year ?? year)} ·{" "}
                   {interiorView.floors.length}{" "}
                   {interiorView.floors.length === 1 ? "floor" : "floors"} ·{" "}
-                  {interiorView.occupants.length} live inside
+                  {interiorView.floors.reduce(
+                    (sum, fl) => sum + fl.rooms.length,
+                    0
+                  )}{" "}
+                  rooms · {interiorView.occupants.length} visiting now
                 </small>
               )}
             </div>

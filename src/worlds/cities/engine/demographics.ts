@@ -314,12 +314,17 @@ export class RomanPopulationRegistry {
           const ch = this.cohortById.get(chId)
           return ch !== undefined && ch.b <= yr
         })
+      const wantEliteRole = opts.role === 'senator' || opts.role === 'noble' || opts.role === 'official'
+      const wantLowStatus = opts.role === 'plebeian' || opts.role === 'slave' || opts.role === 'woman'
       const matches = (c: CompactCohortCitizen) => {
         if (yr < c.b || yr >= c.d) return false
         const age = yr - c.b
         if (wantChild) return age >= 5 && age <= 14
         if (age < 14) return false
         if (wantSex && c.sex !== wantSex) return false
+        // Never house a Roman consul, senator, or curule magistrate in a plebeian tenement flat or shop slot!
+        if (!wantEliteRole && /\bconsul\b|\bsenator\b|\bmagistrat|\bpatrician\b/i.test(c.occ)) return false
+        if (wantLowStatus && c.status === 'elite') return false
         return true
       }
 
@@ -358,6 +363,15 @@ export class RomanPopulationRegistry {
     const age = Math.max(1, year - c.b)
     const gens = this.gensById.get(c.gens)
     const arch = this.archById.get(c.arch)
+    const normalizeMaleRomanName = (name: string, sex: 'm' | 'f'): string => {
+      if (sex !== 'm') return name
+      const parts = name.split(' ')
+      if (parts.length >= 2 && /^[A-Z][a-z]+ia$/.test(parts[1])) {
+        parts[1] = `${parts[1].slice(0, -1)}us`
+        return parts.join(' ')
+      }
+      return name
+    }
     const makeRel = (relId: number | null, relation: RelativeSummary['relation']): RelativeSummary | undefined => {
       if (!relId) return undefined
       const r = this.cohortById.get(relId)
@@ -366,7 +380,7 @@ export class RomanPopulationRegistry {
       return {
         id: r.code,
         relation,
-        name: r.name,
+        name: normalizeMaleRomanName(r.name, r.sex),
         sex: r.sex,
         birthYear: r.b,
         deathYear: r.d,
@@ -424,13 +438,16 @@ export class RomanPopulationRegistry {
       familyParts.push(`${c.sex === 'm' ? 'son' : 'daughter'} of ${father.name}`)
     }
 
+    const cleanName = normalizeMaleRomanName(c.name, c.sex)
+    const cleanNomen = c.sex === 'm' && /^[A-Z][a-z]+ia$/.test(c.nomen) ? `${c.nomen.slice(0, -1)}us` : c.nomen
+
     return {
       id: c.code,
       code: c.code,
       ledgerId: c.id,
-      name: c.name,
+      name: cleanName,
       given: c.given,
-      nomen: c.nomen,
+      nomen: cleanNomen,
       sex: c.sex,
       status: c.status,
       birthYear: c.b,

@@ -771,9 +771,9 @@
   function domusFrame(p) {
     const q = 8;
     const black = rgb("#1f1b1b");
-    const white = rgb("#e9e1cf");
+    const white = rgb("#f4efe2");
     const red = rgb("#9c3a28");
-    const grout = rgb("#5b5348");
+    const grout = rgb("#6f665a");
     const { i, j, face } = frameTessera(p, q, 23);
     if (!face)
       return { h: 0, c: tint(grout, 0.85 + hash2(p.x, p.y, 3) * 0.3) };
@@ -805,8 +805,8 @@
         surface: masonry({
           rows: 4,
           blocksPerRow: 3,
-          palette: ["#4b4037", "#443a31", "#52463b", "#3f352d"],
-          mortarColor: "#1e1814",
+          palette: ["#3a312a", "#342c25", "#3f352d", "#2f2822"],
+          mortarColor: "#130f0c",
           mortar: 3,
           bevel: 5,
           tone: 0.1,
@@ -818,7 +818,7 @@
         light: { relief: 1.8, ambient: 0.5 }
       }),
       bar: () => ({
-        surface: wood({ planks: 4, dark: "#2a1c13", light: "#5c4029", seed: 21 }),
+        surface: wood({ planks: 4, dark: "#20150e", light: "#473120", seed: 21 }),
         light: { relief: 1.6, ambient: 0.5 }
       }),
       head: () => ({
@@ -840,8 +840,8 @@
       }),
       inset: () => ({
         surface: speckled({
-          base: "#211d1b",
-          flecks: ["#2c2725", "#383231", "#161211"],
+          base: "#181514",
+          flecks: ["#22201e", "#2b2726", "#0f0d0c"],
           cell: 6,
           density: 0.5,
           seed: 41
@@ -850,13 +850,13 @@
       }),
       btn: () => ({
         surface: marble({
-          base: "#cdbb98",
-          cloud: "#b9a47e",
-          vein: "#8f7a58",
+          base: "#e0d3b6",
+          cloud: "#d1c19f",
+          vein: "#a8956f",
           bands: [0, 4],
           turbulence: 0.45,
           sharpness: 4,
-          strength: 0.3,
+          strength: 0.24,
           seed: 51
         }),
         light: { relief: 1.6, ambient: 0.58 }
@@ -889,23 +889,23 @@
     },
     aedile: {
       panel: () => ({
-        surface: blueprint({ base: "#143049", line: "#86d6ff", seed: 12 }),
+        surface: blueprint({ base: "#0e263d", line: "#86d6ff", seed: 12 }),
         light: { relief: 0.8, ambient: 0.7 }
       }),
       bar: () => ({
-        surface: brushedMetal({ base: "#262f38", bright: "#4c5964", seed: 22 }),
+        surface: brushedMetal({ base: "#1c242b", bright: "#3d4852", seed: 22 }),
         light: { relief: 1.4, ambient: 0.55, spec: 0.1, specPow: 20 }
       }),
       head: () => ({
-        surface: concrete({ base: "#77828c", seam: 128, seed: 32 }),
+        surface: concrete({ base: "#5f6a74", seam: 128, seed: 32 }),
         light: { relief: 1.8, ambient: 0.55 }
       }),
       inset: () => ({
-        surface: blueprint({ base: "#0c1f33", line: "#5ab4e6", minor: 16, major: 128, seed: 42 }),
+        surface: blueprint({ base: "#071726", line: "#5ab4e6", minor: 16, major: 128, seed: 42 }),
         light: { relief: 0.6, ambient: 0.75 }
       }),
       btn: () => ({
-        surface: concrete({ base: "#b3bcc3", seam: 0, seed: 52 }),
+        surface: concrete({ base: "#c9d1d7", seam: 0, seed: 52 }),
         light: { relief: 1.4, ambient: 0.6 }
       }),
       accent: () => ({
@@ -935,16 +935,16 @@
     },
     domus: {
       panel: () => ({
-        surface: plaster({ base: "#7c2b22", shade: "#5b1d18", cracks: 6, seed: 13 }),
+        surface: plaster({ base: "#611f19", shade: "#431411", cracks: 6, seed: 13 }),
         light: { relief: 1.3, ambient: 0.6 }
       }),
       bar: () => ({
         surface: mosaic({
           tessera: 8,
-          grout: "#6a6156",
+          grout: "#8d8375",
           pattern: (i, j) => {
             const r = hash2(i, j, 5);
-            return r < 0.08 ? "#cfc5b0" : r < 0.2 ? "#f1ebdc" : "#e5ddca";
+            return r < 0.08 ? "#ddd5c2" : r < 0.2 ? "#faf7ee" : "#f1ecde";
           },
           seed: 23
         }),
@@ -952,19 +952,19 @@
       }),
       head: () => ({
         surface: marble({
-          base: "#ebe6da",
-          cloud: "#dad4c6",
-          vein: "#8f8b85",
+          base: "#f8f6f0",
+          cloud: "#ece8de",
+          vein: "#b3aea6",
           bands: [1, 2],
           turbulence: 1.2,
           sharpness: 11,
-          strength: 0.6,
+          strength: 0.42,
           seed: 33
         }),
         light: POLISH
       }),
       inset: () => ({
-        surface: wax({ base: "#2a1f18", scratchColor: "#7a6650", scratches: 16, seed: 43 }),
+        surface: wax({ base: "#1f1611", scratchColor: "#6b5a47", scratches: 16, seed: 43 }),
         light: { relief: 1.6, ambient: 0.55, spec: 0.1, specPow: 10 }
       }),
       btn: () => ({
@@ -980,8 +980,8 @@
       }),
       accent: () => ({
         surface: speckled({
-          base: "#5a2132",
-          flecks: ["#7b3b4b", "#8f5562", "#6b2d3e", "#a87a82"],
+          base: "#4a1a29",
+          flecks: ["#683040", "#7b4753", "#582535", "#93666f"],
           cell: 5,
           density: 0.5,
           seed: 63
@@ -989,12 +989,12 @@
         light: POLISH
       }),
       extra: () => ({
-        surface: papyrus({ base: "#d9c69a", fibre: "#b79b66", seed: 73 }),
+        surface: papyrus({ base: "#e9dcb8", fibre: "#cdb685", seed: 73 }),
         light: { relief: 1.4, ambient: 0.62 }
       }),
       frame: () => ({ surface: frame9({ edge: 192, border: 48, sample: domusFrame }), light: { ...FRAME, relief: 2 } }),
       btnframe: () => ({
-        surface: frame9({ edge: 32, border: 12, sample: bevelFrame("#f1ecdf", "#9d968a", 8) }),
+        surface: frame9({ edge: 32, border: 12, sample: bevelFrame("#faf8f2", "#aba498", 8) }),
         light: FRAME
       })
     }

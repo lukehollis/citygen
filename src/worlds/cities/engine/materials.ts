@@ -9,11 +9,14 @@ import {
   DataTexture,
   FloatType,
   InstancedBufferAttribute,
+  LinearFilter,
   MeshDepthMaterial,
   NearestFilter,
   RGBAFormat,
   RGBADepthPacking,
+  UnsignedByteType,
   Vector3,
+  Vector4,
   type Material,
   type MeshStandardMaterial,
   type ShaderMaterial,
@@ -31,6 +34,17 @@ import {
   createTinyGladeWaterMaterial,
 } from '@/art-db/materials/tinyGladeCityMaterials'
 
+function makeNeutralRealityTexture(): DataTexture {
+  const tex = new DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, RGBAFormat, UnsignedByteType)
+  tex.minFilter = LinearFilter
+  tex.magFilter = LinearFilter
+  tex.generateMipmaps = false
+  tex.needsUpdate = true
+  return tex
+}
+
+export const NEUTRAL_REALITY_TEX = makeNeutralRealityTexture()
+
 /** uniforms every city material shares */
 export const cityUniforms = {
   uYear: { value: 0 },
@@ -44,6 +58,14 @@ export const cityUniforms = {
   uSkyColor: { value: new Color('#b6c8e4') },
   uFogColor: { value: new Color('#d6dfea') },
   uSunIntensity: { value: 2.0 },
+  /** Counterfactual reality spatial field overlay (0 = baseline untouched, 1 = active branch field) */
+  uRealityActive: { value: 0 },
+  /** x: city extent (m), y: 1 / (2 * extent), z: smokeHaze, w: fireGlow */
+  uRealityBounds: { value: new Vector4(4500, 1 / 9000, 0, 0) },
+  /** World-space XZ field A: R=burning, G=scorchRuin, B=disrepair, A=underConstruction */
+  uRealityTexA: { value: NEUTRAL_REALITY_TEX as Texture },
+  /** World-space XZ field B: R=invaded, G=plague, B=prosperity, A=reserved */
+  uRealityTexB: { value: NEUTRAL_REALITY_TEX as Texture },
 }
 
 export function lifeDepthMaterial(): MeshDepthMaterial {
@@ -123,7 +145,7 @@ export function setInstanceLife(geometry: { setAttribute: (n: string, a: Instanc
 }
 
 export function farMaterial(): MeshStandardMaterial {
-  return createTinyGladeFarMaterial()
+  return createTinyGladeFarMaterial(cityUniforms)
 }
 
 export function lifeTexture(table: Float32Array): DataTexture {

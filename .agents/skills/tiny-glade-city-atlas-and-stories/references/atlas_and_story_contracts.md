@@ -28,6 +28,8 @@ export interface AtlasZone {
     | 'village_pagus' | 'guild_quarter' | 'market_forum' | 'ceremonial_forum'
     | 'park_horti' | 'mausoleum_grove' | 'cemetery' | 'port_emporium'
     | 'military_garrison' | 'district' | 'street' | 'piazza_clearing' | 'courtyard'
+    | 'suburb_village' | 'nearby_city' | 'forest_region' | 'farm_region'
+    | 'consular_road' | 'river_hill'
   center: V2
   radius: number
   poly?: V2[]               // Exact polygon for parks/districts; 7m buffer enforced when priority >= 95
@@ -70,9 +72,11 @@ When authoring `ROOM_ROLE_MAP` and `roomRoleAndStory`:
    - Monumental: `Temple Sanctuary`, `Church Sanctuary & Altar`, `Public Assembly Hall`, `Hot Bath Hall`, `Warm Bath Hall`, `Cold Plunge Basilica`, `Exercise Courtyard`, `Guild Hall & Council Room`, `Soldiers' Barrack Room`.
 2. **Minimum vignette diversity**:
    - Provide **4–6 distinct stories** for high-frequency rooms (`cenaculum`, `cubiculum`, `culina`, `cella`, `store`, `taberna`, `stairs`, `hut_hearth`) so inspecting 4 apartments on one floor yields distinct, authentic vignettes rather than copy-pasted duplicates.
-3. **Culture-aware room naming**:
-   - Prehistoric huts (`culture === 'prehistoric'`): single floor with `hut_hearth` (`Family Hearth Room`) + `store` (`Grain & Storage Pit`) — never classical Roman *taberna* or *atrium*.
-   - Medieval houses (`culture === 'medieval'`): vaulted *bottega* or cellar on Floor 1, *sala* (`Family Hall`), *camera* (`Family Bedroom`), *cucina* (`Kitchen & Hearth`) upstairs — never classical *triclinium* or *lararium*.
+3. **Culture-aware room naming & active-era sync**:
+   - Prehistoric huts (`culture === 'prehistoric'`): single floor built via `buildHutFloor()` with `hut_hearth` (`Family Hearth Room (Focus)`) + `hut_storage` (`Grain & Loom Alcove`) — never classical Roman *taberna*, *atrium*, or upstairs *cenaculum*.
+   - Medieval houses (`culture === 'medieval'` or `year >= 600`): vaulted *bottega* / *forno* / *osteria* or *cantina* cellar on Floor 1, *sala* (`Main Family Hall`), *camera* (`Family Chamber`), *cucina* (`Medieval Kitchen & Hearth`), and *scala* (`Stone & Timber Stairwell`) — never classical *triclinium*, *lararium*, or *cenaculum*.
+   - Active trade lock: `evolveLotShopRoom()` locks the active-year phase to `baseKind` so Floor 1 never diverges from the building's active trade, shopkeeper, or economy ledger.
+   - Plain-language trades & no duplicate text: pass all trade IDs through `formatTradeLabel`/`formatTradePlural` and keep `AtlasStreet.summary` distinct from `AtlasZone.phase.summary`.
 
 ---
 

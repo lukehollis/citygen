@@ -3,8 +3,6 @@
 // composable spatial-temporal shocks & policies, per-lot/per-site 3D structural states, demographic
 // growth/death accounting, economic/epidemiological telemetry, and tidy panel/diff exports.
 
-import type { LatLng } from './types'
-
 /** Discrete visible structural & operational state of any building lot or monument. */
 export type BuildingCondition =
   | 'intact'

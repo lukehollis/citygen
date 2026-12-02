@@ -82,3 +82,54 @@ export function estimateClockOffsetMs(
   const rttMs = Math.max(0, clientRecvMs - clientSendMs)
   return Math.round(serverNowMs + rttMs * 0.5 - clientRecvMs)
 }
+
+function cleanRumorLabel(raw: unknown, fallback: string, maxLen: number): string {
+  if (typeof raw !== 'string') return fallback
+  const cleaned = raw
+    .replace(/[\u0000-\u001f\u007f<>`]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen)
+  return cleaned.length > 0 ? cleaned : fallback
+}
+
+export function classifyRumorTopic(raw: unknown): string {
+  const s = typeof raw === 'string' ? raw.toLowerCase() : ''
+  if (/\b(grain|bread|wheat|food|market|price|oil|wine|shop|coin|tax|wage)\b/.test(s)) {
+    return 'market prices and daily provisions'
+  }
+  if (/\b(family|father|mother|child|wife|husband|gens|ancestor|lineage)\b/.test(s)) {
+    return 'family lineages and neighborhood households'
+  }
+  if (/\b(emperor|senate|pope|baron|war|plague|fire|law|court|consul|faction|circus|games)\b/.test(s)) {
+    return 'public affairs and news across the hills'
+  }
+  if (/\b(temple|church|god|pray|feast|festival|ludi|bath|thermae)\b/.test(s)) {
+    return 'festivals, shrines, and civic customs'
+  }
+  return 'daily life and news in the district'
+}
+
+/** Build a sanitized, template-bound, zero-PII shared district rumor from a visitor interaction. */
+export function buildSanitizedDistrictRumor(input: {
+  year: number
+  district: unknown
+  residentName: unknown
+  topic: unknown
+  nowMs: number
+  ttlMs: number
+  seq: number
+}): SharedRumor {
+  const district = cleanRumorLabel(input.district, 'Rome', 36)
+  const residentName = cleanRumorLabel(input.residentName, 'a local citizen', 40)
+  const topicPhrase = classifyRumorTopic(input.topic)
+  return {
+    id: `${Math.round(input.year)}:${input.nowMs.toString(36)}:${input.seq}`,
+    year: Math.round(input.year),
+    district,
+    residentName,
+    text: `Word in ${district}: a visitor stopped to ask ${residentName} about ${topicPhrase}.`,
+    createdAtMs: input.nowMs,
+    expiresAtMs: input.nowMs + input.ttlMs,
+  }
+}

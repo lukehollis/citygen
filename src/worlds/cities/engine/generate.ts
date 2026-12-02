@@ -3,6 +3,7 @@
 // its lifetime in its vertices, so the shader shows the city of any year in the era without rebuilding.
 // Pure data in, typed arrays out, so it runs in a worker.
 import { tinyGladeArtDB } from '@/art-db/registry'
+import { buildExtramuralFeatures, createRegionalLandscape } from './campagna'
 import type { V2 } from './geo'
 import { centroid, circle, dist, distToSegment, makeFrame, orientedBox, pointInPolygon, polygonArea, polylineLength, pushAll, resample, toLocal } from './geo'
 import { Ground } from './ground'
@@ -225,10 +226,11 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
   const cell = Math.max(6, Math.min(20, extent / 220))
   const ground = new Ground(extent * 2, cell, plan.terrain)
   if (plan.name === 'Rome') shapeRomanTerrain(ground, L)
+  const campagna = createRegionalLandscape(frame, plan.name, era, timed ? Math.round((w0 + w1) * 0.5) : (plan.year ?? 120), extent)
   const cover = new GroundCover(ground, w0, w1)
   const obstacles = new Obstacles()
   const solids: Solid[] = []
-  const flatQuads: { pts: V2[]; c: string; life: Life; paving: number }[] = []
+  const flatQuads: { pts: V2[]; c: string; life: Life; paving: number; regional?: boolean }[] = []
   const waterMesh = new MeshBuilder()
   const labels: GeneratedCity['labels'] = []
   const treeList: TreeInstance[] = []
@@ -313,6 +315,22 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
   for (const group of riverGroups.values()) {
     waterMesh.life = group.life
     appendRiverSurface(waterMesh, group.sections, group.level)
+  }
+
+  // Regional near-ground tributary rivers (e.g., Rome's Aniene River joining the Tiber north of Antemnae)
+  const primaryRiverLevel = [...riverGroups.values()][0]?.level
+  for (const rr of campagna.rivers) {
+    if (!rr.inNearGround || rr.pts.length < 2) continue
+    const rrLife: Life = { begun: -ALWAYS, from: -ALWAYS, to: ALWAYS }
+    const level = primaryRiverLevel !== undefined
+      ? primaryRiverLevel
+      : sharedRiverLevel([{ pts: rr.pts, width: rr.width }], (x, z) => ground.height(x, z))
+    obstacles.add({ life: rrLife, line: rr.pts, width: rr.width + 6, kind: 'water', id: rr.id })
+    rivers.push({ pts: rr.pts, width: rr.width })
+    ground.carveRiver(rr.pts, rr.width, level)
+    waters.push({ kind: 'river', pts: rr.pts, width: rr.width, y: level - 0.6, life: rrLife })
+    waterMesh.life = rrLife
+    appendRiverSurface(waterMesh, [{ pts: rr.pts, width: rr.width }], level)
   }
 
   ground.settleBanks()
@@ -445,7 +463,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
   const BLOCKING_GREEN = new Set(['park', 'garden', 'grove', 'cemetery', 'forest', 'vineyard', 'orchard'])
   const greeneryPoly = (g: Green, rawPts: V2[]): V2[] => {
     if (rawPts.length >= 10) return rawPts
-    if (['marsh', 'meadow', 'grove', 'cemetery'].includes(g.kind)) {
+    if (['marsh', 'meadow', 'grove', 'cemetery', 'vineyard', 'orchard', 'field', 'pasture', 'forest'].includes(g.kind)) {
       return organicPoly(rawPts, hashString(`${seed}|grn|${g.id}`), 2)
     }
     if (g.kind === 'garden' && !/precinct/i.test(g.id)) {
@@ -1091,22 +1109,26 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       }
     }
     if (g.kind === 'vineyard') {
-      // Viticulture stays in rows, but each vine strip has a lobed silhouette, uneven foliage and the odd chestnut stake.
+      // Soft broken close-range (`detail: true`) vine trellises set back inside the organic vineyard silhouette so aerial Horizon views never show a boxy striped grid!
       const cs = Math.cos(box.rot), sn = Math.sin(box.rot)
-      for (let v = -box.W / 2 + 2; v < box.W / 2 - 1; v += grng.range(2.9, 3.5)) {
-        const row = v + grng.range(-0.3, 0.3)
-        for (let u = -box.L / 2 + 2; u < box.L / 2 - 2; u += 24) {
-          const len = Math.min(grng.range(19, 22), box.L / 2 - 2 - u)
+      for (let v = -box.W / 2 + 8; v < box.W / 2 - 8; v += grng.range(4.2, 5.4)) {
+        const row = v + grng.range(-0.4, 0.4)
+        for (let u = -box.L / 2 + 8; u < box.L / 2 - 8; u += grng.range(10, 15)) {
+          if (grng.chance(0.28)) continue
+          const len = Math.min(grng.range(6.5, 9.5), box.L / 2 - 8 - u)
           const x = box.c[0] + (u + len / 2) * cs - row * sn, z = box.c[1] + (u + len / 2) * sn + row * cs
-          if (len < 4 || !pointInPolygon([x, z], pts)) continue
-          const yy = ground.height(x, z), rot = box.rot + grng.range(-0.025, 0.025)
-          const half = len / 2, width = grng.range(0.48, 0.72)
-          const outline: V2[] = [[-half, -0.25], [-half * 0.65, -width], [-half * 0.1, -width * 0.75], [half * 0.55, -width], [half, -0.2], [half * 0.72, width * 0.8], [half * 0.05, width], [-half * 0.7, width * 0.72]]
+          if (len < 3.5 || !pointInPolygon([x, z], pts)) continue
+          let edgeD = Infinity
+          for (let k = 0; k < pts.length; k++) edgeD = Math.min(edgeD, distToSegment([x, z], pts[k], pts[(k + 1) % pts.length]))
+          if (edgeD < 9) continue
+          const yy = ground.height(x, z), rot = box.rot + grng.range(-0.04, 0.04)
+          const half = len / 2, width = grng.range(0.42, 0.62)
+          const outline: V2[] = [[-half, -0.22], [-half * 0.65, -width], [-half * 0.1, -width * 0.75], [half * 0.55, -width], [half, -0.18], [half * 0.72, width * 0.78], [half * 0.05, width], [-half * 0.7, width * 0.7]]
             .map(([du, dv]) => { const q = rotateV([du, dv], rot); return [x + q[0], z + q[1]] as V2 })
-          solids.push({ t: 'ext', pts: outline, y: yy + grng.range(-0.12, 0.04), h: grng.range(1.05, 1.4), c: shade(grng.pick(['#627d3f', '#6f8746', '#7c8e4b']), grng.range(0.94, 1.05)), surf: { k: SURF.foliage }, life, g: yy })
-          if (grng.chance(0.42)) for (const side of [-1, 1]) {
+          solids.push({ t: 'ext', pts: outline, y: yy + grng.range(-0.1, 0.04), h: grng.range(0.85, 1.15), c: shade(grng.pick(['#5e7a3b', '#6b8543', '#547032']), grng.range(0.93, 1.06)), surf: { k: SURF.foliage }, life, g: yy, detail: true })
+          if (grng.chance(0.35)) for (const side of [-1, 1]) {
             const q = rotateV([side * half * 0.82, 0], rot)
-            solids.push({ t: 'box', x: x + q[0], y: yy - 0.1, z: z + q[1], w: 0.12, d: 0.12, h: 1.65, rot, c: '#72563b', surf: { k: SURF.wood }, life, g: yy, detail: true })
+            solids.push({ t: 'box', x: x + q[0], y: yy - 0.1, z: z + q[1], w: 0.12, d: 0.12, h: 1.4, rot, c: '#72563b', surf: { k: SURF.wood }, life, g: yy, detail: true })
           }
         }
       }
@@ -1348,6 +1370,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     greenery: activeGreenery,
     sites,
     streets,
+    campagna,
   })
   const eraMidYear = Math.round((w0 + w1) / 2)
   for (const ctx of districts) {
@@ -1633,10 +1656,16 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       : GroundSurface.Earth
     const groundLife = { begun: ctx.life.begun, from: ctx.life.begun, to: d.to ?? ALWAYS }
     const isSuburbBelt = d.id.startsWith('suburb-belt-')
-    if (ctx.culture === 'prehistoric' || isSuburbBelt || (dens < 0.25 && !['civic', 'religious', 'market', 'port'].includes(d.use ?? ''))) {
-      // Hilltop villages and intra-mural Roman suburban villa estates sit on sunlit green meadow/garden slopes
-      // with soft warm earth/gravel courtyards around villas and estate lanes rather than a heavy brown urban slab!
-      const padColor = isSuburbBelt ? mix('#d6c6a2', ctx.pal.plaza, 0.35) : mix('#b8915f', ctx.pal.dirt, 0.35)
+    const sparseMeadowDistrict =
+      ctx.culture === 'prehistoric' ||
+      isSuburbBelt ||
+      ((dens < 0.25 || (ctx.culture === 'medieval' && dens <= 0.42)) &&
+        !['civic', 'religious', 'market', 'port'].includes(d.use ?? ''))
+    if (sparseMeadowDistrict) {
+      // Hilltop villages, intra-mural Roman suburban villa estates, and sparse medieval Disabitato
+      // quarters (e.g. Monti, Lateran) sit on sunlit green meadow/vineyard slopes with soft warm
+      // earth/gravel courtyards around houses and lanes instead of a heavy solid grey-brown slab!
+      const padColor = isSuburbBelt ? mix('#d6c6a2', ctx.pal.plaza, 0.35) : ctx.culture === 'medieval' ? mix('#b6a58b', ctx.pal.dirt, 0.42) : mix('#b8915f', ctx.pal.dirt, 0.35)
       const padSurf = isSuburbBelt ? GroundSurface.Gravel : GroundSurface.Earth
       for (const l of out.lots) {
         cover.coverDisc(l.c[0], l.c[1], Math.max(l.w, l.d) * (isSuburbBelt ? 0.95 : 1.1) + (isSuburbBelt ? 5.5 : 4.5), padColor, l.life, 2, padSurf, isSuburbBelt ? 0.45 : 0.56)
@@ -1846,10 +1875,46 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     }
   }
 
-  // --- the countryside of the era, to the edge of the detailed land ---------------------------------
+  // --- extramural settlements, continuing consular highways & regional bridges (isolated RNG!) --------
   const builtUp = districts.map(d => ({ poly: d.poly, life: { ...d.life, to: d.d.to ?? ALWAYS } }))
+  const isUrbanPoint = (p: V2) => {
+    if (monumentGround.has(monumentCell(Math.floor(p[0] / MONUMENT_CELL), Math.floor(p[1] / MONUMENT_CELL)))) return true
+    for (const b of builtUp) {
+      if (b.life.to <= w0 || b.life.begun >= w1) continue
+      if (pointInPolygon(p, b.poly)) return true
+    }
+    return false
+  }
+  const extramural = buildExtramuralFeatures({
+    ctx: campagna,
+    ground,
+    obstacles,
+    isUrban: isUrbanPoint,
+    wetAt,
+    paintYard: (poly, hex, life, priority, surface) => cover.coverPoly(poly, hex, life, priority, 0, surface as GroundSurface),
+    extent,
+    window: [w0, w1],
+    era,
+    seed,
+    surfaces: {
+      earth: GroundSurface.Earth,
+      gravel: GroundSurface.Gravel,
+      basalt: GroundSurface.Basalt,
+      cobbles: GroundSurface.Cobbles,
+      garden: GroundSurface.Garden,
+      field: GroundSurface.Field,
+    },
+    pavings: { basalt: PAVING.basalt, cobbles: PAVING.cobbles, earth: PAVING.earth },
+  })
+  pushAll(solids, extramural.solids)
+  for (const rq of extramural.roadQuads) flatQuads.push({ ...rq, regional: true })
+  pushAll(treeList, extramural.trees)
+
+  // --- the countryside of the era, to the edge of the detailed land ---------------------------------
+  // Reserve a guaranteed countryside forest/grove tree budget so urban parks never starve outer woodlands
   const land = countryside({
-    ground, cover, obstacles, biome, era, builtUp, rivers, extent, window: [w0, w1], rng, maxTrees: Math.max(0, MAX_TREES - treeList.length),
+    ground, cover, obstacles, biome, era, campagna, builtUp, rivers, extent, window: [w0, w1], rng,
+    maxTrees: Math.max(46000, MAX_TREES - treeList.length),
     // no fields, crop rows or field walls among the monuments (the Forum had been laid out as pasture with haystacks)
     civic: p => monumentGround.has(monumentCell(Math.floor(p[0] / MONUMENT_CELL), Math.floor(p[1] / MONUMENT_CELL))),
   })
@@ -2166,14 +2231,58 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     }
     for (const q of flatQuads) {
       const c = centroid(q.pts)
-      const ys = q.pts.map(p => ground.height(p[0], p[1]) + 0.18)
+      const distR = Math.hypot(c[0], c[1])
+      const outerRoad = Boolean(q.regional) || distR > 1350
+      const centerH = ground.height(c[0], c[1])
+      // On rolling 20m Campagna terrain triangles, prevent chord-clipping dotted roads by sampling
+      // midpoint terrain & lifting outer/regional roads cleanly onto a raised Roman agger crown with sloped verges!
+      const ysNear = q.pts.map((p, idx) => {
+        const h0 = ground.height(p[0], p[1])
+        if (!outerRoad) return h0 + 0.18
+        const next = q.pts[(idx + 1) % 4]
+        const prev = q.pts[(idx + 3) % 4]
+        const hMid = Math.max(
+          centerH,
+          ground.height((p[0] + next[0]) * 0.5, (p[1] + next[1]) * 0.5),
+          ground.height((p[0] + prev[0]) * 0.5, (p[1] + prev[1]) * 0.5),
+        )
+        return Math.max(h0, hMid * 0.72 + h0 * 0.28) + (q.regional ? 0.56 : 0.34)
+      })
       const col = rgb3(q.c)
-      for (const m of [chunkFor(c[0], c[1]), chunkFor(c[0], c[1], true)]) {
+      const vergeCol: [number, number, number] = [Math.round(col[0] * 0.84), Math.round(col[1] * 0.82), Math.round(col[2] * 0.78)]
+      const emitQuad = (m: MeshBuilder, lift: number, widen: number) => {
         m.life = q.life
         m.surface = { k: SURF.paving, s: q.paving, a: q.paving === PAVING.basalt ? 1.1 : 0.6 }
-        m.ground = Math.min(...ys)
-        m.quad([q.pts[0][0], ys[0], q.pts[0][1]], [q.pts[1][0], ys[1], q.pts[1][1]], [q.pts[2][0], ys[2], q.pts[2][1]], [q.pts[3][0], ys[3], q.pts[3][1]], col)
+        m.ground = Math.min(...ysNear)
+        let pts = q.pts
+        if (widen > 0) {
+          // Cross-axis edges are (0-3) and (1-2); expand slightly in far LOD so consular highways read unbroken from 6 km up!
+          const expand = (a: V2, b: V2): [V2, V2] => {
+            const dx = a[0] - b[0], dz = a[1] - b[1], l = Math.hypot(dx, dz) || 1
+            return [[a[0] + (dx / l) * widen, a[1] + (dz / l) * widen], [b[0] - (dx / l) * widen, b[1] - (dz / l) * widen]]
+          }
+          const [p0, p3] = expand(q.pts[0], q.pts[3])
+          const [p1, p2] = expand(q.pts[1], q.pts[2])
+          pts = [p0, p1, p2, p3]
+        }
+        const y0 = ysNear[0] + lift, y1 = ysNear[1] + lift, y2 = ysNear[2] + lift, y3 = ysNear[3] + lift
+        m.quad([pts[0][0], y0, pts[0][1]], [pts[1][0], y1, pts[1][1]], [pts[2][0], y2, pts[2][1]], [pts[3][0], y3, pts[3][1]], col)
+        // Sloped stone/earth embankment skirts on regional roads so they seat seamlessly into hillsides (zero floating!)
+        if (q.regional) {
+          const skirt = (pa: V2, pb: V2, ya: number, yb: number, outSign: number) => {
+            const dx = pb[0] - pa[0], dz = pb[1] - pa[1], l = Math.hypot(dx, dz) || 1
+            const nx = (-dz / l) * outSign * 1.6, nz = (dx / l) * outSign * 1.6
+            const qa: V2 = [pa[0] + nx, pa[1] + nz], qb: V2 = [pb[0] + nx, pb[1] + nz]
+            const ga = ground.height(qa[0], qa[1]) - 0.65, gb = ground.height(qb[0], qb[1]) - 0.65
+            if (outSign > 0) m.quad([pa[0], ya, pa[1]], [qa[0], ga, qa[1]], [qb[0], gb, qb[1]], [pb[0], yb, pb[1]], vergeCol)
+            else m.quad([pb[0], yb, pb[1]], [qb[0], gb, qb[1]], [qa[0], ga, qa[1]], [pa[0], ya, pa[1]], vergeCol)
+          }
+          skirt(pts[0], pts[1], y0, y1, 1)
+          skirt(pts[3], pts[2], y3, y2, -1)
+        }
       }
+      emitQuad(chunkFor(c[0], c[1]), 0, 0)
+      emitQuad(chunkFor(c[0], c[1], true), q.regional ? 0.35 : outerRoad ? 0.20 : 0, q.regional ? 1.8 : outerRoad ? 0.8 : 0)
     }
   }
 
@@ -2269,7 +2378,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       const ang = (k / 4) * Math.PI * 2 + 0.39
       ring.push([t.x + Math.cos(ang) * rInner, t.z + Math.sin(ang) * rInner])
     }
-    const end = obstacles.until(
+    const endObs = obstacles.until(
       ring,
       { begun: t.from, from: t.from, to: t.to },
       o => {
@@ -2278,15 +2387,32 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
         return true
       },
     )
-    if (end === null || end <= t.from) continue
+    if (endObs === null || endObs <= t.from) continue
+    let end = Math.min(t.to, endObs)
+    // Also guarantee zero wild/countryside/street trees erupt through procedural district houses
+    // (preserving deliberate East Asian inner courtyard trees).
+    if (era.culture !== 'east_asian') {
+      const trunkPad = t.kind === 'shrub' ? 0.35 : 0.95
+      for (const l of lotIndex.near([t.x, t.z])) {
+        if (l.life.to <= t.from || l.life.begun >= end) continue
+        const dx = t.x - l.c[0], dz = t.z - l.c[1]
+        const cs = Math.cos(-l.rot), sn = Math.sin(-l.rot)
+        const u = dx * cs - dz * sn, v = dx * sn + dz * cs
+        if (Math.abs(u) < l.w / 2 + trunkPad && Math.abs(v) < l.d / 2 + trunkPad) {
+          end = Math.min(end, l.life.begun)
+          if (end <= t.from) break
+        }
+      }
+    }
+    if (end <= t.from) continue
     let a = byKind.get(t.kind)
     if (!a) byKind.set(t.kind, (a = []))
-    a.push(t.x, ground.height(t.x, t.z), t.z, t.s, t.r, t.from, Math.min(t.to, end))
+    a.push(t.x, ground.height(t.x, t.z), t.z, t.s, t.r, t.from, end)
   }
   const trees = [...byKind.entries()].map(([kind, a]) => ({ kind, data: new Float32Array(a) }))
 
   const groundData = groundMesh(cover)
-  const far = farLand(ground, biome, era, rng, seaLevel, plan.far_terrain)
+  const far = farLand(ground, biome, era, rng, seaLevel, plan.far_terrain, campagna)
   const reliefChunks = new Map<string, GroundReliefQuad[]>()
   for (const q of flatQuads) {
     const xs = q.pts.map(p => p[0]), zs = q.pts.map(p => p[1])

@@ -172,7 +172,9 @@ export class Places {
     return s >= 0 ? this.city.streetNames[s]?.name || undefined : undefined
   }
   districtOf(i: number): string | undefined {
-    return this.city.districts[this.city.lots.district[i]]?.name || undefined
+    const raw = this.city.districts[this.city.lots.district[i]]?.name
+    if (!raw || /^(infill-|suburb-belt-)/.test(raw)) return undefined
+    return raw
   }
 
   /** everything about a house, for its info panel */
@@ -244,7 +246,7 @@ export class Places {
         const female = duty === 'nurse' || duty === 'maid' ? true : duty.startsWith('door') || duty.startsWith('litter') || duty === 'groom' || duty === 'porter' ? false : rng.chance(0.4)
         household.push(person(people === 'roman' || people === 'greek' ? 'slave' : 'plebeian', female ? 'female' : 'male', 2 + k, { occupation: duty, place: 'the household', placeShown: t('the household') }))
       }
-      residents.push({ floor: rich ? t('the household and its servants') : t('the household'), people: household })
+      residents.push({ floor: rich ? t('The household and its servants') : t('The household'), people: household })
     }
     const title = this.city.lots.name[i] || (trade ? `${cap(kind)} with ${article(trade.label)} ${trade.label}` : cap(kind))
     const districtUse = this.city.districts[this.city.lots.district[i]]?.use ?? 'residential'
@@ -267,7 +269,7 @@ export class Places {
       floor: fl.index,
       rooms: fl.rooms.map(rm => {
         const curPhase = rm.purposeHistory.find(ph => year >= ph.from && year < ph.to) ?? rm.purposeHistory[0]
-        const rs = roomRoleAndStory(rm.kind, rm.nameShown, rm.purpose, fl.index, `lot:${i}|${rm.id}|${Math.round(year)}`)
+        const rs = roomRoleAndStory(rm.kind, rm.nameShown, rm.purpose, fl.index, `lot:${i}|${rm.id}|${Math.round(year)}`, { culture, year: Math.round(year) })
         return {
           id: rm.id,
           nameShown: rm.nameShown,

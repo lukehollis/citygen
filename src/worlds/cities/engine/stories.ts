@@ -12,6 +12,82 @@ export interface RoomStoryInfo {
   story: string
 }
 
+const TRADE_LABELS: Record<string, { singular: string; plural: string }> = {
+  pistrinum: { singular: 'Bakery & Mill', plural: 'bakeries and mills' },
+  baker: { singular: 'Bakery', plural: 'bakeries' },
+  fornaio: { singular: 'Medieval Bakery', plural: 'bakeries' },
+  thermopolium: { singular: 'Hot-Food Cookshop', plural: 'hot-food cookshops' },
+  caupona: { singular: 'Wayside Inn & Tavern', plural: 'taverns and inns' },
+  vinarius: { singular: 'Wine Merchant', plural: 'wine merchants' },
+  osteria: { singular: 'Medieval Tavern', plural: 'taverns and wine cellars' },
+  fullonica: { singular: 'Fullery & Laundry', plural: 'fulleries and laundries' },
+  tinctor: { singular: 'Wool & Purple Dyer', plural: 'dyeworks' },
+  tinctoria: { singular: 'Wool & Purple Dyer', plural: 'dyeworks' },
+  tintore: { singular: 'Medieval Dyer', plural: 'dyeworks' },
+  lanarius: { singular: 'Wool Weaver', plural: 'wool-weavers' },
+  lintearius: { singular: 'Linen & Silk Draper', plural: 'linen and silk drapers' },
+  drappiere: { singular: 'Cloth Draper', plural: 'cloth drapers' },
+  tessitore: { singular: 'Weaver', plural: 'weavers' },
+  coriarius: { singular: 'Tanner & Leatherworker', plural: 'tanneries and leatherworkers' },
+  coriaria: { singular: 'Tannery', plural: 'tanneries' },
+  conciatore: { singular: 'Medieval Tanner', plural: 'tanneries' },
+  sutor: { singular: 'Shoemaker & Cobbler', plural: 'shoemakers' },
+  calzolaio: { singular: 'Cobbler', plural: 'cobblers' },
+  faber: { singular: 'Ironmonger & Smith', plural: 'ironmongers and smithies' },
+  fabbro: { singular: 'Blacksmith', plural: 'blacksmiths' },
+  aerarius: { singular: 'Bronzesmith', plural: 'bronzesmiths' },
+  bronzista: { singular: 'Bronze Founder', plural: 'bronze founders' },
+  aurifex: { singular: 'Goldsmith & Jeweler', plural: 'goldsmiths and pearl-dealers' },
+  orefice: { singular: 'Goldsmith', plural: 'goldsmiths' },
+  plumbarius: { singular: 'Lead-Pipe Plumber', plural: 'lead-pipe foundries' },
+  figulus: { singular: 'Potter & Lamp-Maker', plural: 'potteries and lamp kilns' },
+  vasaio: { singular: 'Potter', plural: 'potters' },
+  marmorarius: { singular: 'Marble & Stonecutter', plural: 'marble-cutters' },
+  scalpellino: { singular: 'Stonecutter', plural: 'stonecutters' },
+  pictor: { singular: 'Fresco Painter & Mosaicist', plural: 'painters and mosaicists' },
+  pittore: { singular: 'Painter', plural: 'painters' },
+  medicus: { singular: 'Physician & Apothecary', plural: 'physicians and apothecaries' },
+  unguentarius: { singular: 'Perfumer & Spice Dealer', plural: 'perfumers and spice dealers' },
+  speziale: { singular: 'Apothecary & Herbalist', plural: 'apothecaries' },
+  coronarius: { singular: 'Garland & Incense Seller', plural: 'garland and incense shops' },
+  vitrarius: { singular: 'Glassblower', plural: 'glassblowing furnaces' },
+  vetraio: { singular: 'Glassmaker', plural: 'glassmakers' },
+  librarius: { singular: 'Bookseller & Copyist', plural: 'bookshops and scriptoria' },
+  scriba: { singular: 'Notary & Scribe', plural: 'legal notaries and scribes' },
+  notaio: { singular: 'Communal Notary', plural: 'notaries' },
+  argentarius: { singular: 'Banker & Money-Changer', plural: 'bankers and money-changers' },
+  cambiavalute: { singular: 'Money-Changer', plural: 'money-changers and bankers' },
+  horrearius: { singular: 'Grain Warehouseman', plural: 'grain depots' },
+  salinator: { singular: 'Salt & Garum Merchant', plural: 'salt and garum depots' },
+  salumaio: { singular: 'Salted-Provision Seller', plural: 'provision dealers' },
+  carpentarius: { singular: 'Wheelwright & Cart-Maker', plural: 'wheelwrights' },
+  carpentiere: { singular: 'Carpenter', plural: 'carpenters' },
+  lignarius: { singular: 'Timber Merchant', plural: 'timber yards' },
+  navicularius: { singular: 'Tiber Boatman & Shipwright', plural: 'shipwrights and barge yards' },
+  barcaiolo: { singular: 'River Boatman', plural: 'Tiber boatmen' },
+  lanius: { singular: 'Butcher', plural: 'butchers' },
+  macellaio: { singular: 'Butcher', plural: 'butchers' },
+  piscarius: { singular: 'Fishmonger', plural: 'fishmongers' },
+  pescivendolo: { singular: 'Fishmonger', plural: 'fishmongers' },
+  holitor: { singular: 'Herb & Produce Seller', plural: 'produce and herb stalls' },
+  ortolano: { singular: 'Market Gardener', plural: 'vegetable stalls' },
+  olearius: { singular: 'Olive-Oil Merchant', plural: 'olive-oil dealers' },
+  tonsor: { singular: 'Barber', plural: 'barbers' },
+  tavern: { singular: 'Tavern', plural: 'taverns' },
+}
+
+export function formatTradeLabel(tradeId: string): string {
+  const hit = TRADE_LABELS[tradeId.toLowerCase()]
+  if (hit) return hit.singular
+  return tradeId.replace(/_/g, ' ').replace(/\b\w/g, m => m.toUpperCase())
+}
+
+export function formatTradePlural(tradeId: string): string {
+  const hit = TRADE_LABELS[tradeId.toLowerCase()]
+  if (hit) return hit.plural
+  return tradeId.replace(/_/g, ' ')
+}
+
 const ROOM_ROLE_MAP: Record<string, { role: string; stories: string[] }> = {
   // Shops & workshops
   pistrinum: {
@@ -221,7 +297,13 @@ const ROOM_ROLE_MAP: Record<string, { role: string; stories: string[] }> = {
     role: 'Family Living Area',
     stories: [
       'An upper-storey family living room (cenaculum) in this tenement block: wooden table, woven stools, sleeping alcoves behind linen curtains, and a portable charcoal brazier warming the family flat.',
-      'A sunlit upstairs apartment living area where a Roman working family cooks simple meals over a brazier, mends clothes by the shuttered street window, and gathers after dusk.',
+      'A sunlit upstairs apartment living area where a working Roman family cooks simple lentil stews over a brazier, mends wool tunics by the shuttered window, and gathers by oil-lamp light after dusk.',
+      'A tight-knit artisan household’s upstairs flat: a woven reed rug covers the timber boards beside a painted cedar dowry chest, hanging salt-fish baskets, and wax school tablets belonging to the children.',
+      'Quiet corner living quarters rented by a river-dock porter and his family — wooden benches flank a scrubbed pine table set with red-slip bowls, figs, and a terracotta pitcher drawn from the street fountain below.',
+      'A cheerful upper-floor family flat where a weaver’s wife works an upright warp-weighted loom by the open shutters while terracotta flowerpots of basil and rue line the wooden sill.',
+      'An elderly veteran’s modest walk-up apartment with neatly stowed bronze discharge diplomas, a stout travel trunk, woven wool blankets on two narrow beds, and a small lararium shelf near the door.',
+      'A scribe’s tidy rented chamber overlooking the neighborhood street: reed pens, inkhorns, and bundled wax accounts occupy a sunlit desk opposite the family sleeping pallets and pantry chest.',
+      'A lively multi-generational tenement flat buzzing with laundry baskets, stacked wicker cradles, earthenware oil lamps, and neighbors trading bread and gossip across the timber balcony outside.',
     ],
   },
   garret: {
@@ -242,16 +324,43 @@ const ROOM_ROLE_MAP: Record<string, { role: string; stories: string[] }> = {
       'The street entry vestibule and tiled passage leading past the porter’s bench into the central courtyard and up the steep timber staircase to the family flats above.',
     ],
   },
+  stairs: {
+    role: 'Stairs & Landing',
+    stories: [
+      'A steep stone-and-timber stairwell (scalae) rising from the street vestibule to the upper residential floors, worn smooth in the center by tenants hauling water jugs, bread baskets, and firewood.',
+      'A narrow internal flight of steps and timber landing connecting the busy ground-floor shop to the quieter family living quarters stacked overhead.',
+    ],
+  },
+  scalae: {
+    role: 'Stairs & Landing',
+    stories: [
+      'A steep stone-and-timber stairwell (scalae) linking the street vestibule to the upper floors, lit by a narrow shaft window and stacked with clay water jars along the landing.',
+    ],
+  },
   cella: {
     role: 'Storeroom & Pantry',
     stories: [
       'A cool stone-floored household pantry and storeroom lined with tall wine amphorae, olive-oil jars, salt pork barrels, and sacks of milled emmer wheat.',
     ],
   },
+  store: {
+    role: 'Storeroom & Pantry',
+    stories: [
+      'A dry stone-walled rear storeroom stacked with grain sacks, terracotta oil jars, spare trade stock, and household provisions kept cool behind the streetfront room.',
+    ],
+  },
   hut_hearth: {
     role: 'Family Hearth Room',
     stories: [
-      'The single warm hearth room of an Iron Age hilltop hut: central clay firepit for baking flatbreads, loom weights hanging beside woven wool, and storage jars nestled along the wattle-and-daub wall.',
+      'The warm central hearth room of an Iron Age hilltop hut: a sunken clay firepit bakes emmer flatbreads beneath the smoke-hole, flanked by sheepskin sleeping pallets, handmade impasto pots, and spinning spindles.',
+      'Beaten-earth family living hall inside a thatched Latial cabin: glowing oak embers warm the wattle-and-daub interior as elders mend wooden herding crooks and women weave coarse wool cloth.',
+    ],
+  },
+  hut_storage: {
+    role: 'Grain & Loom Alcove',
+    stories: [
+      'A sheltered rear alcove inside the wattle-and-daub hut storing tall terracotta dolia of emmer wheat, dried figs, salted cheese, terracotta loom weights, and bronze sickles safely off the damp valley floor.',
+      'The family’s dry pantry and tool corner beside the curved timber wall, lined with woven willow grain-baskets, spindle whorls, clay milk pitchers, and bundles of cured hill herbs.',
     ],
   },
   // Monumental rooms
@@ -311,6 +420,84 @@ const ROOM_ROLE_MAP: Record<string, { role: string; stories: string[] }> = {
   },
 }
 
+const MEDIEVAL_ROOM_ROLE_MAP: Record<string, { role: string; stories: string[] }> = {
+  pistrinum: {
+    role: 'Medieval Bakery (Forno)',
+    stories: [
+      'A vaulted medieval brick bakehouse (forno) built against ancient stone footings: bakers shovel crusty wheat loaves from a wood-fired stone oven onto wooden trays for morning parishioners.',
+    ],
+  },
+  thermopolium: {
+    role: 'Medieval Tavern (Osteria)',
+    stories: [
+      'A bustling medieval osteria and wine cellar with heavy chestnut tables, oak casks tapped for Castelli wine, and simmering iron cauldrons of bean soup and salted pork.',
+    ],
+  },
+  taberna: {
+    role: 'Medieval Workshop (Bottega)',
+    stories: [
+      'A stone-arched medieval artisan bottega opening directly onto the narrow lane beneath hinged wooden shutters, where master and apprentice shape goods at a scarred oak bench.',
+    ],
+  },
+  faber: {
+    role: 'Medieval Blacksmith (Fabbro)',
+    stories: [
+      'A soot-blackened medieval smithy (bottega del fabbro) glowing with charcoal embers as ironmongers forge door hinges, horseshoes, wagon bands, and dagger blades.',
+    ],
+  },
+  fullonica: {
+    role: 'Medieval Cloth & Dye Shop',
+    stories: [
+      'A medieval weaver and dyer’s workshop lined with wooden dye tubs, bolts of heavy wool cloth, and timber drying racks overlooking the cobbled lane.',
+    ],
+  },
+  market: {
+    role: 'Medieval Provision Stall',
+    stories: [
+      'A lively medieval neighborhood provision shop selling Tiber fish, fresh greens from the Disabitato gardens, salted cheese, and loaves piled in wicker hampers.',
+    ],
+  },
+  cenaculum: {
+    role: 'Medieval Family Living Hall',
+    stories: [
+      'An upper-storey medieval family living hall (sala) with heavy chestnut ceiling beams, a long trestle table, iron candlesticks, and shuttered windows looking down onto the rione lane.',
+      'A warm timber-floored medieval family chamber (camera) furnished with a carved walnut wedding chest (cassone), woven wool wall hangings, and beds tucked behind heavy linen curtains.',
+      'A sunlit medieval household hall where women spin linen thread beside the stone window seat while wooden cradles, copper water jugs, and loaves of country bread line the sideboard.',
+      'An upper living room inside this medieval stone house: oak stools circle a glowing wall fireplace while glazed majolica bowls and leather-bound family ledgers rest on timber shelves.',
+    ],
+  },
+  cubiculum: {
+    role: 'Medieval Family Chamber',
+    stories: [
+      'A quiet medieval sleeping chamber (camera) furnished with a stout oak bedframe, wool coverlets, a locked iron-bound cassone chest, and wooden window shutters bolted at curfew.',
+    ],
+  },
+  culina: {
+    role: 'Medieval Kitchen & Hearth',
+    stories: [
+      'A smoke-darkened medieval kitchen (cucina): an open brick hearth hangs blackened iron cauldrons over oak logs beside glazed earthenware pitchers, dried sausages, and copper skillets.',
+    ],
+  },
+  store: {
+    role: 'Vaulted Cellar & Pantry',
+    stories: [
+      'A cool vaulted medieval cellar (cantina) built from reused brick and tufa, stacked with banded oak wine barrels, sacks of grain, cured hams, and firewood for winter.',
+    ],
+  },
+  stairs: {
+    role: 'Stone & Timber Stairwell',
+    stories: [
+      'A steep medieval stone-and-timber staircase (scala) climbing inside thick masonry walls from the vaulted street bottega to the protected family living rooms above.',
+    ],
+  },
+  scalae: {
+    role: 'Stone & Timber Stairwell',
+    stories: [
+      'A steep medieval stone-and-timber staircase (scala) linking the vaulted street cellar to the shuttered family living hall upstairs.',
+    ],
+  },
+}
+
 /** Return a plain-language role pill + rich lived-in room story for any interior room. */
 export function roomRoleAndStory(
   kind: string,
@@ -318,32 +505,42 @@ export function roomRoleAndStory(
   purpose: string,
   floorIndex: number,
   seedKey: string,
+  opts?: { culture?: Culture; year?: number },
 ): RoomStoryInfo {
+  const isMedieval = opts?.culture === 'medieval' || (opts?.year !== undefined && opts.year >= 600 && opts.culture !== 'prehistoric')
+  if (isMedieval && MEDIEVAL_ROOM_ROLE_MAP[kind]) {
+    const entry = MEDIEVAL_ROOM_ROLE_MAP[kind]
+    const pick = entry.stories[hashString(seedKey) % entry.stories.length]
+    return { role: entry.role, story: pick }
+  }
   const entry = ROOM_ROLE_MAP[kind]
   if (entry) {
     const pick = entry.stories[hashString(seedKey) % entry.stories.length]
     return { role: entry.role, story: pick }
   }
-  if (/shop|taberna|market|stall|workshop|officina|bakery|forge/i.test(kind + ' ' + roomNameShown)) {
+  if (/stair|scala/i.test(kind + ' ' + roomNameShown)) {
+    return { role: 'Stairs & Landing', story: purpose }
+  }
+  if (/shop|taberna|bottega|forno|market|stall|workshop|officina|bakery|forge/i.test(kind + ' ' + roomNameShown)) {
     return { role: 'Shop & Workshop', story: purpose }
   }
-  if (/bed|cubic|sleep/i.test(kind + ' ' + roomNameShown)) {
+  if (/bed|cubic|camera|sleep/i.test(kind + ' ' + roomNameShown)) {
     return { role: 'Family Bedroom', story: purpose }
   }
-  if (/living|cenacul|hall|salon|solar/i.test(kind + ' ' + roomNameShown)) {
+  if (/living|cenacul|sala|hall|salon|solar/i.test(kind + ' ' + roomNameShown)) {
     return { role: floorIndex > 0 ? 'Upper Family Living Area' : 'Family Living Area', story: purpose }
   }
-  if (/kitchen|culin|hearth/i.test(kind + ' ' + roomNameShown)) {
+  if (/kitchen|culin|cucin|hearth/i.test(kind + ' ' + roomNameShown)) {
     return { role: 'Kitchen & Hearth', story: purpose }
   }
   if (/court|garden|peristyl|cloister|yard/i.test(kind + ' ' + roomNameShown)) {
     return { role: 'Courtyard & Garden', story: purpose }
   }
-  if (/store|cellar|pantry|horre|loft/i.test(kind + ' ' + roomNameShown)) {
+  if (/store|cellar|cantin|pantry|horre|loft/i.test(kind + ' ' + roomNameShown)) {
     return { role: 'Storage & Pantry', story: purpose }
   }
   return {
-    role: floorIndex === 0 ? 'Ground-Floor Room' : `Floor ${floorIndex} Room`,
+    role: floorIndex === 0 ? 'Ground-Floor Room' : `Floor ${floorIndex + 1} Room`,
     story: purpose,
   }
 }
@@ -417,7 +614,14 @@ export function buildCanonicalLotStory(inp: LotStoryInput): string {
   }
 
   if (inp.wealth >= 0.6) {
+    if (inp.culture === 'medieval') {
+      return `Substantial medieval stone ${inp.kind} ${where} built over ancient brick foundations: a vaulted cellar and reception courtyard below, with a timber-beamed family living hall (sala), kitchen hearth, and shuttered upper chambers.${span}`
+    }
     return `Well-appointed courtyard ${inp.kind} ${where} with reception atrium, family dining room, domestic lararium shrine, kitchen hearth, and quiet family sleeping rooms arranged around a sunlit garden court.${span}`
+  }
+
+  if (inp.culture === 'medieval') {
+    return `${inp.floors}-storey medieval neighborhood ${inp.kind} ${where} housing a Roman artisan family: vaulted ground cellar and entry, timber-beamed family living hall (sala), open hearth kitchen, and shuttered sleeping rooms overlooking the cobbled lane.${span}`
   }
 
   return `${inp.floors}-storey neighborhood ${inp.kind} ${where} housing a Roman working family: street entry passage, central hearth and living area, pantry storeroom, and modest sleeping chambers under terracotta tiles.${span}`
@@ -433,23 +637,47 @@ export interface StreetStoryInput {
   from: number
   to: number
   baseSummary: string
+  eraYear?: number
+  stage?: string
 }
 
 /** Generate a rich canonical street chronicle saved on every AtlasStreet in the baked world. */
 export function buildCanonicalStreetStory(inp: StreetStoryInput): string {
-  const tradeText = inp.dominantTrades.length
-    ? ` Known for ${inp.dominantTrades.slice(0, 3).join(', ')} workshops and streetfront awnings.`
-    : ''
-  const traffic =
-    inp.kind === 'consular_via'
-      ? 'Heavy iron-rimmed supply wagons rumble along its polygonal basalt paving by night while litters, couriers, and merchants stream through by day.'
-      : inp.kind === 'clivus'
-        ? 'Steep stepped flagstones climb the hillside between retaining arches, vaulted shops, and terraced residences.'
-        : inp.kind === 'guild_vicus'
-          ? 'Crowded daylong with apprentices, guild masters, hawkers, and shoppers stepping under striped shop awnings.'
-          : inp.major
-            ? 'Wide paved thoroughfare lined with raised stone footways, public fountains, and busy ground-floor tabernae.'
-            : 'Intimate neighborhood lane shaded by overhanging upper timber balconies, laundry lines, and corner compitum shrines.'
+  const isPrehistoric =
+    inp.stage === 'village' ||
+    (inp.eraYear !== undefined && inp.eraYear < -550) ||
+    (inp.from < -550 && inp.to <= -450) ||
+    /semita pagi|via collis/i.test(inp.latinName)
+  const isMedieval =
+    !isPrehistoric &&
+    (inp.stage === 'medieval' ||
+      (inp.eraYear !== undefined && inp.eraYear >= 600) ||
+      inp.from >= 600)
+
+  const tradeNames = [...new Set(inp.dominantTrades.slice(0, 3).map(formatTradePlural))]
+  const tradeText = isPrehistoric
+    ? ' Used daily by herders, potters, and hilltop families carrying water, firewood, and grain.'
+    : tradeNames.length
+      ? isMedieval
+        ? ` Lined with medieval ${tradeNames.join(', ')} tucked into vaulted ground-floor botteghe.`
+        : ` Known for ${tradeNames.join(', ')} opening under striped shop awnings.`
+      : ''
+
+  const traffic = isPrehistoric
+    ? 'A packed-earth ridge footpath winding between thatched wattle-and-daub family huts, woven livestock pens, and hilltop hearths high above the marshy Tiber valleys.'
+    : isMedieval
+      ? inp.major
+        ? 'Cobbled medieval thoroughfare weaving past repurposed ancient marble columns, fortified noble tower-houses, and parish workshops.'
+        : 'Narrow cobbled medieval vicolo shaded by stone archways, timber upper balconies, and vaulted streetfront botteghe.'
+      : inp.kind === 'consular_via'
+        ? 'Heavy iron-rimmed supply wagons rumble along its polygonal basalt paving by night while litters, couriers, and merchants stream through by day.'
+        : inp.kind === 'clivus'
+          ? 'Steep stepped flagstones climb the hillside between retaining arches, vaulted shops, and terraced residences.'
+          : inp.kind === 'guild_vicus'
+            ? 'Crowded daylong with apprentices, guild masters, hawkers, and shoppers stepping under striped shop awnings.'
+            : inp.major
+              ? 'Wide paved thoroughfare lined with raised stone footways, public fountains, and busy ground-floor tabernae.'
+              : 'Intimate neighborhood lane shaded by overhanging upper timber balconies, laundry lines, and corner compitum shrines.'
   const eraSpan =
     inp.from > -2000 && inp.to < 2000
       ? ` Active from ${formatYear(inp.from)} to ${formatYear(inp.to)}.`

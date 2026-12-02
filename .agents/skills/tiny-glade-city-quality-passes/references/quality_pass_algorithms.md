@@ -104,17 +104,22 @@ Trigger when `g.kind === 'garden' && area > 60_000` (and NOT solemn memorial `ki
 
 ## 4. Countryside Anti-Artifact Contracts (`land.ts`)
 
-1. **Parcel Geometry (`fieldPoly`)**: Cut all 4 corners (`5–20%` along `w`, `6–24%` along `d`) into an 8-vertex base, then insert bowed midpoints on all 8 edges (`(-0.035..+0.065 + noise) * min(w, d)`).
+1. **Parcel Geometry (`fieldPoly`)**: Emit a 16-vertex soft squircle (`p = 2.6`) perturbed by multi-frequency `smoothNoise(wx / 72, wz / 72, 293)` + radial wave so no parcel ever stamps sharp corners.
 2. **Regional Grain**: Align parcel rotation to `regionAngle + lowFreqSystem + midFreqVariation + slopeContourTurn * min(0.26, slope * 0.7)` so hillside plots flow across valleys naturally.
-3. **Crop Rows (`rows()`)**:
-   - Row spacing: `gap = 3.2 m` (vineyard) or `2.35 m` (field).
-   - Continuous solid width: `d = 2.05 m` (grain) / `1.05 m` (vines).
-   - Always set `detail: true` so aerial views show seamless painterly ground shaders with zero thin-line moiré/barcode artifacts.
+3. **Zero Solid Grain Slabs — Organic Vineyard Trellises Only (`rows()`)**:
+   - **Never** emit solid `box` planks for `kind === 'field'` (packed flat boxes pop in at mid-zoom as sharp rectangular green Lego slabs!). Let grain fields render via the feathered `GroundSurface.Field` painterly shader.
+   - Skip `rows()` completely when `era.culture === 'prehistoric'`.
+   - For `kind === 'vineyard'`, emit short broken leafy trellises (`gap = 4.6 m`, `piece = 5.4 m`, `d = 0.62 m`, `h = 0.92 m`, `detail: true`) gated by an elliptical smooth-noise falloff (`(u/rx)^2 + (v/rz)^2 <= 0.88 ± 0.17`) and internal noise gaps (`smoothNoise <= 0.78`) so vineyards feather softly into hills.
 4. **Field Boundaries (`fieldBoundaries()`)**:
-   - Only on hillside `vineyard`/`olive` parcels (`cellNoise < 0.34`, within `extent * 0.68`).
-   - Only ~52% of edges (`cellNoise >= 0.48`), broken by noise gaps (`smoothNoise >= 0.28`), all `detail: true`.
-5. **Headlands (`paintBase()`)**: Only ~45% of edges get a narrow feathered headland (`cellNoise >= 0.55`); elsewhere crops touch directly so aerial views avoid checkerboard grids.
-6. **Woodland Floor (`shadeUnder()`)**: Never paint the full polygon dark forest floor; only blend dark discs (`r = 9 m` forest, `5 m` scrub) under trees that actually survive the `MAX_TREES` budget.
+   - Only soft organic `hedge` / `fence-wattle` (zero harsh stone walls or floating `ruralTrack` slabs) on select hillside `vineyard`/`olive` parcels (`cellNoise < 0.28`, within `extent * 0.65`), broken by noise gaps (`smoothNoise >= 0.28`), all `detail: true`.
+5. **All-Edge Organic Feathering (`paintBase()`)**: Feather **every** edge of a parcel with noise-modulated falloff (`margin = g.cell * 1.35 + 7.5 m`, smoothstep blend) so worked plots dissolve seamlessly into meadow grass without razor-sharp geometric borders.
+6. **Adaptive Woodland Budgeting & Border Feathering**:
+   - Paint soft mossy `GroundSurface.Forest` under woodland parcels and sort parcels by concentric radial rings (`floor(distR / 1050)`) + deterministic spatial hash (never raw `u/v` scan).
+   - Reserve `>= 84%` of countryside trees (`maxTrees >= 46,000`) for woodland/orchard parcels and scale density adaptively (`woodlandDensityScale = clamp((woodlandCap * 0.94) / estWoodTrees, 0.24, 1.0)`) so every outer forest out to `±extent` carries continuous 3D canopy.
+   - Feather 3D woodland density across the outer `280 m` (`borderFade = max(0.22, 1 - ((edgeD - (half - 280)) / 280) * 0.78)`) and match `farLand` canopy colors in **linear space** (`flin(...)`) so the `±extent` border disappears.
+7. **Constant-Basis Voronoi Shaders & Continuous 3D `farLand` Ribbons**:
+   - Never rotate global world coordinates `g` by spatially varying noise (`angle = gnoise(g)`) — use a constant basis + jittered Voronoi polygonal cells (`gpavingEdgeInfo` / `fvor`) with per-cell furrow rotation strictly around cell-local `plotRel` (zero bullseye swirls).
+   - Clip continuing near-ground highways against `±extent` using directional ray-AABB exit (`dx > 0 ? extent : -extent`, never sign of endpoint `p[0] > 0`), lift outer road quads onto raised crowned *agger* embankments with outward-wound side skirts, and merge continuous 3D ribbon meshes into `farLand` tagged via `m.surface = { k: 0, base: 1.0 | 2.0 | 3.0 }` (`base = 1` real 3D distant cities, `base = 2` highways, `base = 3` rivers/crater lakes; vertex `surf.z` strictly for broad seas). Call `farGeo.computeVertexNormals()`.
 
 ---
 
@@ -132,7 +137,7 @@ Used in the post-house tree pass (`generate.ts`):
 | `citrus`, `bamboo` | `3.0 m` |
 | `shrub` | `1.8 m` |
 
-Test a 13-point ring (`center`, 8 outer points at `1.05 * cr * max(0.75, scale)`, 4 inner points at `0.55 * cr * max(0.75, scale)`) against `building`, `wall`, and closed `landmark` obstacles.
+Test a 13-point ring (`center`, 8 outer points at `1.05 * cr * max(0.75, scale)`, 4 inner points at `0.55 * cr * max(0.75, scale)`) against `building`, `wall`, and closed `landmark` obstacles, **plus** check non-`east_asian` trees against `lotIndex.near([t.x, t.z])` in rotated lot coordinates (`|u| < l.w/2 + trunkPad && |v| < l.d/2 + trunkPad`, `trunkPad = 0.35 m` shrub / `0.95 m` tree) to clamp or discard any tree erupting through a procedural house roof.
 
 ---
 

@@ -55,7 +55,9 @@ Base accounting unit = `1 Imperial as` (`= 0.25 HS = 1/16 denarius`), anchored t
 - `537..556` Gothic Wars & Aqueduct Cut (`2.25×`, water `3.0×`, grain `2.5×`, ends wet baths & *annona*)
 - `1348..1351` Black Death (`1.70×`, wages `1.45×`)
 
-## 4. Social Graph Edge Types & Faction Affinity
+## 4. Social Graph Edge Types, Faction Affinity & Era Population Scaling
+
+- **Era demographic scaling in audits:** `Crowd` scales active population by `sqrt(pop(year) / peakPopInEra)`. Because historical cities undergo real demographic collapses (e.g. Rome dropping from ~1,000,000 in 117 CE to ~30,000–50,000 in the 550 CE Gothic Wars, and small Iron Age hill villages `< -625 BCE`), automated era gates must scale minimum active-citizen and scheduled-room floors to the era's true demographic curve (e.g. `>= 50` active simulated citizens for Iron Age / Gothic / Medieval depopulation vs `>= 100` for Republic & High Empire) instead of asserting a single Imperial crowd floor across all centuries.
 
 All 11 relation types are strictly bidirectional and reference living agents only:
 `patron ↔ client`, `kin ↔ kin`, `collegium ↔ collegium`, `coworker ↔ coworker`, `neighbor ↔ neighbor`, `regular ↔ regular`, `friend ↔ friend`, `creditor ↔ debtor`, `rival ↔ rival`.

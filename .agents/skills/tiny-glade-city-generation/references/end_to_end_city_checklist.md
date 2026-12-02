@@ -54,7 +54,13 @@ Load `tiny-glade-city-quality-passes` and verify every pass:
 2. **Wall-Chain Stitching & Suburban Belt vs *Disabitato***: Closed and river-stitched fortifications compute annular intra-mural villa belts (`>= 24 m` wall setback, `>= 16 m` park/monument clearance) in peak eras, while post-collapse eras leave outer hills as pasture/vineyards/ruins.
 3. **Organic Landscape & Pleasure Estates**: `organicPoly` applied to coarse greenery/lakes, woodland-glade tree clustering, architectural estate ensembles (*horti*/royal gardens) + cemetery tombs + marsh reed-ponds, feathered countryside parcels with `detail: true` continuous crop rows (no wireframe boxes, no aerial barcode strips), and `effectiveArea()` for `Infinity`-area infill tiles.
 4. **Canopy, Foliage & Apron Hygiene**: Species-aware canopy clearance (`canopyRadiusOf`), `tuft`/`wildflowers` cull distances (`210–215 m`), detached auto-street stub pruning, and soft meadow bases (`coverDisc`) for prehistoric/suburban eras.
-5. **Spatial-Index Performance**: Run `bun .agents/skills/tiny-glade-city-quality-passes/scripts/spatial_quality_audit.ts --city <slug>` and confirm `badFloats == 0`, `parkIntrusion == 0`, fast per-era generation, and balanced district quotas.
+5. **Regional Hinterland, Extramural Settlements & Far-Back Vista (`campagna.ts`)**:
+   - Define `RegionalLandscape` macro zones (distinct forested belts vs golden grain plains vs hillside orchards/vineyards vs marshes/pastures) with era-evolving clearing and regrowth (`campagnaEraProfile(year)`).
+   - Ensure outer terrain hills/mountains (`r > coreRadius`) are masked cleanly outside the locked urban footprint, `farGeo.computeVertexNormals()` is called, volumetric clouds sit above mountain horizons (`y >= 1680 m`), and `makeDistantHills` sits beyond `farLand`.
+   - Build continuous trunk highways from city gates across `Ground` (raised *agger* embankment + directional ray-AABB border clip) onto `farLand` (`base = 2` 3D ribbons), real 3D continuing rivers/lakes (`base = 3`), real extramural suburbs, bridgeheads, villas, and medieval *borghi*/*casali*, and real 3D distant neighboring cities (`base = 1`).
+   - Use constant-basis jittered Voronoi field shaders (zero global angle rotation swirls), adaptive area-normalized outer-forest tree density + border feathering, and linear-space matched `Ground`↔`farLand` forest/crop colors.
+   - Expose a far-back regional camera preset (`campagna` / `region`) with `controls.maxDistance >= 8500 m` and Time Machine parity (`timeMachineScene.ts`).
+6. **Spatial-Index Performance**: Run `bun .agents/skills/tiny-glade-city-quality-passes/scripts/spatial_quality_audit.ts --city <slug>` and confirm `badFloats == 0`, `parkIntrusion == 0`, fast per-era generation, and balanced district quotas.
 
 ---
 
@@ -67,7 +73,7 @@ Load `tiny-glade-city-atlas-and-stories` and wire:
    - Era-authentic terminology across prehistoric, classical, and medieval windows (zero anachronistic awnings, architectural terms, or shop names).
    - Floor-by-floor interior generation (`interiors.ts`, `interiorEvolution.ts`) synchronized with each building's active trade, keeper, and economy ledger, with plain-language room role badges and rich multi-vignette pools.
    - Screen-space decluttered, name-deduplicated floating labels (`projectAtlasLabels`) + click-anywhere inspector (`selectAtlasPoint`, `lotAt`, `siteAt`).
-3. **Deterministic population & simulation checks**: Run `bun scripts/verify_<slug>_simulation.ts` and `bun scripts/verify_<slug>_network_sync.ts`.
+3. **Deterministic population & simulation checks**: Run `bun scripts/verify_<slug>_simulation.ts`, `bun scripts/verify_<slug>_network_sync.ts`, and `bun scripts/verify_reality_branches.ts` (confirming counterfactual reality branching, 8 building conditions, 3D visual overlays, and zero-overhead baseline restoration via `tiny-glade-counterfactual-realities`).
 
 ---
 

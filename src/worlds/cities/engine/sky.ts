@@ -315,17 +315,17 @@ function cumulusLobes(radius: number, seed: number): InstancedMesh {
       if (rng() < 0.6) lobes.push([lx - tz * r * 0.6, ly + r * 0.35, lz + tx * r * 0.6, r * 0.75, cx, cy, cz, width * 0.42])
     }
   }
-  const near = 26
+  const near = 24
   for (let i = 0; i < near; i++) {
     const a = (i / near) * Math.PI * 2 + rng.range(-0.09, 0.09)
-    const r = rng.range(2500, 4050)
-    cloud(Math.cos(a) * r, rng.range(300, 470), Math.sin(a) * r, rng.range(520, 980), a + Math.PI / 2 + rng.range(-0.4, 0.4))
+    const r = rng.range(9200, 17500)
+    cloud(Math.cos(a) * r, rng.range(1680, 2380), Math.sin(a) * r, rng.range(920, 1650), a + Math.PI / 2 + rng.range(-0.4, 0.4))
   }
   const mid = 22
   for (let i = 0; i < mid; i++) {
     const a = (i / mid) * Math.PI * 2 + rng.range(-0.1, 0.1)
-    const r = rng.range(4000, Math.max(4200, Math.min(6600, radius * 0.75)))
-    cloud(Math.cos(a) * r, rng.range(420, 650), Math.sin(a) * r, rng.range(780, 1400), a + Math.PI / 2 + rng.range(-0.4, 0.4))
+    const r = rng.range(18000, Math.max(24000, Math.min(34000, radius * 1.4)))
+    cloud(Math.cos(a) * r, rng.range(2150, 3150), Math.sin(a) * r, rng.range(1400, 2400), a + Math.PI / 2 + rng.range(-0.4, 0.4))
   }
   // (detail 1: the lobes' normals are blended toward the cloud's own, so its facets do not show)
   const geo = new IcosahedronGeometry(1, 1)

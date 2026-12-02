@@ -933,8 +933,10 @@ export class TreeLayer {
       this.frustum.setFromProjectionMatrix(this.viewProj)
     }
     const camY = Math.max(0, cam.y)
-    const near2 = (this.nearDist + camY * 0.45) ** 2
-    const farReach = Math.max(this.farDist + camY * 0.65, focusDistance * 3.4)
+    // At high aerial / far-back altitudes, switch cleanly to calibrated volumetric far-LOD canopies
+    // (sharper crown silhouette from above & dramatically lower GPU overdraw!) and reach all outer forests.
+    const near2 = camY > 720 ? 0 : (this.nearDist + camY * 0.28) ** 2
+    const farReach = Math.max(this.farDist + camY * 1.45, focusDistance * 4.2, camY > 900 ? 11800 : 0)
     const far2 = farReach * farReach
     const castShadows = camY < 320
 

@@ -22,8 +22,9 @@ When zones overlap in `resolveAtlasAt(atlas, x, z, year)`, score by `zn.priority
 
 | Priority | Category | Rule |
 |---|---|---|
-| `100` | Protected Parks, Pleasure Estates (*Horti*), Mausoleum Groves, Marshes, Cemeteries | Enforce a **`7 m` perimeter buffer** (`distToSegment < 7`). Set `isProtectedGreen = true`, `dominantTrades = []`, and `isGreenPolicy(propPolicy) === true` so commercial shops, tanneries, stalls, and workshops **never** spill across park borders. |
+| `100` | Protected Parks, Pleasure Estates (*Horti*), Mausoleum Groves, Marshes, Cemeteries | Enforce a **`7 m` perimeter buffer** (`distToSegment < 7`). Set `isProtectedGreen = true` (strictly for urban greens — never for extramural/regional hinterland zones), `dominantTrades = []`, and `isGreenPolicy(propPolicy) === true` so commercial shops, tanneries, stalls, and workshops **never** spill across park borders. |
 | `76–88` | Specialized Guild Quarters, Markets, Ports, Ceremonial Forums, Military Garrisons | Govern ground-floor trades via `pickAtlasTradeAt` (weighted ~45% primary / ~30% secondary / ~25% supporting trade) and contextual street props via `PropPolicy`. |
+| `58–72` | Regional Hinterland Cartographic Zones (`nearby_city: 72`, `forest_region: 66`, `suburb_village: 62`, `farm_region: 58`, `consular_road: 52`, `river_hill: 42`) | Authored in `campagna.ts` (`buildCampagnaAtlasZones`) with era-evolving `phases[]` (`ph.label` shifts cleanly from prehistoric woodlands/clearings → classical *suburbium*/vineyards/grain plains → medieval *borghi*/Agro Romano pastures). Never set `isProtectedGreen = true`. |
 | `55–74` | Archaic Hilltop / River Villages (`village_pagus`) | Show multi-century transformation from early hamlet to classical quarter to medieval hill/monastery. |
 | `48` | Intra-Mural Suburban Villa & Orchard Belts | Active only during classical peak windows (e.g., `23–550 CE` in Rome), never in post-collapse eras. |
 | `32` | Plan Districts (`dist:<id>`) | Low-priority fallback backdrop so every urban point resolves to a meaningful historical zone. |
@@ -39,7 +40,8 @@ Anachronisms break immersion immediately when users scrub timelines. Gate **ever
 | **Post-Collapse / Medieval** (e.g., `>= 550`) | Narrow alleys, *vie*, *borghi*, guild lanes — pack mules, pilgrims, towers | `tower house` (`>= 4` floors), `house` (never classical `Insula` or `Domus`) | Medieval trades (*fornaio*, *fabbro*, *osteria*, *speziale*, *bottega*), timber-beamed *sala* & storage cellars | Never label a `1100 CE` building *"4-storey Insula"* or *"Patrician Domus"* |
 
 **Do:** Derive close-up floating building labels (`projectAtlasLabels` step 4) from `houseKind(culture, floors, wealth)` — never hardcode `floors >= 3 ? 'Insula' : 'Domus'`.  
-**Do:** Gate `buildCanonicalStreetStory` and `SYNTHETIC_VICUS_PREFIX` by active era/culture so prehistoric village tracks describe beaten-earth footpaths between huts and medieval lanes describe narrow cobble/gravel lanes under overhanging timber solars.
+**Do:** Prefer `ph.latinLabel` on multi-phase zones (`zn.phases.length > 1`) and gate era-specific synthetic street names (e.g., never emit `Porticus Margaritaria` before `27 BCE`; use `SYNTHETIC_MEDIEVAL_LANE_PREFIX` and medieval clearings at `>= 600 CE`).  
+**Do:** Gate `buildCanonicalStreetStory` by active `eraYear`/`stage`, keep `AtlasStreet.summary` concise and distinct from `zone.phase.summary` (zero verbatim paragraph duplication), and map all trade IDs through `formatTradeLabel` / `formatTradePlural` so raw internal/Latin IDs (`pistrinum`, `fullonica`, `faber`) never leak into prose or UI pills.
 
 ## 4. Canonical Street, Building & Floor-by-Floor Room Stories
 
@@ -50,31 +52,34 @@ Every narrative must be deterministic, historically grounded, and synchronized a
 - Every visitor and session reads the **exact same curated story** for every street, shop, and house.
 
 ### B. Synchronized Ground-Floor Trade, Keeper & Interior Rooms
-1. **No phantom shops**: If a building has no active `trade` (e.g., pure residential *domus*, prehistoric hut, or quiet tenement), do **not** generate a commercial shop room on Floor 1 — give it domestic rooms (`hut_hearth` for prehistoric huts, `atrium`/`cubiculum`/`culina` for courtyard houses, `vestibulum`/`cenaculum`/`culina` for pure tenements).
-2. **Exact trade synchronization**: When `trade` is present, map the active year's trade (`tradeIn(lots.trade[i], era.culture, year, seed)`) via `tradeToRoomKind(...)` into `evolveLotShopRoom(...)` so the building title, keeper occupation, live shop stock/ledger, and Floor 1 cutaway room kind/furnishings always match 100%.
+1. **Dedicated prehistoric & non-shop interiors**: Prehistoric huts (`culture === 'prehistoric'`) build a dedicated `buildHutFloor()` (`hut_hearth` + `hut_storage`) — never a classical *Taberna* or upstairs *Cenaculum*. Pure residential *domus* and medieval houses use era-accurate domestic plans (`Forno`/`Osteria`/`Bottega`/`Sala`/`Cucina`/`Cantina`/`Scala` at `>= 600 CE`).
+2. **Strict active-era trade synchronization**: In `evolveLotShopRoom()`, always lock the segment containing the active `year` to `baseKind` (mapped from `tradeIn(...)` via `tradeToRoomKind(...)`). Historical earlier/later segments in `purposeHistory` may evolve across pivots, but the active year's Floor 1 room, building title, keeper occupation, and shop ledger must match 100%.
 3. **Multi-century interior evolution (`interiorEvolution.ts`)**:
-   - Re-evaluate room purpose across historical epoch buckets (`interiorEpochBucket`): e.g., temples (`cella_templi` → 391 CE `cella-clausa` → 527/609 CE Christian `presbyterium`), Roman baths (heated `caldarium` → 537 CE dry vaults `sicca`), upper tenement flats (`cenaculum` → 420 CE vacated storage `cella_deserta`), and guild-coherent shop handovers (`RELATED_ROOM_KINDS`).
+   - Re-evaluate room purpose across historical epoch buckets (`interiorEpochBucket`): e.g., temples (`cella_templi` → 391 CE `cella-clausa` → 527/609 CE Christian `presbyterium`), Roman baths (heated `caldarium` → 537 CE dry vaults `sicca`), upper tenement flats (`cenaculum` → 420 CE vacated storage `cella_deserta`), and medieval re-occupation.
    - Run `validateRomanInterior(interior)` on every lot and monument blueprint (`0` errors, solid budget `<= 650` standard / `<= 900` baths, all 7 activity anchors inside real room bounds).
 
-### C. Plain-Language Room Role Pills & Rich Vignette Pools
-Every room returned by `places.lot(...)` and `projectInteriorRoomLabels(...)` must pair its historical name with a **plain-language role badge** (`role`) and a vivid lived-in story (`story`) from `roomRoleAndStory(...)`:
-- **Complete `ROOM_ROLE_MAP` coverage**: Cover every emitted `kind` explicitly, including circulation and vernacular basics (`stairs` → `Stairs & Landing`, `fauces`/`vestibulum` → `Entrance Hall & Stair`, `store`/`cella` → `Storeroom & Pantry`, `culina` → `Kitchen & Hearth`, `cenaculum` → `Family Living Area`, `cubiculum` → `Family Bedroom`, `hut_hearth` → `Family Hearth Room`, `taberna` → `Artisan Shop`, plus every craft workshop and monumental hall).
-- **Anti-repetition vignette pools**: Common multi-instance rooms (`cenaculum`, `cubiculum`, `taberna`, `culina`, `cella`, `hut_hearth`) must carry **4–6 distinct stories** keyed by `hashString(lot + floor + roomId + epoch)` so a 4-flat tenement floor never repeats the same 2 blurbs across every apartment.
+### C. Plain-Language Room Role Pills, Rich Vignette Pools & Clear UI Counts
+Every room returned by `places.lot(...)` and `projectInteriorRoomLabels(...)` must pair its historical name with a **plain-language role badge** (`role`) and a vivid lived-in story (`story`) from `roomRoleAndStory(..., { culture, year })`:
+- **Complete `ROOM_ROLE_MAP` + `MEDIEVAL_ROOM_ROLE_MAP` coverage**: Cover every emitted `kind` explicitly (`stairs`/`scalae` → `Stairs & Landing`, `hut_hearth` → `Family Hearth Room`, `hut_storage` → `Grain & Loom Alcove`, `store`/`cella` → `Storeroom & Pantry`, plus all crafts and monuments) and use 1-based floor fallback (`Floor ${floorIndex + 1} Room`, never 0-based `Floor ${floorIndex} Room`).
+- **Anti-repetition vignette pools**: Common multi-instance rooms (`cenaculum`, `cubiculum`, `culina`, `taberna`, `hut_hearth`) must carry **4–8 distinct stories** keyed by `hashString(lot + floor + roomId + year)` so an 8-flat tenement never repeats the same 2 blurbs.
+- **Unambiguous cutaway header**: Display `N rooms · M visiting now` rather than `0 live inside` (which contradicts resident counts listed on the building card).
 
-### D. Living Multi-Generational Residents (`demographics.ts`)
+### D. Living Multi-Generational Residents & Social Coherence (`demographics.ts`)
 - Bind household and crowd slots to stable `gens`/clan dynasty buckets independent of `year`, so scrubbing forward +10 years ages the **exact same citizen** (`age = year - birthYear`), and crossing `deathYear` hands the home or workshop smoothly to their living child or next generation.
+- **Social-tier & grammatical guards**: Reject senatorial/consular/curule magistrate occupations (`/consul|senator|magistrat|patrician/i` and `status === 'elite'`) from plebeian/commoner/shop tenement slots, capitalize section headings (`The household`), and normalize Latin gender declension on cohort names (`-ia` → `-ius` for male *tria nomina* across citizens and relatives).
 
 ## 5. Distance-Adaptive Deduplicated Labels & Click-Anywhere Inspector
 
-In `src/worlds/cities/engine/scene.ts` (`projectAtlasLabels`):
-1. **HUD keep-out margins**: Reject projected coordinates inside screen borders (`< 92 px` X, `< 68 px` top, `< 118 px` bottom) and top-left/top-right HUD chrome rectangles (`x < 510 && y < 104`, `x > width - 480 && y < 104`).
-2. **Altitude-tiered reveal**:
+In `src/worlds/cities/engine/scene.ts` (`projectAtlasLabels`) and `timeMachineScene.ts` (`projectLabels`):
+1. **HUD keep-out margins**: Reject projected coordinates inside screen borders (`sx ∈ [96, width - 96]`, `sy ∈ [108, height - 196]` with `sy >= 92` allowed for horizon `nearby_city` badges) and account for **pill half-widths** around top-left/top-right HUD chrome rectangles (e.g., `sx < 455 && sy < 410` and `sx > viewW - 475 && sy < 410` in Time Machine).
+2. **Altitude-tiered & far-back cartographic reveal**:
+   - **Far-back regional view (`camAlt >= 900 m || camRadial > 2200 m`)**: Project all 6 regional atlas categories (`nearby_city`, `suburb_village`, `forest_region`, `farm_region`, `consular_road`, `river_hill`) using `romanCampagnaHeightAt` (or far terrain elevation) outside `Ground` bounds, render era-accurate `ph.label` (zero prehistoric vineyard/farmland anachronisms!), boost regional `sortScore`, and enforce balanced category quotas (`urban <= 4`, `village <= 5`, `city <= 5`, `forest <= 4`, `region <= 3`, `road <= 4`) so forests, farming plains, extramural villages, consular roads, and nearby cities all appear together without clutter.
    - Zones & major landmarks: visible from overview (`distCam <= max(900, camAlt * 3.4)`), hiding low-priority district backdrops (`priority < 50`) when close (`camAlt < 210 m`).
    - Named historical streets & guild vici: `camAlt < 680 m` (unnamed lanes only `< 165 m`, prehistoric tracks `< 120 m`).
    - Piazzas, market courts, quay yards, park glades: `camAlt < 560 m` (minor courtyards `< 195 m`, monument aprons `< 130 m`).
    - Individual buildings & shops: `camAlt < 135 m` and `distCam <= 145 m`.
 3. **Declutter & exact-name deduplication**:
-   - Sort descending by `sortScore`, cap at **22** visible labels, reject any label within `156 × 40 px` of an accepted higher-priority label, and deduplicate exact names per kind (`seenStreetOrZoneNames`) so synthetic street names (e.g., *"Semita Pagi"*) never appear 3 times on screen simultaneously.
+   - Sort descending by `sortScore`, cap at **24** (far-back) / **22** (city) visible labels, reject any label within `196 × 44 px` (`148 × 36 px` for road shields) of an accepted higher-priority label, and deduplicate exact names per kind (`seenNames`) so synthetic street names (e.g., *"Semita Pagi"*) never appear 3 times on screen simultaneously.
 4. **Click-anywhere resolution**: `pick()` resolves in strict precedence: Resident → Building Lot (`lotAt`) → Landmark (`siteAt`) → Goods Flow → Urban Atlas ground point (`selectAtlasPoint`), so clicking any street, square, park, or hillside always opens a rich historical inspector panel.
 
 ## Additional Resources

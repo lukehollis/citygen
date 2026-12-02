@@ -121,6 +121,7 @@ const ROOM_FINISH: Record<string, { floor: string; wall: string }> = {
   aula_lectoria: { floor: '#dfd3be', wall: '#d6bfa1' }, armaria: { floor: '#cbb89b', wall: '#cca886' },
   scriptorium: { floor: '#d4c3a7', wall: '#dac4a3' }, exedra: { floor: '#ddd0ba', wall: '#cfad8c' },
   columbarium: { floor: '#cfc3b0', wall: '#c59d82' }, castellum_aquae: { floor: '#b7c7c5', wall: '#b79f89' },
+  hut_hearth: { floor: '#8e7758', wall: '#b5946d' }, hut_storage: { floor: '#856e51', wall: '#ac8b64' },
 }
 
 type DoorSide = 'front' | 'back' | 'left' | 'right'
@@ -1278,7 +1279,8 @@ function furnish(r: RoomBrush, rng: Rng, floorHeight: number, top: boolean, weal
     case 'argentarius': case 'aurifex': furnishBank(r); break
     case 'market': case 'medica': case 'coronaria': case 'salinae': furnishMarket(r, rng); break
     case 'vestiaria': case 'pictoria': case 'taberna': case 'schola': furnishGeneric(r, rng); break
-    case 'horreum': case 'carpentaria': case 'navalia_shop': case 'store': furnishStore(r, rng); break
+    case 'horreum': case 'carpentaria': case 'navalia_shop': case 'store': case 'hut_storage': furnishStore(r, rng); break
+    case 'hut_hearth': furnishKitchen(r, rng, false); break
     case 'cenaculum': furnishBedroom(r, rng, false); break
     case 'cubiculum': furnishBedroom(r, rng, wealthy); break
     case 'culina': furnishKitchen(r, rng, wealthy); break
@@ -1334,9 +1336,51 @@ function completeFloor(b: SolidBrush, specs: RoomSpec[], y: number, fh: number, 
   return rooms
 }
 
+function buildHutFloor(
+  b: SolidBrush, rng: Rng, W: number, D: number, y: number, fh: number, fromYear: number, toYear: number,
+): InteriorRoom[] {
+  const rearD = Math.min(2.1, Math.max(1.15, D * 0.32)), mainD = D - rearD
+  const lo = Math.max(-1000, Math.round(fromYear)), hi = Math.min(2050, Math.round(toYear))
+  const specs: RoomSpec[] = [
+    {
+      id: 'f0:hut-hearth',
+      name: 'focus',
+      nameShown: 'Family Hearth Room (Focus)',
+      kind: 'hut_hearth',
+      purpose: ROOM_PURPOSE_DEFAULTS.hut_hearth,
+      purposeHistory: [{ from: lo, to: hi, kind: 'hut_hearth', name: 'focus', nameShown: 'Family Hearth Room (Focus)', purpose: ROOM_PURPOSE_DEFAULTS.hut_hearth }],
+      u: 0,
+      v: -D / 2 + rearD + mainD / 2,
+      w: W,
+      d: mainD,
+      door: 'front',
+      doorWidth: Math.min(1.2, W * 0.34),
+    },
+    {
+      id: 'f0:hut-storage',
+      name: 'penus',
+      nameShown: 'Grain & Loom Alcove',
+      kind: 'hut_storage',
+      purpose: ROOM_PURPOSE_DEFAULTS.hut_storage,
+      purposeHistory: [{ from: lo, to: hi, kind: 'hut_storage', name: 'penus', nameShown: 'Grain & Loom Alcove', purpose: ROOM_PURPOSE_DEFAULTS.hut_storage }],
+      u: 0,
+      v: -D / 2 + rearD / 2,
+      w: W,
+      d: rearD,
+      door: 'front',
+    },
+  ]
+  const rooms = specs.map(spec => furnishedRoom(b, spec, y, rng, fh, true, false, 0))
+  const architecturalStart = b.out.length
+  addStructuralBase(b, W, D, y, fh, false)
+  addPartitions(b, specs, y, fh)
+  if (rooms.length) rooms[0].solids.push(...b.out.slice(architecturalStart))
+  return rooms
+}
+
 function buildShopFloor(
   b: SolidBrush, rng: Rng, W: number, D: number, y: number, fh: number, hasUp: boolean, dwelling: boolean,
-  shopEvo: ReturnType<typeof evolveLotShopRoom>, rearEvo: ReturnType<typeof evolveDomesticRoom>,
+  shopEvo: ReturnType<typeof evolveLotShopRoom>, rearEvo: ReturnType<typeof evolveDomesticRoom>, culture: Culture, year: number,
 ): InteriorRoom[] {
   const stairW = hasUp ? Math.min(2.1, Math.max(1.35, W * 0.22)) : 0
   const mainW = W - stairW, rearD = Math.min(2.7, Math.max(1.3, D * 0.25)), mainD = D - rearD
@@ -1355,9 +1399,10 @@ function buildShopFloor(
     },
   ]
   if (hasUp) {
+    const isMed = culture === 'medieval' || year >= 600
     specs.push({
-      id: 'f0:scalae', name: 'scalae', nameShown: 'Stairs and landing (Scalae)', kind: 'stairs',
-      purpose: ROOM_PURPOSE_DEFAULTS.stairs,
+      id: 'f0:scalae', name: isMed ? 'scala' : 'scalae', nameShown: isMed ? 'Stone & Timber Stairwell (Scala)' : 'Stairs and landing (Scalae)', kind: 'stairs',
+      purpose: isMed ? 'Steep masonry-and-timber staircase rising from the vaulted street bottega to the upper family hall' : ROOM_PURPOSE_DEFAULTS.stairs,
       u: W / 2 - stairW / 2, v: 0, w: stairW, d: D, door: 'front', open: ['left'],
     })
   }
@@ -1372,8 +1417,9 @@ function buildShopFloor(
 
 function buildUpperFloor(
   b: SolidBrush, rng: Rng, W: number, D: number, y: number, fh: number, top: boolean, wealthy: boolean,
-  floorIndex: number, lotIndex: number, fromYear: number, toYear: number, year: number,
+  floorIndex: number, lotIndex: number, fromYear: number, toYear: number, year: number, culture: Culture,
 ): InteriorRoom[] {
+  const isMed = culture === 'medieval' || year >= 600
   const corridor = Math.min(1.35, Math.max(1.0, W * 0.1)), rearD = Math.min(3.7, Math.max(2.2, D * 0.25))
   const sideW = (W - corridor) / 2, apartmentD = (D - rearD) / 2
   const leftU = -corridor / 2 - sideW / 2, rightU = corridor / 2 + sideW / 2
@@ -1383,7 +1429,7 @@ function buildUpperFloor(
     const baseKind = wealthy ? 'cubiculum' : 'cenaculum'
     const baseName = `${baseKind}-${n}`
     const baseLabel = wealthy ? `Bedchamber ${n} (Cubiculum)` : `Apartment ${n} (Cenaculum)`
-    const evo = evolveDomesticRoom(baseKind, baseName, baseLabel, floorIndex, wealthy, lotIndex, fromYear, toYear, year)
+    const evo = evolveDomesticRoom(baseKind, baseName, baseLabel, floorIndex, wealthy, lotIndex, fromYear, toYear, year, culture)
     specs.push({
       id: `f${floorIndex}:${baseName}`, name: evo.name, nameShown: evo.nameShown, kind: evo.kind,
       purpose: evo.purpose, purposeHistory: evo.history,
@@ -1393,29 +1439,30 @@ function buildUpperFloor(
   }
   const backLeftKind = wealthy ? 'triclinium' : 'culina'
   const backLeftName = wealthy ? 'triclinium-superius' : 'culina-communis'
-  const backLeftEvo = evolveDomesticRoom(backLeftKind, backLeftName, wealthy ? 'Upper Dining Hall (Triclinium)' : 'Shared Upstairs Kitchen (Culina)', floorIndex, wealthy, lotIndex, fromYear, toYear, year)
+  const backLeftEvo = evolveDomesticRoom(backLeftKind, backLeftName, wealthy ? 'Upper Dining Hall (Triclinium)' : 'Shared Upstairs Kitchen (Culina)', floorIndex, wealthy, lotIndex, fromYear, toYear, year, culture)
   const backRightKind = wealthy ? 'tablinum' : 'store'
   const backRightName = wealthy ? 'tablinum-superius' : 'cella-communis'
-  const backRightEvo = evolveDomesticRoom(backRightKind, backRightName, wealthy ? 'Upstairs Study (Tablinum)' : 'Shared Store Room (Cella)', floorIndex, wealthy, lotIndex, fromYear, toYear, year)
+  const backRightEvo = evolveDomesticRoom(backRightKind, backRightName, wealthy ? 'Upstairs Study (Tablinum)' : 'Shared Store Room (Cella)', floorIndex, wealthy, lotIndex, fromYear, toYear, year, culture)
   specs.push(
     { id: `f${floorIndex}:${backLeftName}`, name: backLeftEvo.name, nameShown: backLeftEvo.nameShown, kind: backLeftEvo.kind, purpose: backLeftEvo.purpose, purposeHistory: backLeftEvo.history, u: leftU, v: -D / 2 + rearD / 2, w: sideW, d: rearD, door: 'right' },
     { id: `f${floorIndex}:${backRightName}`, name: backRightEvo.name, nameShown: backRightEvo.nameShown, kind: backRightEvo.kind, purpose: backRightEvo.purpose, purposeHistory: backRightEvo.history, u: rightU, v: -D / 2 + rearD / 2, w: sideW, d: rearD, door: 'left' },
-    { id: `f${floorIndex}:scalae`, name: 'scalae', nameShown: 'Stairs and landing (Scalae)', kind: 'stairs', purpose: ROOM_PURPOSE_DEFAULTS.stairs, u: 0, v: 0, w: corridor, d: D, door: 'front', open: ['left', 'right'] },
+    { id: `f${floorIndex}:scalae`, name: isMed ? 'scala' : 'scalae', nameShown: isMed ? 'Stone & Timber Stairwell (Scala)' : 'Stairs and landing (Scalae)', kind: 'stairs', purpose: isMed ? 'Steep medieval stairwell linking lower workshops to upper family living chambers' : ROOM_PURPOSE_DEFAULTS.stairs, u: 0, v: 0, w: corridor, d: D, door: 'front', open: ['left', 'right'] },
   )
   return completeFloor(b, specs, y, fh, top, wealthy, rng, true, floorIndex)
 }
 
 function buildDomusGround(
   b: SolidBrush, rng: Rng, W: number, D: number, y: number, fh: number, hasUp: boolean,
-  lotIndex: number, fromYear: number, toYear: number, year: number,
+  lotIndex: number, fromYear: number, toYear: number, year: number, culture: Culture,
 ): InteriorRoom[] {
+  const isMed = culture === 'medieval' || year >= 600
   const atriumW = W * 0.46, sideW = (W - atriumW) / 2, atriumD = D * 0.3, atriumV = D * 0.13
   const atriumBack = atriumV - atriumD / 2, periD = D * 0.25, periV = -D / 2 + periD / 2, periFront = -D / 2 + periD
   const faucesD = D / 2 - (atriumV + atriumD / 2), rearD = atriumBack + D / 2
   const leftU = -atriumW / 2 - sideW / 2, rightU = atriumW / 2 + sideW / 2
   const serviceD = rearD / 2
   const mk = (kind: string, name: string, label: string, u: number, v: number, w: number, d: number, door: DoorSide, doorWidth?: number): RoomSpec => {
-    const evo = evolveDomesticRoom(kind, name, label, 0, true, lotIndex, fromYear, toYear, year)
+    const evo = evolveDomesticRoom(kind, name, label, 0, true, lotIndex, fromYear, toYear, year, culture)
     return { id: `f0:${name}`, name: evo.name, nameShown: evo.nameShown, kind: evo.kind, purpose: evo.purpose, purposeHistory: evo.history, u, v, w, d, door, doorWidth }
   }
   const specs: RoomSpec[] = [
@@ -1428,7 +1475,7 @@ function buildDomusGround(
     mk('triclinium', 'triclinium', 'Dining Hall (Triclinium)', rightU, -D / 2 + rearD / 2, sideW, rearD, 'left'),
     mk('culina', 'culina', 'Kitchen & Hearth (Culina)', leftU, atriumBack - serviceD / 2, sideW, serviceD, 'right'),
     hasUp
-      ? { id: 'f0:scalae', name: 'scalae', nameShown: 'Stairs and landing (Scalae)', kind: 'stairs', purpose: ROOM_PURPOSE_DEFAULTS.stairs, u: leftU, v: -D / 2 + serviceD / 2, w: sideW, d: serviceD, door: 'right' }
+      ? { id: 'f0:scalae', name: isMed ? 'scala' : 'scalae', nameShown: isMed ? 'Stone & Timber Stairwell (Scala)' : 'Stairs and landing (Scalae)', kind: 'stairs', purpose: ROOM_PURPOSE_DEFAULTS.stairs, u: leftU, v: -D / 2 + serviceD / 2, w: sideW, d: serviceD, door: 'right' }
       : mk('cubiculum', 'cubiculum-3', 'Rear Bedchamber (Cubiculum)', leftU, -D / 2 + serviceD / 2, sideW, serviceD, 'right'),
   ]
   return completeFloor(b, specs, y, fh, !hasUp, true, rng, false, 0)
@@ -1673,7 +1720,8 @@ export function buildLotInterior(city: GeneratedCity, index: number, heightAt: (
   const use = district?.use ?? 'residential', wealth = district?.wealth ?? 0.35
   const ground = safeGround(heightAt, center), life: Life = { begun: from - 2, from, to }
   const fh = floorHeight(culture), rng = makeRng(seedOf(city.era.id, 'roman-interior-lot', index, center[0], center[1], from))
-  const wealthy = wealth >= 0.62 && count <= 2 && w >= 12 && d >= 12
+  const isHut = culture === 'prehistoric'
+  const wealthy = !isHut && wealth >= 0.62 && count <= 2 && w >= 12 && d >= 12
   const baseTrade = city.lots.trade[index] ?? ''
   const shopEvo = evolveLotShopRoom(baseTrade, use, culture, index, from, to, activeYear)
   const dwellingGround = !baseTrade && count === 1
@@ -1681,22 +1729,30 @@ export function buildLotInterior(city: GeneratedCity, index: number, heightAt: (
     dwellingGround ? 'cenaculum' : 'store',
     dwellingGround ? 'cenaculum' : 'cella',
     dwellingGround ? 'Living & Sleeping Room (Cenaculum)' : 'Back Store & Prep Room (Cella)',
-    0, false, index, from, to, activeYear,
+    0, false, index, from, to, activeYear, culture,
   )
   const floors: InteriorFloor[] = []
   for (let indexFloor = 0; indexFloor < count; indexFloor++) {
     const out: Solid[] = [], b = new SolidBrush(center, rot, ground, life, out, emitGeometry), y = ground + indexFloor * fh
     const W = Math.max(2.8, w - 0.56), D = Math.max(3.2, d - 0.56)
-    const rooms = indexFloor === 0
-      ? wealthy
-        ? buildDomusGround(b, rng, W, D, y, fh, count > 1, index, from, to, activeYear)
-        : buildShopFloor(b, rng, W, D, y, fh, count > 1, dwellingGround, shopEvo, rearEvo)
-      : buildUpperFloor(b, rng, W, D, y, fh, indexFloor === count - 1, wealthy, indexFloor, index, from, to, activeYear)
+    const rooms = isHut
+      ? buildHutFloor(b, rng, W, D, y, fh, from, to)
+      : indexFloor === 0
+        ? wealthy
+          ? buildDomusGround(b, rng, W, D, y, fh, count > 1, index, from, to, activeYear, culture)
+          : buildShopFloor(b, rng, W, D, y, fh, count > 1, dwellingGround, shopEvo, rearEvo, culture, activeYear)
+        : buildUpperFloor(b, rng, W, D, y, fh, indexFloor === count - 1, wealthy, indexFloor, index, from, to, activeYear, culture)
     floors.push({ index: indexFloor, y, rooms })
   }
-  const title = city.lots.name[index] || (wealthy ? `Patrician Domus #${index}` : count >= 3 ? `Roman Insula #${index}` : `Taberna & Dwelling #${index}`)
+  const title = city.lots.name[index] || (
+    isHut ? `Hilltop Hut #${index}`
+      : culture === 'medieval'
+        ? (count >= 4 ? `Medieval Tower House #${index}` : `Medieval House #${index}`)
+        : wealthy ? `Patrician Domus #${index}` : count >= 3 ? `Roman Insula #${index}` : `Taberna & Dwelling #${index}`
+  )
   return {
-    key: `lot:${index}`, title, buildingKind: wealthy ? 'domus' : count >= 3 ? 'insula' : 'taberna',
+    key: `lot:${index}`, title,
+    buildingKind: isHut ? 'hut' : culture === 'medieval' ? (count >= 4 ? 'tower_house' : 'house') : wealthy ? 'domus' : count >= 3 ? 'insula' : 'taberna',
     year: activeYear, lot: index, center, w, d, rot, floors,
   }
 }
@@ -1722,17 +1778,17 @@ export function buildSiteInterior(city: GeneratedCity, siteId: string, heightAt:
 }
 
 const ACTIVITY_ROOM_KINDS: Record<InteriorActivity, Set<string>> = {
-  home: new Set(['cenaculum', 'cubiculum', 'triclinium', 'tablinum', 'atrium', 'culina', 'oratorium']),
-  work: new Set(['pistrinum', 'thermopolium', 'fullonica', 'faber', 'figulus', 'librarius', 'argentarius', 'market', 'taberna', 'schola', 'store', 'culina', 'tablinum', 'praefurnium', 'horreum_vault', 'crepido', 'statio', 'navalia', 'scriptorium', 'tabularium', 'mensa_ponderaria', 'principia', 'valetudinarium', 'diaconicon']),
+  home: new Set(['cenaculum', 'cubiculum', 'triclinium', 'tablinum', 'atrium', 'culina', 'oratorium', 'hut_hearth', 'hut_storage']),
+  work: new Set(['pistrinum', 'thermopolium', 'fullonica', 'faber', 'figulus', 'librarius', 'argentarius', 'market', 'taberna', 'schola', 'store', 'culina', 'tablinum', 'praefurnium', 'horreum_vault', 'crepido', 'statio', 'navalia', 'scriptorium', 'tabularium', 'mensa_ponderaria', 'principia', 'valetudinarium', 'diaconicon', 'hut_hearth', 'hut_storage']),
   gym: new Set(['palaestra', 'apodyterium', 'tepidarium', 'caldarium', 'frigidarium', 'peristyle']),
   market: new Set(['market', 'tholus', 'mensa_ponderaria', 'taberna', 'thermopolium', 'pistrinum', 'argentarius', 'librarius', 'porticus']),
   leisure: new Set(['palaestra', 'apodyterium', 'tepidarium', 'caldarium', 'frigidarium', 'cavea', 'arena_orchestra', 'ambulacrum', 'porticus', 'exedra', 'aula_lectoria', 'thermopolium', 'peristyle', 'area_fori']),
   worship: new Set(['cella_templi', 'pronaos', 'navis', 'presbyterium', 'narthex', 'baptisterium', 'oratorium', 'atrium', 'columbarium']),
   civic: new Set(['navis', 'tribunal', 'area_fori', 'rostra', 'aula_regia', 'tabularium', 'porticus', 'schola', 'atrium', 'tablinum']),
   school: new Set(['aula_lectoria', 'exedra', 'scriptorium', 'armaria', 'porticus', 'tablinum', 'schola']),
-  meal: new Set(['thermopolium', 'triclinium', 'cenaculum', 'culina', 'ambulacrum', 'taberna']),
+  meal: new Set(['thermopolium', 'triclinium', 'cenaculum', 'culina', 'ambulacrum', 'taberna', 'hut_hearth']),
   patrol: new Set(['principia', 'contubernium', 'armamentarium', 'custodia', 'crepido', 'porticus']),
-  freight: new Set(['horreum_vault', 'cortile', 'crepido', 'statio', 'store', 'pistrinum', 'market', 'taberna']),
+  freight: new Set(['horreum_vault', 'cortile', 'crepido', 'statio', 'store', 'pistrinum', 'market', 'taberna', 'hut_storage']),
 }
 
 export function interiorDestination(

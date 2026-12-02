@@ -11,7 +11,7 @@ import {
   type Culture,
   type Timeline,
 } from "@/worlds/cities/engine";
-import { createTimeMachineView, type TimeMachineView } from "./timeMachineScene";
+import { createTimeMachineView, type TimeMachineLabel, type TimeMachineView } from "./timeMachineScene";
 import "./time-machine.css";
 
 export interface TimeMachineProps {
@@ -158,6 +158,7 @@ export default function TimeMachine({ plan, year, minYear, maxYear, onClose, onE
   const [dir, setDir] = useState<1 | -1>(1);
   const [speed, setSpeed] = useState<number>(25);
   const [failed, setFailed] = useState(false);
+  const [mapLabels, setMapLabels] = useState<TimeMachineLabel[]>([]);
   const [chronicle, setChronicle] = useState<CityEvent[]>(() =>
     data.events
       .filter((e) => e.year <= year)
@@ -280,6 +281,7 @@ export default function TimeMachine({ plan, year, minYear, maxYear, onClose, onE
         lastUi = now;
         const r = Math.round(y);
         setShown((prev) => (prev === r ? prev : r));
+        if (view) setMapLabels(view.projectLabels(y));
         if (pending.length) {
           const batch = pending.splice(0).reverse();
           setChronicle((prev) => {
@@ -393,6 +395,20 @@ export default function TimeMachine({ plan, year, minYear, maxYear, onClose, onE
     >
       <div ref={stageRef} className="tm-stage">
         <canvas ref={canvasRef} className="tm-canvas" aria-hidden="true" />
+        {mapLabels.length > 0 && (
+          <div className="glade-overlay-layer" style={{ pointerEvents: "none" }} aria-hidden="true">
+            {mapLabels.map((lbl) => (
+              <div
+                key={lbl.id}
+                className={`glade-atlas-label glade-atlas-label--${lbl.kind}`}
+                style={{ left: `${lbl.x}px`, top: `${lbl.y}px`, pointerEvents: "none" }}
+              >
+                <strong>{lbl.name}</strong>
+                {lbl.subtitle && <small>{lbl.subtitle}</small>}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
       <div className="tm-vignette" aria-hidden="true" />
       {failed && (

@@ -36,7 +36,8 @@ All three 3D clusters compile deterministically inside `LivingRomanWorld` and ap
 
 2. **Walking Escorts (*Adsectatores* / *Armigeri*, `year >= -509`):**
    - Up to 2 living retainers per elite patron (`followRank = 1 | 2`).
-   - Whenever the patron is walking outdoors during daytime (`!patron.inside && patron.walking`), retainers trail along the patron's forward vector `(sin(h), cos(h))` at `-1.85 m` (`+0.52 m` right) and `-3.25 m` (`-0.52 m` left), matching `patron.heading` and `patron.phase`.
+   - Whenever the patron is walking outdoors during daytime (`!patron.inside && patron.walking`), evaluate a cloned patron state `lagSec` earlier (`1.25 s` / `2.25 s`, i.e., `lagHour = (h - (lagSec / daySeconds) * 24 + 24) % 24`) with a small clamped sidewalk offset (`±0.36 m`).
+   - **Why time-lagged trail instead of rigid heading offset:** A rigid `-forward(patron.heading) * 3.25 m` lever arm swings sideways at `4.6+ m/s` and clips walls whenever a patron rounds a 90° street corner or executes a 180° stroll turnaround. Evaluating the patron's own deterministic curve `lagSec` earlier keeps escorts strictly on the real walkable street at `<= patronSpeed` (`<= 2.8 m/s`).
    - Zero circularity because elites never take a patron.
 
 3. **Face-to-Face Pairwise Outdoor Conversation Clusters:**
@@ -47,10 +48,16 @@ All three 3D clusters compile deterministically inside `LivingRomanWorld` and ap
 ## 4. Instanced Carried Props & Night Lanterns
 
 - Maintain 5 packed `InstancedMesh`es (`basket`, `amphora`, `scroll`, `sack`, `lantern`) attached to `Crowd.group` and updated from the visible agent list at the end of both `drawCharacters()` (GLB) and `draw()` (procedural).
+- **Indexed vs. non-indexed `mergeGeometries` rule:** `CylinderGeometry` and `BoxGeometry` are indexed while `IcosahedronGeometry` is non-indexed. Passing mixed indexed/non-indexed geometries to `mergeGeometries()` returns `null` and crashes `mesh.geometry.dispose()`. Always normalize parts with `(p.index ? p.toNonIndexed() : p)` before calling `mergeGeometries(normalized, false)`, throw explicitly on `null`, and dispose all temporary sub-geometries.
 - `carriedPropAt(agentIndex, hour, carryingGood)` runs in O(1) using precomputed `carryWindows` (from purchases/dole), active carrier cargo, `defaultDayProp`, and seasonal darkness (`hour < dawnHour - 0.15 || hour >= duskHour + 0.75` → warm emissive `lantern`).
 - Total cost: at most 5 instanced draw calls across the entire city.
 
-## 5. Soft Talk Presence & Sanitized Shared Rumors
+## 5. Verification Script Hygiene
+
+- `.agents/skills/**/scripts/*.ts` live in a dot-directory skipped by root `tsconfig.json`'s `**/*.ts` glob. Keep a local `scripts/tsconfig.json` extending the root config and run `pnpm exec tsc -p .agents/skills/tiny-glade-living-city-society/scripts/tsconfig.json --noEmit` in addition to root `tsc` and `eslint --max-warnings=0`.
+- Every velocity or spatial comparison loop in a quality gate MUST assert `comparedSamples >= N` (not just `max <= limit`) so an `undefined` field or empty filter can never silently distort the metric.
+
+## 6. Soft Talk Presence & Sanitized Shared Rumors
 
 - **Talk Engagement Lease:** `setEngagedAgents([idx])` captures `a.engagedHold = { x, y, z, heading }` immediately if the agent is outdoors so advancing time never shifts them before pausing. Clearing the lease restores exact UTC kinematics immediately.
 - **Zero-PII Rumor Ring Buffer:** `/api/rome/world-clock` caps rumors at 30 entries with 10-minute TTL and 20-second per-session cooldown. Raw user messages are NEVER stored; input is classified into fixed historical topic phrases (e.g., `"market prices and daily provisions"`) and combined with sanitized `district` and `residentName`.

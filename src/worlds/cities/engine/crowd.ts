@@ -34,6 +34,7 @@ import {
   type CityEconomySummary,
   type ShopEconomySnapshot,
 } from './livingWorld'
+import { CONDITION_CODE, type RealityYearState } from './realityTypes'
 
 const WALK_SPEED = 1.35 // m/s baseline Roman pedestrian pace
 const FIGURE_SCALE = 1.15 // a little larger than life, so people read from above
@@ -324,21 +325,31 @@ function buildCarriedPropGeometries(): Record<Exclude<CarriedPropKind, 'none'>, 
     new BoxGeometry(w, h, d).translate(x, y, z)
   const cyl = (rt: number, rb: number, h: number, x: number, y: number, z: number, seg = 6) =>
     new CylinderGeometry(rt, rb, h, seg).translate(x, y, z)
+  const mergeParts = (parts: BufferGeometry[]): BufferGeometry => {
+    const normalized = parts.map(p => (p.index ? p.toNonIndexed() : p))
+    const merged = mergeGeometries(normalized, false)
+    if (!merged) throw new Error('Failed to merge carried prop geometries')
+    for (const p of parts) p.dispose()
+    for (const n of normalized) {
+      if (!parts.includes(n)) n.dispose()
+    }
+    return merged
+  }
   return {
-    basket: mergeGeometries([
+    basket: mergeParts([
       cyl(0.20, 0.14, 0.19, 0.30, 0.96, 0.16, 7),
       new IcosahedronGeometry(0.14, 0).translate(0.30, 1.07, 0.16),
     ]),
-    amphora: mergeGeometries([
+    amphora: mergeParts([
       cyl(0.11, 0.06, 0.28, 0.27, 1.30, 0.08, 7),
       cyl(0.05, 0.08, 0.13, 0.27, 1.48, 0.08, 6),
     ]),
     scroll: cyl(0.038, 0.038, 0.32, 0, 0, 0, 6).rotateZ(Math.PI / 2).translate(-0.27, 1.06, 0.20),
-    sack: mergeGeometries([
+    sack: mergeParts([
       new IcosahedronGeometry(0.19, 0).scale(0.95, 1.2, 0.85).translate(-0.22, 1.50, -0.09),
       cyl(0.06, 0.09, 0.09, -0.22, 1.71, -0.09, 6),
     ]),
-    lantern: mergeGeometries([
+    lantern: mergeParts([
       box(0.03, 0.12, 0.03, 0.30, 1.18, 0.34),
       cyl(0.09, 0.08, 0.18, 0.30, 1.04, 0.34, 6),
       cyl(0.11, 0.04, 0.06, 0.30, 1.15, 0.34, 6),
@@ -395,6 +406,8 @@ export class Crowd {
   private routeCache = new Map<string, CachedRoute | null>()
   /** Lazily compiled deterministic social graph, personal inventories & closed-loop economy */
   private livingWorld: LivingRomanWorld | null = null
+  /** Active non-baseline counterfactual reality state (null on canonical baseline) */
+  private realityState: RealityYearState | null = null
 
   constructor(city: GeneratedCity, plan: CityPlan, pal: Palette, voxel: boolean, maxPeople = 2500, chars: CharacterAsset[] = [], people?: number, year = 0, society?: Society) {
     this.society = society ?? null
@@ -1382,6 +1395,8 @@ export class Crowd {
       }
 
       // 2B. Patron-Client / Baron-Retainer walking escorts (adsectatores / armigeri)
+      // Uses a time-lagged trail along the patron's own exact path (never a rigid heading lever arm)
+      // so retainers turn street corners smoothly without building clipping or corner-whip velocity spikes.
       const esc = lw.escortPlan(agentIndex)
       if (esc && h >= this.calendar.dawnHour && h < this.calendar.duskHour + 1.5) {
         const patron = this.agents[esc.patronIndex]
@@ -1390,29 +1405,32 @@ export class Crowd {
             this.evaluateAgentAt(patron, esc.patronIndex, hour, allowSolve, budget)
           }
           if (patron.walking && !patron.inside && !patron.hidden && patron.flow < 0) {
-            const trailDist = esc.followRank === 1 ? 1.85 : 3.25
-            const sideOff = esc.followRank === 1 ? 0.52 : -0.52
-            const fx = Math.sin(patron.heading)
-            const fz = Math.cos(patron.heading)
-            const rx = fz
-            const rz = -fx
-            a.x = patron.x - fx * trailDist + rx * sideOff
-            a.z = patron.z - fz * trailDist + rz * sideOff
-            a.y = this.exteriorSurfaceY(a.x, a.z)
-            a.heading = patron.heading
-            a.walking = true
-            a.talking = false
-            a.inside = undefined
-            a.hidden = false
-            a.carrying = null
-            a.node = patron.node
-            a.phase = patron.phase + esc.followRank * 1.15
-            a.routeExact = patron.routeExact
-            a.socialCluster = 'escort'
-            const scheduledNow = dayPlanStopAt(a.schedule, h)
-            a.stopIndex = scheduledNow ? a.schedule.indexOf(scheduledNow) : -1
-            this.doing(a, phrase(mark('escorting {patron}'), { patron: esc.patronName }))
-            return
+            const lagSec = esc.followRank === 1 ? 1.25 : 2.25
+            const lagHour = (h - (lagSec / this.daySeconds) * 24 + 24) % 24
+            const trail: Agent = {
+              ...patron,
+              offset: Math.max(-1.6, Math.min(1.6, patron.offset + (esc.followRank === 1 ? 0.36 : -0.36))),
+            }
+            this.evaluateDeterministic(trail, esc.patronIndex, lagHour, allowSolve, budget)
+            if (trail.walking && !trail.inside && !trail.hidden && trail.flow < 0) {
+              a.x = trail.x
+              a.z = trail.z
+              a.y = this.exteriorSurfaceY(a.x, a.z)
+              a.heading = trail.heading
+              a.walking = true
+              a.talking = false
+              a.inside = undefined
+              a.hidden = false
+              a.carrying = null
+              a.node = trail.node
+              a.phase = trail.phase + esc.followRank * 1.15
+              a.routeExact = patron.routeExact && trail.routeExact
+              a.socialCluster = 'escort'
+              const scheduledNow = dayPlanStopAt(a.schedule, h)
+              a.stopIndex = scheduledNow ? a.schedule.indexOf(scheduledNow) : -1
+              this.doing(a, phrase(mark('escorting {patron}'), { patron: esc.patronName }))
+              return
+            }
           }
         }
       }
@@ -1528,7 +1546,26 @@ export class Crowd {
     // Phase B: Dwelling at `stop` — deterministically split between labeled interior room
     // and lively outdoor piazza/street strolling near `stop.node`.
     const isSleep = stop.activity === 'home' && (h < 5.2 || h >= 21.8)
-    const outdoorProb = isSleep ? 0.04 : (OUTDOOR_SHARE_BY_ACTIVITY[stop.activity] ?? 0.35)
+    let outdoorProb = isSleep ? 0.04 : (OUTDOOR_SHARE_BY_ACTIVITY[stop.activity] ?? 0.35)
+    const rState = this.realityState
+    let lotCond = CONDITION_CODE.intact
+    if (rState) {
+      const checkLot = stop.interior.lot !== undefined ? stop.interior.lot : a.lot
+      if (checkLot >= 0 && checkLot < rState.lotBuffers.count) {
+        lotCond = rState.lotBuffers.condition[checkLot]
+      }
+      if (lotCond === CONDITION_CODE.burning) {
+        outdoorProb = 1.0
+      } else if (lotCond === CONDITION_CODE.quarantined) {
+        outdoorProb *= 0.15
+      } else if (lotCond === CONDITION_CODE.invaded) {
+        outdoorProb = a.patrol ? Math.max(0.85, outdoorProb) : outdoorProb * 0.25
+      } else if (lotCond === CONDITION_CODE.under_construction) {
+        outdoorProb = Math.min(0.88, outdoorProb * 1.25)
+      } else {
+        outdoorProb = Math.max(0.03, Math.min(0.92, outdoorProb * rState.crowdMod.outdoorMobilityMult))
+      }
+    }
     // Re-roll indoor vs outdoor roughly once per ~75 real seconds of dwell so people stay steady
     const dwellSec = Math.max(0, elapsedSec - arriveSec)
     const dwellBlock = Math.floor(dwellSec / 75)
@@ -1539,12 +1576,28 @@ export class Crowd {
       a.hidden = false
       a.routeExact = true
       const poi = this.poiByNode.get(stop.node)
+      const paceMult = lotCond === CONDITION_CODE.burning || (lotCond === CONDITION_CODE.invaded && !a.patrol) ? 1.45 : 1.0
       if (poi && OPEN_PLACES.has(poi.type)) {
         this.evaluateOpenPiazzaStroll(a, poi, dwellSec, sIdx)
       } else {
-        this.evaluateLocalStreetStroll(a, stop.node, dwellSec, sIdx, vBase)
+        this.evaluateLocalStreetStroll(a, stop.node, dwellSec, sIdx, vBase * paceMult)
       }
-      this.describeOutdoorStop(a, stop)
+      if (rState && lotCond === CONDITION_CODE.burning) {
+        this.doing(a, phrase(mark('fleeing the fire near {place}'), { place: stop.label }, { place: stop.labelShown }))
+      } else if (rState && lotCond === CONDITION_CODE.invaded) {
+        this.doing(
+          a,
+          phrase(
+            a.patrol ? mark('defending {place} against invaders') : mark('fleeing the attack near {place}'),
+            { place: stop.label },
+            { place: stop.labelShown },
+          ),
+        )
+      } else if (rState && lotCond === CONDITION_CODE.under_construction && (stop.activity === 'work' || stop.activity === 'market')) {
+        this.doing(a, phrase(mark('rebuilding and hauling masonry at {place}'), { place: stop.label }, { place: stop.labelShown }))
+      } else {
+        this.describeOutdoorStop(a, stop)
+      }
       return
     }
 
@@ -1559,7 +1612,13 @@ export class Crowd {
     a.talking = hashU32(a.seed, 710 + sIdx + dwellBlock) % 3 === 0 && !isSleep
     a.hidden = false
     a.routeExact = true
-    this.describeIndoorStop(a, stop)
+    if (rState && lotCond === CONDITION_CODE.quarantined) {
+      this.doing(a, phrase(mark('sheltering indoors during the plague at {place}'), { place: stop.label }, { place: stop.labelShown }))
+    } else if (rState && lotCond === CONDITION_CODE.invaded) {
+      this.doing(a, phrase(mark('barricaded indoors during the attack at {place}'), { place: stop.label }, { place: stop.labelShown }))
+    } else {
+      this.describeIndoorStop(a, stop)
+    }
   }
 
   private lerpNodes(a: Agent, fromNode: number, toNode: number, t: number) {
@@ -1743,6 +1802,24 @@ export class Crowd {
     }
   }
 
+  /** Apply a counterfactual reality branch snapshot (or null / baseline to restore canonical history). */
+  setRealityState(state: RealityYearState | null) {
+    const next = state && !state.isBaseline ? state : null
+    if (this.realityState === next) return
+    this.realityState = next
+    const effShare = next
+      ? Math.min(1, this.share * Math.sqrt(Math.max(0.05, next.crowdMod.populationRatio)))
+      : this.share
+    for (let i = 0; i < this.agents.length; i++) {
+      const a = this.agents[i]
+      const nextAbsent = this.year < a.homeFrom || this.year >= a.homeTo || a.rank > effShare
+      a.absent = nextAbsent
+      if (a.absent) a.engagedHold = undefined
+    }
+    this.livingWorld = null
+    this.repositionForHour(this.lastHour)
+  }
+
   /**
    * The year shown, and the share of the era's peak population living then: people whose house doesn't
    * stand that year, or who are beyond the city's size, stay out of the picture.
@@ -1763,10 +1840,13 @@ export class Crowd {
       this.society?.interiors?.setYear(yr)
       this.assignDayPlans()
     }
+    const effShare = this.realityState
+      ? Math.min(1, share * Math.sqrt(Math.max(0.05, this.realityState.crowdMod.populationRatio)))
+      : share
     let absentChanged = false
     for (let i = 0; i < this.agents.length; i++) {
       const a = this.agents[i]
-      const nextAbsent = yr < a.homeFrom || yr >= a.homeTo || a.rank > share
+      const nextAbsent = yr < a.homeFrom || yr >= a.homeTo || a.rank > effShare
       if (nextAbsent !== a.absent) absentChanged = true
       a.absent = nextAbsent
       if (a.absent) a.engagedHold = undefined
@@ -2030,6 +2110,7 @@ export class Crowd {
       soc.flows,
       this.daySeconds,
       this.calendar,
+      this.realityState?.crowdMod.economy,
     )
     return this.livingWorld
   }
@@ -2050,6 +2131,13 @@ export class Crowd {
   /** City-wide economic & social pulse for the current year and Roman hour. */
   cityEconomy(hour = this.lastHour): CityEconomySummary | null {
     return this.ensureLivingWorld()?.citySummary(hour) ?? null
+  }
+
+  /** how many living citizens are active in the current year and reality branch */
+  activeCount(): number {
+    let n = 0
+    for (const a of this.agents) if (!a.absent) n++
+    return n
   }
 
   /** how many people are out in the streets right now */

@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roma · study C · Cicerone (organised by asking)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/roma.css">
+<style>
+/* Study C: CICERONE. Nothing is filed anywhere: you ASK.
+   A guide stands at your elbow, one question bar sits under the view, and the questions worth asking
+   about whatever is in front of you are offered as chips. Each answer arrives as a card; cards you
+   pin stay. There is no dock and there are no panels. */
+.stage[data-view="aerial"] .backdrop { background-image: url(assets/aerial-forum.jpg); }
+
+.topleft { position: absolute; left: 12px; top: 12px; z-index: 3; display: flex; gap: 6px; }
+.datetab { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 2; display: grid; justify-items: center; padding: 5px 40px 6px; border: 0; white-space: nowrap;
+  clip-path: polygon(24px 0, calc(100% - 24px) 0, calc(100% - 24px) 30%, 100% 14%, 100% 86%, calc(100% - 24px) 70%, calc(100% - 24px) 100%, 24px 100%, 24px 70%, 0 86%, 0 14%, 24px 30%); filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); }
+.datetab b { font: 700 19px/1.15 var(--display); letter-spacing: .14em; }
+.datetab small { font-size: 13.5px; font-style: italic; }
+.topright { position: absolute; right: 12px; top: 12px; z-index: 3; display: flex; align-items: center; gap: 8px; }
+.topright .seg { display: flex; } .topright .seg .plaque + .plaque { margin-left: -2px; }
+.pinned { display: flex; gap: 5px; align-items: center; }
+.pinned .seal { width: 34px; height: 34px; position: relative; }
+.pinned .seal b { position: absolute; right: -4px; bottom: -4px; padding: 0 4px; border-radius: 999px; background: #1f1b1b; color: var(--gold); font: 700 10.5px/1.4 var(--display); }
+
+/* --- the guide --- */
+.guide { position: absolute; left: 14px; bottom: 14px; z-index: 3; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: end; width: 470px; }
+.guide .who { display: grid; justify-items: center; gap: 5px; }
+.guide .face { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%; border: 3px solid #4a3112; color: var(--bronze-ink);
+  background: #b88a45 var(--rh-tex-btn) 0 0 / var(--tile); box-shadow: inset 0 3px 4px rgba(255,236,190,.55), inset 0 -6px 9px rgba(0,0,0,.5), 0 0 0 3px #e8c170, 0 6px 14px rgba(0,0,0,.6); }
+.guide .name { padding: 3px 10px; text-align: center; box-shadow: 0 3px 8px rgba(0,0,0,.5), inset 0 0 0 1px var(--stone-line); }
+.guide .name b { display: block; font: 700 12px/1.2 var(--display); letter-spacing: .1em; text-transform: uppercase; }
+.guide .name small { font-style: italic; font-size: 12.5px; }
+.says { padding: 12px 15px 10px; font-size: 16.5px; line-height: 1.34; margin-bottom: 6px; }
+.says .stop { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; font: 700 12px/1.2 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--minium); }
+.says .stop small { font: italic 400 13px/1 var(--body); letter-spacing: 0; text-transform: none; color: #6b4a2a; }
+.says p { margin: 0 0 8px; }
+.says::after { bottom: -4px; }
+.tail { position: absolute; left: 100px; bottom: 44px; width: 0; height: 0; border: 9px solid transparent; border-right-color: #cdb98a; }
+
+/* --- ask bar and suggestions --- */
+.ask { position: absolute; left: 500px; right: 436px; bottom: 14px; z-index: 3; display: grid; gap: 7px; }
+.sugg { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+.sugg .plaque { font-weight: 500; font-style: italic; font-size: 15px; }
+.bar { display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 12px; }
+.bar .field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 1px solid var(--stone-line); background: rgba(255,255,255,.55); box-shadow: inset 0 2px 5px rgba(0,0,0,.2); font-style: italic; color: #6b5a4d; font-size: 16px; white-space: nowrap; overflow: hidden; }
+.bar .kinds { display: flex; gap: 10px; font: 700 10.5px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; opacity: .7; white-space: nowrap; }
+
+/* --- the answers --- */
+.stack { position: absolute; right: 12px; top: 62px; bottom: 14px; width: 412px; z-index: 2; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.card { flex: none; display: flex; flex-direction: column; min-height: 0; }
+.card:nth-child(n+2) { opacity: .92; }
+.card-q { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px 6px 12px; box-shadow: inset 0 -2px 4px rgba(0,0,0,.2); }
+.card-q i { font: 700 12px/1 var(--display); color: var(--minium); font-style: normal; }
+.card-q span { flex: 1; font-style: italic; font-size: 16px; }
+.card-a { padding: 10px 13px 11px; line-height: 1.34; }
+.card-a p { margin: 0 0 7px; }
+.card-a .big { font: 700 26px/1.05 var(--display); letter-spacing: .03em; color: var(--gold); }
+.card-f { display: flex; gap: 5px; margin-top: 8px; }
+.card-f .sp { flex: 1; }
+.card.old .card-a { display: none; }
+.lines { margin: 0; padding: 0; list-style: none; }
+.lines li { display: grid; grid-template-columns: auto 1fr auto; gap: 9px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.lines li:last-child { border-bottom: 0; }
+.lines .num { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--gold); color: #2a1c0c; font: 700 11px/1 var(--display); }
+.lines .num.off { background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--dim); }
+.lines span { display: block; color: var(--dim); font-size: 14.5px; }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 2px; }
+.facts div { display: grid; }
+.facts b { font: 700 16px/1.1 var(--display); }
+.facts span { color: var(--dim); font-size: 13px; font-style: italic; }
+.scene-pin { position: absolute; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; transform: translate(-50%, -50%); background: var(--gold); color: #2a1c0c; font: 700 13px/1 var(--display); box-shadow: 0 0 0 3px rgba(38,16,12,.85), 0 3px 8px rgba(0,0,0,.6); z-index: 1; }
+
+.street-prompt { left: 46%; bottom: 190px; transform: translateX(-50%); z-index: 2; }
+.waypoint { left: 50%; top: 32%; }
+.waypoint span { padding: 1px 8px; border-radius: 999px; background: rgba(38,16,12,.88); font: 700 12.5px/1.3 var(--display); }
+
+/* --- time view --- */
+.when { position: absolute; left: 500px; right: 14px; bottom: 14px; z-index: 5; padding: 14px 18px 10px; }
+.when h2 { font-size: 20px; margin-bottom: 8px; }
+.when .moments { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.when .moments .plaque { font-weight: 500; font-style: italic; font-size: 15px; }
+.when .moments .plaque b { font: 700 12px/1 var(--display); font-style: normal; letter-spacing: .05em; margin-left: 5px; }
+.strip { position: relative; height: 96px; }
+.strip .eras { position: absolute; inset: 0 0 auto 0; height: 24px; display: flex; border-top: 2px solid var(--stone-ink); border-bottom: 1px solid var(--stone-ink); }
+.strip .eras span { flex: none; min-width: 0; overflow: hidden; padding: 5px 5px; font: 700 10.5px/1.3 var(--display); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; text-overflow: ellipsis; border-right: 1px solid var(--stone-ink); }
+.strip svg { position: absolute; left: 0; right: 0; top: 28px; width: 100%; height: 36px; }
+.strip .dots { position: absolute; left: 0; right: 0; top: 66px; height: 12px; }
+.strip .dots i { position: absolute; width: 11px; height: 11px; border-radius: 50%; transform: translateX(-50%); background: var(--minium); box-shadow: 0 0 0 2px #ebe6da, 0 0 0 3px var(--minium); }
+.strip .ax { position: absolute; left: 0; right: 0; bottom: 0; height: 15px; font: 700 10.5px/1.6 var(--display); }
+.strip .ax span { position: absolute; transform: translateX(-50%); }
+.strip .hand { position: absolute; top: -5px; bottom: 14px; width: 4px; border-radius: 2px; background: #b88a45 var(--rh-tex-btn) 0 0 / var(--tile); border: 1px solid #4a3112; box-shadow: 3px 2px 5px rgba(0,0,0,.4); transform: translateX(-50%); }
+.when-foot { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.when-foot .sp { flex: 1; }
+
+@media (max-width: 1280px) { .stack { width: 350px; } .ask { right: 374px; left: 470px; } .guide { width: 440px; } .bar .kinds { display: none; } }
+@media (max-width: 1080px) { .ask .sugg { display: none; } .guide { grid-template-columns: auto; width: 110px; } .says, .tail { display: none; } .ask { left: 140px; } .when { left: 140px; } }
+</style>
+</head>
+<body>
+<nav class="review" aria-label="Review">
+  <b>Roma · three information architectures</b>
+  <a href="regionarium.html">A · By place</a>
+  <a href="fasti.html">B · By time</a>
+  <a href="cicerone.html" aria-current="page">C · By asking</a>
+  <a href="index.html">All</a>
+  <span class="sp"></span>
+  <span>View:</span>
+  <button data-view="aerial" aria-pressed="true">Bird's-eye</button>
+  <button data-view="street" aria-pressed="false">Street level</button>
+  <button data-view="time" aria-pressed="false">Time control</button>
+  <button class="notes-btn" id="notesBtn">Design notes</button>
+</nav>
+
+<aside class="notes" id="notes" hidden>
+  <h2>C · Cicerone: nothing is filed, you <em>ask</em></h2>
+  <p>A visitor to Rome hired a cicerone. This study gives the city one: Aurelia Severa, the baker from the Subura who already narrates the tour, and one bar to ask her anything.</p>
+  <h3>THE PROBLEM IT SOLVES</h3>
+  <p>A newcomer does not know that "aqueducts" are under Resources or that "Cicero" needs a different year. Menus make them learn our filing system first. Here they never see it: the interface offers the questions worth asking about what is on screen, and answers with a card. An empty screen is the default, so the city is never buried.</p>
+  <h3>HOW IT IS ORGANISED</h3>
+  <table>
+    <tr><td>Guide (bottom left)</td><td>Says one thing about what you are looking at. Doubles as the tour: "walk on" moves to her next stop.</td></tr>
+    <tr><td>Ask bar</td><td>One field for people, places, years and questions. Suggestion chips above it change with the view.</td></tr>
+    <tr><td>Answer cards (right)</td><td>Newest on top, three at most. Pin one and it stays as a seal at the top: the visitor builds their own dashboard.</td></tr>
+    <tr><td>World status, economy, resources, people</td><td>Each is an answer: "How big is the city?", "What do people eat?", "Who would I have heard of?"</td></tr>
+    <tr><td>Map</td><td>Answers with places put numbered pins on the scene and the small plan.</td></tr>
+    <tr><td>Errands, inventory</td><td>On foot: "What is my errand?", "What am I carrying?", pinned by default.</td></tr>
+    <tr><td>Time</td><td>"Show me Rome when…": moments in words rather than a bare slider.</td></tr>
+  </table>
+  <h3>GOOD AT</h3>
+  <ul><li>First five minutes: zero learning, always a next step.</li><li>Finding anything by name in one place.</li><li>Least screen covered of the three.</li></ul>
+  <h3>WEAK AT</h3>
+  <ul><li>Expert, repeated use: no fixed place for a thing; pinning partly answers this.</li><li>Depends on good suggested questions; a poor set strands the user.</li><li>Browsing ("show me everything about trade") is serial, one card at a time.</li></ul>
+  <p><small>Aurelia's lines are the text of the existing guided tour. Answers use the same counts as the other studies.</small></p>
+</aside>
+
+<div class="stage" id="stage" data-view="aerial">
+  <div class="backdrop"></div>
+  <span class="scene-pin aerial-only" style="left:36%;top:62%">I</span>
+  <span class="scene-pin aerial-only" style="left:50%;top:26%">II</span>
+  <span class="scene-pin aerial-only" style="left:26%;top:40%">III</span>
+
+  <div class="topleft"><button class="plaque purple caps" id="menu"></button></div>
+  <button class="datetab marble not-time" id="datetab" title="Ask about another time"></button>
+  <div class="topright not-time">
+    <span class="pinned" id="pinned"></span>
+    <span class="seg"><button class="plaque sm" data-view="aerial" id="mAir"></button><button class="plaque sm" data-view="street" id="mWalk"></button></span>
+  </div>
+
+  <section class="stack not-time" id="stack"></section>
+
+  <div class="pinmark waypoint street-only" id="waypoint"></div>
+  <div class="prompt mosaic slim street-prompt street-only"><kbd>E</kbd><span>Talk to <b>Flavia Paulla</b><small>wool-seller</small></span></div>
+
+  <aside class="guide">
+    <div class="who">
+      <span class="face" id="face"></span>
+      <span class="name marble"><b>Aurelia Severa</b><small>baker of the Subura</small></span>
+    </div>
+    <div class="says papyrus scroll" id="says"></div>
+    <span class="tail"></span>
+  </aside>
+
+  <div class="ask not-time">
+    <div class="sugg" id="sugg"></div>
+    <div class="bar marble slab">
+      <span class="field" id="field"></span>
+      <span class="kinds"><span>people</span><span>places</span><span>years</span></span>
+      <button class="plaque purple" id="askBtn"></button>
+    </div>
+  </div>
+
+  <section class="when marble slab time-only">
+    <h2 class="incised">Show me Rome…</h2>
+    <div class="moments" id="moments"></div>
+    <div class="strip" id="strip"></div>
+    <div class="when-foot" id="whenFoot"></div>
+  </section>
+</div>
+
+<script src="assets/data.js"></script>
+<script src="assets/icons.js"></script>
+<script src="assets/tex.js"></script>
+<script src="assets/mock.js"></script>
+<script>
+(function () {
+  var M = RomeMock, D = RomeData, I = RomeIcon, $ = function (id) { return document.getElementById(id); };
+  var stage = $("stage");
+  RomeTex.dress("domus");
+  var c = M.city, Y = c.year, span = D.range[1] - D.range[0], T = D.tour;
+  var centre = D.quarters[0];
+
+  $("menu").innerHTML = I("menu", 16) + " Menu";
+  $("face").innerHTML = I("people", 50);
+  $("mAir").innerHTML = I("eagle", 15) + " Bird's-eye";
+  $("mWalk").innerHTML = I("walk", 15) + " On foot";
+  $("askBtn").innerHTML = I("talk", 16) + " Ask";
+  $("field").innerHTML = I("search", 17) + "Ask Aurelia, or find a person, a place, a year…";
+  $("waypoint").innerHTML = I("pin", 26) + "<span>Lacus Juturnae · 412 m</span>";
+  $("datetab").innerHTML = '<b class="incised">A·V·C ' + M.toRoman(M.auc(Y)) + "</b><small>" + M.fmtYear(Y) + " · " + c.era + "</small>";
+
+  function kinds(q) {
+    var g = {};
+    q.monuments.forEach(function (m) { (g[m.k] = g[m.k] || []).push(m.n); });
+    return Object.keys(g).map(function (k) { return [k, g[k]]; }).sort(function (a, b) { return b[1].length - a[1].length; });
+  }
+  var go = '<button class="plaque sm">' + I("target", 13) + "</button>", talk = '<button class="plaque sm purple">' + I("talk", 13) + "</button>";
+
+  // every "panel" of the old interface is an answer here
+  var ANSWERS = {
+    famous: { q: "Who is in Rome that I would have heard of?", a: function () {
+      return '<ul class="lines">' + D.figures.map(function (f, i) {
+        return '<li><b class="num' + (f.here ? "" : " off") + '">' + (f.here ? ["I", "II"][i] : "–") + "</b><div><b>" + f.name + "</b><span>" + f.title + " · " + f.age + "</span><span><em>" + f.status + "</em></span></div>" + (f.here ? go : "") + "</li>";
+      }).join("") + '</ul><p class="fine" style="margin-top:6px">Other years have other names. Try “Cicero” or “Caesar”.</p>';
+    } },
+    size: { q: "How big is the city?", a: function () {
+      return '<div class="big">c. 800,000 people</div><p class="dim">Somewhere between 500,000 and a million; holding steady.</p><div class="facts"><div><b>15,091</b><span>houses and shops</span></div><div><b>144</b><span>monuments, 6 in ruin</span></div><div><b>279 km</b><span>of streets</span></div></div>';
+    } },
+    looking: { q: "What am I looking at?", a: function () {
+      var k = kinds(centre);
+      return "<p><b>The Forum, with the Capitol behind and the Palatine to the left.</b> Public ground: no one's street address.</p><ul class='lines'>" + k.slice(0, 3).map(function (r, i) {
+        return '<li><b class="num">' + ["I", "II", "III"][i] + "</b><div><b>" + r[1].length + " " + r[0].toLowerCase() + "</b><span>" + r[1].slice(0, 3).join(", ") + "…</span></div>" + go + "</li>";
+      }).join("") + "</ul>";
+    } },
+    eat: { q: "What do people eat, and where does it come from?", a: function () {
+      return "<p>About <b>" + M.grainTonnes.toLocaleString() + " tonnes</b> of grain a year, reckoned at 200 kg a head.</p><ul class='lines'>" + M.goods.filter(function (g) { return /Grain|oil|Wine|Vegetables/.test(g.label); }).map(function (g) {
+        return '<li><b class="num off">' + I(g.icon, 14) + "</b><div><b>" + g.label + "</b><span>" + g.how + ", from " + g.from + "</span></div><b>" + g.n.toLocaleString() + "</b></li>";
+      }).join("") + "</ul>";
+    } },
+    happened: { q: "What happened here?", a: function () {
+      return '<ul class="lines">' + centre.events.slice(-5).reverse().map(function (e) { return '<li><b class="num off">·</b><div><b>' + e.title + "</b></div><b>" + M.fmtYear(e.year) + "</b></li>"; }).join("") + "</ul>";
+    } },
+    here: { q: "Who is here now?", a: function () {
+      return '<ul class="lines">' + M.residents.slice(0, 3).map(function (r) { return '<li><b class="num off">' + I(r.out ? "walk" : "house", 14) + "</b><div><b>" + r.name + "</b><span>" + r.job + " · " + r.doing + "</span></div>" + go + "</li>"; }).join("") + '</ul><p class="fine" style="margin-top:6px">1,199 of the 1,600 residents followed are out of doors.</p>';
+    } },
+    errand: { q: "What is my errand?", a: function () {
+      var q = M.quests[1];
+      return "<p><b>" + q.title + "</b> for " + q.reward + " " + c.coin + ". " + q.brief + '</p><ul class="steps">' + q.steps.map(function (x) { return '<li class="' + (x.done ? "done" : "") + '">' + I(x.done ? "check" : "pin", 15) + x.t + "</li>"; }).join("") + "</ul>";
+    } },
+    carrying: { q: "What am I carrying?", a: function () {
+      return '<ul class="floor tesserae">' + [0, 1, 2, 3, 4].map(function (i) { var it = M.inventory[i]; return "<li" + (i === 3 ? ' class="sel"' : "") + ' title="' + it.name + '">' + I(it.icon, 26) + (it.qty > 1 ? "<span>" + it.qty + "</span>" : "") + "</li>"; }).join("") + '</ul><p class="fine" style="margin:7px 0 0">12 nummi, your tablet, two loaves, the water for the Campus, and Helena’s favour.</p>';
+    } },
+    that: { q: "Who is that?", a: function () {
+      var r = M.residents[3];
+      return '<ul class="lines"><li><b class="num">I</b><div><b>' + r.name + "</b><span>" + r.job + " · " + r.rank + "</span><span><em>" + r.doing + "</em></span></div>" + talk + "</li></ul>";
+    } },
+    water: { q: "Where can I find water?", a: function () {
+      var f = D.infrastructure[1];
+      return "<p>The nearest basin is the <b>Lacus Juturnae</b>, 412 m back toward the Forum.</p><p class='dim'>" + f.count + " public fountains stand in the city: " + f.names.join(", ") + ".</p>";
+    } },
+  };
+  var SUGG = { aerial: ["looking", "here", "happened", "famous", "size", "eat"], street: ["that", "errand", "carrying", "water", "here"] };
+  var stack = { aerial: ["looking", "famous", "size"], street: ["that", "errand", "carrying"] };
+  var PINS = { aerial: [["coins", "12"], ["scroll", "1"]], street: [["coins", "12"], ["scroll", "2"], ["satchel", "5"]] };
+
+  function render() {
+    var v = stage.dataset.view === "street" ? "street" : "aerial";
+    $("sugg").innerHTML = SUGG[v].map(function (k) { return '<button class="plaque sm" data-ask="' + k + '">' + ANSWERS[k].q + "</button>"; }).join("") +
+      (v === "aerial" ? '<button class="plaque sm purple" data-view="time">Show me Rome in another age…</button>' : "");
+    $("stack").innerHTML = stack[v].slice(0, 3).map(function (k, i) {
+      return '<article class="card mosaic slim fresco' + (i === 2 ? " old" : "") + '"><header class="card-q marble"><i>' + ["I", "II", "III"][i] + "</i><span>“" + ANSWERS[k].q + '”</span><button class="plaque sm" title="Dismiss">' + I("close", 12) + '</button></header><div class="card-a veil">' + ANSWERS[k].a() +
+        (i < 2 ? '<div class="card-f"><button class="plaque sm">' + I("pin", 13) + ' Pin</button><button class="plaque sm">' + I("map", 13) + ' On the plan</button><span class="sp"></span><button class="plaque sm">Tell me more</button></div>' : "") + "</div></article>";
+    }).join("");
+    $("pinned").innerHTML = PINS[v].map(function (p) { return '<span class="seal" title="Pinned">' + I(p[0], 16) + "<b>" + p[1] + "</b></span>"; }).join("");
+    var stop = stage.dataset.view === "street" ? 3 : stage.dataset.view === "time" ? -1 : 2;
+    $("says").innerHTML = stop < 0
+      ? '<div class="stop">Aurelia <small>on other times</small></div><p>' + T.guide.facts[3] + '</p><p class="fine">Pick a moment and I’ll walk you through it. Mind: the city is rebuilt for the new age, about a minute.</p>'
+      : '<div class="stop">' + T.stops[stop].title + " <small>stop " + (stop + 1) + " of " + T.stops.length + "</small></div><p>" + T.stops[stop].say[0] + '</p><div class="row"><button class="plaque sm">' + I("back", 13) + '</button><button class="plaque sm purple">Walk on ' + I("chevron", 13) + '</button><button class="plaque sm">' + I("talk", 13) + " Talk with her</button></div>";
+    $("mAir").setAttribute("aria-pressed", String(stage.dataset.view === "aerial"));
+    $("mWalk").setAttribute("aria-pressed", String(stage.dataset.view === "street"));
+  }
+
+  // --- time view
+  $("moments").innerHTML = D.moments.map(function (m) { return '<button class="plaque sm' + (m.year === -46 ? " purple" : "") + '">' + m.q + "<b>" + M.fmtYear(m.year) + "</b></button>"; }).join("");
+  $("strip").innerHTML = '<div class="eras">' + D.eras.map(function (e) { return '<span style="width:' + ((Math.min(e.to, D.range[1]) - e.from) / span) * 100 + '%">' + e.name + "</span>"; }).join("") + "</div>" +
+    '<svg viewBox="0 0 1000 36" preserveAspectRatio="none"><path d="' + M.popPath(1000, 36, true) + '" fill="rgba(163,38,28,.14)"/><path d="' + M.popPath(1000, 36) + '" fill="none" stroke="#a3261c" stroke-width="1.8" vector-effect="non-scaling-stroke"/></svg>' +
+    '<div class="dots">' + D.moments.map(function (m) { return '<i title="' + m.q + '" style="left:' + M.yearT(m.year) * 100 + '%"></i>'; }).join("") + "</div>" +
+    '<div class="ax">' + [-1000, -800, -600, -400, -200, 1, 200, 400, 600, 800, 1000, 1200, 1400].map(function (y) { return '<span style="left:' + M.yearT(y) * 100 + '%">' + M.fmtYear(y) + "</span>"; }).join("") + "</div>" +
+    '<div class="hand" style="left:' + M.yearT(Y) * 100 + '%"></div>';
+  $("whenFoot").innerHTML = '<span class="fine">You are in ' + M.fmtYear(Y) + ". Selected: Caesar’s triumphs, 46 BC (Late Republic, about 780,000 people).</span><span class=\"sp\"></span>" +
+    '<button class="plaque sm">' + I("rewind", 14) + '</button><button class="plaque sm">' + I("play", 14) + '</button><button class="plaque sm">' + I("forward", 14) + '</button><button class="plaque purple">Take me to 46 BC</button><button class="plaque" data-view="aerial">Stay in ' + M.fmtYear(Y) + "</button>";
+
+  function setView(v) {
+    stage.dataset.view = v;
+    document.querySelectorAll(".review [data-view]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.view === v)); });
+    render();
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-view], [data-ask], #datetab, #notesBtn");
+    if (!t) return;
+    if (t.id === "notesBtn") { $("notes").hidden = !$("notes").hidden; return; }
+    if (t.dataset.view) return setView(t.dataset.view);
+    if (t.id === "datetab") return setView("time");
+    if (t.dataset.ask) {
+      var v = stage.dataset.view === "street" ? "street" : "aerial";
+      stack[v] = [t.dataset.ask].concat(stack[v].filter(function (k) { return k !== t.dataset.ask; }));
+      render();
+    }
+  });
+  setView((location.hash || "#aerial").slice(1));
+})();
+</script>
+</body>
+</html>

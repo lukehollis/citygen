@@ -19,7 +19,9 @@ Execute a full historical city in sequence by loading each specialized companion
 | 4. Visual Realism & Fixes | `tiny-glade-city-quality-passes` | Temporal obstacle hygiene, wall-chain stitching, suburban belts vs *Disabitato*, organic *Horti*/fields, canopy clearance, `O(1)` spatial indexing |
 | 5. Atlas & Stories | `tiny-glade-city-atlas-and-stories` | Multi-nucleus merging villages, guild quarters, protected parks, era-accurate street/building/floor-by-floor room narratives, decluttered labels |
 | 6. Offline Baking | `tiny-glade-city-baked-worlds` | Schema v2 quantized binary bundles, palette-indexed chunk solids, double-gzip-proof API routes, `bakedOnly: true` client + UTC clock sync |
-| 7. Multi-Era QA | `tiny-glade-city-browser-audit` | Deterministic spatial/simulation gates, parallel `flash` browser audits per era, defect closure loop |
+| 7. Counterfactual Realities | `tiny-glade-counterfactual-realities` | Recursive timeline forks (`baseline` → invasion, plague, infinite money, fire, famine, renewal), coupled urban/SEIR/demographic dynamics, live 3D visual states & GPU spatial fields (zero re-baking) |
+| 8. Multi-Era QA | `tiny-glade-city-browser-audit` | Deterministic spatial/simulation gates, parallel `flash` browser audits per era, defect closure loop |
+| 9. Living Society & Sync | `tiny-glade-living-city-society` | UTC lockstep crowds, seasonal calendars (*Nundinae*, *Ludi*, *Mare Clausum*), closed-loop economies, bidirectional social graphs, 3D clustering, carried props, sanitized district rumors, and 7-gate automated audit |
 
 For the step-by-step greenfield city blueprint (Constantinople, Kyoto, Tenochtitlan, Alexandria, Florence, Baghdad, London, etc.), see [references/end_to_end_city_checklist.md](references/end_to_end_city_checklist.md).
 
@@ -34,6 +36,7 @@ City Build Progress:
 - [ ] Phase 5: Time-evolving Urban Atlas, guild trades & canonical street/lot/room stories (`tiny-glade-city-atlas-and-stories`)
 - [ ] Phase 6: Offline Schema v2 canonical baking, SHA-256 verification & `bakedOnly: true` routes (`tiny-glade-city-baked-worlds`)
 - [ ] Phase 7: Deterministic gates + parallel multi-era browser visual audit (`tiny-glade-city-browser-audit`)
+- [ ] Phase 8: Networked living society, era-authentic economy, calendar, 3D social clustering & 7-gate quality audit (`tiny-glade-living-city-society`)
 ```
 
 ## Hard Visual & Structural Rules
@@ -46,7 +49,8 @@ City Build Progress:
 - **Foot contact**: Residents' feet meet the actual rendered ground, paving, plinth, or interior floor elevation. Audit foot contact at pedestrian distance and never hide legs to disguise clipping.
 - **Structural LOD preservation**: Shop piers, major openings, balcony decks, primary brackets, eave fascia, roof silhouettes, and vents remain in structural meshes. Stream fine detail (`detail: true` solids: balusters, blossoms, stakes, raised cobbles, shutters) by camera focus instead of deleting load-bearing geometry at distance.
 - **Typed ground construction**: Packed earth, gravel, basalt, cobbles, flagstones, planted soil, cultivated field, and sand (`GroundSurface` enum `0..10`) are distinct materials sent `flat` to the fragment shader — never interchangeable tints or interpolated IDs (interpolated IDs outline every field). Packed earth is the urban default; reserve continuous paving for plazas, markets, thresholds, and major streets.
-- **No grid boxes or barcode fields**: Warp landscape and greenery boundaries organically, blend verges with feathered transitions (`coverPoly(..., { feather })`, `coverDisc`), suppress isolated tufts in doorways and plazas, and never cover the countryside in uniform rectangular farm grids or aerial barcode crop lines (see `tiny-glade-city-quality-passes`).
+- **No grid boxes or barcode fields**: Warp landscape and greenery boundaries organically, blend verges with feathered transitions (`coverPoly(..., { feather })`, `coverDisc`), suppress isolated tufts in doorways and plazas, and never cover the countryside in uniform rectangular farm grids, stone wireframe paddocks, global-rotation shader swirls, or aerial barcode crop lines (see `tiny-glade-city-quality-passes`).
+- **Regional hinterland, extramural settlements & far-back vistas (`campagna.ts`)**: A historical city does NOT end at its walls. Author a single shared `RegionalLandscape` (`createRegionalLandscape`) defining named forested regions, golden arable farming plains, hillside olive/vineyard belts, pastures/marshes, era-evolving land cover (`campagnaEraProfile(year)`), continuing regional rivers/sea, dated trunk highways radiating unbroken from city gates across `Ground` (raised *agger* embankments + ray-AABB edge clipping) and `farLand` (3D ribbon meshes, `base = 2`), real extramural suburbs/bridgehead villages/pilgrimage *borghi*/villas/*casali* (`buildExtramuralFeatures`), real 3D distant neighboring cities (`buildDistantCitiesMesh`, `base = 1`), and sculpted outer hills/mountains + crater lakes (`base = 3`) synced across both the main 3D scene and Time Machine (`timeMachineScene.ts`). Keep volumetric clouds above mountain horizons (`y >= 1680 m`), push horizon mountain silhouettes beyond `farLand`, and label surrounding villages, nearby cities, forests, farming plains, and trunk roads cleanly on zoomed-out views.
 
 ## Shared Engine Contracts
 
@@ -63,6 +67,9 @@ City Build Progress:
 - **Deterministic living crowd & interiors**:
   - `buildDailyPlan` (`src/worlds/cities/engine/dayPlan.ts`) gives every resident a gap-free 24-hour itinerary entering real labeled interior rooms; bind hero R15 actors via `setHeroAgents` with zero duplicate bodies.
   - `src/worlds/cities/engine/interiors.ts` + `interiorLibrary.ts` lazily build floor-by-floor interiors on demand (`validateRomanInterior` passes with 0 errors), render one cutaway floor at a time (rear/side walls tall, front/left walls low), target upper-floor cameras to absolute floor `y`, restore exterior on close, and dispose all interior geometries.
+- **Counterfactual reality branching & live 3D visual states (`tiny-glade-counterfactual-realities`)**:
+  - `RealityEngine` (`realityEngine.ts`) + `RealityVisualLayer` (`realityVisuals.ts`) overlay recursive counterfactual branches (`invasion`, `plague`, `infinite_money`, `fire`, `famine`, `construction_boom`, `unrest`, `earthquake`, `flood`, `policy`) onto both freshly generated and offline-baked (`bakedOnly: true`) cities via dual `128×128` world-space GPU field textures (`uRealityTexA/B`) and instanced 3D overlays (flames, embers, crisis smoke, scaffolding, cranes, rubble, scrub, banners, barricades, tents, quarantine markers, patrolling invaders).
+  - Keep `'baseline'` 100% zero-overhead (`uRealityActive = 0`, 0 overlay instances) and verify with `bun scripts/verify_reality_branches.ts`.
 
 ## Surface, Shader & Detail Streaming Contracts
 

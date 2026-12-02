@@ -17,6 +17,7 @@ import {
   SRGBColorSpace,
   TextureLoader,
   Vector3,
+  Vector4,
   type Material,
   type SkinnedMesh,
   type Texture,
@@ -34,6 +35,10 @@ export interface CityUniforms {
   uSkyColor: { value: Color };
   uFogColor: { value: Color };
   uSunIntensity: { value: number };
+  uRealityActive?: { value: number };
+  uRealityBounds?: { value: Vector4 };
+  uRealityTexA?: { value: Texture };
+  uRealityTexB?: { value: Texture };
 }
 
 const LIFE_VERTEX_DECL = /* glsl */ `
@@ -304,6 +309,10 @@ export function createTinyGladeCityMaterial(
     shader.uniforms["uNight"] = uniforms.uNight;
     shader.uniforms["uTime"] = uniforms.uTime;
     shader.uniforms["uVoxel"] = { value: voxel };
+    shader.uniforms["uRealityActive"] = uniforms.uRealityActive ?? { value: 0 };
+    shader.uniforms["uRealityBounds"] = uniforms.uRealityBounds ?? { value: new Vector4(4500, 1 / 9000, 0, 0) };
+    shader.uniforms["uRealityTexA"] = uniforms.uRealityTexA ?? { value: null };
+    shader.uniforms["uRealityTexB"] = uniforms.uRealityTexB ?? { value: null };
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
@@ -330,6 +339,10 @@ export function createTinyGladeCityMaterial(
         "#include <common>",
         `#include <common>
         uniform float uVoxel;
+        uniform float uRealityActive;
+        uniform vec4 uRealityBounds;
+        uniform sampler2D uRealityTexA;
+        uniform sampler2D uRealityTexB;
         flat varying float vWdir;
         ${TG_CITY_SURFACE_GLSL}`
       )
@@ -725,6 +738,89 @@ export function createTinyGladeCityMaterial(
             c *= mix(vec3(1.0), mix(vec3(0.8, 0.85, 0.97), vec3(1.12, 1.07, 0.94), topo), farView);
           }
 
+          // Counterfactual Reality Branch spatial surface states (0 cost & identical on baseline)
+          if (uRealityActive > 0.5) {
+            vec2 rUv = clamp((P.xz + uRealityBounds.x) * uRealityBounds.y, 0.004, 0.996);
+            vec4 rA = texture2D(uRealityTexA, rUv);
+            vec4 rB = texture2D(uRealityTexB, rUv);
+            float rBurn = rA.r;
+            float rRuin = rA.g;
+            float rDisrepair = rA.b;
+            float rConstruct = rA.a;
+            float rInvaded = rB.r;
+            float rPlague = rB.g;
+            float rProsper = rB.b;
+            float rNoise = fbm2(P.xz * 0.28 + P.y * 0.42);
+            float rMicro = n21(P.xz * 1.85 + P.y * 1.45);
+
+            // 1. Prosperity / Infinite Money: freshly limewashed bright walls, vibrant terracotta, richer dusk lamps
+            if (rProsper > 0.02) {
+              c *= mix(vec3(1.0), vec3(1.10, 1.07, 1.01), rProsper * 0.62);
+              if (kind == 2.0) c = mix(c, c * vec3(1.12, 1.02, 0.94), rProsper * 0.45);
+              if (kind == 1.0 && vertical) {
+                emit += vec3(0.32, 0.21, 0.08) * rProsper * smoothstep(0.35, 0.85, uNight) * 0.45;
+              }
+            }
+
+            // 2. Under Construction: fresh raw cut travertine/pale lime plaster & dusty timber framing patina
+            if (rConstruct > 0.02) {
+              vec3 freshStone = lin(vec3(0.86, 0.81, 0.71)) * (0.92 + 0.14 * rNoise);
+              float rawBand = smoothstep(0.28, 0.78, rNoise * 0.6 + rMicro * 0.4);
+              c = mix(c, freshStone, rConstruct * (0.34 + 0.34 * rawBand));
+              float timberGrid = step(0.88, fract(P.y * 0.42)) * (vertical ? 1.0 : 0.0);
+              c = mix(c, lin(vec3(0.58, 0.43, 0.26)), timberGrid * rConstruct * 0.38);
+              tgRoughMod += rConstruct * 0.05;
+            }
+
+            // 3. Disrepair / Neglect: heavy grime streaks, crumbling plaster, creeping olive moss, dimmed lamps
+            if (rDisrepair > 0.02) {
+              float grime = smoothstep(0.26, 0.78, rNoise * 0.65 + n21(vec2(P.x * 2.1, P.y * 0.18)) * 0.35);
+              c = mix(c, c * vec3(0.62, 0.58, 0.52), rDisrepair * (0.36 + 0.44 * grime));
+              float creepMoss = smoothstep(0.35, 0.78, fbm2(P.xz * 0.9 + P.y * 0.45)) * (1.0 - smoothstep(1.2, 8.5, footH * 0.6));
+              c = mix(c, lin(vec3(0.24, 0.36, 0.15)), creepMoss * rDisrepair * 0.52);
+              emit *= clamp(1.0 - rDisrepair * 0.78, 0.12, 1.0);
+              tgRoughMod += rDisrepair * 0.06;
+            }
+
+            // 4. Plague / Quarantine: eerie desaturated olive-chalk pallor & shuttered dark houses
+            if (rPlague > 0.02) {
+              float lum = dot(c, vec3(0.299, 0.587, 0.114));
+              c = mix(c, vec3(lum) * vec3(0.86, 0.88, 0.74), rPlague * 0.46);
+              float limeBand = (1.0 - smoothstep(0.2, 1.85, footH)) * step(0.42, rMicro);
+              c = mix(c, lin(vec3(0.84, 0.82, 0.74)), limeBand * rPlague * 0.30);
+              emit *= clamp(1.0 - rPlague * 0.88, 0.05, 1.0);
+            }
+
+            // 5. Invaded / Under Siege: battle-scarred dark bases, mud/iron staining, extinguished civic warmth
+            if (rInvaded > 0.02) {
+              float scar = smoothstep(0.32, 0.80, rNoise);
+              c = mix(c, c * vec3(0.66, 0.61, 0.58), rInvaded * (0.32 + 0.32 * scar));
+              float lowMud = 1.0 - smoothstep(0.0, 2.2, footH);
+              c = mix(c, lin(vec3(0.24, 0.19, 0.16)), lowMud * rInvaded * 0.46);
+              emit *= clamp(1.0 - rInvaded * 0.72, 0.18, 1.0);
+            }
+
+            // 6. Scorched / Burned-Out Ruins: dark charcoal soot blankets roofs & walls, zero warm light
+            if (rRuin > 0.02) {
+              float soot = smoothstep(0.18, 0.76, rNoise * 0.65 + rMicro * 0.35);
+              vec3 charcoal = lin(vec3(0.14, 0.12, 0.11));
+              c = mix(c, charcoal, clamp(rRuin * (0.48 + 0.42 * soot), 0.0, 0.88));
+              emit *= clamp(1.0 - rRuin * 0.95, 0.0, 1.0);
+              tgRoughMod += rRuin * 0.08;
+            }
+
+            // 7. Actively Burning: charred upper walls + flickering molten-orange fire glow & glowing cracks!
+            if (rBurn > 0.02) {
+              float flicker = 0.74 + 0.26 * sin(uTime * 7.8 + P.x * 0.35 + P.z * 0.29 + rNoise * 9.0);
+              float flameWave = smoothstep(0.26, 0.80, fbm2(vec2(P.x * 0.45 + P.z * 0.45, P.y * 0.32 - uTime * 1.4)));
+              vec3 sootCol = lin(vec3(0.12, 0.09, 0.08));
+              c = mix(c, sootCol, clamp(rBurn * 0.65, 0.0, 0.80));
+              vec3 emberCore = mix(vec3(0.95, 0.22, 0.03), vec3(1.35, 0.62, 0.12), flameWave);
+              float heightBoost = smoothstep(0.4, 7.5, footH) * 0.65 + 0.35;
+              emit += emberCore * rBurn * flicker * (0.45 + 0.95 * flameWave) * heightBoost;
+            }
+          }
+
           diffuseColor.rgb = c;
           totalEmissiveRadiance += emit;
         }`
@@ -754,7 +850,7 @@ export function createTinyGladeCityMaterial(
         gl_FragColor.a = tgAlphaTag;`
       );
   };
-  mat.customProgramCacheKey = () => `tg-city-surface-v7-${voxel}`;
+  mat.customProgramCacheKey = () => `tg-city-surface-v8-${voxel}`;
   return mat;
 }
 
@@ -773,6 +869,10 @@ export function createTinyGladeGroundMaterial(
     shader.uniforms["uYear"] = uniforms.uYear;
     shader.uniforms["uTime"] = uniforms.uTime;
     shader.uniforms["uNight"] = uniforms.uNight;
+    shader.uniforms["uRealityActive"] = uniforms.uRealityActive ?? { value: 0 };
+    shader.uniforms["uRealityBounds"] = uniforms.uRealityBounds ?? { value: new Vector4(4500, 1 / 9000, 0, 0) };
+    shader.uniforms["uRealityTexA"] = uniforms.uRealityTexA ?? { value: null };
+    shader.uniforms["uRealityTexB"] = uniforms.uRealityTexB ?? { value: null };
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
@@ -818,6 +918,10 @@ export function createTinyGladeGroundMaterial(
         flat varying float vGroundSurface;
         uniform float uTime;
         uniform float uNight;
+        uniform float uRealityActive;
+        uniform vec4 uRealityBounds;
+        uniform sampler2D uRealityTexA;
+        uniform sampler2D uRealityTexB;
         float gh(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
         float gnoise(vec2 p) {
           vec2 i = floor(p), f = fract(p);
@@ -851,6 +955,20 @@ export function createTinyGladeGroundMaterial(
             else if (d < d2) { d2 = d; }
           }
           return sqrt(d2) - sqrt(d1);
+        }
+        vec3 gpavingEdgeInfo(vec2 p, out vec2 cellId, out vec2 cellRel) {
+          vec2 id = floor(p), f = fract(p);
+          float d1 = 10.0, d2 = 10.0;
+          cellId = id;
+          cellRel = vec2(0.0);
+          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+            vec2 o = vec2(float(x), float(y));
+            vec2 r = o + vec2(0.14) + vec2(gh(id + o), gh(id + o + 7.3)) * 0.72 - f;
+            float d = dot(r, r);
+            if (d < d1) { d2 = d1; d1 = d; cellId = id + o; cellRel = -r; }
+            else if (d < d2) { d2 = d; }
+          }
+          return vec3(sqrt(d1), sqrt(d2), sqrt(d2) - sqrt(d1));
         }
         vec3 glin(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }`
       )
@@ -886,13 +1004,17 @@ export function createTinyGladeGroundMaterial(
               float flower = step(0.994, gh(floor(g * 1.45))) * closeDetail;
               col = mix(col, glin(vec3(0.90, 0.62, 0.42)), flower * 0.32);
             } else if (surface < 1.5) {
-              float humus = smoothstep(0.28, 0.76, patchNoise);
-              vec3 forestMoss = vec3(0.15, 0.28, 0.12);
-              col = mix(col, forestMoss, 0.42);
-              col = mix(col * vec3(0.77, 0.90, 0.62), col * vec3(0.70, 0.61, 0.45), humus * 0.54);
-              float litter = gpebbles(g * 1.25 + 13.0, 0.24);
-              col = mix(col, col * vec3(1.13, 0.91, 0.65), litter * 0.28);
-              col *= 0.96 + fine * 0.055;
+              // Soft dappled Mediterranean woodland floor that blends smoothly with meadow edges (no harsh 20m triangle cliff!)
+              float humus = smoothstep(0.28, 0.78, patchNoise);
+              float canopyDapple = gfbm(g / 24.0 + vec2(17.3, -9.1));
+              float crownGrain = gnoise(g / 9.5 + vec2(-6.2, 14.4));
+              vec3 forestMoss = vec3(0.14, 0.27, 0.10);
+              vec3 canopySun = vec3(0.24, 0.39, 0.14);
+              col = mix(col, mix(forestMoss, canopySun, smoothstep(0.28, 0.78, canopyDapple * 0.62 + crownGrain * 0.38)), 0.36);
+              col = mix(col * vec3(0.84, 0.94, 0.72), col * vec3(0.74, 0.65, 0.48), humus * 0.42);
+              float litter = gpebbles(g * 1.25 + 13.0, 0.22);
+              col = mix(col, col * vec3(1.12, 0.91, 0.66), litter * 0.25);
+              col *= 0.95 + fine * 0.055;
             } else {
               float soil = smoothstep(0.54, 0.82, patchNoise);
               float moss = 1.0 - smoothstep(0.18, 0.52, patchNoise);
@@ -902,22 +1024,36 @@ export function createTinyGladeGroundMaterial(
               col *= 0.96 + fine * 0.065;
             }
           } else if (surface < 3.5) {
-            // Painterly Tiny Glade golden wheat fields, warm tilled Roman sienna furrows & sunlit wind-swales!
-            float beltAng = 0.34 + (gnoise(g / 220.0) - 0.5) * 0.65;
-            float caF = cos(beltAng), saF = sin(beltAng);
-            vec2 furrowP = mat2(caF, -saF, saF, caF) * g;
-            float warp = (gnoise(g / 19.0) - 0.5) * 2.2;
-            float furrow = 0.5 + 0.5 * sin((furrowP.y + warp) * 2.35);
+            // World-space jittered Voronoi polygonal Italian farm patchwork (CONSTANT basis -> ZERO swirl distortion at any distance!)
+            vec2 qWarp = (vec2(gfbm(g / 240.0 + 3.1), gfbm(g / 240.0 + 17.7)) - 0.5) * 18.0;
+            vec2 fieldBasis = mat2(0.92, -0.39, 0.39, 0.92) * ((g + qWarp) / vec2(155.0, 118.0));
+            vec2 plotId, plotRel;
+            vec3 vor = gpavingEdgeInfo(fieldBasis, plotId, plotRel);
+            float pHash = gh(plotId + 11.7);
+            float pHash2 = gh(plotId + 43.3);
+            // Rich authentic Campagna crop palette: ripe golden emmer, sunlit barley, warm sienna tilled loam, olive-green legumes
+            vec3 wheatGold = vec3(0.56, 0.45, 0.17);
+            vec3 barleyOchre = vec3(0.47, 0.41, 0.18);
+            vec3 tilledLoam = vec3(0.37, 0.26, 0.15);
+            vec3 greenLegume = vec3(0.29, 0.41, 0.15);
+            vec3 plotTint = pHash < 0.38 ? wheatGold : pHash < 0.64 ? barleyOchre : pHash < 0.80 ? tilledLoam : greenLegume;
+            plotTint *= 0.92 + pHash2 * 0.16;
+            // Soft organic hedgerow/headland edge along polygonal field boundaries
+            float hedgeBreak = smoothstep(0.26, 0.72, gnoise(g / 42.0 + 7.4));
+            float borderLine = (1.0 - smoothstep(0.015, 0.075, vor.z)) * hedgeBreak;
+            // Per-cell straight plow furrows rotated strictly around cell-local plotRel (ZERO global phase twist!)
+            float cellAng = pHash2 * 3.14159;
+            float plowCoord = (plotRel.x * cos(cellAng) + plotRel.y * sin(cellAng)) * 125.0;
+            float plowBand = 0.5 + 0.5 * sin(plowCoord * 0.52);
+            float furrow = 0.5 + 0.5 * sin(plowCoord * 2.2);
             float furrowMask = smoothstep(0.22, 0.82, furrow) * gdetail(aa, 3.2);
-            float windSwale = gfbm(g / 24.0 + vec2(uTime * 0.055, -uTime * 0.03));
-            // Enrich fields with warm golden-ochre wheat crests & rich earthy furrow troughs
-            vec3 wheatGold = vec3(0.56, 0.44, 0.16);
-            vec3 tilledLoam = vec3(0.36, 0.25, 0.14);
-            col = mix(col, mix(tilledLoam, wheatGold, smoothstep(0.22, 0.78, windSwale)), 0.34);
-            col *= 0.92 + windSwale * 0.16;
-            col = mix(col, col * vec3(0.84, 0.78, 0.66), furrowMask * 0.22);
+            float windSwale = gfbm(g / 26.0 + vec2(uTime * 0.055, -uTime * 0.03));
+            col = mix(col, plotTint, 0.54);
+            col *= 0.93 + windSwale * 0.12 + (plowBand - 0.5) * 0.07 * gdetail(aa, 12.0);
+            col = mix(col, vec3(0.18, 0.31, 0.11), borderLine * 0.44);
+            col = mix(col, col * vec3(0.86, 0.80, 0.68), furrowMask * 0.18);
             float clods = gfbm(g * 1.15 + 7.0) * midDetail;
-            col = mix(col, col * vec3(0.84, 0.72, 0.54), smoothstep(0.62, 0.85, clods) * 0.22);
+            col = mix(col, col * vec3(0.84, 0.72, 0.54), smoothstep(0.62, 0.85, clods) * 0.20);
             float poppy = step(0.994, gh(floor(g * 1.35 + 11.0))) * closeDetail;
             col = mix(col, glin(vec3(0.84, 0.28, 0.20)), poppy * 0.42);
             float stubble = gpebbles(g * 1.8 + 37.0, 0.14);
@@ -1015,6 +1151,52 @@ export function createTinyGladeGroundMaterial(
           // topography: the hills' crests drier and lighter, the Tiber valley's floor cooler and deeper
           float topo = smoothstep(6.0, 44.0, vGroundWorld.y);
           col *= mix(vec3(0.86, 0.91, 0.97), vec3(1.1, 1.06, 0.94), topo);
+          // Counterfactual Reality Branch ground staining (ash, fire bounce, rubble weeds, lime dust, mud, lush boom)
+          if (uRealityActive > 0.5) {
+            vec2 rUv = clamp((g + uRealityBounds.x) * uRealityBounds.y, 0.004, 0.996);
+            vec4 rA = texture2D(uRealityTexA, rUv);
+            vec4 rB = texture2D(uRealityTexB, rUv);
+            float rBurn = rA.r;
+            float rRuin = rA.g;
+            float rDisrepair = rA.b;
+            float rConstruct = rA.a;
+            float rInvaded = rB.r;
+            float rPlague = rB.g;
+            float rProsper = rB.b;
+            float grN = gfbm(g * 0.14 + 3.7);
+
+            if (rProsper > 0.02) {
+              vec3 lush = surface < 3.5 ? vec3(0.20, 0.45, 0.14) : col * vec3(1.08, 1.06, 1.01);
+              col = mix(col, lush, rProsper * (surface < 3.5 ? 0.36 : 0.48));
+            }
+            if (rConstruct > 0.02) {
+              vec3 limeDust = glin(vec3(0.76, 0.70, 0.58)) * (0.9 + 0.18 * grN);
+              col = mix(col, limeDust, rConstruct * (0.28 + 0.25 * grN));
+            }
+            if (rDisrepair > 0.02) {
+              vec3 weedDust = mix(glin(vec3(0.32, 0.38, 0.19)), glin(vec3(0.46, 0.42, 0.34)), grN);
+              col = mix(col, weedDust, rDisrepair * 0.44);
+            }
+            if (rPlague > 0.02) {
+              float lum = dot(col, vec3(0.299, 0.587, 0.114));
+              col = mix(col, vec3(lum) * vec3(0.84, 0.85, 0.68), rPlague * 0.45);
+            }
+            if (rInvaded > 0.02) {
+              vec3 warMud = glin(vec3(0.27, 0.22, 0.17)) * (0.85 + 0.25 * grN);
+              col = mix(col, warMud, rInvaded * 0.45);
+            }
+            if (rRuin > 0.02) {
+              vec3 ash = glin(vec3(0.16, 0.14, 0.13)) * (0.85 + 0.30 * grN);
+              col = mix(col, ash, clamp(rRuin * 0.68, 0.0, 0.78));
+            }
+            if (rBurn > 0.02) {
+              float flick = 0.76 + 0.24 * sin(uTime * 6.8 + g.x * 0.22 + g.y * 0.18);
+              vec3 ash = glin(vec3(0.14, 0.11, 0.10));
+              col = mix(col, ash, clamp(rBurn * 0.58, 0.0, 0.72));
+              col += vec3(0.58, 0.19, 0.03) * rBurn * flick * (0.45 + 0.55 * grN);
+            }
+          }
+
           diffuseColor.rgb = col;
         }`
       )
@@ -1029,7 +1211,7 @@ export function createTinyGladeGroundMaterial(
         gl_FragColor.a = 0.88;`
       );
   };
-  mat.customProgramCacheKey = () => "tg-city-ground-v5";
+  mat.customProgramCacheKey = () => "tg-city-ground-v6";
   return mat;
 }
 
@@ -1814,27 +1996,190 @@ export function createTinyGladePropMaterial(
   return mat;
 }
 
-export function createTinyGladeFarMaterial(): MeshStandardMaterial {
+export function createTinyGladeFarMaterial(uniforms?: CityUniforms): MeshStandardMaterial {
   const mat = new MeshStandardMaterial({
     vertexColors: true,
     flatShading: false,
-    roughness: 0.95,
+    roughness: 0.94,
     metalness: 0.0,
   });
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms["uYear"] = uniforms?.uYear ?? { value: 120 };
+    shader.uniforms["uTime"] = uniforms?.uTime ?? { value: 0 };
+    shader.uniforms["uNight"] = uniforms?.uNight ?? { value: 0 };
+    shader.uniforms["uSunDir"] = uniforms?.uSunDir ?? { value: new Vector3(0.6, 0.55, 0.45).normalize() };
+    shader.uniforms["uFogColor"] = uniforms?.uFogColor ?? { value: new Color("#d6dfea") };
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        attribute vec4 surf;
+        attribute float base;
+        varying vec3 vFarWorld;
+        varying vec4 vFarSurf;
+        varying float vFarArch;`
+      )
+      .replace(
+        "#include <worldpos_vertex>",
+        `#include <worldpos_vertex>
+        vFarWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        vFarSurf = surf / 255.0;
+        vFarArch = base;`
+      );
     shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        varying vec3 vFarWorld;
+        varying vec4 vFarSurf;
+        varying float vFarArch;
+        uniform float uYear;
+        uniform float uTime;
+        uniform float uNight;
+        uniform vec3 uSunDir;
+        uniform vec3 uFogColor;
+        float fh2(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+        float fn2(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(mix(fh2(i), fh2(i + vec2(1.0, 0.0)), u.x), mix(fh2(i + vec2(0.0, 1.0)), fh2(i + vec2(1.0, 1.0)), u.x), u.y);
+        }
+        float ffbm(vec2 p) {
+          return fn2(p) * 0.56 + fn2(p * 2.09 + 13.1) * 0.29 + fn2(p * 4.21 - 7.3) * 0.15;
+        }
+        float fvor(vec2 p, out vec2 cid) {
+          vec2 id = floor(p), f = fract(p);
+          float d1 = 10.0, d2 = 10.0;
+          cid = id;
+          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+            vec2 o = vec2(float(x), float(y));
+            vec2 r = o + vec2(0.14) + vec2(fh2(id + o), fh2(id + o + 7.3)) * 0.72 - f;
+            float d = dot(r, r);
+            if (d < d1) { d2 = d1; d1 = d; cid = id + o; }
+            else if (d < d2) { d2 = d; }
+          }
+          return sqrt(d2) - sqrt(d1);
+        }
+        vec3 flin(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }`
+      )
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
-        diffuseColor.rgb = pow(max(diffuseColor.rgb, vec3(0.0)), vec3(2.2)) * vec3(0.96, 0.98, 1.02);`
+        float tgFarRough = 0.94;
+        vec3 tgFarEmit = vec3(0.0);
+        {
+          vec3 col = flin(diffuseColor.rgb);
+          vec2 g = vFarWorld.xz;
+          float camDist = length(vFarWorld - cameraPosition);
+
+          if (vFarArch > 2.5) {
+            // base == 3: Continuous smooth 3D far rivers (Tiber N/S, Aniene, Fossa Traiana) & Alban Crater Lakes!
+            float wave = sin(g.x * 0.015 + uTime * 0.75) * cos(g.y * 0.017 - uTime * 0.55) * 0.5 + 0.5;
+            vec3 riverJade = vec3(0.09, 0.29, 0.36);
+            vec3 riverLight = vec3(0.14, 0.36, 0.42);
+            col = mix(riverJade, riverLight, wave * 0.45);
+            vec3 viewD = normalize(cameraPosition - vFarWorld);
+            vec3 halfV = normalize(normalize(uSunDir) + viewD);
+            float glint = pow(max(0.0, halfV.y), 40.0) * (0.4 + 0.6 * wave) * (1.0 - uNight);
+            col += vec3(0.95, 0.86, 0.66) * glint * 0.48;
+            tgFarRough = 0.20;
+          } else if (vFarArch > 1.5) {
+            // base == 2: Continuous unbroken 3D Consular Highway ribbons across farLand (zero dotted vertex aliasing!)
+            float stoneTex = ffbm(g / 45.0);
+            col *= 0.90 + stoneTex * 0.20;
+            tgFarRough = 0.92;
+          } else if (vFarArch > 0.5) {
+            // base == 1: Distant 3D Latium cities (Ostia, Portus, Veii, Fidenae, Tibur, Tusculum, Alba Longa, Praeneste...)
+            float masonry = ffbm(g * 0.05 + vFarWorld.y * 0.08);
+            col *= 0.92 + masonry * 0.18;
+            float townGlow = smoothstep(0.32, 0.85, uNight) * (0.45 + 0.55 * fn2(g * 0.04));
+            tgFarEmit += vec3(0.85, 0.52, 0.20) * townGlow * 0.32;
+            tgFarRough = 0.84;
+          } else {
+            // base == 0: Sculpted Latium countryside & mountain terrain
+            float forestW = clamp(vFarSurf.x, 0.0, 1.0);
+            float cultW = clamp(vFarSurf.y, 0.0, 1.0);
+            float waterW = clamp(vFarSurf.z, 0.0, 1.0);
+            float impPeak = smoothstep(-750.0, -50.0, uYear) * (1.0 - smoothstep(380.0, 750.0, uYear) * 0.45);
+
+            float macro = ffbm(g / 1150.0);
+            float meso = ffbm(g / 240.0 + 7.1);
+
+            // 1. Constant-basis jittered Voronoi agricultural patchwork (matches Ground seamlessly, ZERO swirl distortion!)
+            if (cultW > 0.02) {
+              vec2 warp = (vec2(ffbm(g / 520.0 + 3.1), ffbm(g / 520.0 + 19.7)) - 0.5) * 42.0;
+              vec2 fieldP = mat2(0.92, -0.39, 0.39, 0.92) * ((g + warp) / vec2(255.0, 195.0));
+              vec2 cid;
+              float edge = fvor(fieldP, cid);
+              float h1 = fh2(cid + 5.3);
+              float h2 = fh2(cid + 29.1);
+              vec3 wheat = vec3(0.54, 0.43, 0.16);
+              vec3 barley = vec3(0.45, 0.39, 0.17);
+              vec3 loam = vec3(0.35, 0.25, 0.14);
+              vec3 olive = vec3(0.27, 0.38, 0.14);
+              vec3 qCol = h1 < 0.38 ? wheat : h1 < 0.64 ? barley : h1 < 0.80 ? loam : olive;
+              qCol *= (0.91 + h2 * 0.18) * mix(vec3(0.94, 0.98, 0.94), vec3(1.04, 1.01, 0.95), impPeak);
+              float hedge = (1.0 - smoothstep(0.015, 0.075, edge)) * smoothstep(0.26, 0.72, fn2(g / 110.0));
+              col = mix(col, qCol, cultW * 0.56);
+              col = mix(col, vec3(0.15, 0.27, 0.09), hedge * cultW * 0.42);
+            }
+
+            // 2. Lumpy Mediterranean woodland canopy texture — linear luminance matched directly to Ground's 3D holm-oak/pine canopy!
+            if (forestW > 0.02) {
+              float crownA = fn2(g / 82.0 + vec2(4.2, -8.1));
+              float crownB = fn2(g / 31.0 + vec2(-11.4, 6.7));
+              float clump = smoothstep(0.16, 0.86, crownA * 0.58 + crownB * 0.42);
+              vec3 deepWood = flin(vec3(0.18, 0.31, 0.13));
+              vec3 midWood  = flin(vec3(0.25, 0.40, 0.16));
+              vec3 litCrown = flin(vec3(0.35, 0.51, 0.20));
+              vec3 woodCol = mix(deepWood, mix(midWood, litCrown, clump), smoothstep(0.12, 0.88, crownA * 0.5 + crownB * 0.5));
+              float woodMix = smoothstep(0.18, 0.72, forestW) * 0.90;
+              col = mix(col, woodCol, woodMix);
+            }
+
+            // 3. Exposed Apennine limestone strata on high peaks (> 260m)
+            float alpineRock = smoothstep(260.0, 560.0, vFarWorld.y) * smoothstep(0.35, 0.78, meso);
+            col = mix(col, vec3(0.46, 0.43, 0.38), alpineRock * 0.38);
+
+            // 4. Broad Tyrrhenian Sea coast SW
+            if (waterW > 0.02) {
+              float wMask = smoothstep(0.15, 0.62, waterW);
+              float wave = sin(g.x * 0.012 + uTime * 0.7) * cos(g.y * 0.014 - uTime * 0.55) * 0.5 + 0.5;
+              vec3 coastalJade = vec3(0.10, 0.29, 0.35);
+              vec3 seaAzure = vec3(0.07, 0.20, 0.32);
+              vec3 wCol = mix(coastalJade, seaAzure, smoothstep(0.4, 0.95, waterW));
+              vec3 viewD = normalize(cameraPosition - vFarWorld);
+              vec3 halfV = normalize(normalize(uSunDir) + viewD);
+              float glint = pow(max(0.0, halfV.y), 48.0) * (0.45 + 0.55 * wave) * (1.0 - uNight);
+              wCol += vec3(0.95, 0.84, 0.62) * glint * 0.55;
+              col = mix(col, wCol, wMask);
+              tgFarRough = mix(tgFarRough, 0.22, wMask);
+            }
+
+            col *= 0.94 + macro * 0.12;
+          }
+
+          // Gentle painterly aerial perspective toward horizon mountains (preserves silhouette & legibility!)
+          float hazeT = smoothstep(14000.0, 46000.0, camDist) * 0.54;
+          vec3 aerialTint = mix(flin(uFogColor), vec3(0.36, 0.47, 0.60), 0.35);
+          col = mix(col, aerialTint, hazeT);
+
+          diffuseColor.rgb = col;
+          totalEmissiveRadiance += tgFarEmit;
+        }`
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+        roughnessFactor = tgFarRough;`
       )
       .replace(
         "#include <dithering_fragment>",
         `#include <dithering_fragment>
-        gl_FragColor.a = 0.25;`
+        gl_FragColor.a = (vFarArch > 0.5 && vFarArch < 2.5) ? 0.85 : 0.25;`
       );
   };
-  mat.customProgramCacheKey = () => "tg-city-far-v2";
+  mat.customProgramCacheKey = () => "tg-city-far-v4";
   return mat;
 }
 

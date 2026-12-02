@@ -263,6 +263,17 @@
       }
     });
     g.globalAlpha = 1;
+    if (opts.outline) {
+      g.setLineDash([]);
+      path(opts.outline, true);
+      g.globalAlpha = 0.2;
+      g.fillStyle = style.view;
+      g.fill();
+      g.globalAlpha = 1;
+      g.strokeStyle = style.view;
+      g.lineWidth = 2.2 * dpr;
+      g.stroke();
+    }
     (opts.marks || []).forEach(function (n) {
       var sx = X(n.x), sy = Y(n.z), r = 4 * dpr;
       g.fillStyle = style.mark;

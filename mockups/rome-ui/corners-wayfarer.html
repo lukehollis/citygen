@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roma · Corners · 3 Wayfarer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/roma.css">
+<link rel="stylesheet" href="assets/play.css">
+<link rel="stylesheet" href="assets/play2.css">
+<style>
+/* Corners 3: WAYFARER. Open-world adventure habits (the Assassin's Creed family): the player is
+   on foot most of the time and the screen is nearly empty. A compass across the top carries the
+   places worth walking to, with distances; the errand is one line top left; keys you can press now
+   are bottom right; arriving somewhere new announces it and adds it to the codex (the left sidebar).
+   Most common task served: walk, notice what is near, go to it, learn what it is. */
+.stage[data-view="aerial"] .backdrop { background-image: url(assets/aerial-forum.jpg); }
+.tl { position: absolute; left: 16px; top: 14px; display: flex; gap: 12px; align-items: flex-start; }
+.tl .seal-btn { width: 44px; height: 44px; }
+.tc { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: grid; justify-items: center; gap: 14px; }
+.tr { position: absolute; right: 18px; top: 16px; text-align: right; line-height: 1.15; border: 0; background: none; cursor: pointer; }
+.tr b { display: block; font: 700 18px/1 var(--display); letter-spacing: .08em; }
+.tr small { font-style: italic; font-size: 14.5px; }
+.bl { position: absolute; left: 16px; bottom: 16px; display: flex; align-items: flex-end; gap: 12px; }
+.bl .tondo { --t: 124px; padding: 7px; }
+.bl .purse { display: inline-flex; align-items: center; gap: 6px; font: 700 15px/1 var(--display); margin-bottom: 6px; }
+.bl .purse .ico { color: var(--gold); }
+.br { position: absolute; right: 18px; bottom: 18px; }
+.nameplate { left: 50%; top: 46%; }
+.tag-a { left: 47%; top: 66%; } .tag-b { left: 62%; top: 30%; }
+.panel { position: absolute; left: 16px; top: 74px; width: min(430px, calc(100vw - 32px)); max-height: calc(100% - 74px - 170px); z-index: 3 !important; }
+.stage[data-side="open"] .tl .objective { display: none; }
+</style>
+</head>
+<body>
+<nav class="review" id="review" data-page="corners-wayfarer" aria-label="Review"></nav>
+<div class="stage" id="stage" data-view="street" data-side="closed">
+  <div class="backdrop"></div>
+  <span class="tag pinmark tag-a aerial-only">Basilica Julia</span>
+  <span class="tag pinmark tag-b aerial-only">Basilica Aemilia</span>
+  <span class="nameplate shade street-only"><b>Flavia Paulla</b><small>wool-seller</small></span>
+  <span class="cross street-only"></span>
+
+  <div class="tl not-time">
+    <button class="plaque purple seal-btn" id="menu" data-bare title="Menu"></button>
+    <div class="objective shade" data-part="objective"></div>
+  </div>
+  <div class="tc not-time">
+    <div class="cbar" data-part="cbar"></div>
+    <div class="found" data-part="found"></div>
+  </div>
+  <button class="tr shade not-time" data-view="time" title="Open the time control"><b>AD 320</b><small>16:40 · hora undecima</small></button>
+
+  <button class="handle not-time" data-side="open" title="Open the codex"><span data-ico></span><i>Codex</i><em>1</em></button>
+  <section class="panel mosaic fresco not-time" id="panel" hidden>
+    <header class="panel-head marble"><h2 class="incised" id="panelTitle"></h2><button class="plaque sm" id="panelClose" aria-label="Close"></button></header>
+    <div class="panel-body veil scrolly" id="panelBody"></div>
+  </section>
+
+  <div class="bl not-time">
+    <div class="tondo"><canvas id="mini"></canvas></div>
+    <span class="purse shade" id="purse"></span>
+  </div>
+  <div class="br keys shade not-time" data-part="keys"></div>
+
+  <section class="tm-read marble slab time-only" id="tmRead"></section>
+  <footer class="tm-slab marble slab time-only" id="tmSlab"></footer>
+</div>
+<script src="assets/data.js"></script>
+<script src="assets/icons.js"></script>
+<script src="assets/tex.js"></script>
+<script src="assets/mock.js"></script>
+<script src="assets/play.js"></script>
+<script src="assets/play2.js"></script>
+<script>
+  document.querySelectorAll("[data-ico]").forEach(function (el) { el.innerHTML = RomeIcon("tablet", 18); });
+  document.getElementById("purse").innerHTML = RomeIcon("coins", 18) + "12 nummi";
+  RomePlay.boot({ start: "street", place: ["Forum Romanum", "Forum, Capitol and Palatine"], view: { x: 0, z: 0, bearing: 32, reach: 600 }, sidebar: { aerial: "codex", street: "codex" }, onView: RomeParts.fill });
+</script>
+</body>
+</html>

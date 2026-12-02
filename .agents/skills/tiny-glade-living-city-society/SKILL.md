@@ -22,10 +22,11 @@ Living World Compiler (livingWorld.ts)
   ├── Bidirectional Social Graph (11 relation types + factions + vici)
   ├── Period Coinage / Barter + Historical Crisis & Mare Clausum Shocks
   ├── Closed-Loop Shop Stock, Carrier Restocks, Wages, Sportula & Purchases
+  ├── Optional Counterfactual Reality Modifiers (realityEngine.ts → RealityEconomyModifiers)
   └── 3D Social Clustering Plans (Salutatio, Escorts, Face-to-Face Pairs) + Carried Props
         │
         ▼
-Stateless Crowd Kinematics & Instanced Props (crowd.ts) ──► Scene Controller (scene.ts)
+Stateless Crowd Kinematics, Counterfactual Crowd Stance & Instanced Props (crowd.ts) ──► Scene Controller (scene.ts)
         │
         ▼
 Soft Presence & Sanitized District Rumors (/api/rome/world-clock) + AI Persona Grounding
@@ -65,10 +66,10 @@ Every era must reflect real historical institutions — never leak classical tro
 
 ### 6. Physical 3D Social Clustering, Natural Kinematics & Carried Props
 - **Dawn *Salutatio* Queues:** Queue living clients outdoors in an arc facing their living patron's home doorway (`-509 .. 549 CE`).
-- **Walking Escorts (*Adsectatores* / *Armigeri*):** 1–2 living retainers trail behind their walking elite patron (`1.85 m` / `3.25 m`, matching heading). Guarantee single-pass patron evaluation via `evalStamp` and exact patron solving in `ensureExactAgent`.
+- **Walking Escorts (*Adsectatores* / *Armigeri*):** 1–2 living retainers follow their walking elite patron via a **time-lagged path trail** (evaluating a cloned patron state `1.25 s` / `2.25 s` earlier with a slight clamped sidewalk `offset`) — **never** a rigid `-forward(patron.heading) * dist` lever arm, which whips sideways at `4.5+ m/s` and clips buildings on sharp corners or turnarounds. Guarantee single-pass patron evaluation via `evalStamp` and exact patron solving in `ensureExactAgent`.
 - **Face-to-Face Conversations:** Symmetric outdoor encounter pairs stand `1.36 m` apart facing directly toward each other (`dot > 0.95`) in synchronized `Talk` animation. Guard against one-sided ghosts when either partner is in `salutatio`, `escort`, or visitor engagement.
-- **Natural Velocities:** Keep outdoor walking speed strictly bounded (`<= 3.3 m/s`). Never compress distant waypoints into fixed short intervals or flip sidewalk offsets at turnarounds.
-- **Instanced Carried Props & Night Lanterns:** Render `basket`, `amphora`, `scroll`, `sack`, and emissive `lantern` via 5 compact `InstancedMesh`es synced across both GLB and procedural crowds (`0` draw-call bloat).
+- **Natural Velocities:** Keep outdoor walking speed strictly bounded (`<= 3.3 m/s`). Never compress distant waypoints into fixed short intervals or flip sidewalk offsets at turnarounds. Any velocity gate MUST also assert a non-trivial sample count (`comparedWalkers >= 20`) so a property mismatch never silently passes or fails with `0` comparisons.
+- **Instanced Carried Props & Night Lanterns:** Render `basket`, `amphora`, `scroll`, `sack`, and emissive `lantern` via 5 compact `InstancedMesh`es synced across both GLB and procedural crowds (`0` draw-call bloat). **Three.js merge invariant:** primitives such as `CylinderGeometry`/`BoxGeometry` (indexed) and `IcosahedronGeometry` (non-indexed) fail `mergeGeometries()` unless normalized first — always convert parts via `(g.index ? g.toNonIndexed() : g)`, throw loudly if `mergeGeometries` returns `null`, and dispose temporary sub-geometries.
 
 ### 7. Lightweight Presence, Sanitized Rumors & Real AI Grounding
 - Dynamic Next.js 16 API routes (`/api/rome/world-clock`) MUST call `await connection()` from `'next/server'`.
@@ -76,13 +77,18 @@ Every era must reflect real historical institutions — never leak classical tro
 - Shared district rumors MUST use bounded ring buffers (`<= 30` entries), short TTL pruning, and strict topic-template classification — **never** store or broadcast raw user text or PII.
 - Ground AI resident conversations (`civs.mused.com`) strictly in real live simulation state: lifespan, genealogy, purse, inventory, living social circle, faction, *vicus*, calendar day, recent transactions/encounters, and active district rumors. Never inject fake or mock facts.
 
+### 8. Counterfactual Reality Branch Compatibility
+- `Crowd.setRealityState(state)` and `LivingRomanWorld(..., realityMod)` accept optional counterfactual snapshots from `RealityEngine` (see `tiny-glade-counterfactual-realities`).
+- When on canonical `'baseline'` (`state === null || state.isBaseline`), both MUST execute the exact unperturbed UTC-lockstep path with zero drift. When a counterfactual branch is active, scale active living headcount by `sqrt(populationRatio)`, apply spatial evacuation/sheltering/quarantine/defense behavior deterministically per lot condition, shutter damaged/quarantined shops, and propagate counterfactual price, wage, supply, and wealth multipliers without mutating baseline state.
+
 ## Mandatory Quality Gates
 
 After any change to schedules, calendars, economy, social graphs, crowd kinematics, props, or world-clock sync, run **all three** checks sequentially and require exit code `0`:
 
 ```bash
-# 1. Type safety & strict zero-warning lint
+# 1. Type safety (project + skill gate script with @/* paths) & strict zero-warning lint
 pnpm exec tsc --noEmit
+pnpm exec tsc -p .agents/skills/tiny-glade-living-city-society/scripts/tsconfig.json --noEmit
 pnpm exec eslint <touched-files> --max-warnings=0
 
 # 2. 7-Gate Living City Society Quality Audit (6 historical eras + lockstep + clustering + API)

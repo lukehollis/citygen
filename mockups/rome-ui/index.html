@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roma · interface pages</title>
+<style>
+  body { margin: 0; background: #f6f4ee; color: #1f1b18; font: 400 16px/1.5 system-ui, -apple-system, sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding: 36px 24px 60px; }
+  h1 { font-size: 28px; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 38px 0 10px; }
+  p { margin: 0 0 12px; max-width: 760px; }
+  .lede { font-size: 18px; color: #4a4038; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 18px; }
+  .card { display: block; background: #fff; border: 1px solid #d9d2c4; border-radius: 8px; overflow: hidden; color: inherit; text-decoration: none; }
+  .card:hover { border-color: #a3261c; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
+  .card img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: #ddd; }
+  .card div { padding: 12px 14px 14px; }
+  .card b { display: block; font-size: 17px; }
+  .card em { display: block; color: #a3261c; font-style: normal; font-weight: 600; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; margin: 2px 0 6px; }
+  .card span { color: #4a4038; font-size: 14.5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; background: #fff; border: 1px solid #d9d2c4; }
+  th, td { text-align: left; padding: 8px 10px; border-top: 1px solid #e6e0d4; vertical-align: top; }
+  th { background: #efeadf; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+  ul { margin: 0 0 12px; padding-left: 20px; max-width: 760px; }
+  .small .card img { aspect-ratio: 16 / 9; }
+  .muted { color: #6b6158; font-size: 14px; }
+  .sheet { display: grid; gap: 14px; }
+  .vrow { display: grid; grid-template-columns: minmax(220px, 1.15fr) repeat(4, minmax(0, 1fr)); gap: 10px; align-items: start; background: #fff; border: 1px solid #d9d2c4; border-radius: 8px; padding: 12px; }
+  .vrow > a { display: block; color: #6b6158; font-size: 12px; text-decoration: none; text-align: center; }
+  .vrow > a img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 4px; border: 1px solid #d9d2c4; margin-bottom: 3px; }
+  .vrow > a:hover img { border-color: #a3261c; }
+  .vcopy a { color: inherit; text-decoration: none; } .vcopy b { font-size: 17px; }
+  .vcopy em { display: block; color: #a3261c; font-style: normal; font-weight: 600; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; margin: 2px 0 5px; }
+  .vcopy p { font-size: 14px; margin: 0 0 6px; color: #4a4038; }
+  .vcopy p.first { color: #1f1b18; font-weight: 600; }
+  @media (max-width: 860px) { .vrow { grid-template-columns: 1fr 1fr; } .vcopy { grid-column: 1 / -1; } }
+  @media (max-width: 860px) { .cards { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Roma: Corners, round two</h1>
+  <p class="lede">Seven variations of the Corners game screen, each shown from above and on foot, with the left sidebar closed and open. Four borrow the habits of a game family; three are hybrids.</p>
+
+  <h2>What the player actually does</h2>
+  <p>Rome is two games on one map: an overseer’s city simulation from above and a citizen’s role-playing game on foot, with a timeline no other game has. Ranked by how often it happens:</p>
+  <table>
+    <tr><th>The player…</th><th>How often</th><th>So the screen must…</th></tr>
+    <tr><td>Moves and looks</td><td>constantly</td><td>keep the middle empty; nothing modal</td></tr>
+    <tr><td>Wonders “where am I, what is that?”</td><td>constantly</td><td>answer without a click: place name, name plates, compass or plan</td></tr>
+    <tr><td>Acts on what is in front of them (talk, enter, inspect)</td><td>every few seconds</td><td>one prompt or one click, with the commands beside the thing selected</td></tr>
+    <tr><td>Heads for something (errand, person, monument)</td><td>every minute</td><td>show direction and distance while they walk</td></tr>
+    <tr><td>Checks what they carry or uses it</td><td>every few minutes</td><td>keep the satchel visible, not behind a button</td></tr>
+    <tr><td>Reads up on a person or a place</td><td>when curious</td><td>use the sidebar (dossier, codex), never the middle</td></tr>
+    <tr><td>Switches between overseer and citizen</td><td>several times a session</td><td>one key, and the corner anchors stay where they were</td></tr>
+    <tr><td>Checks how the city stands</td><td>often from above, rarely on foot</td><td>a few figures always in view; the rest one click away</td></tr>
+    <tr><td>Moves through time</td><td>a few times a session, but it is the point</td><td>make the year always visible and itself the button; say what happens next and that an age change takes about a minute</td></tr>
+    <tr><td>Looks for one person, place or year</td><td>occasionally</td><td>lists in the sidebar, named moments on the timeline</td></tr>
+  </table>
+  <p class="muted" style="margin-top:10px">The timeline is explored four ways: stepping to the next thing that happens while standing still, jumping to a named moment, running the years to watch the city grow, and following one person or building through its life. Each variation below favours some of these.</p>
+
+  <h2>The seven</h2>
+  <div class="sheet">
+  <div class="vrow">
+    <div class="vcopy"><a href="corners-command.html"><b>1 · Command</b></a><em>Strategy-game habits (the Age of Empires family)</em><p>You are an overseer who clicks things. The selection fills a card bottom centre, its commands sit in a grid bottom left, the plan and its lenses bottom right, stores along the top.</p><p class="first">Puts first: click a person or building, read it, act on it.</p></div>
+    <a href="corners-command.html#aerial"><img src="assets/thumbs/t-command-air.jpg" alt="1 · Command, bird's-eye, sidebar closed"><span>from above · sidebar closed</span></a>
+    <a href="corners-command.html#aerial+open"><img src="assets/thumbs/t-command-air-open.jpg" alt="1 · Command, bird's-eye, sidebar open"><span>from above · sidebar open</span></a>
+    <a href="corners-command.html#street"><img src="assets/thumbs/t-command-foot.jpg" alt="1 · Command, on foot, sidebar closed"><span>on foot · sidebar closed</span></a>
+    <a href="corners-command.html#street+open"><img src="assets/thumbs/t-command-foot-open.jpg" alt="1 · Command, on foot, sidebar open"><span>on foot · sidebar open</span></a>
+  </div>
+  <div class="vrow">
+    <div class="vcopy"><a href="corners-council.html"><b>2 · Council</b></a><em>Grand-strategy habits (the Civilization family)</em><p>You read the whole city and move time on purpose. Yields across the top, what is being built top left, a banner on every quarter, and an age dial that steps to the next thing that happens.</p><p class="first">Puts first: see how the city stands, advance time, see what changed.</p></div>
+    <a href="corners-council.html#aerial"><img src="assets/thumbs/t-council-air.jpg" alt="2 · Council, bird's-eye, sidebar closed"><span>from above · sidebar closed</span></a>
+    <a href="corners-council.html#aerial+open"><img src="assets/thumbs/t-council-air-open.jpg" alt="2 · Council, bird's-eye, sidebar open"><span>from above · sidebar open</span></a>
+    <a href="corners-council.html#street"><img src="assets/thumbs/t-council-foot.jpg" alt="2 · Council, on foot, sidebar closed"><span>on foot · sidebar closed</span></a>
+    <a href="corners-council.html#street+open"><img src="assets/thumbs/t-council-foot-open.jpg" alt="2 · Council, on foot, sidebar open"><span>on foot · sidebar open</span></a>
+  </div>
+  <div class="vrow">
+    <div class="vcopy"><a href="corners-wayfarer.html"><b>3 · Wayfarer</b></a><em>Open-world adventure habits (the Assassin’s Creed family)</em><p>You are on foot and the screen is nearly empty. A compass carries the places worth walking to; arriving somewhere new announces it and adds it to the codex.</p><p class="first">Puts first: walk, notice what is near, go to it, learn what it is.</p></div>
+    <a href="corners-wayfarer.html#aerial"><img src="assets/thumbs/t-wayfarer-air.jpg" alt="3 · Wayfarer, bird's-eye, sidebar closed"><span>from above · sidebar closed</span></a>
+    <a href="corners-wayfarer.html#aerial+open"><img src="assets/thumbs/t-wayfarer-air-open.jpg" alt="3 · Wayfarer, bird's-eye, sidebar open"><span>from above · sidebar open</span></a>
+    <a href="corners-wayfarer.html#street"><img src="assets/thumbs/t-wayfarer-foot.jpg" alt="3 · Wayfarer, on foot, sidebar closed"><span>on foot · sidebar closed</span></a>
+    <a href="corners-wayfarer.html#street+open"><img src="assets/thumbs/t-wayfarer-foot-open.jpg" alt="3 · Wayfarer, on foot, sidebar open"><span>on foot · sidebar open</span></a>
+  </div>
+  <div class="vrow">
+    <div class="vcopy"><a href="corners-satchel.html"><b>4 · Satchel</b></a><em>Sandbox habits (the Minecraft family)</em><p>Your hands come first. Nine numbered slots with the purse, daylight and errand progress above them; a crosshair; a log of what just happened.</p><p class="first">Puts first: carry, hand over, buy and use things without opening a menu.</p></div>
+    <a href="corners-satchel.html#aerial"><img src="assets/thumbs/t-satchel-air.jpg" alt="4 · Satchel, bird's-eye, sidebar closed"><span>from above · sidebar closed</span></a>
+    <a href="corners-satchel.html#aerial+open"><img src="assets/thumbs/t-satchel-air-open.jpg" alt="4 · Satchel, bird's-eye, sidebar open"><span>from above · sidebar open</span></a>
+    <a href="corners-satchel.html#street"><img src="assets/thumbs/t-satchel-foot.jpg" alt="4 · Satchel, on foot, sidebar closed"><span>on foot · sidebar closed</span></a>
+    <a href="corners-satchel.html#street+open"><img src="assets/thumbs/t-satchel-foot-open.jpg" alt="4 · Satchel, on foot, sidebar open"><span>on foot · sidebar open</span></a>
+  </div>
+  <div class="vrow">
+    <div class="vcopy"><a href="corners-stances.html"><b>5 · Two stances</b></a><em>Hybrid: Command above, Wayfarer on foot</em><p>The corner anchors never move, but what fills them changes with the stance: stores, selection and commands from above; compass, errand, satchel and keys on foot.</p><p class="first">Puts first: switching between overseer and citizen without relearning the screen.</p></div>
+    <a href="corners-stances.html#aerial"><img src="assets/thumbs/t-stances-air.jpg" alt="5 · Two stances, bird's-eye, sidebar closed"><span>from above · sidebar closed</span></a>
+    <a href="corners-stances.html#aerial+open"><img src="assets/thumbs/t-stances-air-open.jpg" alt="5 · Two stances, bird's-eye, sidebar open"><span>from above · sidebar open</span></a>
+    <a href="corners-stances.html#street"><img src="assets/thumbs/t-stances-foot.jpg" alt="5 · Two stances, on foot, sidebar closed"><span>on foot · sidebar closed</span></a>
+    <a href="corners-stances.html#street+open"><img src="assets/thumbs/t-stances-foot-open.jpg" alt="5 · Two stances, on foot, sidebar open"><span>on foot · sidebar open</span></a>
+  </div>
+  <div class="vrow">
+    <div class="vcopy"><a href="corners-ages.html"><b>6 · Ages</b></a><em>Hybrid: Council’s time with Wayfarer’s walking</em><p>The timeline is the one thing only this game has, so the age dial and a strip of the ages are always on screen, and every codex entry offers “see it built” and “see it ruined”.</p><p class="first">Puts first: stand somewhere, then move through time without leaving the spot.</p></div>
+    <a href="corners-ages.html#aerial"><img src="assets/thumbs/t-ages-air.jpg" alt="6 · Ages, bird's-eye, sidebar closed"><span>from above · sidebar closed</span></a>
+    <a href="corners-ages.html#aerial+open"><img src="assets/thumbs/t-ages-air-open.jpg" alt="6 · Ages, bird's-eye, sidebar open"><span>from above · sidebar open</span></a>
+    <a href="corners-ages.html#street"><img src="assets/thumbs/t-ages-foot.jpg" alt="6 · Ages, on foot, sidebar closed"><span>on foot · sidebar closed</span></a>
+    <a href="corners-ages.html#street+open"><img src="assets/thumbs/t-ages-foot-open.jpg" alt="6 · Ages, on foot, sidebar open"><span>on foot · sidebar open</span></a>
+  </div>
+  <div class="vrow">
+    <div class="vcopy"><a href="corners-tabs.html"><b>7 · Tabs</b></a><em>Hybrid: Satchel with one tabbed sidebar</em><p>Six small medallions on the left edge open the sidebar on that tab and ride along its edge. The plan carries three orbs (purse, hour, year).</p><p class="first">Puts first: flipping between satchel, errands, people and city while playing.</p></div>
+    <a href="corners-tabs.html#aerial"><img src="assets/thumbs/t-tabs-air.jpg" alt="7 · Tabs, bird's-eye, sidebar closed"><span>from above · sidebar closed</span></a>
+    <a href="corners-tabs.html#aerial+open"><img src="assets/thumbs/t-tabs-air-open.jpg" alt="7 · Tabs, bird's-eye, sidebar open"><span>from above · sidebar open</span></a>
+    <a href="corners-tabs.html#street"><img src="assets/thumbs/t-tabs-foot.jpg" alt="7 · Tabs, on foot, sidebar closed"><span>on foot · sidebar closed</span></a>
+    <a href="corners-tabs.html#street+open"><img src="assets/thumbs/t-tabs-foot-open.jpg" alt="7 · Tabs, on foot, sidebar open"><span>on foot · sidebar open</span></a>
+  </div>
+  </div>
+  <p class="muted" style="margin-top:10px">Click any thumbnail to open that page in that state. In the page, the strip at the top switches view and sidebar; Tab switches view.</p>
+
+  <h1 style="margin-top:56px;font-size:22px">Earlier: the game screen in three layouts</h1>
+  <p class="lede">What the player sees while simply playing, in the Roman materials (marble, mosaic, bronze, fresco, papyrus). The same parts every time: Menu, date and hour, the city's figures, the panel buttons, the round plan, the satchel. Three ways to arrange them.</p>
+  <div class="cards">
+    <a class="card" href="play-portico.html"><img src="assets/thumb-play-portico.jpg" alt=""><div><b>1 · Portico</b><em>A full frame</em><span>Marble entablature above, columns at the sides, and a stylobate below carrying the medallions, the plan and the satchel. The most architecture, the most chrome.</span></div></a>
+    <a class="card" href="play-corners.html"><img src="assets/thumb-play-corners.jpg" alt=""><div><b>2 · Corners</b><em>Floating, minimal</em><span>No bars. Four small clusters in the corners and a row of medallions at the bottom; the whole middle of the screen is the city.</span></div></a>
+    <a class="card" href="play-stele.html"><img src="assets/thumb-play-stele.jpg" alt=""><div><b>3 · Stele</b><em>Side rail</em><span>Every button on one marble stele down the left edge, with a thin fascia across the top for the date and figures. The right and bottom stay open.</span></div></a>
+  </div>
+  <p class="muted" style="margin-top:10px">Each opens in bird's-eye view with nothing open. Use the Walk medallion (or the bar at the top) to see it on foot; click any medallion to open its panel.</p>
+
+  <h2 style="margin-top:46px">Further studies: three information architectures</h2>
+  <p>Each of these organises the same city around a different question, rather than rearranging the same parts.</p>
+
+  <h2>The design problem</h2>
+  <p>A visitor lands in a living city of about 800,000 people that can be seen in any of 2,400 years, from above or on foot. Ten kinds of information compete for the screen. What they need, in order:</p>
+  <ul>
+    <li><b>Orientation:</b> where am I, when am I, what am I looking at?</li>
+    <li><b>Finding:</b> a person (Cicero), a place (the Forum), a moment (63 BC). Today these are three different mechanisms.</li>
+    <li><b>Following:</b> a resident's day, a good's journey, the city's growth.</li>
+    <li><b>Acting:</b> talk, run an errand, change the year, without the interface burying the city.</li>
+  </ul>
+  <p>A dock of ten buttons makes the visitor learn our filing system before they can use it. Each study below replaces the dock with one organising idea.</p>
+
+  <div class="cards">
+    <a class="card" href="regionarium.html"><img src="assets/thumb-regionarium.jpg" alt=""><div><b>A · Regionarium</b><em>Filed under where</em><span>An index of the city's quarters on the left; one ledger on the right with the same five sections for whatever place is in view. Borrowed from the late Roman regionary catalogues.</span></div></a>
+    <a class="card" href="fasti.html"><img src="assets/thumb-fasti.jpg" alt=""><div><b>B · Fasti</b><em>Filed under when</em><span>The day and the ages are always on screen, one inside the other. A single running list says what is happening, from this hour out to this age. Topics are filters.</span></div></a>
+    <a class="card" href="cicerone.html"><img src="assets/thumb-cicerone.jpg" alt=""><div><b>C · Cicerone</b><em>Not filed: you ask</em><span>A guide, one question bar, and suggested questions about what is on screen. Answers arrive as cards; pin the ones you want to keep. No dock, no panels.</span></div></a>
+  </div>
+  <p class="muted" style="margin-top:10px">In each page, use the bar at the top to switch between bird's-eye, street level and the time control, and open “Design notes” for the reasoning and trade-offs.</p>
+
+  <h2>Where each thing lives</h2>
+  <table>
+    <tr><th></th><th>A · By place</th><th>B · By time</th><th>C · By asking</th></tr>
+    <tr><td>Main navigation</td><td>The plan and the list of quarters</td><td>The two clocks (hour, year)</td><td>The question bar and its suggestions</td></tr>
+    <tr><td>World status</td><td>Ledger of “Vrbs Roma”</td><td>“This age” at the end of the list</td><td>“How big is the city?”</td></tr>
+    <tr><td>Economy</td><td>“What comes in”, per place</td><td>Trade filter; cart and market hours on the day band</td><td>“What do people eat, and where from?”</td></tr>
+    <tr><td>Resources</td><td>“What stands here”, per place</td><td>Works filter</td><td>“Where can I find water?”</td></tr>
+    <tr><td>Map</td><td>Always on, as the index</td><td>Small plan; “go there” on every item</td><td>Numbered pins on the scene</td></tr>
+    <tr><td>People, named figures</td><td>“Who is here”, in their quarter</td><td>People filter; the selected person's day on the band</td><td>“Who would I have heard of?”, “Who is that?”</td></tr>
+    <tr><td>On foot: errands, satchel</td><td>Last sections of the street's ledger</td><td>Errands in the list; satchel above the band</td><td>“What is my errand?”, “What am I carrying?”, pinned</td></tr>
+    <tr><td>Time control</td><td>Which quarters were built up when</td><td>The ages strip, opened: events in four lanes</td><td>“Show me Rome when…” moments</td></tr>
+    <tr><td>Best for</td><td>Understanding what is in front of you; comparing places</td><td>Watching the city live and change; first-time “what's going on?”</td><td>First five minutes; finding one thing fast</td></tr>
+    <tr><td>Main risk</td><td>Two columns are wide; people are hard to find without search</td><td>Reference facts are a filter away; band is tall</td><td>No fixed home for anything; depends on good suggestions</td></tr>
+  </table>
+  <p class="muted" style="margin-top:10px">They are not exclusive. A sensible product is one of these as the spine with a piece of another: for example A's ledger with C's question bar as its search, or B's band under either.</p>
+
+  <h2>Earlier: one layout in three skins</h2>
+  <div class="cards small">
+    <a class="card" href="imperium.html"><div><b>Imperium</b><em>Strategy console</em><span>Limestone, tufa, oak, gilt bronze.</span></div></a>
+    <a class="card" href="aedile.html"><div><b>Aedile</b><em>City planner</em><span>Steel, concrete, blueprint.</span></div></a>
+    <a class="card" href="domus.html"><div><b>Domus</b><em>Roman house</em><span>Portico, fresco, mosaic.</span></div></a>
+  </div>
+  <p class="muted" style="margin-top:14px">All pages are static: no server or build. Backdrops are stills from the running city in AD 320. Counts come from the plan and the simulation as it ran; per-quarter people and deliveries marked ≈ are the city totals shared out by built area; resident names other than Titus Licinius Priscus and Aurelia Severa are placeholders.</p>
+</main>
+</body>
+</html>

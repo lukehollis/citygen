@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roma · study B · Fasti (organised by time)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/roma.css">
+<style>
+/* Study B: FASTI. Everything is filed under WHEN.
+   Two clocks are always on screen, one inside the other: the day (what moves at which hour) and the
+   ages (what was built, burned and decided in which century). Beside them, one running list of what
+   is happening, from this hour out to this age. There are no topic panels: topics are filters. */
+.stage[data-view="aerial"] .backdrop { background-image: url(assets/aerial-colosseum.jpg); }
+
+/* --- the band: day above, ages below --- */
+.band { position: absolute; inset: auto 0 0 0; z-index: 4; padding: 0 14px 6px;
+  border-style: solid; border-width: 14px 0 0 0; border-image: var(--rh-tex-frame) 48 / 14px 0 0 0 round; box-shadow: 0 -8px 20px rgba(0,0,0,.55); }
+.day { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 16px; padding: 10px 0 8px; }
+.now { display: grid; align-content: start; gap: 5px; }
+.now .t { display: flex; align-items: baseline; gap: 8px; }
+.now .t b { font: 700 34px/1 var(--display); letter-spacing: .04em; }
+.now .t span { font-style: italic; font-size: 15px; }
+.chart { display: grid; grid-template-columns: 150px minmax(0, 1fr); column-gap: 10px; row-gap: 3px; position: relative; align-content: start; }
+.chart .lab { font: 700 10.5px/15px var(--display); letter-spacing: .06em; text-transform: uppercase; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chart .lab.me { color: var(--minium); }
+.chart .lane { position: relative; height: 15px; background: rgba(58,45,38,.07); box-shadow: inset 0 0 0 1px rgba(58,45,38,.12); }
+.chart .lane i { position: absolute; top: 2px; bottom: 2px; display: flex; align-items: center; padding: 0 5px; overflow: hidden; white-space: nowrap; font: italic 400 11.5px/1 var(--body); color: #fff; }
+.chart .sky { background: linear-gradient(90deg, #26243f 0 20%, #c7774a 25%, #f1d58a 30%, #f6e9b8 50%, #f1d58a 70%, #c7774a 75%, #26243f 80% 100%); }
+.chart .hours { position: relative; height: 15px; font: 700 10.5px/15px var(--display); }
+.chart .hours span { position: absolute; transform: translateX(-50%); }
+.chart .hours em { position: absolute; transform: translateX(-50%); font: italic 400 11.5px/15px var(--body); color: #6b5a4d; }
+.hand { position: absolute; top: -3px; bottom: -3px; width: 4px; border-radius: 2px; background: #b88a45 var(--rh-tex-btn) 0 0 / var(--tile); border: 1px solid #4a3112; box-shadow: 3px 2px 5px rgba(0,0,0,.4); transform: translateX(-50%); z-index: 2; }
+.ages-strip { position: relative; display: grid; grid-template-columns: 236px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding-top: 6px; border-top: 1px solid var(--stone-line); }
+.ages-strip .k { font: 700 11px/1.2 var(--display); letter-spacing: .12em; text-transform: uppercase; }
+.ages-strip .k b { color: var(--minium); font-size: 14px; }
+.mini-eras { position: relative; display: flex; height: 20px; border: 1px solid var(--stone-ink); }
+.mini-eras span { flex: none; min-width: 0; overflow: hidden; padding: 3px 5px; font: 700 10px/1.3 var(--display); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; text-overflow: ellipsis; border-right: 1px solid var(--stone-ink); }
+.mini-eras span.on { background: rgba(163,38,28,.16); color: var(--minium); }
+.mini-eras .hand { top: -4px; bottom: -4px; }
+
+/* --- acta: the running list --- */
+.acta { position: absolute; left: 12px; top: 12px; bottom: 248px; width: 388px; z-index: 2; display: flex; flex-direction: column; }
+.acta-head { padding: 8px 10px 9px 12px; box-shadow: inset 0 -2px 4px rgba(0,0,0,.2), 0 2px 5px rgba(0,0,0,.4); }
+.acta-head .top { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+.acta-head h2 { flex: 1; font-size: 17px; }
+.filters { display: flex; flex-wrap: wrap; gap: 4px; }
+.acta-body { flex: 1; min-height: 0; padding: 4px 13px 12px; }
+.acta-body .rubric small { font: italic 400 13px/1 var(--body); letter-spacing: 0; text-transform: none; color: var(--dim); }
+.items { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+.item { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; align-items: start; padding: 6px 8px; line-height: 1.3; }
+.item[hidden] { display: none; }
+.item .ico { margin-top: 2px; color: var(--gold); }
+.item .w { display: block; font: 700 10.5px/1.3 var(--display); letter-spacing: .08em; text-transform: uppercase; color: #c9b596; }
+.item.sel { outline: 2px solid var(--gold); outline-offset: 1px; }
+.item .plaque { margin-top: 2px; }
+
+/* --- detail of the chosen item --- */
+.detail { position: absolute; right: 12px; top: 64px; width: 316px; z-index: 2; padding: 12px 14px; }
+.detail h3 { font-size: 16px; text-align: center; }
+.detail .l { text-align: center; font-style: italic; font-size: 14.5px; margin: 2px 0 8px; }
+.detail .life { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font: 700 12px/1 var(--display); }
+.detail .life span { height: 7px; border: 1px solid var(--stone-ink); }
+.detail .life i { display: block; height: 100%; background: var(--minium); }
+.detail p { margin: 8px 0; font-size: 15px; }
+
+.topright { position: absolute; right: 12px; top: 12px; z-index: 3; display: flex; gap: 6px; }
+.topright .seg { display: flex; } .topright .seg .plaque + .plaque { margin-left: -2px; }
+.datetab { position: absolute; left: calc(412px + (100% - 412px - 340px) / 2); top: 10px; transform: translateX(-50%); z-index: 2; display: grid; justify-items: center; padding: 5px 40px 6px; border: 0; white-space: nowrap;
+  clip-path: polygon(24px 0, calc(100% - 24px) 0, calc(100% - 24px) 30%, 100% 14%, 100% 86%, calc(100% - 24px) 70%, calc(100% - 24px) 100%, 24px 100%, 24px 70%, 0 86%, 0 14%, 24px 30%); filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); }
+.datetab b { font: 700 19px/1.15 var(--display); letter-spacing: .14em; }
+.datetab small { font-size: 13.5px; font-style: italic; }
+.tondo { position: absolute; right: 16px; bottom: 262px; z-index: 3; padding: 8px; border-radius: 50%; line-height: 0; background: #5a2132 var(--rh-tex-accent) 0 0 / var(--tile);
+  box-shadow: inset 0 2px 3px rgba(255,220,200,.4), inset 0 -3px 6px rgba(0,0,0,.6), 0 0 0 2px #e8c170, 0 6px 16px rgba(0,0,0,.6); }
+.tondo canvas { width: 132px; height: 132px; display: block; border-radius: 50%; box-shadow: 0 0 0 2px #1f1b1b; }
+.sel-tag { left: 57%; top: 44%; }
+.street-prompt { left: 58%; bottom: 300px; transform: translateX(-50%); z-index: 2; }
+.waypoint { left: 60%; top: 30%; }
+.waypoint span { padding: 1px 8px; border-radius: 999px; background: rgba(38,16,12,.88); font: 700 12.5px/1.3 var(--display); }
+.satchel { position: absolute; right: 168px; bottom: 262px; z-index: 3; width: 250px; }
+
+/* --- time view: the ages opened --- */
+.board { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 5; padding: 12px 16px 10px; }
+.board-top { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.board-top .sp { flex: 1; }
+.moments { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px; align-items: center; }
+.moments span.k { font: italic 400 15px/1 var(--body); margin-right: 4px; }
+.lanes { position: relative; display: grid; grid-template-columns: 170px minmax(0, 1fr); column-gap: 10px; }
+.lanes .eras { grid-column: 2; display: flex; height: 22px; border-top: 2px solid var(--stone-ink); border-bottom: 1px solid var(--stone-ink); }
+.lanes .eras span { flex: none; min-width: 0; overflow: hidden; padding: 4px 5px; font: 700 10.5px/1.3 var(--display); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; text-overflow: ellipsis; border-right: 1px solid var(--stone-ink); }
+.lanes .lab { font: 700 11px/22px var(--display); letter-spacing: .06em; text-transform: uppercase; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lanes .lane { position: relative; height: 22px; border-bottom: 1px solid rgba(58,45,38,.16); }
+.lanes .lane i { position: absolute; top: 6px; width: 9px; height: 9px; border-radius: 50%; transform: translateX(-50%); box-shadow: 0 0 0 1px rgba(0,0,0,.45); }
+.lanes .pop { position: relative; height: 44px; border-bottom: 1px solid rgba(58,45,38,.16); }
+.lanes .pop svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lanes .ax { grid-column: 2; position: relative; height: 16px; font: 700 10.5px/1.7 var(--display); }
+.lanes .ax span { position: absolute; transform: translateX(-50%); }
+.lanes .hand { top: -4px; bottom: 14px; }
+.lanes .hand b { position: absolute; left: 100%; top: 26px; margin-left: 6px; padding: 3px 10px; border: 2px solid #e8c170; border-radius: 3px; background: #5a2132 var(--rh-tex-accent) 0 0 / var(--tile); color: #f6e2b4; font: 700 12.5px/1.2 var(--display); letter-spacing: .08em; white-space: nowrap; }
+.readout { position: absolute; left: 14px; top: 14px; width: 330px; padding: 13px 16px; }
+.readout .y { font: 700 40px/1.05 var(--display); letter-spacing: .08em; }
+.passed { position: absolute; right: 14px; top: 14px; width: 330px; padding: 11px 14px; }
+
+@media (max-width: 1180px) { .detail { display: none; } .acta { width: 340px; } .datetab { left: calc(364px + (100% - 364px) / 2); } }
+</style>
+</head>
+<body>
+<nav class="review" aria-label="Review">
+  <b>Roma · three information architectures</b>
+  <a href="regionarium.html">A · By place</a>
+  <a href="fasti.html" aria-current="page">B · By time</a>
+  <a href="cicerone.html">C · By asking</a>
+  <a href="index.html">All</a>
+  <span class="sp"></span>
+  <span>View:</span>
+  <button data-view="aerial" aria-pressed="true">Bird's-eye</button>
+  <button data-view="street" aria-pressed="false">Street level</button>
+  <button data-view="time" aria-pressed="false">Time control</button>
+  <button class="notes-btn" id="notesBtn">Design notes</button>
+</nav>
+
+<aside class="notes" id="notes" hidden>
+  <h2>B · Fasti: everything filed under <em>when</em></h2>
+  <p>What makes this city unlike a map is that it moves: carts wait for nightfall, a baker's day has a shape, quarters fill and empty over centuries. This study makes time the spine of the interface.</p>
+  <h3>THE PROBLEM IT SOLVES</h3>
+  <p>The visitor has two clocks to manage (the hour and the year) and today they live in different places, one of them behind a modal. And a city of 800,000 gives no hint of what is worth looking at <em>now</em>. Here both clocks are always visible, one inside the other, and one running list says what is happening, nearest first.</p>
+  <h3>HOW IT IS ORGANISED</h3>
+  <table>
+    <tr><td>Bottom band</td><td>The day: light, when carts, markets and porters move, and the day of whoever is selected. Under it, the ages as a thin strip that opens into the full time control.</td></tr>
+    <tr><td>Acta (left)</td><td>One list in widening rings: this hour, later today, this year, in living memory, this age.</td></tr>
+    <tr><td>World status, economy, resources, people</td><td>Not panels: filters on the list (People, Trade, Works, State and faith).</td></tr>
+    <tr><td>Map</td><td>A small plan; every list item has a "go there".</td></tr>
+    <tr><td>Errands, inventory</td><td>On foot the list becomes "around you now" with errands in it; the satchel sits above the band.</td></tr>
+    <tr><td>Time control</td><td>The same strip, opened: events in four lanes, population, and named moments to jump to.</td></tr>
+  </table>
+  <h3>GOOD AT</h3>
+  <ul><li>"What is going on?" and "what should I watch?" for a first-time visitor.</li><li>Following something: a person's day, a good's hours, a century's disasters.</li><li>Makes the cost of changing era visible before you commit.</li></ul>
+  <h3>WEAK AT</h3>
+  <ul><li>Reference lookups ("how many baths?") are a filter away rather than a page.</li><li>The band takes about 230 px of height permanently.</li><li>A list sorted by time hides things that never change (the monuments).</li></ul>
+  <p><small>Cart, market and porter hours are the rules the simulation uses (heavy goods by night from Caesar's law). The resident's day is a sample.</small></p>
+</aside>
+
+<div class="stage" id="stage" data-view="aerial">
+  <div class="backdrop"></div>
+  <span class="tag pinmark sel-tag aerial-only" id="selTag"></span>
+
+  <section class="acta mosaic fresco not-time">
+    <header class="acta-head marble">
+      <div class="top"><button class="plaque purple caps sm" id="menu"></button><h2 class="incised" id="actaTitle"></h2><span class="live"></span></div>
+      <div class="filters" id="filters"></div>
+    </header>
+    <div class="acta-body veil scrolly" id="actaBody"></div>
+  </section>
+
+  <button class="datetab marble not-time" id="datetab" title="Open the ages"></button>
+  <div class="topright not-time">
+    <span class="plaque sm" style="font-style:italic;font-weight:400" id="find"></span>
+    <span class="seg"><button class="plaque sm" data-view="aerial" id="mAir"></button><button class="plaque sm" data-view="street" id="mWalk"></button></span>
+  </div>
+  <aside class="detail marble slab aerial-only" id="detail"></aside>
+
+  <div class="pinmark waypoint street-only" id="waypoint"></div>
+  <div class="prompt mosaic slim street-prompt street-only"><kbd>E</kbd><span>Talk to <b>Flavia Paulla</b><small>wool-seller</small></span></div>
+  <ul class="floor tesserae satchel street-only" id="satchel"></ul>
+
+  <div class="tondo not-time"><canvas id="mini"></canvas></div>
+
+  <footer class="band marble not-time">
+    <div class="day">
+      <div class="now" id="now"></div>
+      <div class="chart" id="chart"></div>
+    </div>
+    <div class="ages-strip">
+      <div class="k">The ages · <b id="yearK"></b></div>
+      <div class="mini-eras" id="miniEras"></div>
+      <button class="plaque sm" data-view="time" id="openAges"></button>
+    </div>
+  </footer>
+
+  <section class="readout marble slab time-only" id="readout"></section>
+  <aside class="passed papyrus scroll time-only" id="passed"></aside>
+  <footer class="board marble slab time-only">
+    <div class="board-top" id="boardTop"></div>
+    <div class="moments" id="moments"></div>
+    <div class="lanes" id="lanes"></div>
+  </footer>
+</div>
+
+<script src="assets/data.js"></script>
+<script src="assets/icons.js"></script>
+<script src="assets/tex.js"></script>
+<script src="assets/mock.js"></script>
+<script>
+(function () {
+  var M = RomeMock, D = RomeData, I = RomeIcon, $ = function (id) { return document.getElementById(id); };
+  var stage = $("stage");
+  RomeTex.dress("domus");
+  var MAP = { land: "#e7e0d1", quarter: "#d2c7b1", water: "#7fa3b5", street: "#8a7868", major: "#4f4036", wall: "#6b5a4d", site: "#3a2d26", ruin: "#a59c8c", green: "#9aa77a", mark: "#b8860b", view: "#a3261c" };
+  var c = M.city, s = M.selected, NOW = 16.67, Y = c.year, span = D.range[1] - D.range[0], filter = "all";
+  var figures = D.figures.filter(function (f) { return f.here; });
+  var H = function (h) { return (h / 24) * 100 + "%"; };
+
+  $("menu").innerHTML = I("menu", 15) + " Menu";
+  $("find").innerHTML = I("search", 14) + " Find";
+  $("mAir").innerHTML = I("eagle", 15) + " Bird's-eye";
+  $("mWalk").innerHTML = I("walk", 15) + " On foot";
+  $("openAges").innerHTML = I("hourglass", 14) + " Open the ages";
+  $("selTag").innerHTML = I("people", 13) + s.name;
+  $("waypoint").innerHTML = I("pin", 26) + "<span>Lacus Juturnae · 412 m</span>";
+  $("datetab").innerHTML = '<b class="incised">A·V·C ' + M.toRoman(M.auc(Y)) + "</b><small>" + M.fmtYear(Y) + " · " + c.era + "</small>";
+  $("satchel").innerHTML = [0, 1, 2, 3, 4].map(function (i) { var it = M.inventory[i]; return "<li" + (i === 3 ? ' class="sel"' : "") + ' title="' + it.name + '">' + I(it.icon, 24) + (it.qty > 1 ? "<span>" + it.qty + "</span>" : "") + "</li>"; }).join("");
+
+  // --- the day
+  $("now").innerHTML = '<div class="t"><b>' + c.clock + "</b><span>" + c.hora + '</span></div><div class="row"><button class="plaque sm purple"><i class="live"></i> Live · ' + c.visitors + '</button><button class="plaque sm">' + I("pause", 13) + '</button><button class="plaque sm">1×</button><button class="plaque sm">6×</button><button class="plaque sm">24×</button></div><div class="fine">Everyone in the city shares this clock.</div>';
+  var KIND = { home: "#55607f", errand: "#a8822e", work: "#8e3b2a", meal: "#5f8a45", leisure: "#3f7f8c" };
+  var ROMAN_H = ["prima", "tertia", "sexta", "nona", "duodecima"];
+  function lane(label, bars, cls) {
+    return '<span class="lab ' + (cls || "") + '">' + label + '</span><div class="lane">' + bars.map(function (b) { return '<i title="' + (b[3] || "") + '" style="left:' + H(b[0]) + ";width:" + H(b[1] - b[0]) + ";background:" + b[2] + '">' + (b[3] || "") + "</i>"; }).join("") + "</div>";
+  }
+  $("chart").innerHTML =
+    '<span></span><div class="hours">' + [0, 3, 6, 9, 12, 15, 18, 21, 24].map(function (h) { return '<span style="left:' + H(h) + '">' + h + "</span>"; }).join("") + "</div>" +
+    '<span class="lab">Light</span><div class="lane sky">' + ROMAN_H.map(function (n, i) { return '<em style="position:absolute;left:' + H(6.5 + i * 2.75) + ';font:italic 400 11px/15px var(--body);color:#5a4326">' + n + "</em>"; }).join("") + "</div>" +
+    lane("Carts, heavy goods", [[0, 5, "#3a2d26", "grain, wine, oil, firewood: by night"], [20, 24, "#3a2d26", "by night"]]) +
+    lane("Market stalls", [[4, 10, "#5f8a45", "vegetables, fruit, fish"]]) +
+    lane("Porters and shops", [[6, 18, "#a8822e", "cloth, water, pottery, metal"]]) +
+    lane(s.name.split(" ")[0] + "'s day", s.plan.map(function (p) { return [p.from, p.to, KIND[p.kind], p.label]; }), "me") +
+    '<div class="hand" style="left:calc(160px + (100% - 160px) * ' + NOW / 24 + ')"></div>';
+
+  // --- the ages, collapsed
+  $("yearK").textContent = M.fmtYear(Y);
+  $("miniEras").innerHTML = D.eras.map(function (e) { return '<span class="' + (Y >= e.from && Y < e.to ? "on" : "") + '" style="width:' + ((Math.min(e.to, D.range[1]) - e.from) / span) * 100 + '%">' + e.name + "</span>"; }).join("") + '<div class="hand" style="left:' + M.yearT(Y) * 100 + '%"></div>';
+
+  // --- acta
+  var go = '<button class="plaque sm" title="Go there">' + I("target", 13) + "</button>";
+  function item(cat, icon, when, text, sel) { return '<li class="item wax' + (sel ? " sel" : "") + '" data-cat="' + cat + '">' + I(icon, 20) + '<div><span class="w">' + when + "</span>" + text + "</div>" + go + "</li>"; }
+  var FEED = {
+    aerial: [
+      ["This hour", c.hora, [
+        ["people", "people", "now", "<b>" + s.name + "</b> is " + s.now + ".", true],
+        ["trade", "sack", "moving now", "<b>Wool and cloth</b> on porters' backs from the Porta Aurelia: 24 routes."],
+        ["trade", "water", "moving now", "<b>Water</b> carried from the Lacus Juturnae to the shops: 14 routes."],
+        ["people", "walk", "now", "<b>1,199</b> of the 1,600 residents followed are out of doors."],
+      ]],
+      ["Later today", "", [
+        ["people", "people", "17:00", s.name.split(" ")[0] + " leaves the archive for the Baths of Trajan."],
+        ["trade", "grain", "20:00, nightfall", "The carts roll: <b>grain, wine, oil and firewood</b> on 100 routes. Wagons are kept off the streets by day."],
+        ["trade", "sack", "04:00, before dawn", "Vegetables, fruit and fish come in to the stalls: 24 routes."],
+      ]],
+      ["This year", M.fmtYear(Y), [
+        ["people", "laurel", "in Rome", "<b>Helena</b>, the emperor's mother, is living at the Sessorian Palace."],
+        ["state", "laurel", "in Rome", "<b>Sylvester</b> is bishop; the Lateran basilica is rising."],
+        ["state", "laurel", "away", "<b>Constantine</b> rules from Trier, Sirmium and Serdica."],
+        ["works", "stone", "building", "<b>2</b> monuments are under construction; 144 stand and 6 are in ruin."],
+      ]],
+      ["In living memory", "", M.chronicle.slice().reverse().map(function (e) { return ["state", "scroll", M.fmtYear(e.year) + " · " + (Y - e.year) + " years ago", "<b>" + e.title + ".</b> " + e.text]; })],
+      ["This age", "", [["state", "column", "AD 312 to 476", "<b>" + c.era + ".</b> About 800,000 people, holding steady (" + c.trend + "% a decade)."]]],
+    ],
+    street: [
+      ["Within earshot", "now", M.residents.slice(3, 5).concat(M.residents.slice(2, 3)).map(function (r) { return ["people", r.out ? "walk" : "house", r.job, "<b>" + r.name + "</b> is " + r.doing + "."]; })],
+      ["Your errands", "", [
+        ["me", "amphora", "before nightfall", "<b>Carry water</b> to the shops of the Campus. Collected; 412 m to go. 26 " + c.coin + ".", true],
+        ["me", "laurel", "today", "<b>Call on Sylvester</b> at the Lateran Patriarchium. 20 " + c.coin + "."],
+        ["me", "column", "any time", "<b>Learn the city:</b> one of three sights seen."],
+      ]],
+      ["Open on this street", c.hora, [
+        ["trade", "bread", "open till dusk", "<b>Bakery (pistrinum)</b> of Aurelia Severa: bread baked before dawn."],
+        ["trade", "wine", "open", "<b>Hot-food bar (thermopolium):</b> stew, bread and spiced wine."],
+      ]],
+      ["Later today", "", [["trade", "grain", "20:00, nightfall", "Keep to the wall: the carts roll with grain, wine, oil and firewood."]]],
+    ],
+  };
+  var CHIPS = { aerial: [["all", "All"], ["people", "People"], ["trade", "Trade"], ["works", "Works"], ["state", "State and faith"]], street: [["all", "All"], ["people", "People"], ["me", "My errands"], ["trade", "Shops"]] };
+  function renderActa() {
+    var v = stage.dataset.view === "street" ? "street" : "aerial";
+    $("actaTitle").textContent = v === "street" ? "Around you" : "Acta";
+    $("filters").innerHTML = CHIPS[v].map(function (f) { return '<button class="plaque sm' + (filter === f[0] ? " purple" : "") + '" data-filter="' + f[0] + '">' + f[1] + "</button>"; }).join("");
+    $("actaBody").innerHTML = FEED[v].map(function (g) {
+      var rows = g[2].filter(function (r) { return filter === "all" || r[0] === filter; });
+      return rows.length ? '<h3 class="rubric">' + g[0] + (g[1] ? " <small>" + g[1] + "</small>" : "") + '</h3><ul class="items">' + rows.map(function (r) { return item(r[0], r[1], r[2], r[3], r[4]); }).join("") + "</ul>" : "";
+    }).join("");
+  }
+  $("detail").innerHTML = '<h3 class="incised">' + s.name + '</h3><div class="l">' + s.line + '</div><div class="life">' + s.born + '<span><i style="width:' + s.lifePct + '%"></i></span>' + s.died + "</div><p><b>" + c.clock + ":</b> " + s.now + '. His day is the red row on the band below.</p><div class="row" style="justify-content:center"><button class="plaque sm">' + I("eye", 14) + ' Follow</button><button class="plaque sm purple">' + I("talk", 14) + ' Converse</button><button class="plaque sm">' + I("house", 14) + " Enter</button></div>";
+
+  // --- the ages, opened
+  var LANES = [["Built", ["construction", "founding", "renewal"], "#b8860b"], ["Fire, flood, plague", ["fire", "flood", "earthquake", "plague", "famine", "destruction"], "#c2452d"], ["War and state", ["war", "siege", "sack", "political", "migration"], "#3a2d26"], ["Faith and letters", ["religious", "cultural", "other"], "#6a4a8c"]];
+  $("readout").innerHTML = '<div style="font:700 11.5px/1 var(--display);letter-spacing:.16em">The ages</div><div class="y incised">' + M.fmtYear(Y) + "</div><div><b>" + c.era + "</b></div><p style='margin:6px 0 0'>c. 800,000 people · 158 monuments · 23 great streets. Changing age rebuilds the city: about a minute.</p>";
+  $("passed").innerHTML = '<h3 style="font-size:14px;color:var(--minium)">Just passed</h3>' + M.chronicle.slice().reverse().map(function (e) { return '<p style="margin:5px 0"><b>' + M.fmtYear(e.year) + "</b> · " + e.title + "</p>"; }).join("");
+  $("boardTop").innerHTML = ["back", "rewind", "play", "forward", "chevron"].map(function (n, i) { return '<button class="plaque sm' + (i === 2 ? " purple" : "") + '">' + I(n, 15) + "</button>"; }).join("") +
+    '<span class="fine" style="margin-left:8px">25 years a second · forward or back</span><span class="sp"></span><button class="plaque purple">Enter Rome in ' + M.fmtYear(Y) + '</button><button class="plaque" data-view="aerial">Close</button>';
+  $("moments").innerHTML = '<span class="k">Show me Rome…</span>' + D.moments.map(function (m) { return '<button class="plaque sm' + (m.year === 271 ? " purple" : "") + '">' + m.q + " · " + M.fmtYear(m.year) + "</button>"; }).join("");
+  $("lanes").innerHTML = '<span></span><div class="eras">' + D.eras.map(function (e) { return '<span style="width:' + ((Math.min(e.to, D.range[1]) - e.from) / span) * 100 + '%">' + e.name + "</span>"; }).join("") + "</div>" +
+    '<span class="lab" style="line-height:44px">People</span><div class="pop"><svg viewBox="0 0 1000 44" preserveAspectRatio="none"><path d="' + M.popPath(1000, 44, true) + '" fill="rgba(163,38,28,.14)"/><path d="' + M.popPath(1000, 44) + '" fill="none" stroke="#a3261c" stroke-width="1.8" vector-effect="non-scaling-stroke"/></svg></div>' +
+    LANES.map(function (L) {
+      return '<span class="lab">' + L[0] + '</span><div class="lane">' + D.events.filter(function (e) { return L[1].indexOf(e.kind) >= 0; }).map(function (e) { return '<i title="' + M.fmtYear(e.year) + " · " + e.title + '" style="left:' + M.yearT(e.year) * 100 + "%;background:" + L[2] + '"></i>'; }).join("") + "</div>";
+    }).join("") +
+    '<span></span><div class="ax">' + [-1000, -800, -600, -400, -200, 1, 200, 400, 600, 800, 1000, 1200, 1400].map(function (y) { return '<span style="left:' + M.yearT(y) * 100 + '%">' + M.fmtYear(y) + "</span>"; }).join("") + "</div>" +
+    '<div class="hand" style="left:calc(180px + (100% - 180px) * ' + M.yearT(Y) + ')"><b>' + M.fmtYear(Y) + "</b></div>";
+
+  function setView(v) {
+    stage.dataset.view = v;
+    filter = "all";
+    document.querySelectorAll(".review [data-view]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.view === v)); });
+    $("mAir").setAttribute("aria-pressed", String(v === "aerial"));
+    $("mWalk").setAttribute("aria-pressed", String(v === "street"));
+    renderActa();
+    M.drawPlan($("mini"), MAP, v === "street" ? { span: 520, cx: 380, cz: -300, marks: figures, view: { x: 380, z: -300, bearing: 20, reach: 90 } } : { span: 7200, marks: figures, view: { x: 620, z: 190, bearing: -42, reach: 700 } });
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-view], [data-filter], #datetab, #notesBtn");
+    if (!t) return;
+    if (t.id === "notesBtn") { $("notes").hidden = !$("notes").hidden; return; }
+    if (t.dataset.view) return setView(t.dataset.view);
+    if (t.id === "datetab") return setView("time");
+    if (t.dataset.filter) { filter = t.dataset.filter; renderActa(); }
+  });
+  setView((location.hash || "#aerial").slice(1));
+})();
+</script>
+</body>
+</html>

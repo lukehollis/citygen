@@ -6,6 +6,7 @@
 // park, district, building, and room.
 import type { V2 } from './geo'
 import { centroid, dist, distToSegment, pointInPolygon, polygonArea } from './geo'
+import { buildCampagnaAtlasZones, type RegionalLandscape } from './campagna'
 import { hashString, makeRng } from './rng'
 import type { Trade } from './society'
 import { buildCanonicalStreetStory } from './stories'
@@ -26,6 +27,18 @@ export type AtlasCategory =
   | 'street'
   | 'piazza_clearing'
   | 'courtyard'
+  | 'suburb_village'
+  | 'nearby_city'
+  | 'forest_region'
+  | 'farm_region'
+  | 'consular_road'
+  | 'river_hill'
+  | 'suburb_village'
+  | 'nearby_city'
+  | 'forest_region'
+  | 'farm_region'
+  | 'consular_road'
+  | 'river_hill'
 
 export type PropPolicy =
   | 'park_serene'
@@ -289,7 +302,8 @@ export function resolveAtlasAt(
     if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) continue
     if (!zoneContains(zn, p)) continue
     const ph = activePhaseAt(zn.phases, year)
-    if (ph && isGreenPolicy(ph.propPolicy)) isProtectedGreen = true
+    const isUrbanGreen = zn.priority >= 95 || zn.category === 'park_horti' || zn.category === 'mausoleum_grove' || zn.category === 'cemetery'
+    if (isUrbanGreen && ph && isGreenPolicy(ph.propPolicy)) isProtectedGreen = true
     const d = Math.hypot(x - zn.center[0], z - zn.center[1])
     const score = zn.priority * 1000 - d * 0.25 - zn.radius * 0.1
     if (score > bestScore) {
@@ -345,7 +359,10 @@ export function resolveAtlasAt(
 
   const parts: string[] = []
   if (bestClearing) parts.push(`${bestClearing.name}: ${bestClearing.summary}`)
-  if (bestZone && phase) parts.push(`${bestZone.name} (${phase.label}): ${phase.summary}`)
+  if (bestZone && phase) {
+    const zHead = phase.label && phase.label !== bestZone.name ? `${bestZone.name} (${phase.label})` : bestZone.name
+    parts.push(`${zHead}: ${phase.summary}`)
+  }
   if (bestStreet) parts.push(`Along ${bestStreet.name} — ${bestStreet.story ?? bestStreet.summary}`)
   const prediction = parts.length
     ? parts.join(' ')
@@ -1232,8 +1249,24 @@ function greeneryPolicy(g: Green): { category: AtlasCategory; propPolicy: PropPo
   }
 }
 
-function defaultPolicyForDistrict(id: string, use: string): { policy: PropPolicy; trades: string[]; summary: string } {
+function defaultPolicyForDistrict(id: string, use: string, midYear = 100): { policy: PropPolicy; trades: string[]; summary: string } {
   const low = id.toLowerCase()
+  const isMedieval = midYear >= 600 || /medieval|abitato|borgo|ripa|monti|lateran/i.test(low)
+  if (/villages/.test(low) || midYear < -550) {
+    return { policy: 'village_hamlet', trades: ['figulus', 'lanarius'], summary: 'Early Iron Age hilltop village of thatched huts, hearth enclosures, and communal pasture before Rome unified.' }
+  }
+  if (isMedieval) {
+    if (/borgo/.test(low)) {
+      return { policy: 'market_general', trades: ['osteria', 'fornaio', 'speziale', 'cambiavalute'], summary: 'Walled medieval pilgrim town of hostels, bakeries, relic-sellers, and narrow stone alleys leading toward St. Peter’s.' }
+    }
+    if (/ripa|trastevere/.test(low)) {
+      return { policy: 'market_fish', trades: ['pescivendolo', 'barcaiolo', 'conciatore', 'osteria'], summary: 'Medieval riverside quarter of fishmongers, boatmen, tanners, vaulted botteghe, and fortified bridgehead towers.' }
+    }
+    if (/monti|lateran/.test(low)) {
+      return { policy: 'village_hamlet', trades: ['ortolano', 'fabbro', 'fornaio', 'osteria'], summary: 'Quiet medieval Disabitato hill quarter of noble towers, monastic basilicas, walled vineyards, and kitchen gardens.' }
+    }
+    return { policy: 'residential_insula', trades: ['fornaio', 'osteria', 'fabbro', 'calzolaio', 'tessitore'], summary: 'Medieval Roman rione of stone houses, noble brick tower-fortresses, vaulted street botteghe, and tucked neighborhood piazzas.' }
+  }
   if (/emporium/.test(low) || use === 'port') {
     return { policy: 'port_marble_cargo', trades: ['marmorarius', 'lignarius', 'olearius', 'vinarius'], summary: 'Riverfront warehouse and cargo district unloading grain, amphorae, timber, and marble.' }
   }
@@ -1249,13 +1282,28 @@ function defaultPolicyForDistrict(id: string, use: string): { policy: PropPolicy
   if (/trastevere/.test(low) || use === 'industrial') {
     return { policy: 'guild_leather', trades: ['coriarius', 'figulus', 'fullonica', 'pistrinum'], summary: 'Working-class artisan and riverfront quarter of tanners, leatherworkers, potters, and grain millers.' }
   }
-  if (/palatine|aventine|caelian|lateran|velia/.test(low) || use === 'palace' || use === 'civic') {
+  if (/palatine|aventine|caelian|velia/.test(low) || use === 'palace' || use === 'civic') {
     return { policy: 'residential_elite', trades: ['medicus', 'unguentarius', 'pistrinum', 'vinarius'], summary: 'Hilltop residential quarter of courtyard domus, temple precincts, apothecaries, and shaded gardens.' }
   }
-  if (/villages/.test(low)) {
-    return { policy: 'village_hamlet', trades: ['figulus', 'lanarius', 'pistrinum'], summary: 'Early proto-urban hilltop village before merging into the unified city.' }
-  }
   return { policy: 'residential_insula', trades: ['pistrinum', 'thermopolium', 'fullonica', 'sutor', 'medicus'], summary: 'Urban neighborhood of multi-storey insulae, streetfront tabernae, bakeries, and domestic courtyards.' }
+}
+
+const SYNTHETIC_MEDIEVAL_LANE_PREFIX: Partial<Record<PropPolicy, { latin: string; english: string }[]>> = {
+  market_fish: [{ latin: 'Via della Pescheria', english: 'Fishmongers’ Way' }, { latin: 'Vicolo della Ripa', english: 'Riverbank Lane' }],
+  market_meat_oil: [{ latin: 'Via dei Macellai', english: 'Butchers’ Lane' }, { latin: 'Via del Mercato', english: 'Market Street' }],
+  market_produce: [{ latin: 'Via degli Orti', english: 'Gardeners’ Lane' }, { latin: 'Via del Campo', english: 'Produce Way' }],
+  market_general: [{ latin: 'Via dei Mercanti', english: 'Merchants’ Street' }, { latin: 'Via del Borgo', english: 'Borgo Street' }],
+  guild_leather: [{ latin: 'Via dei Conciatori', english: 'Tanners’ Lane' }, { latin: 'Vicolo dei Calzolai', english: 'Cobblers’ Alley' }],
+  guild_gold_bankers: [{ latin: 'Via dei Banchi', english: 'Bankers’ Street' }, { latin: 'Via degli Orefici', english: 'Goldsmiths’ Lane' }],
+  guild_bronze_crafts: [{ latin: 'Via dei Calcarari', english: 'Lime-Burners’ Way' }, { latin: 'Vicolo dei Fonditori', english: 'Foundry Alley' }],
+  guild_dyers_textiles: [{ latin: 'Via dei Giubbonari', english: 'Tailors’ Street' }, { latin: 'Vicolo dei Tintori', english: 'Dyers’ Alley' }],
+  guild_potters_mills: [{ latin: 'Via dei Mulini', english: 'Millers’ Lane' }, { latin: 'Vicolo dei Vasai', english: 'Potters’ Alley' }],
+  guild_iron_subura: [{ latin: 'Via dei Fabbri', english: 'Blacksmiths’ Lane' }, { latin: 'Via della Suburra', english: 'Suburra Lane' }],
+  civic_archive_scribes: [{ latin: 'Via dei Notai', english: 'Notaries’ Lane' }, { latin: 'Via del Campidoglio', english: 'Communal Way' }],
+  forum_approach: [{ latin: 'Via del Foro', english: 'Forum Ruins Way' }, { latin: 'Vicolo delle Colonne', english: 'Columns Alley' }],
+  residential_elite: [{ latin: 'Via delle Torri', english: 'Noble Towers Way' }, { latin: 'Via del Monastero', english: 'Monastery Lane' }],
+  residential_insula: [{ latin: 'Vicolo delle Botteghe', english: 'Artisans’ Alley' }, { latin: 'Via del Rione', english: 'Rione Lane' }],
+  village_hamlet: [{ latin: 'Via delle Vigne', english: 'Vineyard Track' }, { latin: 'Vicolo degli Orti', english: 'Orchard Lane' }],
 }
 
 const SYNTHETIC_VICUS_PREFIX: Record<PropPolicy, { latin: string; english: string }[]> = {
@@ -1299,6 +1347,7 @@ export interface BuildAtlasInput {
   greenery: { g: Green; pts: V2[]; life: { from: number; to: number } }[]
   sites: { id: string; name: string; type: string; x: number; z: number; rot: number; L: number; W: number; from: number; to: number }[]
   streets: StreetLine[]
+  campagna?: RegionalLandscape
 }
 
 /**
@@ -1316,6 +1365,16 @@ export function buildInitialUrbanAtlas(inp: BuildAtlasInput): CityUrbanAtlas {
     const c = centroid(pts)
     const area = Math.abs(polygonArea(pts))
     const radius = Math.max(30, Math.sqrt(area / Math.PI))
+    const greenMidYr = Math.round((Math.max(inp.w0, life.from) + Math.min(inp.w1, life.to)) * 0.5)
+    const greenStageLabel = g.kind === 'marsh'
+      ? 'Valley Marshland'
+      : g.kind === 'cemetery'
+        ? 'Funerary Precinct'
+        : greenMidYr < -150
+          ? 'Open Floodplain & Pastures'
+          : greenMidYr >= 550
+            ? 'Monastic Gardens & Vineyards'
+            : 'Protected Park & Imperial Horti'
     zones.push({
       id: `green:${g.id}`,
       name: g.name || meta.latin,
@@ -1332,7 +1391,7 @@ export function buildInitialUrbanAtlas(inp: BuildAtlasInput): CityUrbanAtlas {
           from: Math.max(-1000, life.from),
           to: Math.min(2050, life.to),
           stage: 'parkland',
-          label: g.kind === 'marsh' ? 'Valley Marshland' : g.kind === 'cemetery' ? 'Funerary Precinct' : 'Protected Park & Imperial Horti',
+          label: greenStageLabel,
           latinLabel: meta.latin,
           summary: meta.summary,
           dominantTrades: [],
@@ -1349,19 +1408,22 @@ export function buildInitialUrbanAtlas(inp: BuildAtlasInput): CityUrbanAtlas {
   }
 
   // 3. Plan districts as lower-priority urban fabric backdrop (so every point in every district has a labeled zone)
+  const eraMidYear = Math.round((inp.w0 + inp.w1) / 2)
   for (const ctx of inp.districts) {
     if (ctx.d.id.startsWith('infill-') || ctx.d.id.startsWith('suburb-belt-') || ctx.poly.length < 3) continue
     if (['garden', 'farmland'].includes(ctx.d.use ?? '')) continue
     const c = centroid(ctx.poly)
     const area = Math.abs(polygonArea(ctx.poly))
     const radius = Math.max(40, Math.sqrt(area / Math.PI))
-    const def = defaultPolicyForDistrict(ctx.d.id, ctx.d.use ?? 'residential')
     const from = Math.max(-1000, ctx.life.from)
     const to = Math.min(2050, ctx.life.to)
+    const def = defaultPolicyForDistrict(ctx.d.id, ctx.d.use ?? 'residential', Math.max(from, Math.min(to, eraMidYear)))
+    const rawName = ctx.d.name || ctx.d.id
+    const shortDistrictName = /medieval abitato/i.test(rawName) ? 'Abitato (Campo Marzio)' : rawName.replace(/\s*\(.*\)$/, '')
     zones.push({
       id: `dist:${ctx.d.id}`,
-      name: ctx.d.name || ctx.d.id,
-      latinName: (ctx.d.name || ctx.d.id).replace(/\s*\(.*\)$/, ''),
+      name: shortDistrictName,
+      latinName: shortDistrictName,
       category: /village/i.test(ctx.d.id) ? 'village_pagus' : 'district',
       center: c,
       radius,
@@ -1374,7 +1436,7 @@ export function buildInitialUrbanAtlas(inp: BuildAtlasInput): CityUrbanAtlas {
           from,
           to,
           stage: /village/i.test(ctx.d.id) ? 'village' : /medieval|borgo|abitato/i.test(ctx.d.id) ? 'medieval' : 'urban',
-          label: ctx.d.name || ctx.d.id,
+          label: shortDistrictName,
           summary: def.summary,
           dominantTrades: def.trades,
           density: ctx.d.density ?? 0.6,
@@ -1382,6 +1444,11 @@ export function buildInitialUrbanAtlas(inp: BuildAtlasInput): CityUrbanAtlas {
         },
       ],
     })
+  }
+
+  // 4. Regional Campagna / Hinterland Atlas (extramural villages, nearby cities, forests, farming plains, consular roads, rivers/mountains)
+  if (inp.campagna) {
+    zones.push(...buildCampagnaAtlasZones(inp.campagna))
   }
 
   const atlas: CityUrbanAtlas = { zones, streets: [], clearings: [] }
@@ -1411,21 +1478,41 @@ export function enrichAtlasStreetsAndClearings(
     const res = resolveAtlasAt(atlas, mid[0], mid[1], midYear, { includeStreets: false })
     const matched = s.name ? STREET_DESIGNATIONS.find(d => d.match.test(s.name!)) : undefined
     const rng = makeRng(hashString(`atlas-st|${sid}|${Math.round(mid[0])},${Math.round(mid[1])}`))
-    const synthList = SYNTHETIC_VICUS_PREFIX[res.propPolicy] ?? SYNTHETIC_VICUS_PREFIX.residential_insula
+    const isMedievalEra = midYear >= 600
+    const isPrehistoricEra = midYear < -550 || res.phase?.stage === 'village'
+    let synthList = isMedievalEra
+      ? (SYNTHETIC_MEDIEVAL_LANE_PREFIX[res.propPolicy] ?? SYNTHETIC_MEDIEVAL_LANE_PREFIX.residential_insula!)
+      : (SYNTHETIC_VICUS_PREFIX[res.propPolicy] ?? SYNTHETIC_VICUS_PREFIX.residential_insula)
+    // Porticus Margaritaria was an Imperial construction (~27 BCE+); use Republican Vicus Argentarius earlier!
+    if (!isMedievalEra && res.propPolicy === 'guild_gold_bankers' && midYear < -27) {
+      synthList = [{ latin: 'Vicus Argentarius', english: 'Bankers’ Street' }, { latin: 'Sacra Via', english: 'Sacred Way Approach' }]
+    }
     const synth = synthList[Math.floor(rng() * synthList.length)]
     const from = Math.max(-1000, s.life.from)
     const to = Math.min(2050, s.life.to)
-    const name = s.name || `${synth.english}${res.zone ? ` (${res.zone.latinName})` : ''}`
+    const shortZone = res.zone
+      ? (res.phase?.latinLabel ?? res.zone.latinName).replace(/\s*\(.*\)$/, '').trim()
+      : ''
+    const name = s.name || `${synth.english}${shortZone ? ` (${shortZone})` : ''}`
     const latinName = matched?.latin ?? (s.name ? s.name.replace(/\s*\(.*\)$/, '') : synth.latin)
     const dominantTrades = matched?.trades ?? res.dominantTrades
-    const summary = matched?.summary ?? (res.zone && res.phase
-      ? `${s.major ? 'Primary avenue' : 'Local lane'} serving ${res.zone.name}: ${res.phase.summary}`
-      : `${s.major ? 'Paved urban street' : 'Residential alley'} threading through the built quarters.`)
+    // Keep street summary distinct from res.phase.summary so zone + street never duplicate verbatim text!
+    const summary = matched?.summary ?? (shortZone
+      ? isPrehistoricEra
+        ? `Hilltop footpath crossing ${shortZone}.`
+        : isMedievalEra
+          ? `${s.major ? 'Medieval thoroughfare' : 'Winding medieval lane'} threading through ${shortZone}.`
+          : `${s.major ? 'Primary avenue' : 'Neighborhood lane'} threading through ${shortZone}.`
+      : isPrehistoricEra
+        ? 'Packed-earth hilltop footpath connecting early village compounds.'
+        : isMedievalEra
+          ? 'Cobbled medieval lane threading between stone houses and parish courts.'
+          : `${s.major ? 'Paved urban street' : 'Residential alley'} threading through the built quarters.`)
     const kind: AtlasStreet['kind'] = /via /i.test(latinName) && s.major
       ? 'consular_via'
       : /clivus/i.test(latinName)
         ? 'clivus'
-        : matched || dominantTrades.length >= 2
+        : matched || (!isPrehistoricEra && dominantTrades.length >= 2)
           ? 'guild_vicus'
           : s.major
             ? 'avenue'
@@ -1435,11 +1522,13 @@ export function enrichAtlasStreetsAndClearings(
       latinName,
       kind,
       major: s.major,
-      zoneName: res.zone?.name,
+      zoneName: shortZone || res.zone?.name,
       dominantTrades,
       from,
       to,
       baseSummary: summary,
+      eraYear: midYear,
+      stage: res.phase?.stage,
     })
     atlas.streets.push({
       id: sid,
@@ -1617,7 +1706,20 @@ export function registerUrbanClearings(
       residential_insula: { en: 'Neighborhood Courtyard', la: 'Compitum Vicinale', desc: 'Shared residential insula square with neighborhood fountain, bakery, laundry lines, and compitum shrine.' },
       village_hamlet: { en: 'Hilltop Village Green', la: 'Area Pagi', desc: 'Proto-urban village clearing with communal well, grain carts, wattle pens, and timber stacks.' },
     }
-    const meta = labelMap[s.propPolicy] ?? { en: 'Neighborhood Clearing', la: 'Area Vicinalis', desc: 'Open urban clearing woven into the surrounding street fabric.' }
+    const isMedClearing = midYear >= 600
+    const medOverride: Partial<Record<PropPolicy, { en: string; la: string; desc: string }>> = {
+      residential_insula: { en: 'Medieval Rione Piazza', la: 'Piazza del Rione', desc: 'Cobbled medieval parish square with stone wellhead, arched botteghe, and overhanging tower balconies.' },
+      forum_approach: { en: 'Medieval Ruins Square', la: 'Largo delle Colonne', desc: 'Open medieval clearing framed by surviving ancient marble shafts, stonecutter yards, and parish lanes.' },
+      market_general: { en: 'Medieval Market Piazza', la: 'Piazza del Mercato', desc: 'Bustling medieval market clearing lined with timber trestle stalls, fish baskets, and bakeries.' },
+      market_fish: { en: 'Medieval Fish Market Piazza', la: 'Piazza della Pescheria', desc: 'Lively riverfront fish and produce square shaded by reused antique marble arcades.' },
+      guild_leather: { en: 'Medieval Tanners’ Court', la: 'Cortile dei Conciatori', desc: 'Working Trastevere courtyard with water channels, drying leather frames, and cobbler benches.' },
+      village_hamlet: { en: 'Disabitato Garden Court', la: 'Largo degli Orti', desc: 'Quiet medieval clearing bordered by walled vineyards, stone wells, and monastic orchards.' },
+    }
+    const meta = (isMedClearing ? medOverride[s.propPolicy] : undefined) ?? labelMap[s.propPolicy] ?? {
+      en: isMedClearing ? 'Medieval Courtyard' : 'Neighborhood Clearing',
+      la: isMedClearing ? 'Cortile Medievale' : 'Area Vicinalis',
+      desc: isMedClearing ? 'Cobbled medieval court woven into the winding rione lanes.' : 'Open urban clearing woven into the surrounding street fabric.',
+    }
     const from = Math.max(-1000, ph?.from ?? w0)
     const to = Math.min(2050, ph?.to ?? w1)
     const parentName = s.zone ? ` in ${s.zone.name.split('—')[0].trim()}` : ''

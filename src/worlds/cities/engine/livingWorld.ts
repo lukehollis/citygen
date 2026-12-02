@@ -15,6 +15,7 @@
 import type { DayPlanStop } from './dayPlan'
 import type { CitizenRecord } from './demographics'
 import type { Flow } from './economy'
+import type { RealityEconomyModifiers } from './realityTypes'
 import { romanCalendarFor, scaleRomanHora, type RomanCalendarDay } from './romanCalendar'
 import { GOODS, seedOf, type Status } from './society'
 
@@ -478,11 +479,15 @@ function unitPriceBaseFor(
   coinage: CoinageSystem,
   calendar: RomanCalendarDay,
   lotSeed = 0,
+  realityMod?: RealityEconomyModifiers,
 ): number {
   const base = GOOD_BASE_ASSES[goodId] ?? 5
   const crisis = HISTORICAL_CRISES.find(c => year >= c.from && year <= c.to)
   const seasonalMult = SEASONAL_SHIPPED_GOODS.has(goodId) ? calendar.grainPriceMult : 1.0
-  const goodMult = (crisis?.goods?.[goodId] ?? (crisis?.mult ?? 1.0)) * seasonalMult
+  const realityMult = realityMod
+    ? realityMod.priceMultiplier * (realityMod.goodPriceMultipliers[goodId] ?? 1.0)
+    : 1.0
+  const goodMult = (crisis?.goods?.[goodId] ?? (crisis?.mult ?? 1.0)) * seasonalMult * realityMult
   const shopVar = 0.88 + hashUnit(lotSeed, goodId.charCodeAt(0) * 31) * 0.24
   return Math.max(1, Math.round(base * goodMult * shopVar))
 }
@@ -854,6 +859,7 @@ export class LivingRomanWorld {
   readonly year: number
   readonly calendar: RomanCalendarDay
   readonly coinage: CoinageSystem
+  private readonly realityMod?: RealityEconomyModifiers
   private agents = new Map<number, CompiledAgent>()
   private shops = new Map<number, CompiledShop>()
   private shopStockEvents = new Map<number, StockEvent[]>()
@@ -873,29 +879,45 @@ export class LivingRomanWorld {
     flows: Flow[],
     daySeconds: number,
     calendar?: RomanCalendarDay,
+    realityMod?: RealityEconomyModifiers,
   ) {
     this.year = Math.round(year)
     this.calendar = calendar ?? romanCalendarFor(this.year, 0)
-    this.coinage = coinageForYear(this.year, this.calendar)
+    this.realityMod = realityMod
+    const baseCoinage = coinageForYear(this.year, this.calendar)
+    this.coinage = realityMod
+      ? {
+          ...baseCoinage,
+          crisisMultiplier: Number((baseCoinage.crisisMultiplier * realityMod.priceMultiplier).toFixed(2)),
+          crisisLabel: realityMod.crisisLabel ?? baseCoinage.crisisLabel,
+        }
+      : baseCoinage
     const activeAgents = agents.filter(a => !a.absent)
     const shopByLot = new Map<number, LivingWorldShopInput>()
     for (const sh of shops) shopByLot.set(sh.lot, sh)
 
     // 1. Initialize compiled shops
     for (const sh of shops) {
+      const shuttered = realityMod?.shutteredLots.has(sh.lot) ?? false
       const stockMap = new Map<string, { qty: number; capacity: number; unitPrice: number }>()
       const goods = Array.from(new Set([...sh.sells, ...sh.needs]))
       for (const g of goods) {
         const cap = sh.sells.includes(g) ? 24 : 16
         const winterLean = this.calendar.mareClausum && MARITIME_HARBOR_GOODS.has(g) ? 0.72 : 1.0
-        const initQty = Math.max(3, Math.round(cap * winterLean * (0.45 + hashUnit(sh.lot * 31 + this.year, g.charCodeAt(0)) * 0.35)))
+        const rawQty = Math.max(3, Math.round(cap * winterLean * (0.45 + hashUnit(sh.lot * 31 + this.year, g.charCodeAt(0)) * 0.35)))
+        const initQty = shuttered
+          ? 0
+          : realityMod
+            ? Math.max(0, Math.min(cap, Math.round(rawQty * Math.max(0.15, realityMod.supplyMultiplier * (1 - realityMod.stockoutBias * 0.55)))))
+            : rawQty
         stockMap.set(g, {
           qty: initQty,
           capacity: cap,
-          unitPrice: unitPriceBaseFor(g, this.year, this.coinage, this.calendar, sh.lot * 17 + this.year),
+          unitPrice: unitPriceBaseFor(g, this.year, this.coinage, this.calendar, sh.lot * 17 + this.year, realityMod),
         })
       }
-      const treasury = Math.round((160 + hashUnit(sh.lot, 91) * 280))
+      const rawTreasury = Math.round((160 + hashUnit(sh.lot, 91) * 280))
+      const treasury = realityMod ? Math.round(rawTreasury * realityMod.wealthMultiplier) : rawTreasury
       this.shops.set(sh.lot, {
         input: sh,
         initialTreasury: treasury,
@@ -940,7 +962,9 @@ export class LivingRomanWorld {
         collegium,
         faction,
         vicus,
-        basePurse: startingPurseBase(a, this.year),
+        basePurse: realityMod
+          ? Math.max(1, Math.round(startingPurseBase(a, this.year) * realityMod.wealthMultiplier))
+          : startingPurseBase(a, this.year),
         baseGear: baseGearFor(a, tradeId, this.year),
         edges: [],
         events: [],
@@ -1368,13 +1392,20 @@ export class LivingRomanWorld {
       if (isNundinae && RURAL_NUNDINAE_GOODS.has(f.good)) {
         deliveriesCount = Math.min(5, deliveriesCount + 1)
       }
-      const unitPrice = unitPriceBaseFor(f.good, this.year, this.coinage, this.calendar, lot * 17 + this.year)
+      const unitPrice = unitPriceBaseFor(f.good, this.year, this.coinage, this.calendar, lot * 17 + this.year, this.realityMod)
       const batchQty = f.mode === 'cart' ? 8 : 4
       const wholesaleCost = Math.max(2, Math.round(unitPrice * batchQty * 0.55))
       for (let d = 0; d < deliveriesCount; d++) {
         // Winter Mare Clausum cuts maritime/Emporium arrival waves (~48% reduction)
         if (mareClausum && MARITIME_HARBOR_GOODS.has(f.good) && hashUnit(a.seed, 907 + d) > this.calendar.harborFlowMult) {
           continue
+        }
+        // Counterfactual siege blockades, famines, or shuttered shops curb supply deliveries
+        if (this.realityMod) {
+          if (this.realityMod.shutteredLots.has(lot)) continue
+          if (this.realityMod.supplyMultiplier < 1 && hashUnit(a.seed, 909 + d) > this.realityMod.supplyMultiplier) {
+            continue
+          }
         }
         const offsetH = ((d + 0.35 + hashUnit(a.seed, 900 + d) * 0.45) / deliveriesCount) * shiftHours
         const hour = (f.hours[0] + offsetH) % 24
@@ -1439,7 +1470,7 @@ export class LivingRomanWorld {
           if (shop && shop.input.sells.length) {
             const goodId = shop.input.sells[hashU32(a.seed, 920 + sIdx) % shop.input.sells.length]
             const stockEntry = shop.initialStock.get(goodId)
-            const unitPrice = stockEntry?.unitPrice ?? unitPriceBaseFor(goodId, this.year, this.coinage, this.calendar, shop.input.lot)
+            const unitPrice = stockEntry?.unitPrice ?? unitPriceBaseFor(goodId, this.year, this.coinage, this.calendar, shop.input.lot, this.realityMod)
             const names = itemNamesTable[goodId] ?? GOOD_ITEM_NAMES[goodId] ?? [GOODS[goodId]?.label ?? goodId]
             const itemName = names[hashU32(a.seed, 930 + sIdx) % names.length]
             actions.push({
@@ -1456,7 +1487,7 @@ export class LivingRomanWorld {
             // Nundinae market days bring brisker basket-filling (extra produce/bread buy on a second beat)
             if (isNundinae && span >= 0.8 && shop.input.sells.length > 0 && hashUnit(a.seed, 936 + sIdx) < 0.42) {
               const g2 = shop.input.sells[hashU32(a.seed, 937 + sIdx) % shop.input.sells.length]
-              const p2 = shop.initialStock.get(g2)?.unitPrice ?? unitPriceBaseFor(g2, this.year, this.coinage, this.calendar, shop.input.lot)
+              const p2 = shop.initialStock.get(g2)?.unitPrice ?? unitPriceBaseFor(g2, this.year, this.coinage, this.calendar, shop.input.lot, this.realityMod)
               const n2 = itemNamesTable[g2] ?? GOOD_ITEM_NAMES[g2] ?? [GOODS[g2]?.label ?? g2]
               actions.push({
                 hour: Math.min(23.94, stop.from + span * 0.68),
@@ -1475,7 +1506,7 @@ export class LivingRomanWorld {
           const shop = this.shops.get(stop.interior.lot)
           if (shop) {
             const goodId = shop.input.sells[0] ?? 'bread'
-            const unitPrice = unitPriceBaseFor(goodId, this.year, this.coinage, this.calendar, shop.input.lot)
+            const unitPrice = unitPriceBaseFor(goodId, this.year, this.coinage, this.calendar, shop.input.lot, this.realityMod)
             actions.push({
               hour: txHour,
               kind: 'meal',
@@ -1509,7 +1540,9 @@ export class LivingRomanWorld {
           const payHour = Math.min(23.85, stop.to - 0.15)
           const skilled = ca.tradeId !== undefined || ca.status === 'citizen' || ca.status === 'clergy'
           const wageRaw = isIronAge ? (skilled ? 10 : 6) : ca.status === 'enslaved' ? 3 : skilled ? 26 : 15
-          const wageMult = this.coinage.crisisLabel?.includes('Plague') || this.coinage.crisisLabel?.includes('Black Death') ? 1.45 : 1.0
+          const wageMult = this.realityMod
+            ? this.realityMod.wageMultiplier
+            : this.coinage.crisisLabel?.includes('Plague') || this.coinage.crisisLabel?.includes('Black Death') ? 1.45 : 1.0
           const wageBase = Math.max(2, Math.round(wageRaw * wageMult * (0.85 + hashUnit(a.seed, 941) * 0.35)))
           actions.push({
             hour: payHour,
@@ -2212,7 +2245,7 @@ export class LivingRomanWorld {
         goodId,
         label: GOODS[goodId]?.label ?? goodId,
         sales,
-        unitPriceFormatted: formatPeriodMoney(unitPriceBaseFor(goodId, this.year, this.coinage, this.calendar, 0), this.coinage),
+        unitPriceFormatted: formatPeriodMoney(unitPriceBaseFor(goodId, this.year, this.coinage, this.calendar, 0, this.realityMod), this.coinage),
       }))
 
     return {
