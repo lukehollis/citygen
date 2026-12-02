@@ -789,7 +789,14 @@ export default function RomeTinyGladeApp() {
 
     const cit = person.citizen;
     const econ = opts.economy;
+    const cal = econ?.calendar ?? ctrl?.calendar;
     const facts: string[] = [];
+    if (cal) {
+      facts.push(
+        `Today in Rome: ${cal.seasonLabel} — ${cal.dayLabel} (daytime hora = ${cal.dayHoraMinutes} min${cal.mareClausum ? "; Mare Clausum winter shipping closure in effect" : ""})`
+      );
+      facts.push(`Word on the streets today: ${cal.gossipHeadline}`);
+    }
     if (cit) {
       facts.push(formatLifespan(cit));
       facts.push(`Gens ${cit.gensName} (Generation ${cit.generation})`);
@@ -807,9 +814,11 @@ export default function RomeTinyGladeApp() {
     }
     if (econ) {
       facts.push(
-        `Coin purse right now: ${econ.purseFormatted} (${econ.wealthTier}; earned ${econ.earnedTodayFormatted}, spent ${econ.spentTodayFormatted} today)`
+        `Purse / stores right now: ${econ.purseFormatted} (${econ.wealthTier}; earned ${econ.earnedTodayFormatted}, spent ${econ.spentTodayFormatted} today)`
       );
       if (econ.collegium) facts.push(`Guild / order: ${econ.collegium}`);
+      if (econ.faction) facts.push(`Civic / faction loyalty: ${econ.faction}`);
+      if (econ.vicus) facts.push(`Neighborhood shrine / quarter: ${econ.vicus}`);
       if (econ.debtSummary) facts.push(`Debt standing: ${econ.debtSummary}`);
       if (econ.coinage.crisisLabel) {
         facts.push(`Current economic shock: ${econ.coinage.crisisLabel} (prices at ~${Math.round(econ.coinage.crisisMultiplier * 100)}%)`);
@@ -832,6 +841,12 @@ export default function RomeTinyGladeApp() {
         const lastTx = econ.ledgerToday[econ.ledgerToday.length - 1];
         facts.push(`Recent transaction (${formatClock(lastTx.hour)}): ${lastTx.summary} (${lastTx.formattedAmount})`);
       }
+    }
+    const districtRumors = sharedRumorsRef.current
+      .filter((r) => r.year === yr)
+      .slice(-2);
+    for (const r of districtRumors) {
+      facts.push(r.text);
     }
     if (opts.schedule?.length) {
       for (const stop of opts.schedule.slice(0, 5)) {
@@ -895,12 +910,15 @@ export default function RomeTinyGladeApp() {
       clock: formatClock(hr),
       nearby,
       recent_events,
-      facts: facts.slice(0, 20),
+      facts: facts.slice(0, 22),
       localLifespan: cit ? formatLifespan(cit) : undefined,
       localLineage,
       localPurse: econ
         ? `${econ.purseFormatted} (${econ.wealthTier}${econ.collegium ? ` · ${econ.collegium}` : ""})`
         : undefined,
+      localFaction: econ?.faction,
+      localVicus: econ?.vicus,
+      localCalendar: cal ? `${cal.seasonLabel} · ${cal.dayLabel}` : undefined,
       localInventory: econ?.items.map((it) =>
         it.qty > 1 ? `${it.qty}× ${it.name}` : it.name
       ),
@@ -1385,6 +1403,11 @@ export default function RomeTinyGladeApp() {
               controllerRef.current?.setClockMode("local");
             }
           },
+          setCalendarDay: (dayIndex) => {
+            controllerRef.current?.setCalendarDay(dayIndex);
+          },
+          calendar: () => controllerRef.current?.calendar ?? null,
+          cityEconomy: () => controllerRef.current?.cityEconomy() ?? null,
           setYear: (nextYear) =>
             setYear(
               Math.max(MIN_YEAR, Math.min(MAX_YEAR, Math.round(nextYear)))
@@ -2559,6 +2582,29 @@ export default function RomeTinyGladeApp() {
                       Guild / Order: <strong>{selection.economy.collegium}</strong>
                     </small>
                   )}
+                  {(selection.economy.faction || selection.economy.vicus) && (
+                    <small className="glade-muted-note">
+                      {selection.economy.faction && (
+                        <>
+                          Faction: <strong>{selection.economy.faction}</strong>
+                        </>
+                      )}
+                      {selection.economy.faction && selection.economy.vicus && " · "}
+                      {selection.economy.vicus && (
+                        <>
+                          Vicus: <strong>{selection.economy.vicus}</strong>
+                        </>
+                      )}
+                    </small>
+                  )}
+                  <small className="glade-muted-note">
+                    Calendar:{" "}
+                    <strong>
+                      {selection.economy.calendar.seasonLabel} ·{" "}
+                      {selection.economy.calendar.dayLabel}
+                    </strong>{" "}
+                    (hora {selection.economy.calendar.dayHoraMinutes}m)
+                  </small>
                   {selection.economy.debtSummary && (
                     <small className="glade-muted-note">
                       Credit: <strong>{selection.economy.debtSummary}</strong>
@@ -2865,6 +2911,10 @@ export default function RomeTinyGladeApp() {
                     )}
                     <span>{selection.shopEconomy.coinage.eraLabel}</span>
                   </div>
+                  <small className="glade-muted-note">
+                    {selection.shopEconomy.calendar.seasonLabel} ·{" "}
+                    {selection.shopEconomy.calendar.dayLabel}
+                  </small>
                   {selection.shopEconomy.coinage.crisisLabel && (
                     <small className="glade-econ-crisis">
                       {selection.shopEconomy.coinage.crisisLabel} · prices{" "}
@@ -3334,6 +3384,39 @@ export default function RomeTinyGladeApp() {
           cityId={ROME_CITY_ID}
           persona={talkState.persona}
           who={talkState.who}
+          onVisitorSpoke={(topic) => {
+            if (!sessionIdRef.current) return;
+            const district =
+              selection?.kind === "person"
+                ? selection.economy?.vicus ?? selection.person.home ?? "Rome"
+                : selection?.kind === "lot"
+                  ? selection.lot.district ?? "Rome"
+                  : "Rome";
+            void fetch("/api/rome/world-clock", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              cache: "no-store",
+              body: JSON.stringify({
+                sessionId: sessionIdRef.current,
+                year: Math.round(year),
+                engagedAgentIndex:
+                  talkState.who === "resident" && typeof talkState.agentIndex === "number"
+                    ? talkState.agentIndex
+                    : null,
+                citizenCode: talkState.persona.ref,
+                rumor: {
+                  district,
+                  residentName: talkState.persona.name.split(",")[0],
+                  topic,
+                },
+              }),
+            })
+              .then((res) => (res.ok ? (res.json() as Promise<WorldClockSyncPayload>) : null))
+              .then((payload) => {
+                if (payload?.rumors) sharedRumorsRef.current = payload.rumors;
+              })
+              .catch(() => {});
+          }}
           onClose={() => setTalkState(null)}
         />
       )}
