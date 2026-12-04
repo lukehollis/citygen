@@ -220,28 +220,28 @@ export function RomeLoadingScreen({
       <div className="rome-loader-tablet">
         <div className="rome-loader-inner">
           <div className="rome-loader-crest" aria-hidden="true">
-            <svg viewBox="0 0 120 44" width="96" height="36" fill="none">
+            <svg viewBox="0 0 160 44" width="128" height="36" fill="none">
               <path
-                d="M22 34 C14 26 14 14 25 8 M26 36 C19 29 20 18 29 12 M32 37 C26 32 27 23 34 18"
+                d="M28 34 C19 26 19 14 30 8 M33 36 C25 29 26 18 35 12 M39 37 C33 32 34 23 40 18"
                 stroke="currentColor"
-                strokeWidth="1.35"
+                strokeWidth="1.3"
                 strokeLinecap="round"
               />
               <path
-                d="M98 34 C106 26 106 14 95 8 M94 36 C101 29 100 18 91 12 M88 37 C94 32 93 23 86 18"
+                d="M132 34 C141 26 141 14 130 8 M127 36 C135 29 134 18 125 12 M121 37 C127 32 126 23 120 18"
                 stroke="currentColor"
-                strokeWidth="1.35"
+                strokeWidth="1.3"
                 strokeLinecap="round"
               />
-              <line x1="36" y1="36" x2="84" y2="36" stroke="currentColor" strokeWidth="0.9" opacity="0.55" />
+              <line x1="46" y1="36" x2="114" y2="36" stroke="currentColor" strokeWidth="0.9" opacity="0.5" />
               <text
-                x="60"
-                y="25"
+                x="80"
+                y="26"
                 textAnchor="middle"
                 fill="currentColor"
                 fontSize="11.5"
                 fontFamily="Cinzel, Georgia, serif"
-                letterSpacing="3.4"
+                letterSpacing="3.2"
               >
                 S·P·Q·R
               </text>
