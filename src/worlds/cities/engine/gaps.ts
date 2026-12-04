@@ -185,19 +185,48 @@ function plot(out: GapOutput, inp: GapInput, c: V2, rot: number, culture: Cultur
       if (rng.chance(0.65)) tree(at(rng.range(-2, 2), rng.range(-2, 2)), rng.range(0.8, 1.1), false)
     }
   } else if (!noKitchenBeds && pick < 0.42) {
-    // a kitchen garden: beds of tilled earth and green rows, a hedge, a wall or a fence on one side
-    const beds = Math.floor(S / 1.6)
+    // a kitchen garden: 2-3 soft irregular tilled-earth patches (never 5 tight barcode stripes)
+    // with fuller leafy clumps, a small herb/stone corner, and a hedge or low wall on one side.
+    const beds = Math.max(2, Math.min(3, Math.floor((S - 0.8) / 2.6)))
+    const greens = dry ? ['#8a9a55', '#96a362', '#7d8c4c'] : ['#6f8746', '#82934f', '#7a9068', '#647d43', '#8c9b59']
     for (let i = 0; i < beds; i++) {
-      const v = -S / 2 + 0.8 + i * 1.6
-      const crop = i % 2 ? '#7d6447' : shade(rng.pick(dry ? ['#8a9a4a', '#9aa85a'] : ['#6f9244', '#829c4c', '#9aa85a', '#7a8f3e']), rng.range(0.94, 1.06))
-      const p = at(0, v)
-      g.push({ t: 'box', x: p[0], y: y - 0.1, z: p[1], w: S - 1.2, d: 1.0, h: i % 2 ? 0.22 : 0.42, rot, c: crop, surf: i % 2 ? undefined : { k: SURF.foliage, s: 0, a: 0 }, detail: true })
+      const v = -S / 2 + 1.3 + i * ((S - 2.2) / Math.max(1, beds - 1)) * 0.88 + rng.range(-0.45, 0.45)
+      const parts: [number, number][] = rng.chance(0.48)
+        ? [[-S / 2 + 0.8 + rng.range(0, 0.6), -0.45 + rng.range(-0.4, 0.3)], [0.6 + rng.range(-0.2, 0.5), S / 2 - 0.8 - rng.range(0, 0.7)]]
+        : [[-S / 2 + 0.8 + rng.range(0, 1.6), S / 2 - 0.8 - rng.range(0, 1.6)]]
+      const crop = rng.pick(greens), fallow = rng.chance(0.22)
+      for (const [u0, u1] of parts) {
+        const len = u1 - u0
+        if (len < 1.3) continue
+        const hw = rng.range(0.54, 0.78)
+        const outline: V2[] = ([[u0 + 0.16, -hw], [u1 - 0.18, -hw * 0.92], [u1, -hw * 0.44], [u1 - 0.05, hw * 0.54], [u1 - 0.2, hw], [u0 + 0.18, hw * 0.94], [u0, hw * 0.46], [u0 + 0.04, -hw * 0.52]] as [number, number][])
+          .map(([du, dv]) => at(du, v + dv))
+        g.push({ t: 'ext', pts: outline, y: y - 0.12, h: 0.16, c: shade('#8a785c', rng.range(0.92, 1.07)), detail: true })
+        if (fallow) continue
+        const n = Math.max(2, Math.min(5, Math.round(len / rng.range(0.95, 1.35))))
+        for (let j = 0; j < n; j++) {
+          if (rng.chance(0.14)) continue
+          const p = at(u0 + 0.32 + ((len - 0.64) * (j + 0.5)) / n + rng.range(-0.22, 0.22), v + rng.range(-0.26, 0.26))
+          const r = rng.range(0.26, 0.42)
+          g.push({ t: 'dome', x: p[0], y: y + 0.04, z: p[1], r, h: r * rng.range(0.72, 1.08), seg: 7, c: shade(crop, rng.range(0.91, 1.09)), surf: { k: SURF.foliage, s: 0, a: 0 }, detail: true })
+        }
+      }
     }
     const side = at(0, S / 2)
     const hedge = !med && rng.chance(0.5)
-    g.push(hedge
-      ? { t: 'box', x: side[0], y: y - 0.1, z: side[1], w: S, d: 0.9, h: 1.3, rot, c: shade('#5c7a3a', rng.range(0.9, 1.1)), surf: { k: SURF.foliage, s: 0, a: 0 }, detail: true }
-      : { t: 'box', x: side[0], y: y - 0.1, z: side[1], w: S, d: 0.35, h: med ? 1.8 : 1.1, rot, c: med ? '#c9b99a' : '#8a6d4c', surf: med ? { k: SURF.masonry, s: 0, a: 0.6, b: 1.2 } : { k: SURF.wood, s: 0, a: 0 }, detail: true })
+    if (hedge) {
+      // a grown hedge: bushes of different heights run together, with a gap where one has died (never one clipped
+      // green box the length of the plot)
+      const hedgeC = shade('#5f7a44', rng.range(0.9, 1.08))
+      for (let u = -S / 2 + 0.6; u < S / 2 - 0.3; u += rng.range(0.8, 1.15)) {
+        if (rng.chance(0.1)) continue
+        const p = at(u, S / 2 + rng.range(-0.12, 0.12))
+        const r = rng.range(0.55, 0.82)
+        g.push({ t: 'dome', x: p[0], y: y - 0.15, z: p[1], r, h: rng.range(0.9, 1.45), seg: 7, c: shade(hedgeC, rng.range(0.9, 1.1)), surf: { k: SURF.foliage, s: 0, a: 0 }, detail: true })
+      }
+    } else {
+      g.push({ t: 'box', x: side[0], y: y - 0.1, z: side[1], w: S, d: 0.35, h: med ? 1.8 : 1.1, rot, c: med ? '#c9b99a' : '#8a6d4c', surf: med ? { k: SURF.masonry, s: 0, a: 0.6, b: 1.2 } : { k: SURF.wood, s: 0, a: 0 }, detail: true })
+    }
     if (rng.chance(0.45)) tree(at(rng.range(-S / 3, S / 3), S / 2 - 2), rng.range(0.55, 0.8), true)
     if (rng.chance(0.2)) spot('hens', at(rng.range(-S / 3, S / 3), -S / 3))
   } else if (pick < 0.62) {

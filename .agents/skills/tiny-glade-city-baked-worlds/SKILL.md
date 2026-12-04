@@ -11,9 +11,13 @@ Browsers must **never** run procedural city generation (`generateCity()`) at run
 
 1. **Zero client-side procedural generation**: Instantiate `buildMusedCityScene(plan, { initialCity, bakedOnly: true, loadBakedEra, ... })`. If a requested era is missing, `buildEraRuntime` and `setYearAsync` must **throw loudly** — never fall back silently to `generateCity()`.
 2. **Never pre-mesh `detailSolids` across the whole city**: Pre-meshing millions of close-up shutters, trim moldings, stakes, and brackets bloats a single era beyond **1.6 GB** and exhausts WebGL VRAM. Pack `nearSolids` and `detailSolids` as **palette-indexed compact binary `Solid[]` streams** per `320 m` chunk (`chunks/<i_j>.bin.gz`) and mesh only the active camera focus radius on demand in `scene.ts`.
-3. **Rehydrate `LifeTable` on every era load**: Call `hydrateLifeTable(city.lifeTable)` (`solids.ts`) immediately when mounting a baked era so lazily meshed `nearSolids` and `detailSolids` resolve to the **exact same GPU `lifeId` indices** stored in `cityUniforms.uLifeTex`.
-4. **Serialize `waterMask` explicitly**: Store `{ rivers, basins, raisedLands }` (`SerializedWaterMask`) in `era.meta.json` so `unpackBakedEra` reconstructs exact `wetAt(p)` (respecting raised river islands before checking sea/rivers/basins) without re-running terrain carving.
-5. **Fail loudly on unbaked worlds**: `/api/<city>/world` returns **HTTP 503** (`Cache-Control: no-store`) with an actionable CLI hint (`Run pnpm bake:<city> offline`) whenever `manifest.json` is missing, has an unexpected `schemaVersion`, or has `0` eras. Never serve mock or empty worlds.
+3. **Exact-index `LifeTable` hydration & dynamic `uLifeTex` sync (CRITICAL P0 GUARD)**:
+   - In `solids.ts`, `LifeTable.id()` MUST canonicalize all 4 floats (`begun`, `from`, `ruin`, `to`) via `Math.fround()` BEFORE constructing the deduplication key, AND `hydrateLifeTable(city.lifeTable)` MUST load baked rows via **exact non-deduplicating index hydration (`hydrateExact`)** — NEVER re-insert rows through `id()`. Otherwise Float64→Float32 collisions shrink the hydrated table, shift all subsequent `lifeId` indices down, and silently cull hundreds of thousands of standing building vertices to `y = -100,000` (e.g., vanishing entire neighborhoods like Subura at `320 CE`).
+   - In `scene.ts`, after any lazy chunk/structure mesh step (`streamStructure()`, `detailChunkGeometry()`, `reliefChunkGeometry()`), check `currentLifeTableSize() !== lastLifeTexSize` and re-upload `uLifeTex` via `syncLifeTexture()` so newly created live `lifeId`s never sample empty `0,0,0,0` texels.
+   - **Bounded chunk-fetch retry backoff:** In `scene.ts`, track `bakedDetailFails` (`< 3`) + `bakedDetailRetryAfter` exponential backoff on failed `fetchBakedChunkDetail` calls — never reset `bakedDetailLoading = false` unconditionally, which triggers 60-Hz infinite 404 retry storms if a chunk is transiently unavailable!
+4. **Keep ruined-house debris at `lod: 'near'`**: Detailed broken-gable walls and shattered masonry in `houses.ts` MUST stay at `lod: 'near'` with a single compact ruined hull box at `lod: 'far'` — emitting detailed ruins in far chunks bloats `era.bin.gz` by >2.5× (365k+ wasted vertices per far chunk in post-collapse eras).
+5. **Serialize `waterMask` explicitly**: Store `{ rivers, basins, raisedLands }` (`SerializedWaterMask`) in `era.meta.json` so `unpackBakedEra` reconstructs exact `wetAt(p)` (respecting raised river islands before checking sea/rivers/basins) without re-running terrain carving.
+6. **Fail loudly on unbaked worlds**: `/api/<city>/world` returns **HTTP 503** (`Cache-Control: no-store`) with an actionable CLI hint (`Run pnpm bake:<city> offline`) whenever `manifest.json` is missing, has an unexpected `schemaVersion`, or has `0` eras. Never serve mock or empty worlds.
 
 ## 2. Schema v2 Binary Architecture (`bakedCity.ts`)
 
@@ -36,6 +40,8 @@ public/worlds/cities/baked/<city>/
   - `lifeId`: `Uint16Array` (when `maxLife <= 65535`) or `Uint32Array`.
   - `wdir`: `Uint8Array` quantized over `[0, 2π)`.
   - `indices`: `Int32Array` delta-encoded (`cur - prev`) so gzip achieves high compression ratios.
+- **Zero-copy `WalkSurfaceSlice` (`walkSurface.ts`)**:
+  - Pack all architectural walkable slabs, steps, bridge decks, and ground-level obstacles (`boxGeom/Life/Flags`, `discGeom/Life/Flags`, `ringGeom/Life/Flags`, `polyMeta/Pts/Life/Flags`) directly into `era.bin` (~150 KB gzipped) so `bakedOnly: true` clients reconstruct the identical camera-independent `WalkSurfaceIndex` (see `tiny-glade-city-navmesh-and-grounding`).
 - **Palette-indexed `Solid[]` (`packSolidsInto`)**:
   - Deduplicate `colors[]`, `surfaces[]`, and `lives[]` into small per-chunk tables.
   - Store `kinds` (`Uint8`), `flags` (`Uint8`: bit0=`detail`, bit1=`lodNear`, bit2=`lodFar`, bit3=`hasG`, bit4=`hasExtraColor`), `metaU16` (`Uint16` × 5 per solid), and tight variable `Float32` geometry payloads.

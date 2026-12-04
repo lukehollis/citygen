@@ -254,7 +254,7 @@ interface PainterlyTreeAsset {
 function paletteForSpec(kind: TreeKind, s: Spec, variant: number): [Color, Color, Color] {
   // Villa Rustica multi-hue woodland warmth: deciduous variant 1 introduces golden-ochre & warm blush crowns!
   if (variant === 1 && (kind === 'oak' || kind === 'plane' || kind === 'elm' || kind === 'chestnut' || kind === 'linden')) {
-    return [new Color('#e6be58'), new Color('#9c9d3e'), new Color('#4c5c2c')]
+    return [new Color('#c9c26c'), new Color('#93a04c'), new Color('#4c5c2e')]
   }
   if (variant === 1 && (kind === 'fig' || kind === 'apple' || kind === 'beech' || kind === 'maple')) {
     return [new Color('#ebb065'), new Color('#b37c42'), new Color('#5c4632')]

@@ -34,6 +34,7 @@
 .panel { position: absolute; left: 16px; top: 84px; width: min(430px, calc(100vw - 32px)); max-height: calc(100% - 84px - 200px); z-index: 3 !important; }
 @media (max-width: 1240px) { .tl .chips .res small { display: none; } .tr .log { display: none; } }
 </style>
+<link rel="stylesheet" href="assets/dark.css">
 </head>
 <body>
 <nav class="review" id="review" data-page="corners-command" aria-label="Review"></nav>
@@ -54,15 +55,15 @@
   </div>
 
   <button class="handle not-time" data-side="open" title="Open the dossier"><span data-ico></span><i>Dossier</i></button>
-  <section class="panel mosaic fresco not-time" id="panel" hidden>
-    <header class="panel-head marble"><h2 class="incised" id="panelTitle"></h2><button class="plaque sm" id="panelClose" aria-label="Close"></button></header>
-    <div class="panel-body veil scrolly" id="panelBody"></div>
+  <section class="panel side not-time" id="panel" hidden>
+    <header class="side-head"><h2 id="panelTitle"></h2><button class="side-x" id="panelClose" aria-label="Close"></button></header>
+    <div class="side-body scrolly" id="panelBody"></div>
   </section>
 
   <div class="bl not-time"><div class="cmd tesserae" data-part="cmd"></div></div>
   <div class="bc not-time">
-    <ul class="hot tesserae street-only" data-hot aria-label="Satchel"></ul>
-    <div class="selcard marble float" data-part="sel"></div>
+    <ul class="hot hot9 street-only" data-part="hot9" aria-label="Satchel, slots 1 to 9"></ul>
+    <div class="selcard marble float aerial-only" data-part="sel"></div>
   </div>
   <div class="br not-time">
     <div class="lenses" data-part="lenses"></div>
@@ -78,6 +79,7 @@
 <script src="assets/mock.js"></script>
 <script src="assets/play.js"></script>
 <script src="assets/play2.js"></script>
+<script src="assets/sidebar.js"></script>
 <script>
   document.querySelectorAll("[data-ico]").forEach(function (el) { el.innerHTML = RomeIcon("tablet", 18); });
   RomePlay.boot({ place: ["Forum Romanum", "Forum, Capitol and Palatine"], view: { x: 0, z: 0, bearing: 32, reach: 600 }, sidebar: { aerial: "dossier", street: "quests" }, onView: RomeParts.fill });

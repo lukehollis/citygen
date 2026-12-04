@@ -206,7 +206,7 @@ const ATLAS_CLEARING_CELL = 128
 const atlasIndexCache = new WeakMap<CityUrbanAtlas, AtlasSpatialIndex>()
 const cellHash = (i: number, j: number) => (i + 32768) * 65536 + (j + 32768)
 
-function getAtlasIndex(atlas: CityUrbanAtlas): AtlasSpatialIndex {
+function getAtlasIndex(atlas: CityUrbanAtlas, needStreets = true): AtlasSpatialIndex {
   let idx = atlasIndexCache.get(atlas)
   if (!idx) {
     idx = {
@@ -236,35 +236,50 @@ function getAtlasIndex(atlas: CityUrbanAtlas): AtlasSpatialIndex {
       return [zn.center[0] - zn.radius, zn.center[1] - zn.radius, zn.center[0] + zn.radius, zn.center[1] + zn.radius]
     })
   }
-  if (idx.streetCount !== atlas.streets.length) {
-    idx.streetCount = atlas.streets.length
-    idx.streetGrid.clear()
-    for (const st of atlas.streets) {
+  if (needStreets && idx.streetCount !== atlas.streets.length) {
+    // Incremental append when streets were only pushed; full rebuild only if shrunk/reset
+    let startIdx = idx.streetCount
+    if (startIdx < 0 || startIdx > atlas.streets.length) {
+      idx.streetGrid.clear()
+      startIdx = 0
+    }
+    for (let si = startIdx; si < atlas.streets.length; si++) {
+      const st = atlas.streets[si]
       if (st.pts.length < 2) continue
       const reach = Math.max(8, st.width * 0.7 + 5)
-      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity
-      for (const [px, pz] of st.pts) {
-        if (px < x0) x0 = px
-        if (px > x1) x1 = px
-        if (pz < z0) z0 = pz
-        if (pz > z1) z1 = pz
-      }
-      const i0 = Math.floor((x0 - reach) / ATLAS_STREET_CELL), i1 = Math.floor((x1 + reach) / ATLAS_STREET_CELL)
-      const j0 = Math.floor((z0 - reach) / ATLAS_STREET_CELL), j1 = Math.floor((z1 + reach) / ATLAS_STREET_CELL)
-      for (let ci = i0; ci <= i1; ci++) {
-        for (let cj = j0; cj <= j1; cj++) {
-          const k = cellHash(ci, cj)
-          let bucket = idx.streetGrid.get(k)
-          if (!bucket) idx.streetGrid.set(k, (bucket = []))
-          bucket.push(st)
+      const visited = new Set<number>()
+      for (let ei = 1; ei < st.pts.length; ei++) {
+        const a = st.pts[ei - 1], b = st.pts[ei]
+        const segLen = Math.hypot(b[0] - a[0], b[1] - a[1])
+        const steps = Math.max(1, Math.ceil(segLen / (ATLAS_STREET_CELL * 0.5)))
+        const brush = Math.max(1, Math.ceil(reach / ATLAS_STREET_CELL))
+        for (let t = 0; t <= steps; t++) {
+          const px = a[0] + ((b[0] - a[0]) * t) / steps
+          const pz = a[1] + ((b[1] - a[1]) * t) / steps
+          const ci0 = Math.floor(px / ATLAS_STREET_CELL), cj0 = Math.floor(pz / ATLAS_STREET_CELL)
+          for (let di = -brush; di <= brush; di++) {
+            for (let dj = -brush; dj <= brush; dj++) {
+              const k = cellHash(ci0 + di, cj0 + dj)
+              if (visited.has(k)) continue
+              visited.add(k)
+              let bucket = idx.streetGrid.get(k)
+              if (!bucket) idx.streetGrid.set(k, (bucket = []))
+              bucket.push(st)
+            }
+          }
         }
       }
     }
+    idx.streetCount = atlas.streets.length
   }
   if (idx.clearingCount !== atlas.clearings.length) {
-    idx.clearingCount = atlas.clearings.length
-    idx.clearingGrid.clear()
-    for (const cl of atlas.clearings) {
+    let startIdx = idx.clearingCount
+    if (startIdx < 0 || startIdx > atlas.clearings.length) {
+      idx.clearingGrid.clear()
+      startIdx = 0
+    }
+    for (let cli = startIdx; cli < atlas.clearings.length; cli++) {
+      const cl = atlas.clearings[cli]
       const i0 = Math.floor((cl.center[0] - cl.radius) / ATLAS_CLEARING_CELL)
       const i1 = Math.floor((cl.center[0] + cl.radius) / ATLAS_CLEARING_CELL)
       const j0 = Math.floor((cl.center[1] - cl.radius) / ATLAS_CLEARING_CELL)
@@ -278,6 +293,7 @@ function getAtlasIndex(atlas: CityUrbanAtlas): AtlasSpatialIndex {
         }
       }
     }
+    idx.clearingCount = atlas.clearings.length
   }
   return idx
 }
@@ -290,7 +306,8 @@ export function resolveAtlasAt(
   opts?: { includeStreets?: boolean },
 ): AtlasResolution {
   const p: V2 = [x, z]
-  const idx = getAtlasIndex(atlas)
+  const needStreets = opts?.includeStreets !== false
+  const idx = getAtlasIndex(atlas, needStreets)
   let bestZone: AtlasZone | undefined
   let bestScore = -1e9
   let isProtectedGreen = false
@@ -1672,13 +1689,30 @@ export function registerUrbanClearings(
   w0: number,
   w1: number,
 ): void {
-  const placed: V2[] = atlas.clearings.map(c => c.center)
+  const placedGrid = new Map<number, V2[]>()
+  const PCELL = 58
+  const pAdd = (pt: V2) => {
+    const k = cellHash(Math.floor(pt[0] / PCELL), Math.floor(pt[1] / PCELL))
+    let arr = placedGrid.get(k)
+    if (!arr) placedGrid.set(k, (arr = []))
+    arr.push(pt)
+  }
+  const pNear = (pt: V2) => {
+    const ci = Math.floor(pt[0] / PCELL), cj = Math.floor(pt[1] / PCELL)
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+      const arr = placedGrid.get(cellHash(ci + di, cj + dj))
+      if (!arr) continue
+      for (let i = 0; i < arr.length; i++) if (dist(arr[i], pt) < PCELL) return true
+    }
+    return false
+  }
+  for (const c of atlas.clearings) pAdd(c.center)
   const midYear = Math.round((w0 + w1) / 2)
   let seq = 0
   for (const s of spots) {
-    if (placed.some(q => dist(q, s.p) < 58)) continue
     if (isGreenPolicy(s.propPolicy)) continue
-    placed.push(s.p)
+    if (pNear(s.p)) continue
+    pAdd(s.p)
     seq++
     const ph = s.zone ? activePhaseAt(s.zone.phases, midYear) : undefined
     const labelMap: Partial<Record<PropPolicy, { en: string; la: string; desc: string }>> = {

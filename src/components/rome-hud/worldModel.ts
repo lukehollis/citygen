@@ -7,10 +7,13 @@ import {
   estimateNear,
   eventsNear,
   formatYear,
+  isChristianBasilica,
   populationAt,
+  type CityEconomySummary,
   type CityEvent,
   type Flow,
   type MusedCitySceneController,
+  type RomanCalendarDay,
 } from "@/worlds/cities/engine";
 
 export function toAUC(year: number): number | null {
@@ -47,9 +50,27 @@ export function toRoman(n: number): string {
   return out;
 }
 
-/** The daylight hour as Romans counted it: twelve hours from sunrise, twelve watches of the night. */
-export function romanHour(hour: number): string {
+/** Era- and season-accurate time-of-day label (Iron Age sun phases, Roman seasonal horae, Medieval canonical bells). */
+export function romanHour(hour: number, year?: number, calendar?: RomanCalendarDay): string {
   const h = ((hour % 24) + 24) % 24;
+  if (year !== undefined && year < -625) {
+    if (h < 5.2 || h >= 20.5) return "night watch";
+    if (h < 7.5) return "first light";
+    if (h < 10.5) return "morning sun";
+    if (h < 13.5) return "high sun";
+    if (h < 17.0) return "afternoon";
+    return "dusk";
+  }
+  if (year !== undefined && year >= 550) {
+    if (h < 4.5) return "Matins";
+    if (h < 6.0) return "Lauds";
+    if (h < 8.5) return "Prime";
+    if (h < 11.2) return "Terce";
+    if (h < 14.2) return "Sext";
+    if (h < 16.8) return "None";
+    if (h < 19.5) return "Vespers";
+    return "Compline";
+  }
   const ORD = [
     "prima",
     "secunda",
@@ -64,9 +85,16 @@ export function romanHour(hour: number): string {
     "undecima",
     "duodecima",
   ];
-  if (h >= 6 && h < 18) return `hora ${ORD[Math.floor(h - 6)]}`;
-  const night = h >= 18 ? h - 18 : h + 6;
-  return `vigilia ${ORD[Math.floor(night / 3)]}`;
+  const dawn = calendar?.dawnHour ?? 6;
+  const dusk = calendar?.duskHour ?? 18;
+  if (h >= dawn && h < dusk) {
+    const idx = Math.max(0, Math.min(11, Math.floor(((h - dawn) / Math.max(1, dusk - dawn)) * 12)));
+    return `hora ${ORD[idx]}`;
+  }
+  const nightSpan = Math.max(1, 24 - (dusk - dawn));
+  const sinceDusk = h >= dusk ? h - dusk : h + (24 - dusk);
+  const vIdx = Math.max(0, Math.min(3, Math.floor((sinceDusk / nightSpan) * 4)));
+  return `vigilia ${ORD[vIdx]}`;
 }
 
 export function formatCount(n: number): string {
@@ -103,6 +131,7 @@ export interface WorldStatus {
   cohort: number;
   crisis: { label: string; from: number; to: number } | null;
   events: CityEvent[];
+  living: CityEconomySummary | null;
   demo: {
     avgLifespan: number;
     adultAvgLifespan: number;
@@ -168,6 +197,7 @@ export function computeWorldStatus(ctrl: MusedCitySceneController, year: number)
     events: eventsNear(tl, y, 40)
       .slice(0, 9)
       .sort((a, b) => a.year - b.year),
+    living: ctrl.cityEconomy(),
     demo: stats
       ? {
           avgLifespan: stats.avg_lifespan,
@@ -205,6 +235,7 @@ export interface EconomySummary {
   shops: number;
   workshopsShare: number;
   nightCarts: boolean;
+  living: CityEconomySummary | null;
 }
 
 export function flowMovesAt(flow: Flow, hour: number): boolean {
@@ -284,7 +315,8 @@ export function computeEconomy(
     trades: [...tradeCount.values()].sort((a, b) => b.count - a.count),
     shops,
     workshopsShare: standing ? shops / standing : 0,
-    nightCarts: ctrl.city.era.culture === "roman" && y >= -45,
+    nightCarts: ctrl.city.era.culture === "roman" && y >= -45 && y < 550,
+    living: ctrl.cityEconomy(),
   };
 }
 
@@ -304,7 +336,7 @@ export interface ResourceSummary {
   gates: number;
 }
 
-const INFRA: { id: string; label: string; types: string[] }[] = [
+const INFRA: { id: string; label: string; types: string[]; match?: (lm: { type: string; name?: string; id?: string }) => boolean }[] = [
   { id: "aqueduct", label: "Aqueducts", types: ["aqueduct"] },
   { id: "fountain", label: "Fountains and nymphaea", types: ["fountain", "nymphaeum", "well"] },
   { id: "baths", label: "Public baths", types: ["baths"] },
@@ -313,7 +345,19 @@ const INFRA: { id: string; label: string; types: string[] }[] = [
   { id: "market", label: "Markets and fora", types: ["market", "forum", "agora"] },
   { id: "mill", label: "Mills", types: ["mill"] },
   { id: "bridge", label: "Bridges", types: ["bridge"] },
-  { id: "worship", label: "Temples and churches", types: ["temple", "round_temple", "church", "basilica", "cathedral", "shrine", "altar", "synagogue"] },
+  { id: "military", label: "Barracks, fortresses and towers", types: ["barracks", "fortress", "castle", "tower"] },
+  {
+    id: "civic_basilica",
+    label: "Civic basilicas and law halls",
+    types: ["basilica", "town_hall"],
+    match: (lm) => lm.type === "town_hall" || !isChristianBasilica(lm),
+  },
+  {
+    id: "worship",
+    label: "Temples and churches",
+    types: ["temple", "round_temple", "church", "basilica", "cathedral", "shrine", "altar", "synagogue"],
+    match: (lm) => lm.type !== "basilica" || isChristianBasilica(lm),
+  },
   { id: "games", label: "Theatres and arenas", types: ["theater", "amphitheater", "circus", "stadium", "odeon", "arena"] },
 ];
 
@@ -330,6 +374,7 @@ export function computeResources(
     const standing = landmarks.filter(
       (lm) =>
         row.types.includes(lm.type) &&
+        (!row.match || row.match(lm)) &&
         (lm.from === undefined || y >= lm.from) &&
         (lm.to === undefined || y < lm.to) &&
         (lm.ruin === undefined || y < lm.ruin)
@@ -352,6 +397,7 @@ export function computeResources(
 
 export interface CitizenRow {
   index: number;
+  ref: string;
   name: string;
   occupation: string;
   rank: string;
@@ -383,6 +429,7 @@ export function listCitizens(
     if (q && !`${name} ${occupation} ${info.activityShown}`.toLowerCase().includes(q)) continue;
     rows.push({
       index: i,
+      ref: info.citizen?.code ?? `agent-${i}`,
       name: name.split(",")[0],
       occupation,
       rank: info.citizen?.status ?? "",
@@ -398,11 +445,12 @@ export function listCitizens(
   return { rows: rows.slice(0, limit), total, outdoors };
 }
 
-/** What the coin in a purse was called. */
+/** What the coin or barter unit in a purse was called (synced with coinageForYear). */
 export function coinName(year: number): string {
-  if (year < -289) return "pounds of bronze";
+  if (year < -625) return "salt cakes";
+  if (year < -289) return "aes rude (bronze)";
   if (year < -211) return "asses";
-  if (year < 294) return "denarii";
-  if (year < 700) return "nummi";
+  if (year < 294) return "sestertii";
+  if (year < 550) return "solidi & folles";
   return "denari";
 }

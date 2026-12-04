@@ -42,6 +42,30 @@
    "b": "m1-campanile-smm",
    "max_m2": 100,
    "reason": "Gregory XI's campanile of 1377 rises from the basilica's south-east corner beside the facade; the plan's basilica is the outline of the whole present complex (OSM), which includes the tower"
+  },
+  {
+   "a": "a4-arch-claudius",
+   "b": "a5-aqua-virgo",
+   "max_m2": 45,
+   "reason": "the Arch of Claudius (51-52 CE) is a monumentalised arch of the Aqua Virgo carrying its specus across the Via Lata (CIL VI 920; Platner, Arcus Claudii)"
+  },
+  {
+   "a": "a2-arch-drusus",
+   "b": "a5-aqua-antoniniana",
+   "max_m2": 35,
+   "reason": "the so-called Arch of Drusus on the Via Appia is Caracalla's monumentalised arch carrying the Aqua Antoniniana across the road to his baths (Platner, Arcus Drusi)"
+  },
+  {
+   "a": "a5-aqua-claudia",
+   "b": "a5-aurelian",
+   "max_m2": 720,
+   "reason": "Aurelian built his 271-275 CE fortification wall directly incorporating the existing arches of the Aqua Claudia/Anio Novus along the Porta Maggiore stretch (Platner, Murus Aureliani; Porta Praenestina)"
+  },
+  {
+   "a": "a5-aqua-marcia",
+   "b": "a5-aurelian",
+   "max_m2": 200,
+   "reason": "Aurelian incorporated the arches of the Aqua Marcia/Tepula/Julia into the eastern circuit at Porta Tiburtina (Platner, Porta Tiburtina)"
   }
  ],
  "enters": [

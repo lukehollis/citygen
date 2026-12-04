@@ -1,3 +1,4 @@
+import { withBasePath } from '../../../lib/appBasePath'
 import type { CityPlan } from '../engine/types'
 
 export interface CityUser {
@@ -11,6 +12,38 @@ export type SignInResult =
   | { state: 'signed-in'; user: CityUser; token: string }
   | { state: 'signed-out' }
   | { state: 'error'; message: string }
+
+export interface TalkVisitorContext {
+  name?: string
+  bio?: string
+  known_details?: string[]
+  carrying?: string[]
+  active_errand?: string
+  location?: string
+}
+
+export interface TalkMemoryContext {
+  met_before: boolean
+  message_count: number
+  meetings_count?: number
+  last_place?: string
+  last_year?: number
+  last_clock?: string
+  last_user_message?: string
+  last_assistant_message?: string
+  recent_summary?: string[]
+  known_about_visitor?: string[]
+}
+
+export type CompanionInteractionMode = 'walking_together' | 'standing_together' | 'strolling' | 'aerial'
+
+export interface TalkInteractionContext {
+  mode: CompanionInteractionMode
+  distance_m?: number
+  player_moving?: boolean
+  companion_following?: boolean
+  current_place?: string
+}
 
 /** Full persona matching mused/city/backend/cities/talk.py & civs.py */
 export interface TalkPersona {
@@ -31,7 +64,7 @@ export interface TalkPersona {
   nearby?: string[]
   recent_events?: { year: number; title: string }[]
   facts?: string[]
-  /** Stable identifier (e.g. crowd citizen id, lot resident ref, or "guide") used as civs key */
+  /** Stable identifier (e.g. crowd citizen id, lot resident ref, notable-<id>, or "guide") used as civs key */
   ref?: string
   /** Current city clock "HH:MM" */
   clock?: string
@@ -52,6 +85,7 @@ export interface TalkPersona {
 export interface TalkMessage {
   role: 'user' | 'assistant'
   text: string
+  createdAt?: string
 }
 
 export interface CivsCharacterProfile {
@@ -66,8 +100,19 @@ export interface CivsCharacterProfile {
 
 export interface ResidentMeeting {
   character: CivsCharacterProfile | null
-  messages: { role: 'user' | 'assistant'; content: string }[]
+  messages: { role: 'user' | 'assistant'; content: string; created_at?: string }[]
   directCivs?: boolean
+}
+
+export interface TalkReplyResult {
+  reply: string
+  character?: CivsCharacterProfile | null
+}
+
+export interface TalkResidentOptions {
+  visitor?: TalkVisitorContext
+  memory?: TalkMemoryContext
+  interaction?: TalkInteractionContext
 }
 
 export interface MusedCityDetail {
@@ -80,6 +125,7 @@ export interface MusedCityDetail {
 }
 
 const TOKEN_KEY = 'city_token'
+const MAX_SENT_MESSAGES = 60
 export const MUSED_PLANS_URL = 'https://mused.com/plans/'
 
 export function getMusedToken(): string | null {
@@ -136,7 +182,7 @@ async function request<T>(path: string, init: RequestInit = {}, authorize = fals
   if (authorize && token) headers.set('Authorization', `Token ${token}`)
   let response: Response
   try {
-    response = await fetch(`/api/mused${path}`, { ...init, headers, cache: 'no-store' })
+    response = await fetch(withBasePath(`/api/mused${path}`), { ...init, headers, cache: 'no-store' })
   } catch {
     throw new MusedApiError(0, 'Could not reach the Mused city service.')
   }
@@ -185,10 +231,25 @@ export function talkToResident(
   persona: TalkPersona,
   messages: TalkMessage[],
   language = 'en',
-): Promise<{ reply: string }> {
-  return request<{ reply: string }>(
+  options?: TalkResidentOptions,
+): Promise<TalkReplyResult> {
+  // Always keep the sent turn window <= 60 so long civs.mused.com histories never trip the 60-message API guard.
+  const windowed = messages
+    .slice(-MAX_SENT_MESSAGES)
+    .map(m => ({ role: m.role, text: m.text }))
+  const body: Record<string, unknown> = {
+    action: 'talk',
+    cityId,
+    persona: sendablePersona(persona),
+    messages: windowed,
+    language,
+  }
+  if (options?.visitor) body.visitor = options.visitor
+  if (options?.memory) body.memory = options.memory
+  if (options?.interaction) body.interaction = options.interaction
+  return request<TalkReplyResult>(
     '/talk',
-    { method: 'POST', body: JSON.stringify({ action: 'talk', cityId, persona: sendablePersona(persona), messages, language }) },
+    { method: 'POST', body: JSON.stringify(body) },
     true,
   )
 }

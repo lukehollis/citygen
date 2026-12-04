@@ -9,6 +9,7 @@
  *   Gate 5 — Closed-loop economy, shop stock depletion/restock, and inventory lifecycle
  *   Gate 6 — Bidirectional social graphs, 3D physical clustering, natural walk speeds & carried props
  *   Gate 7 — Real-interior schedules, valid lifespans, soft talk hold, and zero-PII world-clock API
+ *   Gate 8 — Daytime street & landmark outdoor crowd density (prevents deserted plazas in walk mode)
  *
  * Usage:
  *   bun .agents/skills/tiny-glade-living-city-society/scripts/living_city_quality_gate.ts
@@ -400,9 +401,11 @@ async function runQualityGates() {
       }
       if (info.socialCluster === 'conversation') {
         assert(!info.walking && info.talking, `Conversation agent ${i} must stand outdoors talking`)
-        // Find their conversation partner within 1.55 m facing opposite direction
+        // Find their actual face-to-face conversation partner within 1.55 m (ignore bystander acquaintances
+        // conversing in a separate pair nearby at the same plaza anchor node).
         const econ = direct117.agentEconomy(i)!
         let matchedPartner = false
+        let bestNear: { target: number; dist: number; dotA: number; dotB: number } | null = null
         for (const edge of econ.socialGraph) {
           const pInfo = direct117.crowd.agentInfo(edge.targetIndex)
           if (!pInfo || pInfo.absent || pInfo.socialCluster !== 'conversation') continue
@@ -412,12 +415,21 @@ async function runQualityGates() {
             const dz = (pInfo.z - info.z) / dist
             const dotA = Math.sin(info.heading) * dx + Math.cos(info.heading) * dz
             const dotB = Math.sin(pInfo.heading) * -dx + Math.cos(pInfo.heading) * -dz
-            assert(dotA > 0.94 && dotB > 0.94, `Conversation pair (${i}, ${edge.targetIndex}) not facing each other: dotA=${dotA.toFixed(2)}, dotB=${dotB.toFixed(2)}`)
-            matchedPartner = true
-            break
+            if (dotA > 0.94 && dotB > 0.94) {
+              matchedPartner = true
+              break
+            }
+            if (!bestNear || dist < bestNear.dist) {
+              bestNear = { target: edge.targetIndex, dist, dotA, dotB }
+            }
           }
         }
-        assert(matchedPartner, `One-sided ghost conversation detected on agent ${i} at hour ${probeHour}`)
+        assert(
+          matchedPartner,
+          bestNear
+            ? `Conversation pair (${i}, ${bestNear.target}) not facing each other: dotA=${bestNear.dotA.toFixed(2)}, dotB=${bestNear.dotB.toFixed(2)}`
+            : `One-sided ghost conversation detected on agent ${i} at hour ${probeHour}`,
+        )
         verifiedConversations++
       }
     }
@@ -426,14 +438,83 @@ async function runQualityGates() {
   assert(verifiedEscorts >= 1, `Expected >= 1 verified walking patron escort instance, got ${verifiedEscorts}`)
   assert(dayPropsActive >= 40, `Expected >= 40 active daytime carried props, got ${dayPropsActive}`)
 
-  // 6C: Dusk/night lanterns (hour 22.0)
-  direct117.setHour(22.0, true)
-  let nightLanterns = 0
+  // 6C: Restrained dusk/night lanterns (hour 19.6 early twilight & hour 22.0 deep night)
+  // Enforces both presence (>= 5 glowing beacons) AND restraint (never a torchlight mob, zero children,
+  // zero escorted patrons carrying their own light, and never both partners in a conversing pair).
+  direct117.setHour(19.6, true)
+  let twilightOutdoor = 0
+  let twilightLanterns = 0
+  let twilightChildLanterns = 0
   for (let i = 0; i < direct117.crowd.size; i++) {
     const info = direct117.crowd.agentInfo(i)!
-    if (!info.absent && !info.inside && info.carriedProp === 'lantern') nightLanterns++
+    if (info.absent || info.inside) continue
+    twilightOutdoor++
+    if (info.carriedProp === 'lantern') {
+      twilightLanterns++
+      if (info.body === 'child') twilightChildLanterns++
+    }
   }
+  assert(twilightChildLanterns === 0, `Children must never carry lit lanterns at twilight (got ${twilightChildLanterns})`)
+  if (twilightOutdoor >= 40) {
+    const twilightShare = twilightLanterns / twilightOutdoor
+    assert(
+      twilightShare <= 0.18,
+      `Early twilight lantern share too high (torchlight mob): ${(twilightShare * 100).toFixed(1)}% (${twilightLanterns}/${twilightOutdoor}, must be <= 18%)`,
+    )
+  }
+
+  direct117.setHour(22.0, true)
+  let outdoorNight = 0
+  let nightLanterns = 0
+  let standingNight = 0
+  let standingLanterns = 0
+  let childLanterns = 0
+  let doubleConvLanterns = 0
+  const nightInfos: ReturnType<typeof direct117.crowd.agentInfo>[] = []
+  for (let i = 0; i < direct117.crowd.size; i++) {
+    const info = direct117.crowd.agentInfo(i)!
+    nightInfos.push(info)
+    if (info.absent || info.inside) continue
+    outdoorNight++
+    if (!info.walking) standingNight++
+    if (info.carriedProp === 'lantern') {
+      nightLanterns++
+      if (!info.walking) standingLanterns++
+      if (info.body === 'child') childLanterns++
+    }
+  }
+  for (let i = 0; i < nightInfos.length; i++) {
+    const info = nightInfos[i]
+    if (!info || info.absent || info.inside || info.socialCluster !== 'conversation' || info.carriedProp !== 'lantern') continue
+    const econ = direct117.agentEconomy(i)
+    if (!econ) continue
+    for (const edge of econ.socialGraph) {
+      if (edge.targetIndex <= i) continue
+      const pInfo = nightInfos[edge.targetIndex]
+      if (!pInfo || pInfo.absent || pInfo.inside || pInfo.socialCluster !== 'conversation' || pInfo.carriedProp !== 'lantern') continue
+      const dist = Math.hypot(pInfo.x - info.x, pInfo.z - info.z)
+      if (dist >= 1.15 && dist <= 1.6) {
+        const dx = (pInfo.x - info.x) / dist
+        const dz = (pInfo.z - info.z) / dist
+        const dotA = Math.sin(info.heading) * dx + Math.cos(info.heading) * dz
+        const dotB = Math.sin(pInfo.heading) * -dx + Math.cos(pInfo.heading) * -dz
+        if (dotA > 0.94 && dotB > 0.94) doubleConvLanterns++
+      }
+    }
+  }
+  const nightShare = outdoorNight > 0 ? nightLanterns / outdoorNight : 0
+  const standShare = standingNight > 0 ? standingLanterns / standingNight : 0
   assert(nightLanterns >= 5, `Expected >= 5 glowing night lanterns outdoors at 22:00, got ${nightLanterns}`)
+  assert(
+    nightShare <= 0.28,
+    `Deep-night outdoor lantern share too high (torchlight mob): ${(nightShare * 100).toFixed(1)}% (${nightLanterns}/${outdoorNight}, must be <= 28%)`,
+  )
+  assert(
+    standingNight < 20 || standShare <= 0.14,
+    `Standing night plaza lantern share too high: ${(standShare * 100).toFixed(1)}% (${standingLanterns}/${standingNight}, must be <= 14%)`,
+  )
+  assert(childLanterns === 0, `Children must never carry lit lanterns at night (got ${childLanterns})`)
+  assert(doubleConvLanterns === 0, `Conversation pairs must never both hold lanterns (got ${doubleConvLanterns} double-lantern pairs)`)
 
   // 6D: Multi-step natural pedestrian velocity bound across 15 continuous 1.5s steps (catches corner whip & turnarounds!)
   let maxWalkSpeed = 0
@@ -529,7 +610,72 @@ async function runQualityGates() {
   direct117.dispose()
 
   console.log('[PASS] Gate 7 — Soft talk hold/resync, Next.js 16 route contract & zero-PII rumor sanitization')
-  console.log(`\nALL 7 LIVING CITY SOCIETY QUALITY GATES PASSED in ${((Date.now() - t0) / 1000).toFixed(1)}s!`)
+
+  // -----------------------------------------------------------------------------------------------
+  // GATE 8: Daytime Street & Iconic Landmark Crowd Density (320 CE 15:09 Walk-Mode Liveliness)
+  // -----------------------------------------------------------------------------------------------
+  const live320 = makeScene(320, 15.15, 0, 6800)
+  let totalLiving320 = 0
+  let outdoor320 = 0
+  let walking320 = 0
+  let core600 = 0
+  let forumTight65 = 0
+  let blockedOutdoor320 = 0
+  let saeptaBlocked320 = 0
+  const saeptaSite = live320.city.sites.find(s => s.id === 'a4-saepta')
+  const saeptaCos = saeptaSite ? Math.cos(saeptaSite.rot) : 1
+  const saeptaSin = saeptaSite ? Math.sin(saeptaSite.rot) : 0
+  const landmarkChecks: { name: string; x: number; z: number; minR140: number; count: number }[] = [
+    { name: 'Roman Forum', x: -10, z: 14, minR140: 55, count: 0 },
+    { name: 'Palatine / Domus Tiberiana', x: 70, z: 245, minR140: 25, count: 0 },
+    { name: 'Pantheon', x: -702, z: -678, minR140: 25, count: 0 },
+    { name: 'Saepta Julia', x: -605, z: -566, minR140: 45, count: 0 },
+    { name: 'Colosseum', x: 550, z: 250, minR140: 30, count: 0 },
+  ]
+  for (let i = 0; i < live320.crowd.size; i++) {
+    const info = live320.crowd.agentInfo(i)!
+    if (info.absent) continue
+    totalLiving320++
+    if (info.inside) continue
+    outdoor320++
+    if (info.walking) walking320++
+    const ws = live320.walkSurface.sample(info.x, info.z, 320)
+    if (!ws.walkable) {
+      blockedOutdoor320++
+      if (saeptaSite) {
+        const dx = info.x - saeptaSite.x, dz = info.z - saeptaSite.z
+        if (Math.abs(dx * saeptaCos + dz * saeptaSin) <= saeptaSite.L * 0.5 && Math.abs(-dx * saeptaSin + dz * saeptaCos) <= saeptaSite.W * 0.5) {
+          saeptaBlocked320++
+        }
+      }
+    }
+    if (Math.hypot(info.x, info.z) <= 600) core600++
+    if (Math.hypot(info.x - (-10), info.z - 14) <= 65) forumTight65++
+    for (const lm of landmarkChecks) {
+      if (Math.hypot(info.x - lm.x, info.z - lm.z) <= 140) lm.count++
+    }
+  }
+  const outdoorShare = outdoor320 / Math.max(1, totalLiving320)
+  const walkingShare = walking320 / Math.max(1, outdoor320)
+  const blockedShare = blockedOutdoor320 / Math.max(1, outdoor320)
+  assert(totalLiving320 >= 5000, `Gate 8: expected >= 5000 active citizens in peak 320 CE Rome, got ${totalLiving320}`)
+  assert(outdoorShare >= 0.65, `Gate 8: daytime outdoor share too low (${(outdoorShare * 100).toFixed(1)}% < 65%)`)
+  assert(walkingShare >= 0.50, `Gate 8: daytime walking share too low (${(walkingShare * 100).toFixed(1)}% < 50% of outdoor)`)
+  assert(blockedShare <= 0.01, `Gate 8: too many outdoor citizens inside walls/props (${blockedOutdoor320}/${outdoor320} = ${(blockedShare * 100).toFixed(2)}% > 1.0%)`)
+  assert(saeptaBlocked320 === 0, `Gate 8: ${saeptaBlocked320} outdoor citizens clipping walls/props inside Saepta Julia`)
+  assert(core600 >= 1200, `Gate 8: central 600m core too sparse (${core600} < 1200 outdoor citizens)`)
+  assert(forumTight65 >= 20, `Gate 8: Roman Forum plaza itself (r<=65m) too sparse (${forumTight65} < 20 outdoor citizens)`)
+  for (const lm of landmarkChecks) {
+    assert(lm.count >= lm.minR140, `Gate 8: ${lm.name} deserted (${lm.count} outdoor citizens within 140 m < ${lm.minR140})`)
+  }
+  const hubSummary = landmarkChecks.map(l => `${l.name}=${l.count}`).join(', ')
+  live320.dispose()
+  console.log(
+    `[PASS] Gate 8 — Daytime street & plaza crowd density + wall/prop clearance (320 CE 15:09): outdoor=${outdoor320}/${totalLiving320} ` +
+    `(${(outdoorShare * 100).toFixed(1)}%), walking=${(walkingShare * 100).toFixed(1)}%, blocked=${blockedOutdoor320} (${(blockedShare * 100).toFixed(2)}%), ` +
+    `core600=${core600}, forum65=${forumTight65}; ${hubSummary}`,
+  )
+  console.log(`\nALL 8 LIVING CITY SOCIETY QUALITY GATES PASSED in ${((Date.now() - t0) / 1000).toFixed(1)}s!`)
 }
 
 runQualityGates().catch(err => {

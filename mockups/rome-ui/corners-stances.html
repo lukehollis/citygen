@@ -39,6 +39,7 @@
 .stage[data-view="street"] .panel { max-height: calc(100% - 132px - 60px); }
 .stage[data-side="open"][data-view="street"] .tl .objective { display: none; }
 </style>
+<link rel="stylesheet" href="assets/dark.css">
 </head>
 <body>
 <nav class="review" id="review" data-page="corners-stances" aria-label="Review"></nav>
@@ -65,18 +66,15 @@
   </div>
 
   <button class="handle not-time" data-side="open" title="Open the sidebar"><span data-ico></span><i>Dossier · Codex</i></button>
-  <section class="panel mosaic fresco not-time" id="panel" hidden>
-    <header class="panel-head marble"><h2 class="incised" id="panelTitle"></h2><button class="plaque sm" id="panelClose" aria-label="Close"></button></header>
-    <div class="panel-body veil scrolly" id="panelBody"></div>
+  <section class="panel side not-time" id="panel" hidden>
+    <header class="side-head"><h2 id="panelTitle"></h2><button class="side-x" id="panelClose" aria-label="Close"></button></header>
+    <div class="side-body scrolly" id="panelBody"></div>
   </section>
 
   <div class="bl aerial-only"><div class="cmd tesserae" data-part="cmd"></div></div>
   <div class="bc not-time">
     <div class="selcard marble float aerial-only" data-part="sel"></div>
-    <div class="street-only" style="display:grid;gap:4px">
-      <div class="vitals shade" data-part="vitals"></div>
-      <ul class="hot hot9 tesserae" data-part="hot9" aria-label="Satchel"></ul>
-    </div>
+    <ul class="hot hot9 street-only" data-part="hot9" aria-label="Satchel, slots 1 to 9"></ul>
   </div>
   <div class="br not-time">
     <div class="keys shade street-only" data-part="keys"></div>
@@ -92,6 +90,7 @@
 <script src="assets/mock.js"></script>
 <script src="assets/play.js"></script>
 <script src="assets/play2.js"></script>
+<script src="assets/sidebar.js"></script>
 <script>
   document.querySelectorAll("[data-ico]").forEach(function (el) { el.innerHTML = RomeIcon("tablet", 18); });
   document.getElementById("sAir").innerHTML = RomeIcon("eagle", 15) + " Overseer";

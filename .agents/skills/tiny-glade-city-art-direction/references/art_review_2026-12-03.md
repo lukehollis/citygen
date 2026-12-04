@@ -1,0 +1,38 @@
+# Art review, medieval pass, Rome, 2026-12-03
+
+The third pass took the era the first two left open: Rome at 1100 (the Commune's era, 1084 to 1309). Same capture set-up as before (headless Chrome, Metal, 1600 x 1000, device pixel ratio 1, 16.6 h). Before frames: `scratch/art-review-4/shots/m1/` (taken at the start of the pass, before any change); iterations `m2` to `m5`; final frames and sheets: `scratch/art-review/2026-12-03/`. Patch scripts: `scratch/art-review-4/patches/`.
+
+Other sessions were editing the HUD (`src/components/rome-hud/`, `RomeTinyGladeApp.tsx`) throughout, and the machine ran at a load of 10 to 16: timings below are not comparable with the earlier reviews.
+
+## What the frames showed, and why
+
+| # | Finding (frame) | Cause | Fix | Shows |
+|---|---|---|---|---|
+| 1 | A quarter of near-identical tower houses, a tower on every lot (`1100-campus`, `1100-abitato-street`) | the only blueprint for medieval culture was the casa-torre, so every lot that fitted got one; its era starts in 1084 and a house carries its own building year, so the towers stood exactly on the lots freed that year (over the Saepta and Pompey's portico) | a second blueprint, the ordinary row house (`v15-medieval-casa-a-schiera`): one to three low floors in reused brick, tufelli or worn render, a portico on mismatched spolia columns, an outside stair or a shop arch, a low roof of mixed tile. The tower stands only where `isCasaTorreLot` says: a position hash under a slow enclave field. A medieval lot is drawn as it stood at the end of the era being generated (`HouseInfo.until`), so towers spread over the whole abitato in the Commune's era and are absent before it | after rebake |
+| 2 | Away from the tower quarter the town was a northern one: steep roofs, slate, dormers, cream render (`m1/abitato-oblique`) | a quarter that names its own culture got the culture's stock palette, not the era's (Rome's medieval eras give tufa walls and brown tile); the generic house's medieval pitch is 0.55 whatever the biome; the generic house was used wherever the lot had no trade, fewer than three floors and lost a coin toss | the era's palette when the quarter's culture is the era's; pitch 0.3 in a Mediterranean biome; every medieval lot in such a biome goes to the blueprints | after rebake |
+| 3 | At distance a tower was a house (the far hull is one house-sized block) | `distantHull` knows only a block under the main roof | a blueprint may return its own `farHull`; the tower's is its shaft, crown and wing | after rebake |
+| 4 | Brick the orange of a new kiln (towers, baths, the Curia) | the brick shader's per-brick tones all raised red and lowered blue | mixed tones (rose, brown, pale yellow, over-burnt grey) pulled a quarter of the way to grey; the tower palette starts from a weathered brick | on reload |
+| 5 | Tufelli drawn as great ashlar blocks | the rustic masonry style has a floor of 0.68 m courses | a `MASONRY.tufelli` style: small squared blocks in rough courses, the length changing by course, a brick levelling course now and then | on reload |
+| 6 | Ruined halls as flat grey lids with a dark pyramid on each; ruined round halls as flat orange discs (`1100-forum`, `1100-campus`) | `ruinify` cut every box to a fraction of its height, and a building's body is one box; a drum was a cylinder cut flat; rubble was one `pyr` | a box wide both ways and a storey high is a hall: its outer walls stand at uneven stepped heights round the open plan (`brokenShell`); a low block or one that carries a colonnade is a podium and stays; a drum becomes a broken ring; an arcade of four or more bays falls in runs; rubble is low rounded heaps going green; pavements go toward the earth and gather small dull soil patches; wall tops show their rubble core | after rebake |
+| 7 | Saw teeth along every road and round every precinct; stray patches of paving stones beside roads (`m1/disabitato-east`, `1100-campus`) | the land grid has a vertex every 20 m in Rome and the ground shader took each triangle's surface from one corner (`flat`); a road's colour and paving were painted on whichever vertices fell inside the road | the fragment shader chooses its surface from interpolated corner weights and noise, so an edge wanders through the cell; a road is drawn by its own quad and no longer painted on the grid | on reload (shader), after rebake (roads) |
+| 8 | The pasture one green from the air | everything in the meadow branch averages out beyond 20 m | drifts of 60 to 200 m: sun-dried reaches a pale olive straw, damp hollows a deeper cooler green | on reload |
+| 9 | Planks on the grass: garden beds and hedges as long boxes of green and brown (`m1/towers-walk`; the Iron Age plots of the earlier review) | `gaps.ts` drew a kitchen garden as alternating raised boxes and its hedge as one box | low earth beds with a row of plants on each and a gap to step through; a hedge of bushes of different heights | after rebake |
+| 10 | Bushes as an even pattern of dots over the pasture (`m1/disabitato-east`) | one streamed bush in every 26 cells, at the cell's centre | a slow thicket field: bushes crowd and grow larger where scrub has taken hold, open sward between | on reload |
+| 11 | A ruin stood on a swept pavement: the precinct's slabs whole and clean, its apron pale flagstones (`1100-baths-ruin`, `1100-forum`) | the standing building's paving solids pass through `ruinify` untouched, and its ground cover ran to the end of the ruin | `robbed` marks a ruin's pavements and platform tops (the paving surface's `b`); the paving shader robs slabs out in patches that spread from where robbing began, the earth bed showing; the precinct's ground cover ends when the building falls and earth going green replaces it | after rebake |
+| 12 | The pasture still smooth from 300 m (`1100-disabitato`) | the sward's mottling was a few percent of tone | rough grazing: clumps of rush and thistle some ten paces across, darker than the cropped sward | on reload |
+| 13 | A house front in fresh orange paint filling a third of `320-subura-mid` (the pixel gate failed it: hot orange 0.090) | the ruin changes draw differently from the houses' shared random stream, so the Subura's houses were dealt again and a house washed `#b8603f` landed in the foreground; the plaster shader drew the wash at full strength | the plaster shader pulls red-orange washes toward their own grey (`hotWash`): a dusty terracotta rose; creams and ochres untouched | on reload |
+
+## Counts
+
+| | Before | After |
+|---|---|---|
+| Medieval houses at 1100 by blueprint | casa-torre on every eligible lot built from 1084 (the tower quarter), generic block elsewhere | row house 9,084, tower house 348 (3.5%), generic block 639 (6.3%) |
+| Ruin forms over 40 synthetic precincts | not measured | 0 halls cut flat, 0 solid drums, 0 pyramids; 40 of 40 halls at three or more wall heights, 40 rings, 40 podiums kept |
+
+## New hard checks
+
+`art_surface_audit.ts` now also fails on: a ruined hall cut to a flat block, a round hall left as a solid drum, a pyramid of rubble, a hollowed podium, an arcade level from end to end (forty synthetic precincts through `ruinify`); more than 8% tower houses, fewer than 40 towers in an era that has them, or more than 12% generic blocks among medieval houses; a long low slab of foliage lying on the ground (a clipped bed raised in a peristyle's stone kerb is exempt: 1,080 of those at 320 are designed); a ground shader that takes a triangle's surface from one corner.
+
+Three stations were added (25 now): `1100-abitato-roofs`, `1100-baths-ruin`, `1100-disabitato`.
+
+METRICS_AND_GATES_PLACEHOLDER

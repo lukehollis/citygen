@@ -463,7 +463,7 @@ def build_bush(col: bpy.types.Collection, pal: dict[str, bpy.types.Material], dr
             lpos = tip + ldir * rng.uniform(0.02, 0.16)
             lnrm = (ldir + Vector((0.0, 0.0, 0.85))).normalized()
             if dry:
-                m_i = 1 if lpos.z < h_max * 0.45 else (2 if rng.random() < 0.72 else 3)
+                m_i = 1 if lpos.z < h_max * 0.62 else (2 if rng.random() < 0.72 else 3)
             else:
                 m_i = 1 if lpos.z < h_max * 0.38 else (2 if lpos.z < h_max * 0.68 else 3)
             bm_add_cordate_leaf(bm, lpos, ldir, lnrm, rng.uniform(0.16, 0.28), m_i, three_lobed=False)
@@ -512,22 +512,22 @@ def build_hedge(col: bpy.types.Collection, pal: dict[str, bpy.types.Material]) -
         bm_add_tube(bm, [Vector((sx, 0.0, 0.05)), Vector((sx + rng.uniform(-0.06, 0.06), rng.uniform(-0.05, 0.05), 1.15))], [0.055, 0.025], 5, 2)
 
     # Dense scalloped boxwood/myrtle outer leaf-cluster shell
-    for k in range(135):
+    for k in range(125):
         x = rng.uniform(-1.95, 1.95)
-        ang = rng.uniform(-math.pi * 0.1, math.pi * 1.1)
-        shell_y = math.cos(ang) * rng.uniform(0.36, 0.50)
-        shell_z = 0.22 + math.sin(ang) * rng.uniform(0.85, 1.32)
+        ang = rng.uniform(0.02, math.pi - 0.02)
+        shell_y = math.cos(ang) * rng.uniform(0.36, 0.48)
+        shell_z = max(0.24, 0.24 + math.sin(ang) * rng.uniform(0.75, 1.15))
         pos = Vector((x, shell_y, shell_z))
-        out_n = Vector((rng.uniform(-0.2, 0.2), shell_y * 1.6, max(0.25, shell_z - 0.5))).normalized()
+        out_n = Vector((rng.uniform(-0.2, 0.2), shell_y * 1.6, max(0.25, shell_z - 0.45))).normalized()
         ldir = (out_n + Vector((rng.uniform(-0.5, 0.5), rng.uniform(-0.4, 0.4), rng.uniform(0.1, 0.6)))).normalized()
-        m_i = 3 if shell_z < 0.65 else (4 if shell_z < 1.15 else 5)
-        bm_add_cordate_leaf(bm, pos, ldir, out_n, rng.uniform(0.20, 0.32), m_i, three_lobed=False)
+        m_i = 3 if shell_z < 0.62 else (4 if shell_z < 1.02 else 5)
+        bm_add_cordate_leaf(bm, pos, ldir, out_n, rng.uniform(0.19, 0.30), m_i, three_lobed=False)
 
     for k in range(18):
         x = rng.uniform(-1.85, 1.85)
         side = rng.choice([-1.0, 1.0])
-        pos = Vector((x, side * rng.uniform(0.44, 0.52), rng.uniform(0.75, 1.48)))
-        bm_add_cupped_blossom(bm, pos, Vector((0.0, side, 0.45)).normalized(), rng.uniform(0.055, 0.082), 5, 6, 5, spin=rng.uniform(0.0, math.tau))
+        pos = Vector((x, side * rng.uniform(0.42, 0.50), rng.uniform(0.68, 1.32)))
+        bm_add_cupped_blossom(bm, pos, Vector((0.0, side, 0.45)).normalized(), rng.uniform(0.055, 0.080), 5, 6, 5, spin=rng.uniform(0.0, math.tau))
 
     link_bm("Hedge_Roman", bm, mats, col)
 
@@ -561,7 +561,10 @@ def build_tuft(col: bpy.types.Collection, pal: dict[str, bpy.types.Material], va
         for k in range(5):
             ang = rng.uniform(0.0, math.tau)
             r = rng.uniform(0.10, 0.45)
-            pos = Vector((math.cos(ang) * r, math.sin(ang) * r, rng.uniform(0.28, 0.52)))
+            h = rng.uniform(0.28, 0.48)
+            p0 = Vector((math.cos(ang) * r, math.sin(ang) * r, -0.02))
+            pos = p0 + Vector((math.cos(ang) * 0.04, math.sin(ang) * 0.04, h))
+            bm_add_tube(bm, [p0, p0.lerp(pos, 0.55) + Vector((0.0, 0.0, 0.02)), pos], [0.010, 0.008, 0.006], 4, 1, cap_top=False)
             bm_add_cupped_blossom(bm, pos, Vector((rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2), 1.0)), rng.uniform(0.055, 0.075), 5, 3, 4, cup_depth=0.14, spin=rng.uniform(0.0, math.tau))
 
     link_bm(f"Tuft_{variant}", bm, mats, col)
@@ -586,7 +589,7 @@ def build_wildflowers(col: bpy.types.Collection, pal: dict[str, bpy.types.Materi
         rad = math.sqrt(rng.random()) * 0.66
         bm_add_blade(bm, Vector((math.cos(az) * rad, math.sin(az) * rad, -0.02)), az + rng.uniform(-0.4, 0.4), rng.uniform(0.22, 0.44), rng.uniform(0.10, 0.24), rng.uniform(0.036, 0.055), k % 2)
 
-    # 9 tall lavender / wild lupine spikes (curved stem + stacked floret tiers)
+    # 9 tall lavender / wild lupine spikes (curved stem + tapered floret head, efficient low-tri silhouette)
     for s in range(9):
         ang = (s / 9) * math.tau + rng.uniform(-0.3, 0.3)
         rad = rng.uniform(0.08, 0.56)
@@ -596,11 +599,12 @@ def build_wildflowers(col: bpy.types.Collection, pal: dict[str, bpy.types.Materi
         p1 = p0 + lean * 0.45 + Vector((0.0, 0.0, h * 0.55))
         p2 = p0 + lean + Vector((0.0, 0.0, h))
         bm_add_tube(bm, [p0, p1, p2], [0.014, 0.011, 0.007], 4, 0, cap_top=True)
-        for tier in range(5):
-            t = 0.52 + tier * 0.11
-            pt = p0.lerp(p2, t)
-            f_rad = (0.068 - tier * 0.008)
-            bm_add_moss_pillow(bm, pt, f_rad, f_rad, f_rad * 0.85, 2 if (s + tier) % 2 == 0 else 3, rng, subdiv=1)
+        # Tapered multi-tier lavender floret plume (replaces 5 heavy icospheres per stem)
+        s0 = p0.lerp(p2, 0.50)
+        s1 = p0.lerp(p2, 0.66)
+        s2 = p0.lerp(p2, 0.84)
+        s3 = p0.lerp(p2, 1.02)
+        bm_add_tube(bm, [s0, s1, s2, s3], [0.022, 0.062, 0.048, 0.012], 5, 2 if s % 2 == 0 else 3, cap_top=True)
 
     # 10 white chamomile daisies & pink clover florets
     for k in range(10):
@@ -713,8 +717,11 @@ def build_moss_cushion(col: bpy.types.Collection, pal: dict[str, bpy.types.Mater
         bm_add_blade(bm, Vector((math.cos(ang) * r, math.sin(ang) * r, 0.04)), ang, rng.uniform(0.14, 0.26), rng.uniform(0.05, 0.12), 0.024, 3)
     for k in range(3):
         ang = rng.uniform(0.0, math.tau)
-        r = rng.uniform(0.08, 0.32)
-        bm_add_cupped_blossom(bm, Vector((math.cos(ang) * r, math.sin(ang) * r, 0.14)), Vector((0.0, 0.0, 1.0)), 0.042, 5, 4, 2, cup_depth=0.14, spin=rng.uniform(0.0, math.tau))
+        r = rng.uniform(0.08, 0.28)
+        p0 = Vector((math.cos(ang) * r, math.sin(ang) * r, 0.02))
+        p1 = Vector((math.cos(ang) * r, math.sin(ang) * r, 0.14))
+        bm_add_tube(bm, [p0, p1], [0.008, 0.006], 4, 3, cap_top=False)
+        bm_add_cupped_blossom(bm, p1, Vector((0.0, 0.0, 1.0)), 0.042, 5, 4, 2, cup_depth=0.14, spin=rng.uniform(0.0, math.tau))
     link_bm("Moss_Cushion_3D", bm, mats, col)
 
 
@@ -740,34 +747,35 @@ def build_wall_ivy(col: bpy.types.Collection, pal: dict[str, bpy.types.Material]
 
     height = 3.65
     leaf_anchors: list[tuple[Vector, float]] = []
-    # 3 primary crooked woody stems forking outward in natural Y-branches
-    for r_idx, x0 in enumerate((-0.36, 0.02, 0.38)):
-        x = x0 + rng.uniform(-0.06, 0.06)
+    # 3 primary crooked woody stems forking symmetrically in natural Y-branches (centered around X=0)
+    for r_idx, x0 in enumerate((-0.34, 0.0, 0.34)):
+        x = x0 + rng.uniform(-0.04, 0.04)
         z = -0.02
-        top_z = height * rng.uniform(0.72, 1.02)
+        top_z = height * rng.uniform(0.72, 1.00)
         thick = 0.030
         pts = [Vector((x, -0.028, z))]
         rads = [thick]
         while z < top_z:
-            step_z = rng.uniform(0.24, 0.38)
-            nx = max(-0.88, min(0.88, x + rng.uniform(-0.24, 0.24)))
+            step_z = rng.uniform(0.28, 0.42)
+            # Gentle pull back toward branch home x0 so silhouette stays centered on X=0
+            nx = max(-0.78, min(0.78, x + rng.uniform(-0.20, 0.20) + (x0 - x) * 0.25))
             nz = min(top_z, z + step_z)
             pts.append(Vector((nx, -0.032 - rng.uniform(0.0, 0.016), nz)))
             thick *= 0.92
             rads.append(max(0.008, thick))
             # Y-fork lateral runner
-            if rng.random() < 0.56 and nz > 0.40:
-                side = -1.0 if rng.random() < 0.5 else 1.0
-                fx1 = max(-0.96, min(0.96, nx + side * rng.uniform(0.18, 0.38)))
-                fz1 = min(top_z + 0.18, nz + rng.uniform(0.12, 0.28))
-                fx2 = max(-1.05, min(1.05, fx1 + side * rng.uniform(0.12, 0.26)))
-                fz2 = min(top_z + 0.28, fz1 + rng.uniform(0.06, 0.20))
+            if rng.random() < 0.52 and nz > 0.40:
+                side = -1.0 if nx > 0.18 else (1.0 if nx < -0.18 else (-1.0 if rng.random() < 0.5 else 1.0))
+                fx1 = max(-0.84, min(0.84, nx + side * rng.uniform(0.16, 0.32)))
+                fz1 = min(top_z + 0.16, nz + rng.uniform(0.12, 0.26))
+                fx2 = max(-0.90, min(0.90, fx1 + side * rng.uniform(0.10, 0.22)))
+                fz2 = min(top_z + 0.24, fz1 + rng.uniform(0.06, 0.18))
                 f_pts = [Vector((nx, -0.032, nz)), Vector((fx1, -0.042, fz1)), Vector((fx2, -0.048, fz2))]
                 bm_add_tube(bm, f_pts, [thick * 0.72, thick * 0.48, 0.006], 4, 0)
-                for seg_t in (0.35, 0.72, 1.0):
+                for seg_t in (0.45, 0.92):
                     p_f = f_pts[0].lerp(f_pts[2], seg_t)
                     leaf_anchors.append((p_f, p_f.z / height))
-            for seg_t in (0.35, 0.75):
+            for seg_t in (0.45, 0.85):
                 p_m = pts[-2].lerp(pts[-1], seg_t)
                 leaf_anchors.append((p_m, p_m.z / height))
             x, z = nx, nz
@@ -775,11 +783,12 @@ def build_wall_ivy(col: bpy.types.Collection, pal: dict[str, bpy.types.Material]
 
     # Discrete 3D V-folded cordate Hedera leaves anchored by petiole along stems (leaving exposed woody twigs!)
     for pos, h_t in leaf_anchors:
-        for k in range(2):
+        n_l = 2 if rng.random() < 0.48 else 1
+        for k in range(n_l):
             ang = rng.uniform(0.0, math.tau)
             ldir = Vector((math.cos(ang) * 0.88, -0.34 - rng.uniform(0.0, 0.28), math.sin(ang) * 0.85 - 0.18)).normalized()
             lnrm = Vector((rng.uniform(-0.22, 0.22), -0.92, rng.uniform(0.10, 0.38))).normalized()
-            lsize = rng.uniform(0.11, 0.18) * (1.12 - 0.25 * h_t)
+            lsize = rng.uniform(0.12, 0.19) * (1.12 - 0.25 * h_t)
             m_i = 1 if h_t < 0.36 else (2 if h_t < 0.72 else 3)
             bm_add_cordate_leaf(bm, pos + Vector((rng.uniform(-0.04, 0.04), -0.015, rng.uniform(-0.04, 0.04))), ldir, lnrm, lsize, m_i, three_lobed=True)
         if h_t > 0.24 and rng.random() < 0.14:
@@ -819,16 +828,16 @@ def build_limestone_rock(col: bpy.types.Collection, pal: dict[str, bpy.types.Mat
             f.smooth = False
 
     if variant == "a":
-        add_crag(0.10, 0.00, 0.52, 1.32, 1.04, 0.88, 0, 1.1)
-        add_crag(0.95, 0.32, 0.36, 0.88, 0.74, 0.58, 1, 2.7)
-        add_crag(-0.78, -0.28, 0.44, 0.86, 0.72, 0.68, 2, 4.3)
-        moss_spots = [(0.14, 0.04, 1.16, 0.56, 0.44, 0.14), (-0.72, -0.22, 0.92, 0.44, 0.36, 0.12), (0.94, 0.30, 0.78, 0.38, 0.32, 0.11)]
+        add_crag(0.10, 0.00, 0.34, 1.32, 1.04, 0.92, 0, 1.1)
+        add_crag(0.95, 0.32, 0.18, 0.88, 0.74, 0.62, 1, 2.7)
+        add_crag(-0.78, -0.28, 0.24, 0.86, 0.72, 0.72, 2, 4.3)
+        moss_spots = [(0.14, 0.04, 1.00, 0.56, 0.44, 0.14), (-0.72, -0.22, 0.76, 0.44, 0.36, 0.12), (0.94, 0.30, 0.62, 0.38, 0.32, 0.11)]
     elif variant == "b":
-        add_crag(0.12, 0.00, 1.48, 2.15, 1.68, 2.15, 1, 0.9)
-        add_crag(-1.25, -0.45, 1.05, 1.25, 1.05, 1.45, 2, 2.3)
-        add_crag(1.32, 0.58, 0.88, 1.22, 1.02, 1.22, 3, 3.8)
-        add_crag(-0.18, 0.18, 2.95, 1.18, 0.98, 1.15, 0, 5.1)
-        moss_spots = [(-0.15, 0.16, 3.78, 0.68, 0.54, 0.18), (0.85, -0.35, 2.86, 0.58, 0.46, 0.16), (-1.22, -0.40, 2.14, 0.62, 0.50, 0.18), (1.30, 0.55, 1.78, 0.58, 0.46, 0.16)]
+        add_crag(0.12, 0.00, 0.94, 2.15, 1.68, 2.24, 1, 0.9)
+        add_crag(-1.25, -0.45, 0.54, 1.25, 1.05, 1.54, 2, 2.3)
+        add_crag(1.32, 0.58, 0.44, 1.22, 1.02, 1.32, 3, 3.8)
+        add_crag(-0.18, 0.18, 2.40, 1.18, 0.98, 1.15, 0, 5.1)
+        moss_spots = [(-0.15, 0.16, 3.24, 0.68, 0.54, 0.18), (0.85, -0.35, 2.34, 0.58, 0.46, 0.16), (-1.22, -0.40, 1.66, 0.62, 0.50, 0.18), (1.30, 0.55, 1.36, 0.58, 0.46, 0.16)]
     else:
         add_crag(0.10, 0.00, 0.16, 1.48, 1.15, 0.36, 0, 1.5)
         add_crag(-0.82, 0.34, 0.14, 0.88, 0.72, 0.30, 1, 3.2)
@@ -848,7 +857,7 @@ def build_wall_stone(col: bpy.types.Collection, pal: dict[str, bpy.types.Materia
     """Chiseled 4.0m Roman dry-laid fieldstone & travertine estate wall with moss cushions."""
     rng = random.Random(240)
     bm = bmesh.new()
-    mats = [pal["stone_travertine"], pal["stone_honey"], pal["stone_tufa"], pal["stone_dove"], pal["stone_field"], pal["stone_mortar"], pal["moss_mid"], pal["moss_gold"], pal["foliage_ivy_mid"]]
+    mats = [pal["stone_travertine"], pal["stone_honey"], pal["stone_tufa"], pal["stone_dove"], pal["stone_field"], pal["stone_mortar"], pal["moss_mid"], pal["moss_gold"], pal["foliage_ivy_mid"], pal["twig_ivy"]]
 
     # Recessed dark mortar core
     bm_add_beveled_stone(bm, Vector((0.0, 0.0, 0.42)), (3.94, 0.46, 0.88), (0.0, 0.0, 0.0), 0.02, 5, rng, jitter=0.005)
@@ -876,9 +885,12 @@ def build_wall_stone(col: bpy.types.Collection, pal: dict[str, bpy.types.Materia
         bm_add_moss_pillow(bm, Vector((cx, rng.uniform(-0.10, 0.10), 0.99)), rng.uniform(0.24, 0.36), rng.uniform(0.22, 0.30), rng.uniform(0.08, 0.13), 6 if cx < 0 else 7, rng, subdiv=2)
     for cx in (-0.80, 0.65):
         bm_add_moss_pillow(bm, Vector((cx, 0.34, 0.02)), 0.26, 0.16, 0.10, 6, rng, subdiv=1)
+    ivy_pts = [Vector((-0.36, 0.33, 0.04)), Vector((-0.12, 0.33, 0.34)), Vector((0.14, 0.33, 0.62)), Vector((0.40, 0.33, 0.90))]
+    bm_add_tube(bm, ivy_pts, [0.022, 0.017, 0.013, 0.008], 4, 9)
     for k in range(10):
-        px = -0.35 + k * 0.08 + rng.uniform(-0.04, 0.04)
-        pz = 0.20 + k * 0.075
+        t = (k + 0.5) / 10.0
+        px = -0.36 + t * 0.76 + rng.uniform(-0.03, 0.03)
+        pz = 0.08 + t * 0.80
         bm_add_cordate_leaf(bm, Vector((px, 0.34, pz)), Vector((rng.uniform(-0.4, 0.4), 0.25, 0.85)), Vector((0.0, 1.0, 0.2)), rng.uniform(0.11, 0.16), 8, three_lobed=True)
 
     link_bm("Wall_Stone_Roman", bm, mats, col)

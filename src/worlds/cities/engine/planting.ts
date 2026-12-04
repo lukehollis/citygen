@@ -159,14 +159,16 @@ export function placeUrbanPlanting(inp: PlantingInput): PropInstance[] {
     for (const side of [-1, 1]) {
       if (rr() > 0.52 + green * 0.38) continue
       const pa = side < 0 ? h.l + 0.3 + rr() * 0.45 : h.r - 0.3 - rr() * 0.45
-      const p = at(h.f + 0.20, pa)
-      if (!open(p, life, i)) continue
+      const probe = at(h.f + 0.20, pa)
+      if (!open(probe, life, i)) continue
       const roll = rr()
       const lead = roll < 0.24 + green * 0.14 ? 'wall-ivy'
         : roll < 0.36 ? 'moss-cushion'
         : roll < 0.54 + potLike * 0.36 ? (rr() < 0.30 + h.wealth * 0.4 ? 'pot-rose' : 'pot-myrtle')
           : roll < 0.58 + potLike * 0.36 + h.wealth * 0.12 && !h.shop ? 'pot-laurel'
             : rr() < 0.45 ? 'wall-acanthus' : 'wall-weeds'
+      // Seat climbing `wall-ivy` flush on the wall plane (+0.02m, not +0.20m floating!)
+      const p = lead === 'wall-ivy' ? at(h.f + 0.02, pa) : probe
       cluster(p, a, fr, life, lead, rr)
     }
 
@@ -195,10 +197,11 @@ export function placeUrbanPlanting(inp: PlantingInput): PropInstance[] {
       for (let k = 0; k < n; k++) {
         if (rr() > 0.42 + green * 0.35) continue
         const pf = h.b + 0.5 + rr() * Math.max(0.1, len - 1.0)
-        const p = at(pf, pa + side * 0.20)
-        if (!open(p, life, i)) continue
+        const probe = at(pf, pa + side * 0.20)
+        if (!open(probe, life, i)) continue
         const rS = rr()
         const lead = rS < 0.34 + green * 0.14 ? 'wall-ivy' : rS < 0.54 ? 'moss-cushion' : rS < 0.74 ? 'wall-acanthus' : 'wall-weeds'
+        const p = lead === 'wall-ivy' ? at(pf, pa + side * 0.02) : probe
         cluster(p, fr, out_, life, lead, rr)
       }
     }
@@ -221,8 +224,12 @@ export function placeUrbanPlanting(inp: PlantingInput): PropInstance[] {
       }
       for (let n = rr() < 0.45 + green * 0.3 ? 2 : 1; n > 0; n--) {
         if (rr() > 0.48 + green * 0.38) continue
-        const p = at(h.b - 0.20, h.l + 0.4 + rr() * Math.max(0.1, h.r - h.l - 0.8))
-        if (open(p, life, i)) cluster(p, a, back, life, rr() < 0.38 ? 'wall-ivy' : rr() < 0.58 ? 'moss-cushion' : rr() < 0.78 ? 'pot-myrtle' : 'wall-weeds', rr)
+        const pa = h.l + 0.4 + rr() * Math.max(0.1, h.r - h.l - 0.8)
+        const probe = at(h.b - 0.20, pa)
+        if (!open(probe, life, i)) continue
+        const lead = rr() < 0.38 ? 'wall-ivy' : rr() < 0.58 ? 'moss-cushion' : rr() < 0.78 ? 'pot-myrtle' : 'wall-weeds'
+        const p = lead === 'wall-ivy' ? at(h.b - 0.02, pa) : probe
+        cluster(p, a, back, life, lead, rr)
       }
     }
   })

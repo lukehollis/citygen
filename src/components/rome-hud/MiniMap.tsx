@@ -26,55 +26,23 @@ interface MapStyle {
   grid?: string;
 }
 
+// The plan in the dark kit: a black ground, ochre streets and monuments, cinnabar walls and errand.
 const STYLES: Record<HudThemeId, MapStyle> = {
-  imperium: {
-    land: "#4c4433",
-    quarter: "#6f6146",
-    water: "#3f7896",
-    street: "#b9a878",
-    major: "#e4d3a1",
-    wall: "#1d1611",
-    site: "#f3dfa9",
-    ruin: "#958870",
-    green: "#56703f",
-    people: "#fff4c9",
-    view: "#ffd76a",
-    notable: "#ff7a3d",
-    player: "#7dff8a",
-    quest: "#ff5f8f",
-  },
-  aedile: {
-    land: "#0d2238",
-    quarter: "#1a3f61",
-    water: "#2b8fd6",
-    street: "#6fb8e0",
-    major: "#c9ecff",
-    wall: "#ffd166",
-    site: "#eaf7ff",
-    ruin: "#62809a",
-    green: "#2b8a66",
-    people: "#b7ff9a",
-    view: "#ffffff",
-    notable: "#ff9f1c",
-    player: "#7dff8a",
-    quest: "#ff5f8f",
-    grid: "rgba(134, 214, 255, 0.14)",
-  },
-  domus: {
-    land: "#e7e0d1",
-    quarter: "#d2c7b1",
-    water: "#7fa3b5",
-    street: "#8a7868",
-    major: "#4f4036",
-    wall: "#8e2b22",
-    site: "#3a2d26",
-    ruin: "#a59c8c",
-    green: "#9aa77a",
-    people: "#7a4a3a",
-    view: "#a3261c",
-    notable: "#b8860b",
-    player: "#1f6b3a",
-    quest: "#a3261c",
+  roma: {
+    land: "#1a0e0b",
+    quarter: "#3f281f",
+    water: "#4f7584",
+    street: "#8f7c68",
+    major: "#dccbab",
+    wall: "#d4573d",
+    site: "#b8965a",
+    ruin: "#77695c",
+    green: "#3d4d32",
+    people: "#f4ebdc",
+    view: "#f4ebdc",
+    notable: "#ffffff",
+    player: "#ffffff",
+    quest: "#e0694d",
   },
 };
 
@@ -94,6 +62,8 @@ export interface MiniMapProps {
   round?: boolean;
   label: string;
   onPick?: (x: number, z: number) => void;
+  /** a double-click on the plan: go down to the street at that spot */
+  onDrop?: (x: number, z: number) => void;
 }
 
 export default function MiniMap({
@@ -108,6 +78,7 @@ export default function MiniMap({
   round = false,
   label,
   onPick,
+  onDrop,
 }: MiniMapProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const baseRef = useRef<HTMLCanvasElement | null>(null);
@@ -318,6 +289,25 @@ export default function MiniMap({
         g.stroke();
       }
 
+      // uncollected weapon & armor caches (warm gold diamonds)
+      for (const cache of api.getGearCaches()) {
+        if (cache.collected) continue;
+        const [sx, sy] = toPx(cache.x, cache.z);
+        if (sx < 2 || sy < 2 || sx > px - 2 || sy > px - 2) continue;
+        const r = (span > 2600 ? 2.4 : 3.4) * dpr;
+        g.fillStyle = "#f2c96b";
+        g.strokeStyle = style.land;
+        g.lineWidth = dpr;
+        g.beginPath();
+        g.moveTo(sx, sy - r);
+        g.lineTo(sx + r, sy);
+        g.lineTo(sx, sy + r);
+        g.lineTo(sx - r, sy);
+        g.closePath();
+        g.fill();
+        g.stroke();
+      }
+
       const wp = waypointRef.current;
       if (wp) {
         const [sx, sy] = toPx(wp.x, wp.z);
@@ -418,6 +408,13 @@ export default function MiniMap({
       }}
       onPointerCancel={() => {
         dragRef.current = false;
+      }}
+      onDoubleClick={(e) => {
+        if (!onDrop) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const u = (e.clientX - rect.left) / rect.width - 0.5;
+        const v = (e.clientY - rect.top) / rect.height - 0.5;
+        onDrop(centerRef.current.x + u * span, centerRef.current.z + v * span);
       }}
     />
   );

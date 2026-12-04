@@ -63,6 +63,20 @@ def build_civic_palette() -> dict[str, bpy.types.Material]:
         "dove_ivory": nf.make_pbr_mat("dove_ivory", "#e8e0d0", 0.88),
         "dove_wing": nf.make_pbr_mat("dove_wing", "#4b5159", 0.88),
         "dove_feet": nf.make_pbr_mat("dove_feet", "#c96e5a", 0.86),
+        # Dedicated non-billowing & liquid/produce shaders (zero cloth-wind detaching or kiln/stone salt on fish!)
+        "water_dye_crimson": nf.make_pbr_mat("water_dye_crimson", "#88242c", 0.24),
+        "water_dye_indigo": nf.make_pbr_mat("water_dye_indigo", "#29466a", 0.24),
+        "water_dye_saffron": nf.make_pbr_mat("water_dye_saffron", "#c88628", 0.24),
+        "meat_cured": nf.make_pbr_mat("meat_cured", "#8f3b32", 0.78),
+        "fish_silver": nf.make_pbr_mat("fish_silver", "#8ea0ad", 0.45),
+        "parchment_scroll": nf.make_pbr_mat("parchment_scroll", "#e8d9b8", 0.90),
+        "paint_madder": nf.make_pbr_mat("paint_madder", "#a43d32", 0.90),
+        "paint_ochre": nf.make_pbr_mat("paint_ochre", "#ca9442", 0.90),
+        "canopy_crimson": nf.make_pbr_mat("canopy_crimson", "#982d2d", 0.88),
+        "canopy_gold": nf.make_pbr_mat("canopy_gold", "#d4a442", 0.86),
+        "canopy_cream": nf.make_pbr_mat("canopy_cream", "#ebe0c7", 0.93),
+        "canopy_warm": nf.make_pbr_mat("canopy_warm", "#dcc8a2", 0.93),
+        "shield_crimson": nf.make_pbr_mat("shield_crimson", "#982d2d", 0.72),
     }
     pal.update(extra)
     return pal
@@ -163,15 +177,15 @@ def build_brazier_tripod(col: bpy.types.Collection, pal: dict[str, bpy.types.Mat
         0,
         smooth=False,
     )
-    # Three curved bronze tripod legs with lion-paw feet & cross-ring braces
+    # Three curved bronze tripod legs seated solidly into plinth top (z=0.38) with lion-paw feet & radial spider hub
     for k in range(3):
         ang = k * (math.tau / 3.0) + 0.25
         ca, sa = math.cos(ang), math.sin(ang)
-        # Lion-paw foot block
-        hf.bm_add_box(bm, Vector((ca * 0.36, sa * 0.36, 0.44)), (0.14, 0.12, 0.09), 2, rot=(0.0, 0.0, ang), bevel=0.025)
+        # Lion-paw foot block seated flush into plinth (minZ = 0.365 <= plinth top 0.38!)
+        hf.bm_add_box(bm, Vector((ca * 0.35, sa * 0.35, 0.41)), (0.14, 0.12, 0.09), 2, rot=(0.0, 0.0, ang), bevel=0.025)
         # Fluted curved leg
         pts = [
-            Vector((ca * 0.36, sa * 0.36, 0.47)),
+            Vector((ca * 0.35, sa * 0.35, 0.44)),
             Vector((ca * 0.32, sa * 0.32, 0.85)),
             Vector((ca * 0.26, sa * 0.26, 1.24)),
             Vector((ca * 0.38, sa * 0.38, 1.56)),
@@ -180,15 +194,16 @@ def build_brazier_tripod(col: bpy.types.Collection, pal: dict[str, bpy.types.Mat
         nf.bm_add_tube(bm, pts, [0.052, 0.044, 0.038, 0.042, 0.052], 7, 1)
         # Finial ring ornament on upper leg
         _bm_add_sphere(bm, Vector((ca * 0.48, sa * 0.48, 1.71)), (0.055, 0.055, 0.055), 2, subdiv=1)
-        # Cross-brace to next leg
+        # Cross-brace to next leg + radial spoke anchoring central baluster solidly!
         ang2 = ((k + 1) % 3) * (math.tau / 3.0) + 0.25
         p_a = Vector((ca * 0.29, sa * 0.29, 1.06))
         p_b = Vector((math.cos(ang2) * 0.29, math.sin(ang2) * 0.29, 1.06))
-        nf.bm_add_tube(bm, [p_a, (p_a + p_b) * 0.5 + Vector((0.0, 0.0, -0.05)), p_b], [0.024, 0.026, 0.024], 6, 3)
+        nf.bm_add_tube(bm, [p_a, (p_a + p_b) * 0.5 + Vector((0.0, 0.0, -0.04)), p_b], [0.024, 0.026, 0.024], 6, 3)
+        nf.bm_add_tube(bm, [Vector((0.0, 0.0, 1.06)), p_a], [0.028, 0.022], 6, 3)
 
-    # Central bronze support baluster + wide fluted brazier bowl
+    # Central bronze support baluster + wide fluted brazier bowl (joined solidly to radial spider hub at z=1.02)
     bowl_prof = [
-        (0.08, 1.06), (0.12, 1.18), (0.08, 1.32), (0.24, 1.46),
+        (0.06, 1.00), (0.11, 1.08), (0.12, 1.18), (0.08, 1.32), (0.24, 1.46),
         (0.45, 1.55), (0.55, 1.66), (0.58, 1.72), (0.50, 1.74), (0.43, 1.64),
     ]
     hf.bm_add_lathe(bm, Vector((0.0, 0.0, 0.0)), bowl_prof, 16, 1, smooth=True)
@@ -316,16 +331,17 @@ def build_shop_awning(col: bpy.types.Collection, pal: dict[str, bpy.types.Materi
     ]
     W = 3.50
     D = 2.15
-    # Two stout front timber posts + back wall ledger beam (so it can stand flush against any shop facade)
+    # Two stout front timber posts + back wall ledger beam with grounded wall-corbel knee braces & >=2.55m clearance!
     for sx in (-W * 0.47, W * 0.47):
-        hf.bm_add_box(bm, Vector((sx, D * 0.44, 1.18)), (0.11, 0.11, 2.42), 1, bevel=0.014)
-        # Diagonal knee braces
-        nf.bm_add_tube(bm, [Vector((sx, D * 0.44, 1.78)), Vector((sx, -D * 0.38, 2.52))], [0.042, 0.042], 6, 0)
-        # Side rafter
-        nf.bm_add_tube(bm, [Vector((sx, -D * 0.46, 2.86)), Vector((sx, D * 0.48, 2.26))], [0.048, 0.044], 6, 0)
+        hf.bm_add_box(bm, Vector((sx, D * 0.44, 1.38)), (0.11, 0.11, 2.82), 1, bevel=0.014)
+        # Wall-mounted rear vertical ledger cleat & knee brace connecting front post cleanly up to side rafter
+        hf.bm_add_box(bm, Vector((sx, -D * 0.45, 2.74)), (0.11, 0.12, 0.68), 1, bevel=0.012)
+        nf.bm_add_tube(bm, [Vector((sx, D * 0.44, 2.28)), Vector((sx, D * 0.08, 2.94))], [0.042, 0.042], 6, 0)
+        # Side rafter (rear 3.24 -> front 2.74)
+        nf.bm_add_tube(bm, [Vector((sx, -D * 0.46, 3.24)), Vector((sx, D * 0.48, 2.74))], [0.048, 0.044], 6, 0)
     # Front eave pole & rear ridge ledger
-    hf.bm_add_box(bm, Vector((0.0, D * 0.46, 2.27)), (W + 0.16, 0.09, 0.09), 0, bevel=0.012)
-    hf.bm_add_box(bm, Vector((0.0, -D * 0.45, 2.86)), (W + 0.12, 0.10, 0.11), 1, bevel=0.012)
+    hf.bm_add_box(bm, Vector((0.0, D * 0.46, 2.75)), (W + 0.16, 0.09, 0.09), 0, bevel=0.012)
+    hf.bm_add_box(bm, Vector((0.0, -D * 0.45, 3.24)), (W + 0.12, 0.10, 0.11), 1, bevel=0.012)
 
     # Multi-stripe softly sagging solid two-sided Roman velum linen roof panels (alternating cream / madder / ochre)
     stripes = 7
@@ -339,8 +355,8 @@ def build_shop_awning(col: bpy.types.Collection, pal: dict[str, bpy.types.Materi
         for iv in range(6):
             tv = iv / 5.0
             y = -D * 0.45 + tv * (D * 0.94)
-            z_lin = 2.88 + (2.30 - 2.88) * tv
-            sag = -math.sin(tv * math.pi) * 0.14
+            z_lin = 3.26 + (2.78 - 3.26) * tv
+            sag = -math.sin(tv * math.pi) * 0.12
             top_g.append([
                 bm.verts.new(Vector((x0, y, z_lin + sag + 0.015))),
                 bm.verts.new(Vector(((x0 + x1) * 0.5, y, z_lin + sag - 0.010))),
@@ -359,27 +375,27 @@ def build_shop_awning(col: bpy.types.Collection, pal: dict[str, bpy.types.Materi
                 fb = bm.faces.new((bot_g[iv][iu], bot_g[iv][iu + 1], bot_g[iv + 1][iu + 1], bot_g[iv + 1][iu]))
                 fb.material_index = mat_s
                 fb.smooth = True
-        # Scalloped front valance flap per stripe
+        # Scalloped front valance flap per stripe (bottom z=2.50 -> 2.75m+ scaled!)
         _bm_add_curtain_sheet(
             bm,
-            Vector((x0, D * 0.49, 2.30)),
-            Vector((x1, D * 0.49, 2.30)),
-            0.34,
+            Vector((x0, D * 0.49, 2.78)),
+            Vector((x1, D * 0.49, 2.78)),
+            0.28,
             mat_s,
             segs_u=3,
             segs_v=2,
             sag_out=0.03,
-            wave_amp=0.02,
+            wave_amp=0.018,
         )
 
-    # Hanging terracotta jugs & dried herb bundles dangling from the front eave beam
+    # Hanging terracotta jugs & dried herb bundles tucked high under eave (>=2.32m raw -> >=2.55m scaled!)
     for hx, kind in ((-1.15, "jug"), (-0.52, "herb"), (0.48, "herb"), (1.12, "jug")):
-        nf.bm_add_tube(bm, [Vector((hx, D * 0.40, 2.25)), Vector((hx, D * 0.40, 1.94))], [0.011, 0.011], 5, 6)
+        nf.bm_add_tube(bm, [Vector((hx, D * 0.40, 2.74)), Vector((hx, D * 0.40, 2.54))], [0.011, 0.011], 5, 6)
         if kind == "jug":
-            hf.bm_add_lathe(bm, Vector((hx, D * 0.40, 1.66)), [(0.05, 0.0), (0.11, 0.09), (0.10, 0.19), (0.045, 0.26), (0.06, 0.29)], 10, 5, smooth=True)
+            hf.bm_add_lathe(bm, Vector((hx, D * 0.40, 2.30)), [(0.045, 0.0), (0.095, 0.08), (0.085, 0.16), (0.04, 0.22), (0.055, 0.25)], 10, 5, smooth=True)
         else:
-            for j in range(4):
-                _bm_add_sphere(bm, Vector((hx + rng.uniform(-0.07, 0.07), D * 0.40 + rng.uniform(-0.05, 0.05), 1.82 - j * 0.06)), (0.09, 0.07, 0.11), 7, subdiv=1)
+            for j in range(3):
+                _bm_add_sphere(bm, Vector((hx + rng.uniform(-0.06, 0.06), D * 0.40 + rng.uniform(-0.04, 0.04), 2.50 - j * 0.06)), (0.08, 0.065, 0.09), 7, subdiv=1)
 
     nf.link_bm("Shop_Awning_Velum_Roman", bm, mats, col)
 
@@ -399,6 +415,7 @@ def build_thermopolium_counter(col: bpy.types.Collection, pal: dict[str, bpy.typ
         pal["cheese_cream"],    # 7
         pal["bronze_aged"],     # 8
         pal["moss_mid"],        # 9
+        pal["charcoal_bed"],    # 10 (dark recessed pot interiors!)
     ]
     # L-shaped stucco masonry counter body with recessed plinth & porphyry marble inset panels
     hf.bm_add_box(bm, Vector((0.0, 0.0, 0.46)), (2.46, 0.86, 0.96), 2, bevel=0.025)
@@ -406,14 +423,16 @@ def build_thermopolium_counter(col: bpy.types.Collection, pal: dict[str, bpy.typ
     # Marble slab counter top (thick overhanging honed slabs)
     hf.bm_add_box(bm, Vector((0.0, 0.0, 0.96)), (2.56, 0.94, 0.09), 0, bevel=0.018)
     hf.bm_add_box(bm, Vector((-0.94, 0.66, 0.96)), (0.68, 0.68, 0.09), 0, bevel=0.018)
-    # Decorative polychrome porphyry & marble crustae inlays on front face
-    for ix in (-0.82, -0.26, 0.30, 0.84):
-        hf.bm_add_box(bm, Vector((ix, 0.435, 0.50)), (0.42, 0.03, 0.52), 1 if int(abs(ix * 10)) % 2 == 0 else 0, bevel=0.008)
+    # Decorative polychrome porphyry & marble crustae inlays on unobstructed front face + L-wing front!
+    for ix in (-0.30, 0.28, 0.86):
+        hf.bm_add_box(bm, Vector((ix, 0.435, 0.50)), (0.44, 0.03, 0.52), 1 if int(abs(ix * 10)) % 2 == 0 else 0, bevel=0.008)
+    hf.bm_add_box(bm, Vector((-0.94, 0.985, 0.50)), (0.44, 0.03, 0.52), 1, bevel=0.008)
 
-    # 4 sunken terracotta dolia rims protruding slightly through the marble counter + wooden lids
+    # 4 sunken terracotta dolia rims protruding slightly through the marble counter + dark stew recesses + lids
     dolium_rim = [(0.19, 0.0), (0.22, 0.035), (0.18, 0.065), (0.14, 0.055)]
     for dx, dy in ((-0.74, -0.02), (-0.18, -0.02), (0.38, -0.02), (-0.94, 0.66)):
         hf.bm_add_lathe(bm, Vector((dx, dy, 0.98)), dolium_rim, 14, 3, smooth=True)
+        hf.bm_add_lathe(bm, Vector((dx, dy, 1.01)), [(0.15, 0.0), (0.15, 0.015)], 12, 10, smooth=False)
         # Soup/stew dark interior or wooden lid half-ajar
         if dx > 0:
             hf.bm_add_lathe(bm, Vector((dx + 0.05, dy + 0.03, 1.045)), [(0.17, 0.0), (0.17, 0.028), (0.04, 0.05)], 12, 5, rot=(0.08, -0.14, 0.2), smooth=False)
@@ -494,18 +513,19 @@ def build_dolium_jars(col: bpy.types.Collection, pal: dict[str, bpy.types.Materi
         pal["iron_forged"],   # 5
         pal["hemp_rope"],     # 6
     ]
-    # Heavy oak dunnage skid rails
-    hf.bm_add_box(bm, Vector((0.0, -0.34, 0.05)), (2.10, 0.14, 0.10), 3, bevel=0.015)
-    hf.bm_add_box(bm, Vector((0.0, 0.34, 0.05)), (2.10, 0.14, 0.10), 3, bevel=0.015)
+    # Heavy oak dunnage skid rails aligned cleanly beneath all 3 dolia (zero floating vats!)
+    hf.bm_add_box(bm, Vector((0.0, -0.34, 0.045)), (2.10, 0.16, 0.09), 3, bevel=0.015)
+    hf.bm_add_box(bm, Vector((0.0, 0.08, 0.045)), (2.10, 0.16, 0.09), 3, bevel=0.015)
+    hf.bm_add_box(bm, Vector((0.0, 0.52, 0.045)), (1.40, 0.16, 0.09), 3, bevel=0.015)
 
     dolium_prof = [
         (0.24, 0.0), (0.44, 0.18), (0.56, 0.44), (0.54, 0.72),
         (0.42, 0.92), (0.31, 1.02), (0.39, 1.08), (0.37, 1.13), (0.28, 1.08),
     ]
     vats = [
-        (Vector((-0.56, -0.10, 0.08)), 1.00, 0, True),
-        (Vector((0.52, -0.18, 0.08)), 0.88, 1, True),
-        (Vector((0.04, 0.46, 0.06)), 0.76, 2, False),
+        (Vector((-0.56, -0.13, 0.075)), 1.00, 0, True),
+        (Vector((0.52, -0.15, 0.075)), 0.88, 1, True),
+        (Vector((0.04, 0.44, 0.075)), 0.76, 2, False),
     ]
     for pos, sc, mat_i, lidded in vats:
         scaled = [(r * sc, z * sc) for r, z in dolium_prof]
@@ -583,7 +603,7 @@ def build_urn_olive(col: bpy.types.Collection, pal: dict[str, bpy.types.Material
                 ldir = Vector((math.cos(az) * math.cos(elev), math.sin(az) * math.cos(elev), math.sin(elev))).normalized()
                 lpos = p1.lerp(tip, rng.uniform(0.15, 1.0)) + ldir * rng.uniform(0.02, 0.10)
                 lnrm = (ldir + Vector((0.0, 0.0, 0.90))).normalized()
-                m_leaf = 3 if lpos.z < 2.26 else (4 if lpos.z < 2.48 else 5)
+                m_leaf = 3 if lpos.z < 2.52 else (4 if lpos.z < 2.66 else 5)
                 nf.bm_add_cordate_leaf(bm, lpos, ldir, lnrm, rng.uniform(0.14, 0.23), m_leaf, three_lobed=False)
 
     # Crooked trailing woody ivy stems with discrete 3D cordate leaves & 5-petal cream blossoms cascading over urn rim
@@ -637,9 +657,9 @@ def build_exedra_bench(col: bpy.types.Collection, pal: dict[str, bpy.types.Mater
         hf.bm_add_box(bm, Vector((cx, cy, 0.50)), (seg_len, 0.68, 0.12), 1, rot=(0.0, 0.0, -am), bevel=0.022)
         # Under-seat molding apron
         hf.bm_add_box(bm, Vector((cx, cy, 0.41)), (seg_len * 0.96, 0.56, 0.08), 0, rot=(0.0, 0.0, -am), bevel=0.015)
-        # Low carved backrest rail
-        bx = math.sin(am) * (arc_r - 0.30)
-        by = (math.cos(am) - 1.0) * (arc_r - 0.30) - 0.28
+        # Low carved backrest rail offset strictly along radial normal (-sin(am), -cos(am))
+        bx = cx - math.sin(am) * 0.28
+        by = cy - math.cos(am) * 0.28
         hf.bm_add_box(bm, Vector((bx, by, 0.74)), (seg_len, 0.14, 0.38), 0, rot=(0.0, 0.0, -am), bevel=0.02)
         hf.bm_add_box(bm, Vector((bx, by, 0.95)), (seg_len + 0.02, 0.20, 0.07), 1, rot=(0.0, 0.0, -am), bevel=0.016)
 
@@ -648,7 +668,7 @@ def build_exedra_bench(col: bpy.types.Collection, pal: dict[str, bpy.types.Mater
         cx = math.sin(am) * arc_r
         cy = (math.cos(am) - 1.0) * arc_r
         hf.bm_add_box(bm, Vector((cx, cy, 0.20)), (0.26, 0.66, 0.44), 2, rot=(0.0, 0.0, -am), bevel=0.03)
-        hf.bm_add_box(bm, Vector((cx, cy + 0.32, 0.10)), (0.30, 0.16, 0.20), 0, rot=(0.0, 0.0, -am), bevel=0.03)
+        hf.bm_add_box(bm, Vector((cx + math.sin(am) * 0.32, cy + math.cos(am) * 0.32, 0.10)), (0.30, 0.16, 0.20), 0, rot=(0.0, 0.0, -am), bevel=0.03)
 
     # Armrest scroll volutes at both outer ends
     for side in (-1.0, 1.0):
@@ -691,11 +711,12 @@ def build_banner_standard(col: bpy.types.Collection, pal: dict[str, bpy.types.Ma
     for sx in (-0.82, 0.82):
         _bm_add_sphere(bm, Vector((sx, 0.0, 3.92)), (0.055, 0.055, 0.055), 2, subdiv=1)
 
-    # Rippling crimson vexillum cloth banner + gold trim border & bottom fringe
+    # Rippling crimson vexillum cloth banner + gold trim border & proud bronze-gilt eagle/wreath emblem (zero Z-fighting!)
     _bm_add_curtain_sheet(bm, Vector((-0.66, 0.06, 3.90)), Vector((0.66, 0.06, 3.90)), 1.95, 3, segs_u=8, segs_v=6, sag_out=0.14, wave_amp=0.05)
-    # Gold central stripe & lower gold fringe band
-    _bm_add_curtain_sheet(bm, Vector((-0.66, 0.08, 2.02)), Vector((0.66, 0.08, 2.02)), 0.24, 4, segs_u=8, segs_v=2, sag_out=0.12, wave_amp=0.05)
-    _bm_add_curtain_sheet(bm, Vector((-0.18, 0.085, 3.55)), Vector((0.18, 0.085, 3.55)), 0.72, 4, segs_u=4, segs_v=3, sag_out=0.13, wave_amp=0.03)
+    # Lower gold fringe hanging cleanly from crimson hem (y=0.06 + bottom sag=0.0)
+    _bm_add_curtain_sheet(bm, Vector((-0.66, 0.06, 1.97)), Vector((0.66, 0.06, 1.97)), 0.24, 4, segs_u=8, segs_v=2, sag_out=0.06, wave_amp=0.04)
+    # Raised gold central medallion band floating +0.025m proud of banner midpoint (y=0.06 + 0.14 = 0.20 -> 0.235)
+    hf.bm_add_lathe(bm, Vector((0.0, 0.225, 2.94)), [(0.24, -0.012), (0.25, 0.0), (0.24, 0.012)], 12, 2, rot=(math.pi * 0.5, 0.0, 0.0), smooth=True)
     # Hanging tie-cords from crossbar ends
     for sx in (-0.70, 0.70):
         nf.bm_add_tube(bm, [Vector((sx, 0.0, 3.90)), Vector((sx * 1.05, 0.08, 3.15))], [0.015, 0.012], 5, 5)
@@ -713,8 +734,8 @@ def build_noticeboard_album(col: bpy.types.Collection, pal: dict[str, bpy.types.
         pal["timber_oak"],       # 2
         pal["plaster_cream"],    # 3
         pal["clay_terra"],       # 4
-        pal["linen_madder"],     # 5
-        pal["linen_ochre"],      # 6
+        pal["paint_madder"],     # 5 (non-billowing painted dipinti edicts!)
+        pal["paint_ochre"],      # 6 (non-billowing painted dipinti edicts!)
         pal["moss_mid"],         # 7
     ]
     # Stone post plinths & oak frame posts
@@ -789,10 +810,12 @@ def build_roman_litter(col: bpy.types.Collection, pal: dict[str, bpy.types.Mater
     mats = [
         pal["walnut_polished"], # 0
         pal["timber_oak"],      # 1
-        pal["linen_crimson"],   # 2
-        pal["linen_gold"],      # 3
+        pal["linen_crimson"],   # 2 (swaying side curtains)
+        pal["linen_gold"],      # 3 (bolster + swaying valance)
         pal["linen_cream"],     # 4
         pal["bronze_gilt"],     # 5
+        pal["canopy_crimson"],  # 6 (rigid vaulted canopy roof — never detaches in cloth wind!)
+        pal["canopy_gold"],     # 7 (rigid canopy crown trim)
     ]
     # Two wooden resting trestles
     for tx in (-0.82, 0.82):
@@ -814,14 +837,15 @@ def build_roman_litter(col: bpy.types.Collection, pal: dict[str, bpy.types.Mater
         for sy in (-0.46, 0.46):
             hf.bm_add_lathe(bm, Vector((sx, sy, 0.60)), [(0.038, 0.0), (0.032, 0.55), (0.036, 1.05)], 8, 0, smooth=True)
             _bm_add_sphere(bm, Vector((sx, sy, 1.78)), (0.05, 0.05, 0.06), 5, subdiv=1)
-    # Vaulted crimson & gold canopy roof
-    hf.bm_add_box(bm, Vector((0.0, 0.0, 1.68)), (1.96, 1.08, 0.11), 2, bevel=0.04, smooth=True)
-    hf.bm_add_box(bm, Vector((0.0, 0.0, 1.76)), (1.64, 0.78, 0.09), 3, bevel=0.035, smooth=True)
-    # Draped silk side curtains pulled partly open
+    # Vaulted crimson & gold rigid canopy roof (non-billowing canopy_* so roof stays locked to posts!)
+    hf.bm_add_box(bm, Vector((0.0, 0.0, 1.68)), (1.96, 1.08, 0.11), 6, bevel=0.04, smooth=True)
+    hf.bm_add_box(bm, Vector((0.0, 0.0, 1.76)), (1.64, 0.78, 0.09), 7, bevel=0.035, smooth=True)
+    # Draped silk side curtains pulled partly open (valance offset +0.035m proud so zero coplanar Z-fighting!)
     for sy in (-0.48, 0.48):
-        _bm_add_curtain_sheet(bm, Vector((-0.86, sy, 1.64)), Vector((-0.24, sy, 1.64)), 0.96, 2, segs_u=5, segs_v=4, sag_out=0.05 if sy > 0 else -0.05, wave_amp=0.03)
-        _bm_add_curtain_sheet(bm, Vector((0.28, sy, 1.64)), Vector((0.86, sy, 1.64)), 0.96, 2, segs_u=5, segs_v=4, sag_out=0.05 if sy > 0 else -0.05, wave_amp=0.03)
-        _bm_add_curtain_sheet(bm, Vector((-0.86, sy, 1.65)), Vector((0.86, sy, 1.65)), 0.20, 3, segs_u=8, segs_v=2, sag_out=0.04 if sy > 0 else -0.04, wave_amp=0.02)
+        _bm_add_curtain_sheet(bm, Vector((-0.86, sy, 1.64)), Vector((-0.24, sy, 1.64)), 0.96, 2, segs_u=5, segs_v=4, sag_out=0.04 if sy > 0 else -0.04, wave_amp=0.025)
+        _bm_add_curtain_sheet(bm, Vector((0.28, sy, 1.64)), Vector((0.86, sy, 1.64)), 0.96, 2, segs_u=5, segs_v=4, sag_out=0.04 if sy > 0 else -0.04, wave_amp=0.025)
+        vy = sy + (0.038 if sy > 0 else -0.038)
+        _bm_add_curtain_sheet(bm, Vector((-0.88, vy, 1.66)), Vector((0.88, vy, 1.66)), 0.20, 3, segs_u=8, segs_v=2, sag_out=0.03 if sy > 0 else -0.03, wave_amp=0.015)
     nf.link_bm("Roman_Lectica_Litter", bm, mats, col)
 
 
@@ -861,8 +885,8 @@ def build_artisan_bench(col: bpy.types.Collection, pal: dict[str, bpy.types.Mate
     for k in range(8):
         a = k * (math.tau / 8.0)
         nf.bm_add_tube(bm, [wheel_c, wheel_c + (w_rot @ Vector((0.0, math.cos(a) * 0.46, math.sin(a) * 0.46)))], [0.026, 0.022], 5, 1)
-    # Woven tool basket underneath
-    hf.bm_add_lathe(bm, Vector((-0.58, 0.26, 0.0)), [(0.18, 0.0), (0.24, 0.20), (0.26, 0.34), (0.22, 0.32)], 12, 5, smooth=True)
+    # Woven tool basket resting cleanly ON TOP of lower oak shelf (clear of shelf plank z=0.23..0.29!)
+    hf.bm_add_lathe(bm, Vector((-0.52, 0.02, 0.29)), [(0.16, 0.0), (0.21, 0.18), (0.23, 0.30), (0.19, 0.28)], 12, 5, smooth=True)
     nf.link_bm("Artisan_Bench_Roman", bm, mats, col)
 
 
@@ -945,30 +969,32 @@ def build_pigeon_flock(col: bpy.types.Collection, pal: dict[str, bpy.types.Mater
         (Vector((0.44, -0.78, 0.0)), 1.4, 2, "peck"),
         (Vector((-0.82, -0.46, 0.38)), 0.7, 0, "flutter"),
     ]
+    # Scale birds to realistic ~32cm Mediterranean rock doves (instead of 90cm turkey-sized birds!)
+    bs = 0.56
     for pos, yaw, body_m, pose in birds:
         rot_m = Euler((0.0, 0.0, yaw), "XYZ").to_matrix().to_4x4()
         def pt(x: float, y: float, z: float) -> Vector:
-            return pos + (rot_m @ Vector((x, y, z)))
+            return pos + (rot_m @ Vector((x * bs, y * bs, z * bs)))
         pitch = 0.42 if pose == "peck" else (-0.18 if pose == "flutter" else 0.08)
         # Plump dove body
-        _bm_add_sphere(bm, pt(0.0, 0.0, 0.16), (0.16, 0.11, 0.11), body_m, rot=(0.0, pitch, yaw), subdiv=1)
+        _bm_add_sphere(bm, pt(0.0, 0.0, 0.16), (0.16 * bs, 0.11 * bs, 0.11 * bs), body_m, rot=(0.0, pitch, yaw), subdiv=1)
         # Iridescent neck & head
         head_p = pt(0.16, 0.0, 0.12 if pose == "peck" else 0.27)
-        _bm_add_sphere(bm, head_p, (0.072, 0.065, 0.068), 1 if body_m == 0 else 2, subdiv=1)
+        _bm_add_sphere(bm, head_p, (0.072 * bs, 0.065 * bs, 0.068 * bs), 1 if body_m == 0 else 2, subdiv=1)
         # Small beak
-        hf.bm_add_box(bm, pt(0.24, 0.0, 0.10 if pose == "peck" else 0.27), (0.07, 0.025, 0.024), 4, rot=(0.0, 0.2, yaw), bevel=0.004)
+        hf.bm_add_box(bm, pt(0.24, 0.0, 0.10 if pose == "peck" else 0.27), (0.07 * bs, 0.025 * bs, 0.024 * bs), 4, rot=(0.0, 0.2, yaw), bevel=0.002)
         # Tail fan
-        hf.bm_add_box(bm, pt(-0.19, 0.0, 0.18 if pose == "peck" else 0.14), (0.18, 0.11, 0.024), 3 if body_m == 0 else 0, rot=(0.0, -0.25, yaw), bevel=0.005)
+        hf.bm_add_box(bm, pt(-0.19, 0.0, 0.18 if pose == "peck" else 0.14), (0.18 * bs, 0.11 * bs, 0.024 * bs), 3 if body_m == 0 else 0, rot=(0.0, -0.25, yaw), bevel=0.003)
         # Wings (spread for fluttering bird, folded for ground birds)
         if pose == "flutter":
             for side in (-1.0, 1.0):
-                hf.bm_add_box(bm, pt(-0.02, side * 0.24, 0.28), (0.18, 0.32, 0.026), 3, rot=(side * 0.45, -0.15, yaw), bevel=0.006)
+                hf.bm_add_box(bm, pt(-0.02, side * 0.24, 0.28), (0.18 * bs, 0.32 * bs, 0.026 * bs), 3, rot=(side * 0.45, -0.15, yaw), bevel=0.003)
         else:
             for side in (-1.0, 1.0):
-                _bm_add_sphere(bm, pt(-0.02, side * 0.095, 0.16), (0.14, 0.04, 0.085), 3 if body_m == 0 else 0, rot=(0.0, pitch, yaw), subdiv=1)
+                _bm_add_sphere(bm, pt(-0.02, side * 0.095, 0.16), (0.14 * bs, 0.04 * bs, 0.085 * bs), 3 if body_m == 0 else 0, rot=(0.0, pitch, yaw), subdiv=1)
             # Tiny coral feet
             for side in (-0.04, 0.04):
-                nf.bm_add_tube(bm, [pt(0.0, side, 0.08), pt(0.02, side, 0.0)], [0.011, 0.010], 4, 4)
+                nf.bm_add_tube(bm, [pt(0.0, side, 0.08), pt(0.02, side, 0.0)], [0.011 * bs, 0.010 * bs], 4, 4)
     nf.link_bm("Pigeon_Flock_Roman", bm, mats, col)
 
 

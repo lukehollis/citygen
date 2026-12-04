@@ -1,0 +1,445 @@
+{
+  "city": "rome",
+  "route": "/rome",
+  "references": "scratch/tiny-glade-reference",
+  "note": "kind picks the pixel limits in art_frame_gate.py (set from the reference frames). open: a debt on one metric (metric, ratchet, since, issue); the gate holds the frame to `ratchet` and fails a debt that is undated, undescribed, slack, stale or older than max_age_days without `accepted_by`. max_open: the ceiling on open entries; it only comes down (art_frame_gate.py --tighten lowers it).",
+  "stations": [
+    {
+      "id": "320-aerial",
+      "kind": "day-far",
+      "year": 320,
+      "hour": 16.6,
+      "view": "aerial",
+      "reference": "official-06.jpg",
+      "look": "roofscape as a patchwork of clay families; river, walls and green breaks readable; no single-orange mass"
+    },
+    {
+      "id": "320-horizon",
+      "kind": "day-far",
+      "year": 320,
+      "hour": 16.6,
+      "view": "horizon",
+      "reference": "official-06.jpg",
+      "look": "city sits in a painted countryside; forests feathered, no hard-edged stamps"
+    },
+    {
+      "id": "320-campagna",
+      "kind": "day-far",
+      "year": 320,
+      "hour": 16.6,
+      "view": "campagna",
+      "reference": "official-06.jpg",
+      "look": "fields with wandering boundaries, woods with soft edges, roads unbroken"
+    },
+    {
+      "id": "320-forum",
+      "kind": "day-mid",
+      "year": 320,
+      "hour": 16.6,
+      "view": "forum",
+      "reference": "official-02.jpg",
+      "look": "warm travertine in sun, cool grey (not lavender) in shade; ceremonial square clear of stalls"
+    },
+    {
+      "id": "320-forum-low",
+      "kind": "day-mid",
+      "year": 320,
+      "hour": 16.6,
+      "cam": [
+        20,
+        10,
+        60,
+        -18,
+        120
+      ],
+      "reference": "official-02.jpg",
+      "look": "slab joints, worn road through the square, monuments weathered at their feet"
+    },
+    {
+      "id": "320-forum-morning",
+      "kind": "day-mid",
+      "year": 320,
+      "hour": 9.5,
+      "view": "forum",
+      "reference": "official-02.jpg",
+      "look": "morning light: cream stone, roofs still a patchwork"
+    },
+    {
+      "id": "320-subura-mid",
+      "kind": "day-mid",
+      "year": 320,
+      "hour": 16.6,
+      "cam": [
+        430,
+        -275,
+        55,
+        -24,
+        40
+      ],
+      "reference": "official-02.jpg",
+      "look": "plaster whole on the open face, distressed at feet and corners; awnings, balconies, planting"
+    },
+    {
+      "id": "320-subura-walk",
+      "kind": "day-close",
+      "year": 320,
+      "hour": 16.6,
+      "cam": [
+        452,
+        -260,
+        16,
+        -5,
+        75
+      ],
+      "reference": "official-02.jpg",
+      "look": "fitted polygonal paving with dark mossy joints; kerbs stop at crossings; no grass in the carriageway"
+    },
+    {
+      "id": "320-trastevere",
+      "kind": "day-mid",
+      "year": 320,
+      "hour": 16.6,
+      "view": "trastevere",
+      "reference": "official-05.jpg",
+      "look": "dense roofs each of its own clay and age"
+    },
+    {
+      "id": "320-trastevere-street",
+      "kind": "day-close",
+      "year": 320,
+      "hour": 16.6,
+      "cam": [
+        -768,
+        417,
+        16,
+        -8,
+        57
+      ],
+      "reference": "official-08.jpg",
+      "look": "a lane: tabernae built bay by bay (dressed piers, lintels, mezzanine windows, counters or shutters), beaten earth with damp, stones and straw",
+      "open": [
+        {
+          "metric": "flat",
+          "ratchet": 0.48,
+          "issue": "the shopfronts are built now; what stays flat is the long plain upper walls, the dark shop interiors with nothing in them, and the flat awning props",
+          "since": "2026-12-02"
+        },
+        {
+          "metric": "detail",
+          "ratchet": 0.012,
+          "issue": "same lane: upper walls and interiors leave little to see at eye level",
+          "since": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "id": "320-pantheon",
+      "kind": "day-mid",
+      "year": 320,
+      "hour": 16.6,
+      "view": "pantheon",
+      "reference": "official-04.jpg",
+      "look": "monument reads against varied housing; no tree through a roof"
+    },
+    {
+      "id": "320-colosseum",
+      "kind": "day-mid",
+      "year": 320,
+      "hour": 16.6,
+      "view": "colosseum",
+      "reference": "official-04.jpg",
+      "look": "travertine with stained courses, clean apron, no orphan paving slivers"
+    },
+    {
+      "id": "320-emp-yard",
+      "kind": "day-close",
+      "year": 320,
+      "hour": 16.6,
+      "cam": [
+        -923,
+        1168,
+        40,
+        -14,
+        136
+      ],
+      "reference": "official-02.jpg",
+      "look": "working quay: cargo clustered, masonry stained and mossed at the waterline, no dotted lichen"
+    },
+    {
+      "id": "320-horti",
+      "kind": "day-mid",
+      "year": 320,
+      "hour": 16.6,
+      "cam": [
+        1500,
+        -900,
+        120,
+        -22,
+        200
+      ],
+      "reference": "official-01.jpg",
+      "look": "gardens with soft organic edges, sage and mint trees, villas among them"
+    },
+    {
+      "id": "320-country-near",
+      "kind": "day-mid",
+      "year": 320,
+      "hour": 16.6,
+      "cam": [
+        1800,
+        1500,
+        300,
+        -30,
+        40
+      ],
+      "reference": "official-01.jpg",
+      "look": "hedged fields: shrub clumps and boundary trees standing exactly on the painted plot bounds; strips, shocks in the cut corn, fallow lands; nothing ruled, nothing bare",
+      "open": [
+        {
+          "metric": "detail",
+          "ratchet": 0.015,
+          "issue": "fields are hedged and worked now, but still thin at 300 m: no farmsteads, tracks, ricks, walls or flocks; crops are paint",
+          "since": "2026-12-02"
+        },
+        {
+          "metric": "luma_range",
+          "ratchet": 0.16,
+          "issue": "same: open fields in flat light carry little shade beyond the hedges' and trees' own shadows",
+          "since": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "id": "320-subura-dusk",
+      "kind": "dusk",
+      "year": 320,
+      "hour": 20.4,
+      "cam": [
+        430,
+        -275,
+        55,
+        -24,
+        40
+      ],
+      "reference": "official-05.jpg",
+      "look": "warm latticed windows and lamps against a blue dusk"
+    },
+    {
+      "id": "320-subura-night",
+      "kind": "night",
+      "year": 320,
+      "hour": 23,
+      "cam": [
+        430,
+        -275,
+        55,
+        -24,
+        40
+      ],
+      "reference": "official-05.jpg",
+      "look": "night readable, never black; lamps pool warm light"
+    },
+    {
+      "id": "320-forum-night",
+      "kind": "night",
+      "year": 320,
+      "hour": 21.5,
+      "view": "forum",
+      "reference": "official-05.jpg",
+      "look": "Imperial Forum at night: cobalt-teal stone (never plum), warm brazier and colonnade pools, restrained pedestrian lanterns (never a torchlight mob)"
+    },
+    {
+      "id": "-700-palatine-huts",
+      "kind": "day-close",
+      "year": -700,
+      "hour": 16.6,
+      "cam": [
+        -230,
+        60,
+        70,
+        -30,
+        30
+      ],
+      "reference": "official-01.jpg",
+      "look": "the Iron Age village from above the crowns: thatched huts, kitchen plots, trodden tracks, sage and mint trees with an amber one; zero classical stone"
+    },
+    {
+      "id": "-700-forum",
+      "kind": "day-mid",
+      "year": -700,
+      "hour": 16.6,
+      "view": "forum",
+      "reference": "official-01.jpg",
+      "look": "marsh and pasture valley, village tracks, zero classical stone"
+    },
+    {
+      "id": "1100-forum",
+      "kind": "day-mid",
+      "year": 1100,
+      "hour": 16.6,
+      "view": "forum",
+      "reference": "official-01.jpg",
+      "look": "ruins in pasture: halls as broken stepped walls open to the sky, never lids; pavements gone to earth; moss and grass taking the stone"
+    },
+    {
+      "id": "1100-abitato-street",
+      "kind": "day-close",
+      "year": 1100,
+      "hour": 16.6,
+      "cam": [
+        -700,
+        -420,
+        40,
+        -14,
+        60
+      ],
+      "reference": "official-01.jpg",
+      "look": "medieval edge of town: meadow, shrubs, brick ruin weathered"
+    },
+    {
+      "id": "1100-campus",
+      "kind": "day-mid",
+      "year": 1100,
+      "hour": 16.6,
+      "view": "campus-martius",
+      "reference": "official-05.jpg",
+      "look": "the abitato from above: rows of low houses under mixed tile, towers few; ruins as broken walls and rings; roads without teeth"
+    },
+    {
+      "id": "1100-abitato-roofs",
+      "kind": "day-mid",
+      "year": 1100,
+      "hour": 16.6,
+      "cam": [
+        -520,
+        -500,
+        200,
+        -38,
+        20
+      ],
+      "reference": "official-05.jpg",
+      "look": "rows of low houses in brick, tufelli and worn render under low mixed tile, a tower here and there; no tower quarter, no steep northern roofs"
+    },
+    {
+      "id": "1100-baths-ruin",
+      "kind": "day-mid",
+      "year": 1100,
+      "hour": 16.6,
+      "cam": [
+        -878,
+        -741,
+        150,
+        -34,
+        40
+      ],
+      "reference": "official-01.jpg",
+      "look": "round halls as broken rings, walls in stepped stretches open to the sky; no lids, discs or pyramids; the pavement gone to earth"
+    },
+    {
+      "id": "1100-disabitato",
+      "kind": "day-far",
+      "year": 1100,
+      "hour": 16.6,
+      "cam": [
+        700,
+        -700,
+        260,
+        -32,
+        300
+      ],
+      "reference": "official-06.jpg",
+      "look": "pasture in drifts, scrub in thickets with open sward between, a road without teeth, garden beds not planks"
+    },
+    {
+      "id": "1100-abitato-walk",
+      "kind": "day-close",
+      "year": 1100,
+      "hour": 16.6,
+      "cam": [
+        -560,
+        -470,
+        26,
+        -3,
+        60
+      ],
+      "reference": "official-01.jpg",
+      "look": "a lane of the abitato at walking distance: brick and tufelli in courses, worn render, portico or outside stair, ivy, a garden's beds; nothing a flat tint"
+    },
+    {
+      "id": "1100-ruin-walk",
+      "kind": "day-close",
+      "year": 1100,
+      "hour": 16.6,
+      "cam": [
+        -860,
+        -730,
+        26,
+        -5,
+        210
+      ],
+      "reference": "official-01.jpg",
+      "look": "a ruin at eye level: wall tops stepped and broken, brick weathered and stained, robbed paving as open earth, ivy and weeds at the foot"
+    },
+    {
+      "id": "1100-skyline",
+      "kind": "day-mid",
+      "year": 1100,
+      "hour": 16.6,
+      "cam": [
+        -600,
+        -380,
+        16,
+        -2,
+        60
+      ],
+      "reference": "official-04.jpg",
+      "look": "the town from the pasture: a ragged roofline, towers of different heights and crowns, trees among the houses"
+    },
+    {
+      "id": "1100-abitato-dusk",
+      "kind": "dusk",
+      "year": 1100,
+      "hour": 20.4,
+      "cam": [
+        -520,
+        -500,
+        120,
+        -28,
+        20
+      ],
+      "reference": "official-05.jpg",
+      "look": "a medieval town at dusk: warm windows house by house, lamps or fires in the lanes, roofs still telling apart"
+    },
+    {
+      "id": "-700-village-walk",
+      "kind": "day-close",
+      "year": -700,
+      "hour": 16.6,
+      "cam": [
+        -215,
+        75,
+        14,
+        -6,
+        200
+      ],
+      "reference": "official-01.jpg",
+      "look": "the hut village at walking distance: wattle and daub walls with posts, thatch in bundles, a trodden yard, woodpiles; nothing a flat tint"
+    },
+    {
+      "id": "-700-village-dusk",
+      "kind": "dusk",
+      "year": -700,
+      "hour": 20.4,
+      "cam": [
+        -230,
+        60,
+        70,
+        -30,
+        30
+      ],
+      "reference": "official-03.jpg",
+      "look": "the hut village at dusk: hearth light at the doors, a fire in the yard, thatch and trees still readable"
+    }
+  ],
+  "max_age_days": 45
+}

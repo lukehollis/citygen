@@ -6,14 +6,15 @@
 //
 // Generates each era of the plan once (few houses, every landmark) and checks, on the solids the builders actually
 // emit rather than the plan's boxes:
-//   1. no two landmarks that stand at the same time overlap above the ground, beyond a shared wall (the larger of
-//      12 m2 and 1.5% of the smaller); a designed contact (an arch in a circus's end, columns on a rostra) is listed
-//      under `allow` in the lock with its reason and a ceiling;
+//   1. no two landmarks, linear landmarks (aqueducts, bridges, moles, stoas), or city walls (`plan.walls`, minus their
+//      `GATE_GAP` portals) that stand at the same time overlap above the ground, beyond a shared wall (the larger of
+//      12 m2 and 1.5% of the smaller); a designed contact (an arch in a circus's end, an aqueduct over a triumphal arch,
+//      columns on a rostra) is listed under `allow` in the lock with its reason and a ceiling;
 //   2. every documented street (plan.streets) keeps its course: no stretch longer than 3 m is cut by a monument, a
 //      wall without a gate, or the water, unless the lock lists that street as entering that landmark (`enters`);
 //   3. every landmark keeps the placement recorded in the lock (centre within 0.5 m, axis within 0.5 degrees, sides
 //      within 0.5 m): a builder or plan change that moves a monument fails until the lock is deliberately updated.
-// Two landmarks stand together when their built years overlap ([from, to)); one replacing another (to = from) does not.
+// Two landmarks/walls stand together when their built years overlap ([from, to)); one replacing another (to = from) does not.
 // Eras that begin after the lock's `locked_until` have not been corrected yet: their findings are reported as
 // warnings until someone corrects them and raises `locked_until`.
 //
@@ -24,7 +25,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { registerAllTinyGladeArtShards } from '../../../../src/art-db/shards'
 import { generateCity, type GeneratedCity } from '../../../../src/worlds/cities/engine/generate'
-import { distToSegment, makeFrame, pointInPolygon, toLocal, type V2 } from '../../../../src/worlds/cities/engine/geo'
+import { dist, distToSegment, makeFrame, pointInPolygon, resample, toLocal, type V2 } from '../../../../src/worlds/cities/engine/geo'
 import type { Solid } from '../../../../src/worlds/cities/engine/solids'
 import { timelineOf } from '../../../../src/worlds/cities/engine/time'
 import type { CityPlan } from '../../../../src/worlds/cities/engine/types'
@@ -98,6 +99,31 @@ function raster(poly: V2[], into: Set<number>) {
     }
   }
 }
+const WALL_GATE_GAP = 9
+function wallRunsOpenAtGates(pts: V2[], gates: V2[]): V2[][] {
+  if (!gates.length) return [pts]
+  const runs: V2[][] = []
+  let run: V2[] = []
+  const open = (p: V2) => gates.some(g => dist(g, p) < WALL_GATE_GAP)
+  for (const s of resample(pts, 2)) {
+    if (open(s.p)) { if (run.length >= 2) runs.push(run); run = []; continue }
+    run.push(s.p)
+  }
+  if (run.length >= 2) runs.push(run)
+  return runs
+}
+function rasterPolyline(pts: V2[], halfW: number, into: Set<number>) {
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, z0] = pts[i - 1], [x1, z1] = pts[i]
+    const len = Math.hypot(x1 - x0, z1 - z0)
+    if (len < 0.1) continue
+    const cx = (x0 + x1) * 0.5, cz = (z0 + z1) * 0.5
+    const rot = Math.atan2(z1 - z0, x1 - x0)
+    raster(rect(cx, cz, len, halfW * 2, rot), into)
+  }
+}
+
+const planLandmarkMeta = new Map((plan.landmarks ?? []).map(lm => [lm.id, lm]))
 
 // --- one era ------------------------------------------------------------------------------------------------------
 const allowed = (a: string, b: string) => lock.allow.find(x => (x.a === a && x.b === b) || (x.a === b && x.b === a))
@@ -128,12 +154,30 @@ for (const era of tl.eras) {
     placements[s.id] = [s.x, s.z, (s.rot * 180) / Math.PI, s.L, s.W].map(v => Math.round(v * 10) / 10) as Lock['placements'][string]
   }
 
-  // 1. overlaps between landmarks standing at the same time
+  // 1. overlaps between landmarks, linear landmarks (aqueducts/bridges/moles/stoas), and city walls standing together
+  const wallMeta = new Map<string, { type: string; built: number; to: number }>()
+  for (const w of plan.walls ?? []) {
+    const wf = w.from ?? -Infinity
+    const wt = w.to ?? Infinity
+    const wBegun = w.begun ?? wf
+    if (wt <= era.from || wBegun >= era.to) continue
+    const pts = (w.points ?? []).map(p => toLocal(frame, p))
+    if (pts.length < 2) continue
+    if (w.closed !== false && pts.length > 2 && dist(pts[0], pts[pts.length - 1]) > 1) pts.push(pts[0])
+    const gates = (w.gates ?? []).map(g => toLocal(frame, g.at))
+    const cells = new Set<number>()
+    const halfW = (w.thickness_m ?? 3.5) * 0.5
+    for (const run of wallRunsOpenAtGates(pts, gates)) rasterPolyline(run, halfW, cells)
+    if (cells.size > 0) {
+      stand.set(w.id, cells)
+      wallMeta.set(w.id, { type: 'wall', built: wf, to: wt })
+    }
+  }
   const byCell = new Map<number, string[]>()
-  for (const s of sites) for (const k of stand.get(s.id) ?? []) {
+  for (const [id, cells] of stand) for (const k of cells) {
     const list = byCell.get(k)
-    if (list) list.push(s.id)
-    else byCell.set(k, [s.id])
+    if (list) list.push(id)
+    else byCell.set(k, [id])
   }
   const shared = new Map<string, number>()
   for (const ids of byCell.values()) {
@@ -143,10 +187,18 @@ for (const era of tl.eras) {
     }
   }
   const siteOf = new Map(sites.map(s => [s.id, s]))
+  const metaOf = (id: string): { type: string; built: number; to: number } => {
+    const s = siteOf.get(id)
+    if (s) return { type: s.type, built: s.built, to: s.to }
+    const w = wallMeta.get(id)
+    if (w) return w
+    const lm = planLandmarkMeta.get(id)
+    return { type: lm?.type ?? 'linear', built: lm?.from ?? -Infinity, to: lm?.to ?? Infinity }
+  }
   let overlaps = 0
   for (const [key, n] of shared) {
     const [a, b] = key.split('|')
-    const A = siteOf.get(a)!, B = siteOf.get(b)!
+    const A = metaOf(a), B = metaOf(b)
     if (Math.max(A.built, B.built) >= Math.min(A.to, B.to)) continue // never stand together
     const m2 = n * CELL * CELL
     const smaller = Math.min(stand.get(a)!.size, stand.get(b)!.size) * CELL * CELL

@@ -27,12 +27,14 @@
 .bl .tondo { --t: 124px; padding: 7px; }
 .bl .purse { display: inline-flex; align-items: center; gap: 6px; font: 700 15px/1 var(--display); margin-bottom: 6px; }
 .bl .purse .ico { color: var(--gold); }
+.bc { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); }
 .br { position: absolute; right: 18px; bottom: 18px; }
 .nameplate { left: 50%; top: 46%; }
 .tag-a { left: 47%; top: 66%; } .tag-b { left: 62%; top: 30%; }
 .panel { position: absolute; left: 16px; top: 74px; width: min(430px, calc(100vw - 32px)); max-height: calc(100% - 74px - 170px); z-index: 3 !important; }
 .stage[data-side="open"] .tl .objective { display: none; }
 </style>
+<link rel="stylesheet" href="assets/dark.css">
 </head>
 <body>
 <nav class="review" id="review" data-page="corners-wayfarer" aria-label="Review"></nav>
@@ -54,15 +56,15 @@
   <button class="tr shade not-time" data-view="time" title="Open the time control"><b>AD 320</b><small>16:40 · hora undecima</small></button>
 
   <button class="handle not-time" data-side="open" title="Open the codex"><span data-ico></span><i>Codex</i><em>1</em></button>
-  <section class="panel mosaic fresco not-time" id="panel" hidden>
-    <header class="panel-head marble"><h2 class="incised" id="panelTitle"></h2><button class="plaque sm" id="panelClose" aria-label="Close"></button></header>
-    <div class="panel-body veil scrolly" id="panelBody"></div>
+  <section class="panel side not-time" id="panel" hidden>
+    <header class="side-head"><h2 id="panelTitle"></h2><button class="side-x" id="panelClose" aria-label="Close"></button></header>
+    <div class="side-body scrolly" id="panelBody"></div>
   </section>
 
   <div class="bl not-time">
     <div class="tondo"><canvas id="mini"></canvas></div>
-    <span class="purse shade" id="purse"></span>
   </div>
+  <div class="bc not-time"><ul class="hot hot9" data-part="hot9" aria-label="Satchel, slots 1 to 9"></ul></div>
   <div class="br keys shade not-time" data-part="keys"></div>
 
   <section class="tm-read marble slab time-only" id="tmRead"></section>
@@ -74,9 +76,9 @@
 <script src="assets/mock.js"></script>
 <script src="assets/play.js"></script>
 <script src="assets/play2.js"></script>
+<script src="assets/sidebar.js"></script>
 <script>
   document.querySelectorAll("[data-ico]").forEach(function (el) { el.innerHTML = RomeIcon("tablet", 18); });
-  document.getElementById("purse").innerHTML = RomeIcon("coins", 18) + "12 nummi";
   RomePlay.boot({ start: "street", place: ["Forum Romanum", "Forum, Capitol and Palatine"], view: { x: 0, z: 0, bearing: 32, reach: 600 }, sidebar: { aerial: "codex", street: "codex" }, onView: RomeParts.fill });
 </script>
 </body>

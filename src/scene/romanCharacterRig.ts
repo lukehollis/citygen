@@ -27,7 +27,18 @@ export type CharacterAnimState =
   | "sweep"
   | "chat"
   | "wave"
-  | "crouch_admire";
+  | "crouch_admire"
+  | "combat_idle"
+  | "combat_walk"
+  | "combat_slash_1"
+  | "combat_slash_2"
+  | "combat_thrust"
+  | "combat_heavy"
+  | "combat_block"
+  | "combat_bow"
+  | "combat_hurt"
+  | "combat_victory"
+  | "combat_defeat";
 
 export interface CharacterPoseInput {
   anim: CharacterAnimState;
@@ -41,6 +52,10 @@ export interface CharacterPoseInput {
   lookPitch: number;
   /** Per-character phase offset for natural desynchronization. */
   phase: number;
+  /** Normalized progress [0..1] for timed combat swings, thrusts, bow draws, or hurt recoils. */
+  attackProgress?: number;
+  /** True while actively holding a shield across the torso while moving or guarding. */
+  shieldRaised?: boolean;
 }
 
 export interface RomanRigSharedUniforms {
@@ -51,18 +66,64 @@ export interface RomanRigSharedUniforms {
   uSunIntensity: { value: number };
 }
 
+export interface RomanActorBoneMounts {
+  neck: THREE.Group;
+  chest: THREE.Group;
+  pelvis: THREE.Group;
+  shoulderL: THREE.Group;
+  shoulderR: THREE.Group;
+  elbowL: THREE.Group;
+  elbowR: THREE.Group;
+  handL: THREE.Group;
+  handR: THREE.Group;
+  hipL: THREE.Group;
+  hipR: THREE.Group;
+  kneeL: THREE.Group;
+  kneeR: THREE.Group;
+  ankleL: THREE.Group;
+  ankleR: THREE.Group;
+  /** the tunic skirt's front and back panels, which swing clear of the thighs: hang aprons and strips here */
+  skirtFront: THREE.Group;
+  skirtBack: THREE.Group;
+}
+
 export interface RomanCharacterActor {
   root: THREE.Group;
   role: RomanRoleId;
   heightScale: number;
+  /** R15 skeletal pivot mounts for attaching dynamic 3D armor plates, helmets, shields, and Roman weapons. */
+  bones: RomanActorBoneMounts;
   /** Advances crossfade blending by `dt` seconds and applies the full 11-joint + prop pose. */
   applyPose: (dt: number, input: CharacterPoseInput) => void;
   /** Toggles or swaps hand props visibility when switching between walking, carrying, or working. */
   setPropVisible: (visible: boolean) => void;
+  /** Suppresses native civilian hand/vessel props when armed with combat weapons or shields. */
+  setCombatEquipFlags: (hasMainHand: boolean, hasOffHand: boolean) => void;
+  /**
+   * What is worn changes the body under it: a helmet swaps in the bare-crowned head, a cuirass the plain
+   * tunic torso, and what is carried sets how the arms hold it while standing and walking in peace.
+   */
+  setWornGear: (worn: RomanWornGear) => void;
+}
+
+/** How a held piece is carried when not fighting. */
+export type RomanCarryMain = "blade" | "pole" | "bow" | "tool" | null;
+export type RomanCarryOff = "shield" | "buckler" | "net" | null;
+
+export interface RomanWornGear {
+  helmet: boolean;
+  cuirass: boolean;
+  /** a military belt, apron or officer's skirt is worn at the waist */
+  belt: boolean;
+  /** boots or greaves are worn: the civilian shoes come off, the armoury brings the whole foot */
+  boots: boolean;
+  carryMain: RomanCarryMain;
+  carryOff: RomanCarryOff;
 }
 
 export interface RomanCharacterRigFactory {
   sharedUniforms: RomanRigSharedUniforms;
+  characterMaterial: THREE.MeshStandardMaterial;
   createActor: (role: RomanRoleId, seed?: number) => RomanCharacterActor;
   updateAtmosphere: (atmo: AtmosphereState) => void;
   dispose: () => void;
@@ -74,19 +135,19 @@ export interface RomanCharacterRigFactory {
 // Neutral standing vertical chain (guaranteed y = 0.000 m at sole contact):
 // pelvisPivot.y (0.640) + hipPivot.y (-0.020) + kneePivot.y (-0.300)
 // + anklePivot.y (-0.255) + soleBottom.y (-0.065) = 0.000 m!
-const PELVIS_REST_Y = 0.64;
+export const PELVIS_REST_Y = 0.64;
 const HIP_OFFSET_X = 0.095; // +X = Character Left, -X = Character Right (facing +Z)
 const HIP_OFFSET_Y = -0.02;
 const KNEE_OFFSET_Y = -0.3;
 const ANKLE_OFFSET_Y = -0.255;
-const SOLE_BOTTOM_Y = -0.065;
-const FOOT_HEEL_Z = -0.076;
-const FOOT_TOE_Z = 0.128;
+export const SOLE_BOTTOM_Y = -0.065;
+export const FOOT_HEEL_Z = -0.076;
+export const FOOT_TOE_Z = 0.128;
 
 const WAIST_OFFSET_Y = 0.068;
 const CHEST_OFFSET_Y = 0.058; // Chest pivot at y = 0.766 m
 const NECK_OFFSET_Y = 0.405; // Shoulder top / neck base at y = 1.171 m
-const HEAD_CENTER_Y = 0.168; // Cylinder head center at y = 1.339 m
+export const HEAD_CENTER_Y = 0.168; // Cylinder head center at y = 1.339 m
 
 const SHOULDER_OFFSET_X = 0.256; // +0.256 Left, -0.256 Right
 const SHOULDER_OFFSET_Y = 0.358; // Shoulder pivot at y = 1.124 m
@@ -95,11 +156,20 @@ const HAND_PROP_OFFSET_Y = -0.208; // Palm grip center at y = 0.696 m
 const HAND_PROP_OFFSET_Z = 0.016;
 
 // Shader surface micro-material IDs packed into aWearData.w
-const MAT_SKIN_CLAY = 0.0; // Matte gouache skin, terracotta, wax, blossoms (roughness 0.88)
-const MAT_TEXTILE = 1.0;   // Homespun wool & woven linen warp-weft relief (roughness 0.91)
-const MAT_LEATHER = 2.0;   // Oiled tanned hide, belts, jerkins, perones (roughness 0.77)
-const MAT_METAL = 3.0;     // Forged iron blades, keys, hoops & bronze fibulae/bulla (roughness 0.52)
-const MAT_ORGANIC = 4.0;   // Braided straw, osier wicker, seasoned ash/oak wood (roughness 0.87)
+export const MAT_SKIN_CLAY = 0.0; // Matte gouache skin, terracotta, wax, blossoms (roughness 0.88)
+export const MAT_TEXTILE = 1.0;   // Homespun wool & woven linen warp-weft relief (roughness 0.91)
+export const MAT_LEATHER = 2.0;   // Oiled tanned hide, belts, jerkins, perones (roughness 0.77)
+export const MAT_METAL = 3.0;     // Forged iron blades, keys, hoops & bronze fibulae/bulla (roughness 0.52)
+export const MAT_ORGANIC = 4.0;   // Braided straw, osier wicker, seasoned ash/oak wood (roughness 0.87)
+// Wearable-gear surfaces (see src/scene/armory): each has its own wear in the shader, placed by cause.
+export const MAT_BRONZE = 5.0;    // Hammered bronze & brass: tarnish in slow patches, verdigris in the creases
+export const MAT_PAINT = 6.0;     // Painted gesso on wood or hide (shield faces): brushed, chipped at the rim
+export const MAT_MAIL = 7.0;      // Riveted iron mail: rows of rings that fade to their mean with distance
+export const MAT_HAIR = 8.0;      // Horsehair & feather crests: fine strands along the plume
+export const MAT_WOOD_Z = 9.0;    // Timber with its grain along local Z (shafts, shield boards, bow limbs)
+// Inventory-item surfaces (see src/scene/items): shade to umber like the gear's, never to plum.
+export const MAT_EARTH = 10.0;    // Fired clay, stone, plaster, crusts and rinds: fine grit, slow firing clouds
+export const MAT_GLASS = 11.0;    // Blown glass, painted not transparent: smooth, bright at the turn of the form
 
 const ALL_ANIM_STATES: readonly CharacterAnimState[] = [
   "idle",
@@ -116,6 +186,17 @@ const ALL_ANIM_STATES: readonly CharacterAnimState[] = [
   "chat",
   "wave",
   "crouch_admire",
+  "combat_idle",
+  "combat_walk",
+  "combat_slash_1",
+  "combat_slash_2",
+  "combat_thrust",
+  "combat_heavy",
+  "combat_block",
+  "combat_bow",
+  "combat_hurt",
+  "combat_victory",
+  "combat_defeat",
 ];
 
 // Flat Float32 pose channel indices for zero-GC 14-state linear blending
@@ -195,7 +276,7 @@ const MEDITERRANEAN_SKINS = [
 ] as const;
 
 // Exact R15 UpperTorso outer half-extents at local chestPivot height `y` (torso spans y in [-0.0125, +0.4025])
-function evalUpperTorsoHalfExtents(y: number): [number, number] {
+export function evalUpperTorsoHalfExtents(y: number): [number, number] {
   const u = clamp((y - (0.195 - 0.415 * 0.5)) / 0.415, 0, 1);
   const halfW = 0.178 * (0.96 + (1.06 - 0.96) * u);
   const halfD = 0.095 * (0.96 + (1.04 - 0.96) * u);
@@ -206,7 +287,7 @@ function evalUpperTorsoHalfExtents(y: number): [number, number] {
  * Projects `(theta, yTarget)` onto the exact Euclidean offset surface at signed distance
  * `+clearance` outside the Roblox beveled cylinder head (`r = 0.138, h = 0.262, bevel = 0.050`).
  */
-function pointAtHeadClearance(
+export function pointAtHeadClearance(
   theta: number,
   yTarget: number,
   clearance: number
@@ -242,7 +323,7 @@ function pointAtHeadClearance(
  * - `s = 0.50` -> `(0, -halfD)` (-Z Back center)
  * - `s = 0.75` -> `(-halfW, 0)` (-X Right center)
  */
-function sampleRoundedRectContour(
+export function sampleRoundedRectContour(
   sNorm: number,
   halfW: number,
   halfD: number,
@@ -332,7 +413,7 @@ function createCharacterGouacheMaterial(
     metalness: 0.0,
   });
 
-  material.customProgramCacheKey = () => "tg_roman_r15_gouache_v2_couture";
+  material.customProgramCacheKey = () => "tg_roman_r15_gouache_v4_items_b";
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uSunDir = sharedUniforms.uSunDir;
@@ -356,6 +437,7 @@ function createCharacterGouacheMaterial(
         varying vec3 vCharWorldPos;
         varying vec3 vCharWorldNormal;
         varying vec3 vCharLocalPos;
+        varying vec3 vCharLocalNormal;
         `
       )
       .replace(
@@ -366,6 +448,7 @@ function createCharacterGouacheMaterial(
         vWearData = aWearData;
         vPatinaData = aPatinaData;
         vCharLocalPos = position;
+        vCharLocalNormal = normal;
         `
       )
       .replace(
@@ -374,7 +457,9 @@ function createCharacterGouacheMaterial(
         #include <worldpos_vertex>
         vec4 tgWp = modelMatrix * vec4(transformed, 1.0);
         vCharWorldPos = tgWp.xyz;
-        vCharWorldNormal = normalize(mat3(modelMatrix) * objectNormal);
+        vec3 tgWn = mat3(modelMatrix) * objectNormal;
+        float tgWnL2 = dot(tgWn, tgWn);
+        vCharWorldNormal = tgWnL2 > 1e-8 ? tgWn * inversesqrt(tgWnL2) : vec3(0.0, 1.0, 0.0);
         `
       );
 
@@ -389,6 +474,7 @@ function createCharacterGouacheMaterial(
         varying vec3 vCharWorldPos;
         varying vec3 vCharWorldNormal;
         varying vec3 vCharLocalPos;
+        varying vec3 vCharLocalNormal;
 
         uniform vec3 uSunDir;
         uniform vec3 uSunColor;
@@ -400,6 +486,11 @@ function createCharacterGouacheMaterial(
           p = fract(p * 0.3183099 + vec3(0.13, 0.29, 0.41));
           p *= 17.0;
           return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+        }
+
+        vec3 rcSafeNormalize(vec3 v, vec3 fallback) {
+          float l2 = dot(v, v);
+          return l2 > 1e-8 ? v * inversesqrt(l2) : fallback;
         }
 
         float rcNoise(vec3 x) {
@@ -433,6 +524,15 @@ function createCharacterGouacheMaterial(
         float isLeather = 1.0 - clamp(abs(matType - 2.0), 0.0, 1.0);
         float isMetal = 1.0 - clamp(abs(matType - 3.0), 0.0, 1.0);
         float isOrganic = 1.0 - clamp(abs(matType - 4.0), 0.0, 1.0);
+        float isBronze = 1.0 - clamp(abs(matType - 5.0), 0.0, 1.0);
+        float isPaint = 1.0 - clamp(abs(matType - 6.0), 0.0, 1.0);
+        float isMail = 1.0 - clamp(abs(matType - 7.0), 0.0, 1.0);
+        float isHair = 1.0 - clamp(abs(matType - 8.0), 0.0, 1.0);
+        float isWoodZ = 1.0 - clamp(abs(matType - 9.0), 0.0, 1.0);
+        float isEarth = 1.0 - clamp(abs(matType - 10.0), 0.0, 1.0);
+        float isGlass = 1.0 - clamp(abs(matType - 11.0), 0.0, 1.0);
+        // forged and cast metal of any kind: shades to oxide, never to plum; edges polish bright
+        float isForged = clamp(isMetal + isBronze + isMail, 0.0, 1.0);
 
         // 1. Hand-painted Tiny Glade gouache brushwork micro-dabs
         float dab = rcNoise(vCharLocalPos * 36.0) * 0.64 + rcNoise(vCharLocalPos * 96.0) * 0.36;
@@ -450,20 +550,96 @@ function createCharacterGouacheMaterial(
         float woodStrawFiber = rcNoise(vec3(vCharLocalPos.x * 125.0, vCharLocalPos.y * 26.0, vCharLocalPos.z * 125.0)) - 0.5;
         baseCol *= (1.0 + woodStrawFiber * 0.115 * isOrganic);
 
+        // 2b. Wearable-gear surfaces. Every mark has a cause: slow patches of handling and damp, oxide where
+        // water sits (the creases), polish where a hand or a strap rubs (the bevels). Fine patterns fade to
+        // their mean as they fall below a pixel, so a piece keeps its tone at any distance.
+        float gearPix = max(length(fwidth(vCharLocalPos)), 1e-5);
+        float slowPatch = rcNoise(vCharLocalPos * 9.0 + 3.7);
+        float midPatch = rcNoise(vCharLocalPos * 31.0 + 11.3);
+        float recess = clamp(-creaseSun, 0.0, 1.0);
+
+        // timber with the grain along local Z: long fibre streaks, a few darker growth bands
+        float fibreZ = rcNoise(vec3(vCharLocalPos.x * 135.0, vCharLocalPos.y * 135.0, vCharLocalPos.z * 22.0)) - 0.5;
+        float bandZ = rcNoise(vec3(vCharLocalPos.x * 38.0, vCharLocalPos.y * 38.0, vCharLocalPos.z * 5.0)) - 0.5;
+        float fibreFade = 1.0 - smoothstep(0.0012, 0.0045, gearPix);
+
+        // fired clay, stone and crust: the temper's fine grit, and slow clouds where the kiln or the oven
+        // ran hotter; both fade to their mean when they fall below a pixel
+        float grit = rcNoise(vCharLocalPos * 190.0 + 7.7) - 0.5;
+        baseCol *= 1.0 + (grit * 0.11 * fibreFade + (slowPatch - 0.5) * 0.16 + (midPatch - 0.5) * 0.09) * isEarth;
+        // the potter's finger rings and the stone's bedding: fine level bands, uneven, gone at a distance
+        float bedding = sin(vCharLocalPos.y * 250.0 + midPatch * 5.0) * 0.5 + sin(vCharLocalPos.y * 91.0 + slowPatch * 4.0) * 0.5;
+        baseCol *= 1.0 + bedding * 0.05 * isEarth * (1.0 - smoothstep(0.0025, 0.009, gearPix));
+        // glass: a little seed and streak in the metal, brighter where the wall turns away
+        float seedy = rcNoise(vec3(vCharLocalPos.x * 60.0, vCharLocalPos.y * 14.0, vCharLocalPos.z * 60.0)) - 0.5;
+        baseCol *= 1.0 + seedy * 0.07 * isGlass;
+        baseCol *= 1.0 + (fibreZ * 0.13 * fibreFade + bandZ * 0.10) * isWoodZ;
+
+        // forged iron: hammer mottle, a blue-grey forge scale in slow patches, rust only in the recesses
+        float hammer = rcNoise(vCharLocalPos * 58.0) - 0.5;
+        baseCol *= 1.0 + hammer * 0.10 * isMetal * (1.0 - smoothstep(0.002, 0.008, gearPix));
+        vec3 forgeScale = pow(vec3(74.0, 82.0, 94.0) / 255.0, vec3(2.2));
+        baseCol = mix(baseCol, forgeScale, smoothstep(0.52, 0.86, slowPatch) * 0.26 * isMetal);
+        vec3 rustCol = pow(vec3(116.0, 86.0, 62.0) / 255.0, vec3(2.2));
+        float rustMask = smoothstep(0.42, 0.78, midPatch * 0.6 + slowPatch * 0.4) * recess;
+        baseCol = mix(baseCol, rustCol, clamp(rustMask * 0.55, 0.0, 0.55) * (isMetal + isMail * 0.45));
+
+        // bronze and brass: brown tarnish in slow patches, a soft mint verdigris where the creases hold damp
+        vec3 tarnish = pow(vec3(96.0, 72.0, 44.0) / 255.0, vec3(2.2));
+        vec3 verdigris = pow(vec3(122.0, 158.0, 138.0) / 255.0, vec3(2.2));
+        float hammerB = rcNoise(vCharLocalPos * 44.0 + 5.1) - 0.5;
+        baseCol *= 1.0 + hammerB * 0.12 * isBronze * (1.0 - smoothstep(0.002, 0.008, gearPix));
+        baseCol = mix(baseCol, tarnish, smoothstep(0.46, 0.84, slowPatch) * 0.34 * isBronze);
+        float verdMask = clamp(recess * (0.45 + 0.75 * midPatch), 0.0, 1.0);
+        baseCol = mix(baseCol, verdigris, verdMask * 0.58 * isBronze);
+
+        // painted boards and hide: brush strokes along the board, paint rubbed away at the rim and where
+        // the piece is knocked (creaseSun > 0 is "how knocked about" on this surface), showing pale gesso
+        float stroke = rcNoise(vec3(vCharLocalPos.x * 46.0, vCharLocalPos.y * 46.0, vCharLocalPos.z * 9.0)) - 0.5;
+        baseCol *= 1.0 + stroke * 0.16 * isPaint;
+        float knock = clamp(creaseSun, 0.0, 1.0);
+        float chipField = rcNoise(vCharLocalPos * 74.0) * 0.6 + rcNoise(vCharLocalPos * 23.0 + 2.0) * 0.4;
+        float chips = smoothstep(mix(0.93, 0.44, knock), mix(0.99, 0.60, knock), chipField) *
+          smoothstep(0.0, 0.12, knock + bevelMask * 0.25);
+        vec3 gesso = pow(vec3(203.0, 184.0, 150.0) / 255.0, vec3(2.2));
+        baseCol = mix(baseCol, gesso * (0.86 + 0.24 * midPatch), chips * 0.82 * isPaint);
+
+        // riveted mail: rows of rings, each row leaning the other way; below a pixel only the mean is left
+        vec3 lN = rcSafeNormalize(vCharLocalNormal, vec3(0.0, 1.0, 0.0));
+        float mailAcross = abs(lN.z) > abs(lN.x) ? vCharLocalPos.x : vCharLocalPos.z;
+        vec2 mailUv = vec2(mailAcross, vCharLocalPos.y) / vec2(0.0125, 0.0092);
+        float mailRow = floor(mailUv.y);
+        mailUv.x += mod(mailRow, 2.0) * 0.5;
+        vec2 mailCell = fract(mailUv) - 0.5;
+        mailCell.x += mailCell.y * (mod(mailRow, 2.0) * 2.0 - 1.0) * 0.35;
+        float ringD = abs(length(mailCell * vec2(1.0, 1.25)) - 0.36);
+        float ring = 1.0 - smoothstep(0.07, 0.17, ringD);
+        float mailFade = 1.0 - smoothstep(0.0022, 0.0075, gearPix);
+        float mailTone = mix(0.72, mix(0.44, 1.16, ring), mailFade);
+        baseCol *= mix(1.0, mailTone, isMail);
+
+        // horsehair and feathers: fine strands down the plume
+        float strand = rcNoise(vec3(vCharLocalPos.x * 240.0, vCharLocalPos.y * 30.0, vCharLocalPos.z * 240.0)) - 0.5;
+        baseCol *= 1.0 + strand * 0.22 * isHair * (1.0 - smoothstep(0.0015, 0.006, gearPix));
+
         // 3. Sun-bleached upper shoulders / hat crowns & Belt / Kolpos fold-crease plum AO
         vec3 warmChalk = pow(vec3(246.0, 236.0, 218.0) / 255.0, vec3(2.2));
         vec3 plumShadow = pow(vec3(59.0, 38.0, 62.0) / 255.0, vec3(2.2));
 
-        float sunFade = clamp(creaseSun, 0.0, 1.0) * (0.68 + 0.32 * dab);
+        float sunFade = clamp(creaseSun, 0.0, 1.0) * (0.68 + 0.32 * dab) * (1.0 - isPaint);
         baseCol = mix(baseCol, mix(baseCol * 1.13, warmChalk, 0.25), sunFade * 0.56);
 
         float foldCrease = clamp(-creaseSun, 0.0, 1.0);
-        baseCol = mix(baseCol, mix(baseCol * 0.46, plumShadow, 0.46), foldCrease * 0.64);
+        // cloth and hide crease to plum; metal, paint and timber shade to a warm umber oxide instead
+        vec3 umberShadow = pow(vec3(58.0, 44.0, 34.0) / 255.0, vec3(2.2));
+        float hardSurface = clamp(isForged + isPaint + isWoodZ + isEarth + isGlass, 0.0, 1.0);
+        vec3 creaseTone = mix(plumShadow, umberShadow, hardSurface);
+        baseCol = mix(baseCol, mix(baseCol * 0.46, creaseTone, 0.46), foldCrease * 0.64);
 
         // 4. Worn seam/chamfer bevel highlight & whetstone-sharpened forged iron bevels
         float bev = clamp(bevelMask, 0.0, 1.25);
-        vec3 edgeHighlight = mix(warmChalk * 0.026, baseCol * 0.30 + vec3(0.055), isMetal);
-        baseCol = mix(baseCol, baseCol * (1.065 + 0.15 * isMetal + 0.04 * isLeather) + edgeHighlight, clamp(bev, 0.0, 1.0));
+        vec3 edgeHighlight = mix(warmChalk * 0.026, baseCol * 0.30 + vec3(0.055), isForged);
+        baseCol = mix(baseCol, baseCol * (1.065 + 0.15 * isForged + 0.04 * isLeather) + edgeHighlight, clamp(bev, 0.0, 1.0));
 
         // 5. Lived-in Campanian earth/mud hem dusting & boot patina (#6e533b / #4c3628)
         float mudNoise = rcNoise(vCharLocalPos * 52.0) * 0.65 + rcNoise(vCharLocalPos * 136.0) * 0.35;
@@ -476,11 +652,11 @@ function createCharacterGouacheMaterial(
         baseCol = mix(baseCol, patinaSoil, mudMask);
 
         // 6. Warm plum (#3b263e) lower-body & underside contact gradient
-        vec3 wN = normalize(vCharWorldNormal);
+        vec3 wN = rcSafeNormalize(vCharWorldNormal, vec3(0.0, 1.0, 0.0));
         float footProx = 1.0 - smoothstep(0.015, 0.45, restY);
         float downBelly = clamp(-wN.y, 0.0, 1.0);
         float plumMix = clamp(footProx * 0.33 + downBelly * 0.25, 0.0, 0.48) * clamp(plumMask, 0.0, 1.0);
-        diffuseColor.rgb = mix(baseCol, mix(baseCol * 0.58, plumShadow, 0.54), plumMix);
+        diffuseColor.rgb = mix(baseCol, mix(baseCol * 0.58, mix(plumShadow, umberShadow, hardSurface), 0.54), plumMix);
         `
       )
       .replace(
@@ -492,7 +668,14 @@ function createCharacterGouacheMaterial(
         float rLeather = 1.0 - clamp(abs(rMat - 2.0), 0.0, 1.0);
         float rMetal = 1.0 - clamp(abs(rMat - 3.0), 0.0, 1.0);
         float rOrganic = 1.0 - clamp(abs(rMat - 4.0), 0.0, 1.0);
-        roughnessFactor = 0.88 + rCloth * 0.025 - rLeather * 0.10 - rMetal * 0.36 - rOrganic * 0.01;
+        float rBronze = 1.0 - clamp(abs(rMat - 5.0), 0.0, 1.0);
+        float rPaint = 1.0 - clamp(abs(rMat - 6.0), 0.0, 1.0);
+        float rMail = 1.0 - clamp(abs(rMat - 7.0), 0.0, 1.0);
+        float rGlass = 1.0 - clamp(abs(rMat - 11.0), 0.0, 1.0);
+        roughnessFactor = 0.88 + rCloth * 0.025 - rLeather * 0.10 - rMetal * 0.36 - rOrganic * 0.01
+          - rBronze * 0.34 - rPaint * 0.08 - rMail * 0.26 - rGlass * 0.36;
+        // oxide and verdigris in the recesses are dull; rubbed bevels are the only bright metal
+        roughnessFactor += clamp(-vPatinaData.z, 0.0, 1.0) * 0.22 * (rMetal + rBronze + rMail);
         roughnessFactor = clamp(roughnessFactor, 0.48, 0.94);
         `
       )
@@ -501,16 +684,18 @@ function createCharacterGouacheMaterial(
         /* glsl */ `
         #include <metalnessmap_fragment>
         float mMetal = 1.0 - clamp(abs(vWearData.w - 3.0), 0.0, 1.0);
-        metalnessFactor = mMetal * 0.30;
+        float mBronze = 1.0 - clamp(abs(vWearData.w - 5.0), 0.0, 1.0);
+        float mMail = 1.0 - clamp(abs(vWearData.w - 7.0), 0.0, 1.0);
+        metalnessFactor = mMetal * 0.30 + mBronze * 0.34 + mMail * 0.24;
         `
       )
       .replace(
         "#include <dithering_fragment>",
         /* glsl */ `
         #include <dithering_fragment>
-        vec3 N = normalize(vCharWorldNormal);
-        vec3 V = normalize(cameraPosition - vCharWorldPos);
-        vec3 L = normalize(uSunDir);
+        vec3 N = rcSafeNormalize(vCharWorldNormal, vec3(0.0, 1.0, 0.0));
+        vec3 V = rcSafeNormalize(cameraPosition - vCharWorldPos, vec3(0.0, 0.0, 1.0));
+        vec3 L = rcSafeNormalize(uSunDir, vec3(0.0, 1.0, 0.0));
 
         // Soft wrapped diffuse (ndl = dot(N, L) * 0.52 + 0.48) for cozy felted-figurine look
         float ndl = clamp(dot(N, L) * 0.52 + 0.48, 0.0, 1.0);
@@ -820,7 +1005,7 @@ export function createRobloxCylinderHeadGeometry(
 // ============================================================================
 // PER-BONE RIGID PART MERGER & CONFORMAL COUTURE SHELL BUILDERS
 // ============================================================================
-interface PartColorSpec {
+export interface PartColorSpec {
   color: string;
   topColor?: string;
   bottomColor?: string;
@@ -839,7 +1024,7 @@ interface PartColorSpec {
   scale?: [number, number, number];
 }
 
-interface ConformalWrapOptions extends PartColorSpec {
+export interface ConformalWrapOptions extends PartColorSpec {
   sStart?: number;
   sEnd?: number;
   segsS?: number;
@@ -855,7 +1040,7 @@ interface ConformalWrapOptions extends PartColorSpec {
   halfExtentsFn?: (y: number) => [number, number];
 }
 
-interface SculptedHairCapOptions extends PartColorSpec {
+export interface SculptedHairCapOptions extends PartColorSpec {
   radialSegs?: number;
   vSegs?: number;
   crownTopY: number;
@@ -952,7 +1137,7 @@ function evalSculptedHairCapPoint(
   out.set(rOuter * Math.sin(theta), yOuter, rOuter * Math.cos(theta));
 }
 
-class BoneGeometryBuilder {
+export class BoneGeometryBuilder {
   private pos: number[] = [];
   private norm: number[] = [];
   private baseCol: number[] = [];
@@ -983,6 +1168,10 @@ class BoneGeometryBuilder {
     const posAttr = src.getAttribute("position") as THREE.BufferAttribute;
     const normAttr = src.getAttribute("normal") as THREE.BufferAttribute;
     const bevAttr = src.getAttribute("aBevelMask") as THREE.BufferAttribute | undefined;
+    // Optional per-vertex paint (linear RGB, replaces the top/bottom gradient) and crease/knock value
+    // (added to the part's creaseSun), used by the wearable-gear sculpting kit.
+    const tintAttr = src.getAttribute("aTint") as THREE.BufferAttribute | undefined;
+    const creaseAttr = src.getAttribute("aCrease") as THREE.BufferAttribute | undefined;
     const srcIdx = src.getIndex();
 
     const px = spec.pos?.[0] ?? 0;
@@ -1038,7 +1227,9 @@ class BoneGeometryBuilder {
         .normalize();
 
       const uY = clamp((ly - minY) / spanY, 0, 1);
-      if (uY < 0.5) {
+      if (tintAttr) {
+        this.cOut.setRGB(tintAttr.getX(i), tintAttr.getY(i), tintAttr.getZ(i));
+      } else if (uY < 0.5) {
         this.cOut.copy(this.cBot).lerp(this.cMain, uY * 2.0);
       } else {
         this.cOut.copy(this.cMain).lerp(this.cTop, (uY - 0.5) * 2.0);
@@ -1053,7 +1244,8 @@ class BoneGeometryBuilder {
         baseCreaseSun +
           topSun * smoothstep(0.45, 1.0, uY) -
           topAO * smoothstep(0.65, 1.0, uY) -
-          botAO * (1.0 - smoothstep(0.0, 0.32, uY)),
+          botAO * (1.0 - smoothstep(0.0, 0.32, uY)) +
+          (creaseAttr ? creaseAttr.getX(i) : 0),
         -1,
         1
       );
@@ -1964,7 +2156,9 @@ function buildHeadMesh(
   spec: RoleVisualSpec,
   headGeoProto: THREE.BufferGeometry,
   material: THREE.Material,
-  trackedGeos: THREE.BufferGeometry[]
+  trackedGeos: THREE.BufferGeometry[],
+  /** under a helmet: the head and face only, with no hair cap, locks or hat to poke through the bowl */
+  bareCrown = false
 ): THREE.Mesh {
   const b = new BoneGeometryBuilder(
     PELVIS_REST_Y + WAIST_OFFSET_Y + CHEST_OFFSET_Y + NECK_OFFSET_Y
@@ -2268,7 +2462,9 @@ function buildHeadMesh(
   };
 
   // 4. Deep-Nape Gouache Hair Caps, Chunky 3D Sculpted Locks & Dyed Period Headwear (100% >= +9mm SDF Clear!)
-  if (role === "aquaria") {
+  if (bareCrown) {
+    // a helmet covers crown, temples and nape: nothing of the hair shows
+  } else if (role === "aquaria") {
     // Rich espresso (#241610) front temple curls & low nape ringlets peeking out beneath the saffron-gold mitra!
     for (const side of [-1, 1] as const) {
       addPeekingHairCurl(
@@ -3002,7 +3198,7 @@ function buildHeadMesh(
     }
   }
 
-  return b.buildMesh("Head", material, trackedGeos);
+  return b.buildMesh(bareCrown ? "HeadUnderHelmet" : "Head", material, trackedGeos);
 }
 
 // ============================================================================
@@ -3012,7 +3208,9 @@ function buildChestMesh(
   role: RomanRoleId,
   spec: RoleVisualSpec,
   material: THREE.Material,
-  trackedGeos: THREE.BufferGeometry[]
+  trackedGeos: THREE.BufferGeometry[],
+  /** under a cuirass: the tunic torso alone, with no cloak, shawl, jerkin or brooch to bulge the armour */
+  plainTunic = false
 ): THREE.Mesh {
   const chestRestY = PELVIS_REST_Y + WAIST_OFFSET_Y + CHEST_OFFSET_Y;
   const b = new BoneGeometryBuilder(chestRestY);
@@ -3073,7 +3271,9 @@ function buildChestMesh(
   }
 
   // 3. Role-Specific Conformal Cloaks, Shawls, Leather Jerkins, Satchel Straps & Brooches
-  if (role === "vilicus") {
+  if (plainTunic) {
+    // armour is worn over the tunic alone
+  } else if (role === "vilicus") {
     // Conformal rust-ochre wool sagum cloak clasped on right (-X, s = 0.75) shoulder — ZERO sharp box corners!
     b.addConformalTorsoWrap({
       color: "#8f4b32",
@@ -3482,7 +3682,7 @@ function buildChestMesh(
     );
   }
 
-  return b.buildMesh("UpperTorso", material, trackedGeos);
+  return b.buildMesh(plainTunic ? "UpperTorsoUnderArmor" : "UpperTorso", material, trackedGeos);
 }
 
 // ============================================================================
@@ -3492,7 +3692,9 @@ function buildPelvisAndSkirtMeshes(
   role: RomanRoleId,
   spec: RoleVisualSpec,
   material: THREE.Material,
-  trackedGeos: THREE.BufferGeometry[]
+  trackedGeos: THREE.BufferGeometry[],
+  /** under a cuirass or a military belt: the tunic's waist alone, with no belt, pouch, keys or strap-end */
+  plainWaist = false
 ): {
   pelvisMesh: THREE.Mesh;
   skirtFrontMesh: THREE.Mesh;
@@ -3523,6 +3725,7 @@ function buildPelvisAndSkirtMeshes(
   }
 
   // 2. Sculpted Period Belts, Buckles, Pouches, Keys, Whetstone, Satchel & Halter Rope!
+  if (!plainWaist) {
   const isCordBelt = role === "vilica" || role === "aquaria" || role === "puella";
   const beltH = role === "agricola" ? 0.064 : isCordBelt ? 0.032 : 0.048;
   bPelvis.addBlock(0.368, beltH, 0.204, isCordBelt ? 0.012 : 0.009, {
@@ -3779,6 +3982,7 @@ function buildPelvisAndSkirtMeshes(
       pos: [0.196, 0.082, 0.015],
     });
   }
+  }
 
   // 3. Deep Overlapping Lateral Hip Gusset Pleats (guarantees ZERO corner gap when skirts pitch!)
   const skirtLen = spec.longStola ? 0.455 : 0.218;
@@ -3958,7 +4162,7 @@ function buildPelvisAndSkirtMeshes(
   }
 
   // Vilicus riveted hanging leather belt strap-end articulated cleanly on bFront!
-  if (role === "vilicus") {
+  if (role === "vilicus" && !plainWaist) {
     bFront.addBlock(0.026, 0.072, 0.012, 0.004, {
       color: "#4d2f1e",
       materialType: MAT_LEATHER,
@@ -3973,9 +4177,9 @@ function buildPelvisAndSkirtMeshes(
   }
 
   return {
-    pelvisMesh: bPelvis.buildMesh("LowerTorso", material, trackedGeos),
-    skirtFrontMesh: bFront.buildMesh("TunicaSkirtFront", material, trackedGeos),
-    skirtBackMesh: bBack.buildMesh("TunicaSkirtBack", material, trackedGeos),
+    pelvisMesh: bPelvis.buildMesh(plainWaist ? "LowerTorsoUnderArmor" : "LowerTorso", material, trackedGeos),
+    skirtFrontMesh: bFront.buildMesh(plainWaist ? "TunicaSkirtFrontUnderArmor" : "TunicaSkirtFront", material, trackedGeos),
+    skirtBackMesh: bBack.buildMesh(plainWaist ? "TunicaSkirtBackUnderArmor" : "TunicaSkirtBack", material, trackedGeos),
   };
 }
 
@@ -5126,7 +5330,9 @@ function evaluateClipPose(
   heightScale: number,
   longStola: boolean,
   phase: number,
-  out: Float32Array
+  out: Float32Array,
+  attackProgress = 0.5,
+  shieldRaised = false
 ): void {
   out.fill(0);
   const stolaFactor = longStola ? 0.76 : 1.0;
@@ -5653,6 +5859,385 @@ function evaluateClipPose(
       out[P_ELBR_RX] = -0.34 + coax * 0.14;
       break;
     }
+
+    case "combat_idle": {
+      const breath = Math.sin(t * Math.PI * 2 * 0.65 + phase);
+      const bob = Math.sin(t * 2.4 + phase);
+
+      out[P_PELVIS_OY] = -0.025 + breath * 0.008;
+      out[P_PELVIS_RY] = -0.22;
+      out[P_WAIST_RX] = 0.11 + breath * 0.015;
+      out[P_WAIST_RY] = 0.12;
+      out[P_CHEST_RX] = 0.08 + breath * 0.015;
+      out[P_CHEST_RY] = 0.14;
+      out[P_HEAD_RY] = -0.06;
+      out[P_HEAD_RX] = -0.04;
+
+      // Left arm (shield / off-hand guard across front)
+      out[P_SHL_RX] = shieldRaised ? -1.18 : -0.78 + bob * 0.035;
+      out[P_SHL_RY] = shieldRaised ? -0.92 : -0.58;
+      out[P_SHL_RZ] = shieldRaised ? -0.18 : 0.12;
+      out[P_ELBL_RX] = shieldRaised ? -0.72 : -0.78;
+
+      // Right arm (weapon poised forward & clearly out to the right of the torso!)
+      out[P_SHR_RX] = -0.58 + bob * 0.045;
+      out[P_SHR_RY] = -0.26;
+      out[P_SHR_RZ] = -0.28;
+      out[P_ELBR_RX] = -0.58 - bob * 0.03;
+
+      // Athletic Roman fighting stance: left foot slightly forward, knees springy
+      out[P_HIPL_RX] = -0.26 * stolaFactor;
+      out[P_HIPL_RZ] = 0.095;
+      out[P_KNEEL_RX] = 0.34 * stolaFactor;
+      out[P_ANKLEL_RX] = -0.08 * stolaFactor;
+
+      out[P_HIPR_RX] = 0.14 * stolaFactor;
+      out[P_HIPR_RZ] = -0.1;
+      out[P_KNEER_RX] = 0.24 * stolaFactor;
+      out[P_ANKLER_RX] = -0.22 * stolaFactor;
+      break;
+    }
+
+    case "combat_walk": {
+      const effSpeed = clamp(moveSpeed / Math.max(0.5, heightScale), 0.35, 2.4);
+      const amp = clamp(effSpeed / 1.0, 0.38, 1.15);
+      const legAmp = amp * stolaFactor;
+      const s = Math.sin(walkCycleRad);
+      const c = Math.cos(walkCycleRad);
+
+      out[P_PELVIS_OY] = Math.abs(s) * 0.025 * amp - 0.015;
+      out[P_PELVIS_OX] = -0.018 * s * amp;
+      out[P_PELVIS_RZ] = 0.036 * s * amp;
+      out[P_PELVIS_RY] = -0.12 - 0.08 * s * amp;
+
+      out[P_WAIST_RX] = 0.11 * amp;
+      out[P_WAIST_RY] = 0.1 + 0.06 * s * amp;
+      out[P_CHEST_RX] = 0.06 * amp;
+      out[P_CHEST_RY] = 0.08 + 0.07 * s * amp;
+      out[P_HEAD_RY] = -0.05;
+
+      out[P_HIPL_RX] = -0.62 * legAmp * s;
+      out[P_HIPL_RZ] = 0.045;
+      out[P_KNEEL_RX] = (Math.max(0, c) * 0.78 + Math.max(0, -s) * 0.18 + 0.1) * legAmp;
+      out[P_ANKLEL_RX] = (-0.18 * s - Math.max(0, c) * 0.22) * legAmp;
+
+      out[P_HIPR_RX] = 0.62 * legAmp * s;
+      out[P_HIPR_RZ] = -0.045;
+      out[P_KNEER_RX] = (Math.max(0, -c) * 0.78 + Math.max(0, s) * 0.18 + 0.1) * legAmp;
+      out[P_ANKLER_RX] = (0.18 * s - Math.max(0, -c) * 0.22) * legAmp;
+
+      // Shield held ready (or raised tightly across torso when blocking on the move!)
+      out[P_SHL_RX] = shieldRaised ? -1.16 : -0.74 + 0.14 * amp * s;
+      out[P_SHL_RY] = shieldRaised ? -0.92 : -0.52;
+      out[P_SHL_RZ] = shieldRaised ? -0.16 : 0.12;
+      out[P_ELBL_RX] = shieldRaised ? -0.74 : -0.78;
+
+      // Weapon arm carried ready with subtle combat sprint cadence
+      out[P_SHR_RX] = -0.68 - 0.16 * amp * s;
+      out[P_SHR_RY] = -0.16;
+      out[P_SHR_RZ] = -0.18;
+      out[P_ELBR_RX] = -0.66 - Math.max(0, s) * 0.12 * amp;
+      break;
+    }
+
+    case "combat_slash_1": {
+      // Crisp right-to-left diagonal slash driven cleanly by attackProgress [0..1]
+      const u = clamp(attackProgress, 0, 1);
+      const wind = smoothstep(0.0, 0.24, u);
+      const swing = smoothstep(0.22, 0.56, u);
+      const recover = smoothstep(0.68, 1.0, u);
+      const strike = swing * (1.0 - recover * 0.72);
+
+      out[P_PELVIS_OZ] = strike * 0.055;
+      out[P_PELVIS_RY] = THREE.MathUtils.lerp(-0.42 * wind, 0.48, strike);
+      out[P_WAIST_RX] = 0.14 + strike * 0.12;
+      out[P_WAIST_RY] = THREE.MathUtils.lerp(-0.34 * wind, 0.42, strike);
+      out[P_CHEST_RX] = 0.08 + strike * 0.08;
+      out[P_CHEST_RY] = THREE.MathUtils.lerp(-0.42 * wind, 0.52, strike);
+      out[P_HEAD_RY] = -out[P_CHEST_RY] * 0.52;
+
+      // Right weapon arm: cock high-right -> whip diagonally across front without clipping left shield!
+      out[P_SHR_RX] = THREE.MathUtils.lerp(-1.92 * wind - 0.55 * (1 - wind), -0.46, strike);
+      out[P_SHR_RY] = THREE.MathUtils.lerp(-0.62 * wind, 0.56, strike);
+      out[P_SHR_RZ] = THREE.MathUtils.lerp(-0.64 * wind, 0.28, strike);
+      out[P_ELBR_RX] = THREE.MathUtils.lerp(-0.82, -0.18, strike);
+
+      // Left shield braces & pulls clearly left to open a clean slash corridor
+      out[P_SHL_RX] = -0.78;
+      out[P_SHL_RY] = THREE.MathUtils.lerp(-0.56, -0.14, strike);
+      out[P_SHL_RZ] = THREE.MathUtils.lerp(0.16, 0.34, strike);
+      out[P_ELBL_RX] = -0.78;
+
+      out[P_HIPL_RX] = (-0.34 - strike * 0.12) * stolaFactor;
+      out[P_HIPL_RZ] = 0.1;
+      out[P_KNEEL_RX] = (0.44 + strike * 0.12) * stolaFactor;
+      out[P_ANKLEL_RX] = -0.1 * stolaFactor;
+
+      out[P_HIPR_RX] = (0.18 + strike * 0.14) * stolaFactor;
+      out[P_HIPR_RZ] = -0.1;
+      out[P_KNEER_RX] = 0.22 * stolaFactor;
+      out[P_ANKLER_RX] = -0.26 * stolaFactor;
+      break;
+    }
+
+    case "combat_slash_2": {
+      // Reverse left-to-right backhand cross-slash (combo second hit!)
+      const u = clamp(attackProgress, 0, 1);
+      const wind = smoothstep(0.0, 0.24, u);
+      const swing = smoothstep(0.22, 0.58, u);
+      const recover = smoothstep(0.7, 1.0, u);
+      const strike = swing * (1.0 - recover * 0.72);
+
+      out[P_PELVIS_OZ] = strike * 0.05;
+      out[P_PELVIS_RY] = THREE.MathUtils.lerp(0.42 * wind, -0.46, strike);
+      out[P_WAIST_RX] = 0.14 + strike * 0.1;
+      out[P_WAIST_RY] = THREE.MathUtils.lerp(0.36 * wind, -0.38, strike);
+      out[P_CHEST_RY] = THREE.MathUtils.lerp(0.45 * wind, -0.46, strike);
+      out[P_HEAD_RY] = -out[P_CHEST_RY] * 0.52;
+
+      out[P_SHR_RX] = THREE.MathUtils.lerp(-0.95, -1.18, strike);
+      out[P_SHR_RY] = THREE.MathUtils.lerp(0.88 * wind, -0.78, strike);
+      out[P_SHR_RZ] = THREE.MathUtils.lerp(0.55 * wind, -0.68, strike);
+      out[P_ELBR_RX] = THREE.MathUtils.lerp(-0.98, -0.2, strike);
+
+      out[P_SHL_RX] = -0.88;
+      out[P_SHL_RY] = -0.58;
+      out[P_SHL_RZ] = 0.14;
+      out[P_ELBL_RX] = -0.76;
+
+      out[P_HIPL_RX] = -0.28 * stolaFactor;
+      out[P_HIPL_RZ] = 0.09;
+      out[P_KNEEL_RX] = 0.36 * stolaFactor;
+      out[P_ANKLEL_RX] = -0.08 * stolaFactor;
+
+      out[P_HIPR_RX] = -0.18 * stolaFactor;
+      out[P_HIPR_RZ] = -0.1;
+      out[P_KNEER_RX] = 0.32 * stolaFactor;
+      out[P_ANKLER_RX] = -0.14 * stolaFactor;
+      break;
+    }
+
+    case "combat_thrust": {
+      // Explosive Roman gladius / hasta / trident lunge jab straight ahead!
+      const u = clamp(attackProgress, 0, 1);
+      const coil = smoothstep(0.0, 0.22, u);
+      const jab = smoothstep(0.2, 0.48, u) * (1.0 - smoothstep(0.62, 1.0, u));
+
+      out[P_PELVIS_OZ] = -0.03 * coil + 0.11 * jab;
+      out[P_PELVIS_RY] = -0.32 + jab * 0.56;
+      out[P_WAIST_RX] = 0.12 + jab * 0.2;
+      out[P_WAIST_RY] = -0.18 + jab * 0.46;
+      out[P_CHEST_RX] = 0.08 + jab * 0.14;
+      out[P_CHEST_RY] = -0.22 + jab * 0.54;
+      out[P_HEAD_RY] = -out[P_CHEST_RY] * 0.5;
+
+      // Right hand draws back to hip/rib then drives blade/spear straight forward!
+      out[P_SHR_RX] = THREE.MathUtils.lerp(-0.22 * coil - 0.65 * (1 - coil), -1.36, jab);
+      out[P_SHR_RY] = THREE.MathUtils.lerp(-0.18, 0.12, jab);
+      out[P_SHR_RZ] = THREE.MathUtils.lerp(-0.22, 0.08, jab);
+      out[P_ELBR_RX] = THREE.MathUtils.lerp(-1.28, -0.08, jab);
+
+      // Left shield locks tightly in guard during the Roman thrust
+      out[P_SHL_RX] = -1.04;
+      out[P_SHL_RY] = -0.82;
+      out[P_SHL_RZ] = -0.1;
+      out[P_ELBL_RX] = -0.78;
+
+      out[P_HIPL_RX] = (-0.34 - jab * 0.24) * stolaFactor;
+      out[P_HIPL_RZ] = 0.09;
+      out[P_KNEEL_RX] = (0.42 + jab * 0.28) * stolaFactor;
+      out[P_ANKLEL_RX] = (-0.08 - jab * 0.06) * stolaFactor;
+
+      out[P_HIPR_RX] = (0.18 + jab * 0.26) * stolaFactor;
+      out[P_HIPR_RZ] = -0.09;
+      out[P_KNEER_RX] = 0.22 * stolaFactor;
+      out[P_ANKLER_RX] = (-0.28 - jab * 0.12) * stolaFactor;
+      break;
+    }
+
+    case "combat_heavy": {
+      // Overhead critting cleave / Dolabra smash / Pilum hurl windup & smash!
+      const u = clamp(attackProgress, 0, 1);
+      const lift = smoothstep(0.0, 0.34, u);
+      const slam = smoothstep(0.32, 0.6, u);
+      const recover = smoothstep(0.75, 1.0, u);
+      const impact = slam * (1.0 - recover * 0.65);
+
+      out[P_PELVIS_OZ] = impact * 0.08;
+      out[P_WAIST_RX] = THREE.MathUtils.lerp(-0.14 * lift, 0.36, impact);
+      out[P_CHEST_RX] = THREE.MathUtils.lerp(-0.18 * lift, 0.26, impact);
+      out[P_CHEST_RY] = THREE.MathUtils.lerp(-0.28 * lift, 0.36, impact);
+      out[P_HEAD_RX] = THREE.MathUtils.lerp(-0.1 * lift, 0.12, impact);
+
+      out[P_SHR_RX] = THREE.MathUtils.lerp(-2.65 * lift - 0.7 * (1 - lift), -0.32, impact);
+      out[P_SHR_RY] = THREE.MathUtils.lerp(-0.22, 0.28, impact);
+      out[P_SHR_RZ] = THREE.MathUtils.lerp(-0.24 * lift, 0.16, impact);
+      out[P_ELBR_RX] = THREE.MathUtils.lerp(-0.62, -0.14, impact);
+
+      out[P_SHL_RX] = -0.95;
+      out[P_SHL_RY] = -0.68;
+      out[P_SHL_RZ] = -0.06;
+      out[P_ELBL_RX] = -0.82;
+
+      out[P_HIPL_RX] = (-0.36 - impact * 0.16) * stolaFactor;
+      out[P_HIPL_RZ] = 0.1;
+      out[P_KNEEL_RX] = (0.46 + impact * 0.2) * stolaFactor;
+      out[P_ANKLEL_RX] = -0.1 * stolaFactor;
+
+      out[P_HIPR_RX] = (0.14 + impact * 0.18) * stolaFactor;
+      out[P_HIPR_RZ] = -0.1;
+      out[P_KNEER_RX] = 0.24 * stolaFactor;
+      out[P_ANKLER_RX] = -0.26 * stolaFactor;
+      break;
+    }
+
+    case "combat_block": {
+      // Braced Roman testudo/scutum guard: knees low, shield locked squarely across front!
+      const brace = Math.sin(t * 2.1 + phase) * 0.015;
+      out[P_PELVIS_OY] = -0.04;
+      out[P_PELVIS_RY] = -0.28;
+      out[P_WAIST_RX] = 0.18;
+      out[P_WAIST_RY] = 0.18;
+      out[P_CHEST_RX] = 0.12 + brace;
+      out[P_CHEST_RY] = 0.22;
+      out[P_HEAD_RY] = -0.12;
+      out[P_HEAD_RX] = -0.06;
+
+      // Left arm wraps Scutum squarely forward across torso!
+      out[P_SHL_RX] = -1.24 + brace;
+      out[P_SHL_RY] = -1.04;
+      out[P_SHL_RZ] = -0.22;
+      out[P_ELBL_RX] = -0.78;
+
+      // Right sword arm tucked defensively behind shield edge ready to counter-thrust
+      out[P_SHR_RX] = -0.48;
+      out[P_SHR_RY] = -0.24;
+      out[P_SHR_RZ] = -0.26;
+      out[P_ELBR_RX] = -1.08;
+
+      out[P_HIPL_RX] = -0.42 * stolaFactor;
+      out[P_HIPL_RZ] = 0.11;
+      out[P_KNEEL_RX] = 0.58 * stolaFactor;
+      out[P_ANKLEL_RX] = -0.16 * stolaFactor;
+
+      out[P_HIPR_RX] = 0.12 * stolaFactor;
+      out[P_HIPR_RZ] = -0.11;
+      out[P_KNEER_RX] = 0.34 * stolaFactor;
+      out[P_ANKLER_RX] = -0.3 * stolaFactor;
+      break;
+    }
+
+    case "combat_bow": {
+      // Roman Sagittarius Arcus draw: sideways archer stance, right arm draws string to cheek!
+      const draw = clamp(attackProgress, 0.15, 1.0);
+      out[P_PELVIS_RY] = -0.58;
+      out[P_WAIST_RY] = 0.12;
+      out[P_CHEST_RY] = 0.18;
+      out[P_HEAD_RY] = 0.36;
+      out[P_HEAD_RX] = -0.04;
+
+      // Left arm aims steady toward target (+Z)
+      out[P_SHL_RX] = -1.48;
+      out[P_SHL_RY] = 0.46;
+      out[P_SHL_RZ] = 0.08;
+      out[P_ELBL_RX] = -0.12;
+
+      // Right arm holds/draws bowstring cleanly back as draw -> 1.0
+      out[P_SHR_RX] = THREE.MathUtils.lerp(-1.25, -1.52, draw);
+      out[P_SHR_RY] = THREE.MathUtils.lerp(0.25, -0.45, draw);
+      out[P_SHR_RZ] = THREE.MathUtils.lerp(-0.1, -0.32, draw);
+      out[P_ELBR_RX] = THREE.MathUtils.lerp(-0.45, -1.42, draw);
+
+      out[P_HIPL_RX] = -0.2 * stolaFactor;
+      out[P_HIPL_RZ] = 0.12;
+      out[P_KNEEL_RX] = 0.26 * stolaFactor;
+      out[P_ANKLEL_RX] = -0.06 * stolaFactor;
+
+      out[P_HIPR_RX] = 0.14 * stolaFactor;
+      out[P_HIPR_RZ] = -0.12;
+      out[P_KNEER_RX] = 0.22 * stolaFactor;
+      out[P_ANKLER_RX] = -0.22 * stolaFactor;
+      break;
+    }
+
+    case "combat_hurt": {
+      const u = clamp(attackProgress, 0, 1);
+      const recoil = Math.sin(u * Math.PI);
+      out[P_PELVIS_OZ] = -0.06 * recoil;
+      out[P_WAIST_RX] = -0.24 * recoil;
+      out[P_CHEST_RX] = -0.28 * recoil;
+      out[P_CHEST_RY] = 0.22 * recoil;
+      out[P_HEAD_RX] = -0.24 * recoil;
+      out[P_HEAD_RZ] = 0.18 * recoil;
+
+      out[P_SHL_RX] = -0.45 - 0.35 * recoil;
+      out[P_SHL_RZ] = 0.28 * recoil;
+      out[P_ELBL_RX] = -0.68;
+
+      out[P_SHR_RX] = -0.35 - 0.3 * recoil;
+      out[P_SHR_RZ] = -0.34 * recoil;
+      out[P_ELBR_RX] = -0.55;
+
+      out[P_HIPL_RX] = -0.24 * stolaFactor;
+      out[P_KNEEL_RX] = 0.36 * stolaFactor;
+      out[P_ANKLEL_RX] = -0.12 * stolaFactor;
+      out[P_HIPR_RX] = -0.16 * stolaFactor;
+      out[P_KNEER_RX] = 0.28 * stolaFactor;
+      out[P_ANKLER_RX] = -0.12 * stolaFactor;
+      break;
+    }
+
+    case "combat_victory": {
+      // Triumphant Colosseum salute: right weapon thrust skyward!
+      const cheer = Math.sin(t * Math.PI * 2 * 1.4 + phase);
+      out[P_CHEST_RX] = -0.1;
+      out[P_HEAD_RX] = -0.14;
+      out[P_SHR_RX] = -2.85 + cheer * 0.12;
+      out[P_SHR_RZ] = -0.28;
+      out[P_ELBR_RX] = -0.16;
+
+      out[P_SHL_RX] = -0.82;
+      out[P_SHL_RY] = -0.42;
+      out[P_SHL_RZ] = 0.24;
+      out[P_ELBL_RX] = -0.72;
+
+      out[P_HIPL_RZ] = 0.08;
+      out[P_HIPR_RZ] = -0.08;
+      out[P_KNEEL_RX] = 0.12;
+      out[P_KNEER_RX] = 0.12;
+      out[P_HIPL_RX] = -0.06;
+      out[P_HIPR_RX] = -0.06;
+      out[P_ANKLEL_RX] = -0.06;
+      out[P_ANKLER_RX] = -0.06;
+      break;
+    }
+
+    case "combat_defeat": {
+      // Storybook Tiny Glade arena yield: drops gracefully onto one knee, head bowed, weapon lowered!
+      const breath = Math.sin(t * 1.6 + phase);
+      out[P_WAIST_RX] = 0.28 + breath * 0.02;
+      out[P_CHEST_RX] = 0.22;
+      out[P_HEAD_RX] = 0.34;
+
+      out[P_HIPL_RX] = -1.02 * stolaFactor;
+      out[P_HIPL_RZ] = 0.12;
+      out[P_KNEEL_RX] = 1.56 * stolaFactor;
+      out[P_ANKLEL_RX] = -0.54 * stolaFactor;
+
+      out[P_HIPR_RX] = -0.18 * stolaFactor;
+      out[P_HIPR_RZ] = -0.1;
+      out[P_KNEER_RX] = 1.62 * stolaFactor;
+      out[P_ANKLER_RX] = -0.5 * stolaFactor;
+
+      out[P_SHL_RX] = -0.48;
+      out[P_SHL_RZ] = 0.16;
+      out[P_ELBL_RX] = -0.68;
+
+      out[P_SHR_RX] = -0.32;
+      out[P_SHR_RZ] = -0.18;
+      out[P_ELBR_RX] = -0.45;
+      break;
+    }
   }
 }
 
@@ -5888,6 +6473,52 @@ export function createRomanCharacterRigFactory(): RomanCharacterRigFactory {
     );
     chestPivot.add(chestMesh);
 
+    // Built on first need: the head without hair for under a helmet, the torso without outerwear for
+    // under a cuirass, the waist without its civilian belt. Most of the crowd never wears armour and
+    // never pays for them.
+    const waistMeshes = {} as { pelvisMesh: THREE.Mesh; skirtFrontMesh: THREE.Mesh; skirtBackMesh: THREE.Mesh };
+    let headUnderHelmet: THREE.Mesh | null = null;
+    let chestUnderArmor: THREE.Mesh | null = null;
+    let waistUnderArmor: { pelvisMesh: THREE.Mesh; skirtFrontMesh: THREE.Mesh; skirtBackMesh: THREE.Mesh } | null = null;
+    const wornGear: RomanWornGear = { helmet: false, cuirass: false, belt: false, boots: false, carryMain: null, carryOff: null };
+    const civilianFeet: THREE.Mesh[] = [];
+    function setWornGear(worn: RomanWornGear): void {
+      wornGear.helmet = worn.helmet;
+      wornGear.cuirass = worn.cuirass;
+      wornGear.belt = worn.belt;
+      wornGear.boots = worn.boots;
+      for (const foot of civilianFeet) foot.visible = !worn.boots;
+      wornGear.carryMain = worn.carryMain;
+      wornGear.carryOff = worn.carryOff;
+      if (worn.helmet && !headUnderHelmet) {
+        headUnderHelmet = buildHeadMesh(role, spec, headGeoProto, characterMaterial, trackedGeometries, true);
+        neckPivot.add(headUnderHelmet);
+      }
+      if (worn.cuirass && !chestUnderArmor) {
+        chestUnderArmor = buildChestMesh(role, spec, characterMaterial, trackedGeometries, true);
+        chestPivot.add(chestUnderArmor);
+      }
+      headMesh.visible = !worn.helmet;
+      if (headUnderHelmet) headUnderHelmet.visible = worn.helmet;
+      chestMesh.visible = !worn.cuirass;
+      if (chestUnderArmor) chestUnderArmor.visible = worn.cuirass;
+      const plainWaist = worn.cuirass || worn.belt;
+      if (plainWaist && !waistUnderArmor) {
+        waistUnderArmor = buildPelvisAndSkirtMeshes(role, spec, characterMaterial, trackedGeometries, true);
+        pelvisPivot.add(waistUnderArmor.pelvisMesh);
+        skirtFrontPivot.add(waistUnderArmor.skirtFrontMesh);
+        skirtBackPivot.add(waistUnderArmor.skirtBackMesh);
+      }
+      waistMeshes.pelvisMesh.visible = !plainWaist;
+      waistMeshes.skirtFrontMesh.visible = !plainWaist;
+      waistMeshes.skirtBackMesh.visible = !plainWaist;
+      if (waistUnderArmor) {
+        waistUnderArmor.pelvisMesh.visible = plainWaist;
+        waistUnderArmor.skirtFrontMesh.visible = plainWaist;
+        waistUnderArmor.skirtBackMesh.visible = plainWaist;
+      }
+    }
+
     const { pelvisMesh, skirtFrontMesh, skirtBackMesh } = buildPelvisAndSkirtMeshes(
       role,
       spec,
@@ -5897,6 +6528,9 @@ export function createRomanCharacterRigFactory(): RomanCharacterRigFactory {
     pelvisPivot.add(pelvisMesh);
     skirtFrontPivot.add(skirtFrontMesh);
     skirtBackPivot.add(skirtBackMesh);
+    waistMeshes.pelvisMesh = pelvisMesh;
+    waistMeshes.skirtFrontMesh = skirtFrontMesh;
+    waistMeshes.skirtBackMesh = skirtBackMesh;
 
     const armL = buildArmMeshes(1, role, spec, characterMaterial, trackedGeometries);
     shoulderLPivot.add(armL.upperArmMesh);
@@ -5915,6 +6549,7 @@ export function createRomanCharacterRigFactory(): RomanCharacterRigFactory {
     hipRPivot.add(legR.upperLegMesh);
     kneeRPivot.add(legR.lowerLegMesh);
     ankleRPivot.add(legR.footMesh);
+    civilianFeet.push(legL.footMesh, legR.footMesh);
 
     const props = buildRoleAndContextualProps(
       role,
@@ -5931,7 +6566,7 @@ export function createRomanCharacterRigFactory(): RomanCharacterRigFactory {
     feedBowlPivot.add(props.feedBowlMesh);
     handPropRPivot.add(props.curryBrushMesh);
 
-    // Per-Actor 14-State Crossfade & IK State
+    // Per-Actor 25-State Crossfade & IK State (14 Estate/Civilian + 11 Combat States)
     const weights: Record<CharacterAnimState, number> = {
       idle: 1,
       walk: 0,
@@ -5947,6 +6582,17 @@ export function createRomanCharacterRigFactory(): RomanCharacterRigFactory {
       chat: 0,
       wave: 0,
       crouch_admire: 0,
+      combat_idle: 0,
+      combat_walk: 0,
+      combat_slash_1: 0,
+      combat_slash_2: 0,
+      combat_thrust: 0,
+      combat_heavy: 0,
+      combat_block: 0,
+      combat_bow: 0,
+      combat_hurt: 0,
+      combat_victory: 0,
+      combat_defeat: 0,
     };
 
     const scratchPose = new Float32Array(POSE_CHANNELS);
@@ -5957,6 +6603,8 @@ export function createRomanCharacterRigFactory(): RomanCharacterRigFactory {
     let smoothedLookPitch = 0;
     let walkCycleRad = 0;
     let isPropVisible = true;
+    let hasCombatMainHand = false;
+    let hasCombatOffHand = false;
     let contextTool: ContextToolMode = "none";
 
     function resolveDominantContextTool(): ContextToolMode {
@@ -5969,17 +6617,18 @@ export function createRomanCharacterRigFactory(): RomanCharacterRigFactory {
     }
 
     function syncPropVisibility(): void {
+      const armed = hasCombatMainHand || hasCombatOffHand;
       const showRoleProp = isPropVisible && contextTool === "none";
-      if (props.propLMesh) props.propLMesh.visible = showRoleProp;
-      if (props.propRMesh) props.propRMesh.visible = showRoleProp;
-      if (props.vesselMesh) props.vesselMesh.visible = showRoleProp;
+      if (props.propLMesh) props.propLMesh.visible = showRoleProp && !hasCombatOffHand && !armed;
+      if (props.propRMesh) props.propRMesh.visible = showRoleProp && !hasCombatMainHand && !armed;
+      if (props.vesselMesh) props.vesselMesh.visible = showRoleProp && !armed;
 
-      props.broomMesh.visible = contextTool === "sweep";
-      props.hoeMesh.visible = contextTool === "hoe";
-      props.sickleMesh.visible = contextTool === "reap";
-      props.wheatBundleMesh.visible = contextTool === "reap";
-      props.feedBowlMesh.visible = contextTool === "feed";
-      props.curryBrushMesh.visible = contextTool === "groom";
+      props.broomMesh.visible = !armed && contextTool === "sweep";
+      props.hoeMesh.visible = !armed && contextTool === "hoe";
+      props.sickleMesh.visible = !armed && contextTool === "reap";
+      props.wheatBundleMesh.visible = !armed && contextTool === "reap";
+      props.feedBowlMesh.visible = !armed && contextTool === "feed";
+      props.curryBrushMesh.visible = !armed && contextTool === "groom";
     }
 
     syncPropVisibility();
@@ -5989,10 +6638,24 @@ export function createRomanCharacterRigFactory(): RomanCharacterRigFactory {
       syncPropVisibility();
     }
 
+    function setCombatEquipFlags(mainHand: boolean, offHand: boolean): void {
+      hasCombatMainHand = mainHand;
+      hasCombatOffHand = offHand;
+      syncPropVisibility();
+    }
+
     function applyPose(dt: number, input: CharacterPoseInput): void {
       const safeDt = Math.max(0, Math.min(0.25, dt));
       const targetYaw = clamp(input.lookYaw, -1.1, 1.1);
       const targetPitch = clamp(input.lookPitch, -0.5, 0.5);
+      const isSnappyCombat =
+        input.anim === "combat_slash_1" ||
+        input.anim === "combat_slash_2" ||
+        input.anim === "combat_thrust" ||
+        input.anim === "combat_heavy" ||
+        input.anim === "combat_block" ||
+        input.anim === "combat_bow" ||
+        input.anim === "combat_hurt";
 
       if (!initialized) {
         for (let i = 0; i < ALL_ANIM_STATES.length; i++) {
@@ -6005,7 +6668,8 @@ export function createRomanCharacterRigFactory(): RomanCharacterRigFactory {
         walkCycleRad = input.phase + input.time * (0.48 + initSpeed * 0.92) * Math.PI * 2;
         initialized = true;
       } else if (safeDt > 0) {
-        const fadeStep = 1.0 - Math.exp(-6.5 * safeDt);
+        const blendRate = isSnappyCombat ? 19.0 : input.anim.startsWith("combat_") ? 11.5 : 6.5;
+        const fadeStep = 1.0 - Math.exp(-blendRate * safeDt);
         let weightSum = 0;
         for (let i = 0; i < ALL_ANIM_STATES.length; i++) {
           const st = ALL_ANIM_STATES[i];
@@ -6043,7 +6707,9 @@ export function createRomanCharacterRigFactory(): RomanCharacterRigFactory {
           heightScale,
           spec.longStola,
           input.phase,
-          scratchPose
+          scratchPose,
+          input.attackProgress ?? 0.5,
+          input.shieldRaised ?? false
         );
         for (let k = 0; k < POSE_CHANNELS; k++) {
           blendedPose[k] += scratchPose[k] * w;
@@ -6057,8 +6723,10 @@ export function createRomanCharacterRigFactory(): RomanCharacterRigFactory {
         syncPropVisibility();
       }
 
+      const armed = hasCombatMainHand || hasCombatOffHand;
+
       // Smart Roman Hip-Cradle for two-handed vessel roles (vilica, cellarius, aquaria)
-      if (props.vesselMesh && isPropVisible && contextTool === "none") {
+      if (!armed && props.vesselMesh && isPropVisible && contextTool === "none") {
         const twoHandBlend = clamp(weights.carry_walk + weights.draw_water, 0, 1);
         const hipTuckBlend = 1.0 - twoHandBlend;
         if (hipTuckBlend > 0.01) {
@@ -6096,7 +6764,7 @@ export function createRomanCharacterRigFactory(): RomanCharacterRigFactory {
       }
 
       // Steady right-arm staff carry bias for Pastor holding his wooden pedum crook cleanly forward & outside cuff
-      if (role === "pastor" && isPropVisible && contextTool === "none") {
+      if (!armed && role === "pastor" && isPropVisible && contextTool === "none") {
         const staffHold = clamp(weights.idle + weights.walk + weights.chat * 0.65, 0, 1);
         if (staffHold > 0.01) {
           blendedPose[P_SHR_RX] = THREE.MathUtils.lerp(
@@ -6118,7 +6786,7 @@ export function createRomanCharacterRigFactory(): RomanCharacterRigFactory {
       }
 
       // Steady left-arm bucket carry bias for Bubulcus holding his oak situla pail cleanly clear of his left leg
-      if (role === "bubulcus" && isPropVisible && contextTool === "none") {
+      if (!armed && role === "bubulcus" && isPropVisible && contextTool === "none") {
         const pailHold = clamp(weights.idle + weights.walk + weights.chat * 0.65, 0, 1);
         if (pailHold > 0.01) {
           blendedPose[P_SHL_RX] = THREE.MathUtils.lerp(
@@ -6136,6 +6804,40 @@ export function createRomanCharacterRigFactory(): RomanCharacterRigFactory {
             -0.24,
             pailHold
           );
+        }
+      }
+
+      // Carried arms in peace (standing, walking, talking): a blade low and ready at the side, a spear or
+      // trident upright like a staff, a bow at the hip, a shield upright on the forearm. The fighting
+      // states own the arms entirely; this only shapes the civilian ones.
+      if (armed) {
+        const peace = clamp(
+          weights.idle + weights.walk + weights.chat + weights.wave * 0.4 + weights.carry_walk,
+          0,
+          1
+        );
+        if (peace > 0.01) {
+          const sway = blendedPose[P_SHR_RX];
+          if (hasCombatMainHand && wornGear.carryMain) {
+            const m = wornGear.carryMain;
+            const shRx = m === "pole" ? -0.2 : m === "bow" ? -0.1 : -0.22;
+            const shRz = m === "pole" ? -0.16 : -0.12;
+            const elRx = m === "pole" ? -1.42 : m === "bow" ? -0.5 : -0.62;
+            blendedPose[P_SHR_RX] = THREE.MathUtils.lerp(blendedPose[P_SHR_RX], shRx + sway * 0.18, peace);
+            blendedPose[P_SHR_RY] = THREE.MathUtils.lerp(blendedPose[P_SHR_RY], m === "pole" ? 0.0 : 0.1, peace);
+            blendedPose[P_SHR_RZ] = THREE.MathUtils.lerp(blendedPose[P_SHR_RZ], shRz, peace);
+            blendedPose[P_ELBR_RX] = THREE.MathUtils.lerp(blendedPose[P_ELBR_RX], elRx, peace);
+          }
+          if (hasCombatOffHand && wornGear.carryOff) {
+            const o = wornGear.carryOff;
+            const swayL = blendedPose[P_SHL_RX];
+            const shRx = o === "net" ? -0.12 : -0.1;
+            const elRx = o === "net" ? -0.5 : -1.46;
+            blendedPose[P_SHL_RX] = THREE.MathUtils.lerp(blendedPose[P_SHL_RX], shRx + swayL * 0.14, peace);
+            blendedPose[P_SHL_RY] = THREE.MathUtils.lerp(blendedPose[P_SHL_RY], o === "net" ? 0.0 : o === "buckler" ? -0.38 : -0.5, peace);
+            blendedPose[P_SHL_RZ] = THREE.MathUtils.lerp(blendedPose[P_SHL_RZ], o === "net" ? 0.1 : 0.16, peace);
+            blendedPose[P_ELBL_RX] = THREE.MathUtils.lerp(blendedPose[P_ELBL_RX], elRx, peace);
+          }
         }
       }
 
@@ -6299,12 +7001,35 @@ export function createRomanCharacterRigFactory(): RomanCharacterRigFactory {
       phase: rng() * Math.PI * 2,
     });
 
+    const bones: RomanActorBoneMounts = {
+      neck: neckPivot,
+      chest: chestPivot,
+      pelvis: pelvisPivot,
+      shoulderL: shoulderLPivot,
+      shoulderR: shoulderRPivot,
+      elbowL: elbowLPivot,
+      elbowR: elbowRPivot,
+      handL: handPropLPivot,
+      handR: handPropRPivot,
+      hipL: hipLPivot,
+      hipR: hipRPivot,
+      kneeL: kneeLPivot,
+      kneeR: kneeRPivot,
+      ankleL: ankleLPivot,
+      ankleR: ankleRPivot,
+      skirtFront: skirtFrontPivot,
+      skirtBack: skirtBackPivot,
+    };
+
     return {
       root,
       role,
       heightScale,
+      bones,
       applyPose,
       setPropVisible,
+      setCombatEquipFlags,
+      setWornGear,
     };
   }
 
@@ -6328,6 +7053,7 @@ export function createRomanCharacterRigFactory(): RomanCharacterRigFactory {
 
   return {
     sharedUniforms,
+    characterMaterial,
     createActor,
     updateAtmosphere,
     dispose,

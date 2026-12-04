@@ -3,6 +3,7 @@
 // indices), palette-indexed compact binary Solid[] streams for per-chunk near/detail geometry, and
 // lazy per-chunk streaming so cities stay compact on disk, fast over HTTP, safe in WebGL VRAM, and
 // 100% consistent across every user and session with zero client-side procedural regeneration.
+import { withBasePath } from '../../../lib/appBasePath'
 import type { GeneratedCity, SerializedWaterMask } from './generate'
 import type { V2 } from './geo'
 import { distToSegment, pointInPolygon } from './geo'
@@ -12,6 +13,7 @@ import type { MeshData, Solid, Surface } from './solids'
 import type { Life } from './time'
 import type { Biome, Culture, TreeKind } from './types'
 import type { CityUrbanAtlas } from './urbanAtlas'
+import { createEmptyWalkSurfaceData } from './walkSurface'
 
 export const BAKED_SCHEMA_VERSION = 2
 const ERA_BIN_MAGIC = 0x54474342 // 'TGCB'
@@ -63,6 +65,22 @@ export interface BakedChunkMeta {
   groundSurfaceRelief?: boolean
 }
 
+export interface WalkSurfaceSlice {
+  boxGeom: TypedSlice
+  boxLife: TypedSlice
+  boxFlags: TypedSlice
+  discGeom: TypedSlice
+  discLife: TypedSlice
+  discFlags: TypedSlice
+  ringGeom: TypedSlice
+  ringLife: TypedSlice
+  ringFlags: TypedSlice
+  polyMeta: TypedSlice
+  polyPts: TypedSlice
+  polyLife: TypedSlice
+  polyFlags: TypedSlice
+}
+
 export interface BakedEraMeta {
   schemaVersion: number
   city: string
@@ -95,6 +113,7 @@ export interface BakedEraMeta {
   props: { kind: string; data: TypedSlice }[]
   smoke: TypedSlice
   ivyWalls: TypedSlice
+  walkSurface?: WalkSurfaceSlice
   nav: {
     nodes: TypedSlice
     edges: TypedSlice
@@ -703,6 +722,22 @@ export function packBakedEra(
   const props = city.props.map(pr => ({ kind: pr.kind, data: p.addTyped(pr.data) }))
   const smoke = p.addTyped(city.smoke)
   const ivyWalls = p.addTyped(city.ivyWalls)
+  const ws = city.walkSurface ?? createEmptyWalkSurfaceData()
+  const walkSurface: WalkSurfaceSlice = {
+    boxGeom: p.addTyped(ws.boxGeom),
+    boxLife: p.addTyped(ws.boxLife),
+    boxFlags: p.addTyped(ws.boxFlags),
+    discGeom: p.addTyped(ws.discGeom),
+    discLife: p.addTyped(ws.discLife),
+    discFlags: p.addTyped(ws.discFlags),
+    ringGeom: p.addTyped(ws.ringGeom),
+    ringLife: p.addTyped(ws.ringLife),
+    ringFlags: p.addTyped(ws.ringFlags),
+    polyMeta: p.addTyped(ws.polyMeta),
+    polyPts: p.addTyped(ws.polyPts),
+    polyLife: p.addTyped(ws.polyLife),
+    polyFlags: p.addTyped(ws.polyFlags),
+  }
   const nav = {
     nodes: p.addTyped(city.nav.nodes),
     edges: p.addTyped(city.nav.edges),
@@ -821,6 +856,7 @@ export function packBakedEra(
     props,
     smoke,
     ivyWalls,
+    walkSurface,
     nav,
     lots,
     groundReliefFloats,
@@ -966,6 +1002,23 @@ export function unpackBakedEra(
     props: meta.props.map(pr => ({ kind: pr.kind, data: viewF32(binBuf, pr.data) })),
     smoke: viewF32(binBuf, meta.smoke),
     ivyWalls: viewF32(binBuf, meta.ivyWalls),
+    walkSurface: meta.walkSurface
+      ? {
+          boxGeom: viewF32(binBuf, meta.walkSurface.boxGeom),
+          boxLife: viewU32(binBuf, meta.walkSurface.boxLife),
+          boxFlags: viewU8(binBuf, meta.walkSurface.boxFlags),
+          discGeom: viewF32(binBuf, meta.walkSurface.discGeom),
+          discLife: viewU32(binBuf, meta.walkSurface.discLife),
+          discFlags: viewU8(binBuf, meta.walkSurface.discFlags),
+          ringGeom: viewF32(binBuf, meta.walkSurface.ringGeom),
+          ringLife: viewU32(binBuf, meta.walkSurface.ringLife),
+          ringFlags: viewU8(binBuf, meta.walkSurface.ringFlags),
+          polyMeta: viewF32(binBuf, meta.walkSurface.polyMeta),
+          polyPts: viewF32(binBuf, meta.walkSurface.polyPts),
+          polyLife: viewU32(binBuf, meta.walkSurface.polyLife),
+          polyFlags: viewU8(binBuf, meta.walkSurface.polyFlags),
+        }
+      : undefined,
     nav: {
       nodes: viewF32(binBuf, meta.nav.nodes),
       edges: viewU32(binBuf, meta.nav.edges),
@@ -1005,7 +1058,7 @@ export function unpackBakedEra(
 
 /** Fetch the canonical networked world state (manifest + authoritative clock) for Rome. */
 export async function fetchBakedWorldState(citySlug = 'rome'): Promise<BakedWorldStatePayload> {
-  const res = await fetch(`/api/${encodeURIComponent(citySlug)}/world`, { cache: 'no-store' })
+  const res = await fetch(withBasePath(`/api/${encodeURIComponent(citySlug)}/world`), { cache: 'no-store' })
   if (!res.ok) {
     const text = await res.text().catch(() => '')
     throw new Error(`Canonical world state unavailable (${res.status}): ${text || res.statusText}`)

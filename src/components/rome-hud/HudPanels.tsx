@@ -5,10 +5,16 @@
 // worldModel.ts from the running city.
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import {
+  getMemoryByRef,
+  subscribeConversationMemory,
+} from "@/worlds/cities/api/conversationMemory";
 import { formatYear, toLocal } from "@/worlds/cities/engine";
-import { HUD_THEMES, type HudThemeId } from "./hudThemes";
+import type { HudThemeId } from "./hudThemes";
+import { HISTORICAL_EVENTS } from "./historicalEvents";
 import type { GuidedTourData, HudApi, HudPanelId, HudPlace, ViewMode } from "./hudTypes";
 import { Icon, type IconName } from "./icons";
+import { ItemIcon } from "./ItemIcon";
 import MiniMap from "./MiniMap";
 import { NOTABLES, notablesAt, yearInRome, type Notable } from "./notables";
 import type { InventoryItem, Quest } from "./quests";
@@ -94,7 +100,7 @@ function Meter({
         <span>{label}</span>
         <b>{text}</b>
       </div>
-      <div className="rh-meter-track rh-well" aria-hidden="true">
+      <div className="rh-meter-track" aria-hidden="true">
         <div className="rh-meter-fill" style={{ width: `${Math.max(2, Math.min(100, value * 100))}%` }} />
       </div>
     </div>
@@ -190,18 +196,68 @@ export function StatusPanel({
         tone={growth < -1 ? "bad" : "good"}
       />
 
+      {status.living && (
+        <Section title="Governance & Military Garrison">
+          <p className="rh-note">
+            <b>{status.living.governance.regimeLabel}</b> — Commanded by{" "}
+            {status.living.governance.commanderTitle}.
+          </p>
+          <dl className="rh-stats">
+            <Stat
+              label="Urban garrison"
+              value={`c. ${status.living.governance.estimatedGarrisonStrength.toLocaleString()}`}
+              note={`${status.living.garrisonCount} soldiers active on patrol`}
+            />
+            <Stat
+              label="Treasury"
+              value={status.living.treasuryName}
+              note={
+                status.living.militaryPayrollTodayBase > 0
+                  ? `Stipendium today: ${status.living.militaryPayrollTodayFormatted}`
+                  : "Unpaid hill-clan hearth levy"
+              }
+            />
+            <Stat
+              label="Calendar & Season"
+              value={`${status.living.calendar.seasonLabel}`}
+              note={`${status.living.calendar.dayLabel}${status.living.calendar.mareClausum ? " · Mare Clausum" : ""}`}
+            />
+            <Stat
+              label="Currency & Prices"
+              value={status.living.coinage.eraLabel}
+              note={`Price index ${status.living.priceIndexPct}%`}
+            />
+          </dl>
+          {status.living.corpsBreakdown.length > 0 && (
+            <ul className="rh-list">
+              {status.living.corpsBreakdown.map((corps) => (
+                <li key={corps.corpsId}>
+                  <div className="rh-list-main">
+                    <b>{corps.corpsName}</b>
+                    <span>
+                      c. {corps.estimatedStrength.toLocaleString()} troops · {corps.agents} simulated ·{" "}
+                      {corps.payTier}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="rh-fine">{status.living.governance.doctrineNote}</p>
+        </Section>
+      )}
+
       <Section title="Chronicle">
         {status.events.length === 0 && <p className="rh-muted">No recorded events within forty years.</p>}
-        <ul className="rh-list">
+        <ul className="rh-list rh-list--keyed">
           {status.events.map((ev) => {
             const now = status.year >= ev.year && status.year <= (ev.to ?? ev.year);
             const visitable = ev.year >= minYear && ev.year <= maxYear && ev.year !== status.year;
             return (
               <li key={`${ev.year}-${ev.title}`} className={now ? "is-now" : undefined}>
+                <span className="rh-list-key">{formatYear(ev.year)}</span>
                 <div className="rh-list-main">
-                  <b>
-                    {formatYear(ev.year)} · {ev.title}
-                  </b>
+                  <b>{ev.title}</b>
                   {ev.summary && <span>{ev.summary}</span>}
                 </div>
                 <div className="rh-list-actions">
@@ -305,7 +361,52 @@ export function EconomyPanel({
           value={eco.shops.toLocaleString()}
           note={`${Math.round(eco.workshopsShare * 100)}% of buildings`}
         />
+        {eco.living && (
+          <>
+            <Stat
+              label="Daily market volume"
+              value={eco.living.totalTradeVolumeFormatted}
+              note={`${eco.living.transactionsToday.toLocaleString()} live tx · ${eco.living.deliveriesToday} restocks`}
+            />
+            <Stat
+              label="Price index & Currency"
+              value={`${eco.living.priceIndexPct}%`}
+              note={`${eco.living.coinage.eraLabel}${eco.living.calendar.mareClausum ? " · Winter Mare Clausum" : ""}`}
+            />
+            <Stat
+              label="Customs & Banking"
+              value={eco.living.customsRevenueTodayFormatted}
+              note={`${eco.living.customsTaxLabel.split(" (")[0]} · Banking ${eco.living.bankingVolumeTodayFormatted}`}
+            />
+            <Stat
+              label="Military stipendium"
+              value={eco.living.militaryPayrollTodayFormatted}
+              note={`${eco.living.treasuryName} · ${eco.living.garrisonCount} on duty`}
+            />
+            {eco.living.annonaOfficeName && (
+              <Stat
+                label="State Annona dole"
+                value={`${eco.living.annonaRationsToday.toLocaleString()} rations`}
+                note={eco.living.annonaOfficeName}
+              />
+            )}
+            <Stat
+              label="Living society"
+              value={`${eco.living.socialEdgeCount.toLocaleString()} ties`}
+              note={`${eco.living.salutatioQueues} salutatio · ${eco.living.outdoorClusterPairs} street talks · ${eco.living.stockoutsToday} stockouts`}
+            />
+          </>
+        )}
       </dl>
+      {eco.living?.coinage.crisisLabel && (
+        <div className="rh-alert" role="status">
+          <Icon name="scales" size={18} />
+          <span>
+            <b>{eco.living.coinage.crisisLabel}</b> — nominal prices at {eco.living.priceIndexPct}% of
+            baseline ({eco.living.calendar.dayLabel})
+          </span>
+        </div>
+      )}
       {eco.goods.length === 0 && (
         <p className="rh-muted">No supply routes are running in this year.</p>
       )}
@@ -326,7 +427,7 @@ export function EconomyPanel({
                     {capitalise(g.label)}
                     {g.movingNow && <em className="rh-live">moving now</em>}
                   </span>
-                  <span className="rh-bar-track rh-well">
+                  <span className="rh-bar-track">
                     <span
                       className="rh-bar-fill"
                       style={{ width: `${(g.places / max) * 100}%`, background: g.color }}
@@ -380,7 +481,7 @@ export function EconomyPanel({
             {eco.trades.slice(0, 12).map((t) => (
               <li key={t.id}>
                 <span className="rh-bar-label">{capitalise(t.label)}</span>
-                <span className="rh-bar-track rh-well">
+                <span className="rh-bar-track">
                   <span className="rh-bar-fill" style={{ width: `${(t.count / maxTrade) * 100}%` }} />
                 </span>
                 <span className="rh-bar-count">{t.count}</span>
@@ -411,18 +512,26 @@ export function ResourcesPanel({
         <b>{res.grainTonnes.toLocaleString()} tonnes</b> of grain a year (reckoned at 200 kg a head).
       </p>
       <Section title="Stores">
-        <ul className="rh-cards">
+        <ul className="rh-list rh-list--icons">
           {eco.goods.map((g) => (
-            <li key={g.id} className="rh-card rh-well">
-              <span className="rh-card-icon">
-                <Icon name={GOOD_ICONS[g.id] ?? "sack"} size={22} />
-                <i className="rh-swatch" style={{ background: g.color }} />
+            <li key={g.id}>
+              <span className="rh-list-key">
+                <ItemIcon
+                  goodId={g.id}
+                  year={status.year}
+                  fallbackIcon={GOOD_ICONS[g.id] ?? "sack"}
+                  size={28}
+                />
               </span>
-              <b>{capitalise(g.label)}</b>
-              <span>
-                {g.places} deliveries · {g.routes} {g.routes === 1 ? "route" : "routes"}
+              <div className="rh-list-main">
+                <b>{capitalise(g.label)}</b>
+                <span>
+                  {g.routes} {g.routes === 1 ? "route" : "routes"} · from {g.sources.slice(0, 2).join(", ")}
+                </span>
+              </div>
+              <span className="rh-list-count" title="Deliveries this year">
+                {g.places}
               </span>
-              <small>from {g.sources.slice(0, 2).join(", ")}</small>
             </li>
           ))}
         </ul>
@@ -511,27 +620,28 @@ export function MapPanel({
           </button>
         ))}
       </div>
-      <div className="rh-bigmap rh-well">
+      <div className="rh-bigmap">
         <MiniMap
           api={api}
           theme={theme}
           year={year}
           eraId={eraId}
-          size={336}
+          size={392}
           span={span}
           follow={spanId === "city" ? "city" : viewMode === "walk" ? "player" : "view"}
           waypoint={waypoint}
-          label="Plan of Rome in the year shown. Click to move the camera."
+          label="Plan of Rome in the year shown. Click to move the camera, double-click to go down and walk there."
           onPick={
             viewMode === "aerial"
               ? (x, z) => api.flyTo({ x, z, distance: Math.max(160, span * 0.18), pitch: -42, heading: 24 })
               : undefined
           }
+          onDrop={viewMode === "aerial" ? (x, z) => api.exploreAt({ x, z }) : undefined}
         />
       </div>
       <p className="rh-fine">
         {viewMode === "aerial"
-          ? "Click or drag on the plan to move the camera. Stars mark named figures; dots are residents out of doors."
+          ? "Click or drag on the plan to move the camera; double-click to go down and walk there. Stars mark named figures; dots are residents out of doors."
           : "The arrow is you. Stars mark named figures; the ring is your errand."}
       </p>
       <div className="rh-toolbar">
@@ -582,6 +692,7 @@ function NotableCard({
 }) {
   const [open, setOpen] = useState(false);
   const who = n.notable;
+  const mem = getMemoryByRef(`notable-${who.id}`);
   return (
     <li className={n.inRome ? "rh-person" : "rh-person is-away"}>
       <button
@@ -604,7 +715,14 @@ function NotableCard({
             {n.age}
           </span>
           <em>{n.status.text}</em>
-          {placed && <small>At {placed.place}</small>}
+          {placed && (
+            <small>
+              At {placed.place}
+              {mem && mem.messageCount > 0
+                ? ` · remembers you (${mem.messageCount} ${mem.messageCount === 1 ? "msg" : "msgs"})`
+                : ""}
+            </small>
+          )}
         </span>
       </button>
       {open && (
@@ -658,6 +776,11 @@ export function PeoplePanel({
   const [tab, setTab] = useState<"notables" | "citizens" | "ages">("notables");
   const [query, setQuery] = useState("");
   const [tick, setTick] = useState(0);
+  const [, setMemoryTick] = useState(0);
+
+  useEffect(() => {
+    return subscribeConversationMemory(() => setMemoryTick((t) => t + 1));
+  }, []);
 
   const alive = useMemo(() => notablesAt(year), [year]);
   const staged = api.getNotables();
@@ -757,41 +880,55 @@ export function PeoplePanel({
             nearest first
           </p>
           <ul className="rh-people">
-            {citizens.rows.map((c) => (
-              <li key={c.index} className={c.out ? "rh-person" : "rh-person is-away"}>
-                <button
-                  type="button"
-                  className="rh-person-main"
-                  onClick={() => api.selectAgent(c.index, { fly: viewMode === "aerial" })}
-                  title={`Open ${c.name}'s day and zoom to them`}
-                >
-                  <span className="rh-portrait">
-                    <Icon name={c.out ? "walk" : "house"} size={18} />
-                  </span>
-                  <span className="rh-person-copy">
-                    <b>{c.name}</b>
-                    <span>
-                      {c.occupation}
-                      {c.rank ? ` · ${c.rank}` : ""}
+            {citizens.rows.map((c) => {
+              const mem = getMemoryByRef(c.ref);
+              return (
+                <li key={c.index} className={c.out ? "rh-person" : "rh-person is-away"}>
+                  <button
+                    type="button"
+                    className="rh-person-main"
+                    onClick={() => api.selectAgent(c.index, { fly: viewMode === "aerial" })}
+                    title={`Open ${c.name}'s day and zoom to them`}
+                  >
+                    <span className="rh-portrait">
+                      <Icon name={c.out ? "walk" : "house"} size={18} />
                     </span>
-                    <em>{c.activity}</em>
-                    <small>
-                      {capitalise(c.where)} · {Math.round(c.distance)} m away
-                    </small>
-                  </span>
-                </button>
-                {viewMode === "aerial" && (
+                    <span className="rh-person-copy">
+                      <b>{c.name}</b>
+                      <span>
+                        {c.occupation}
+                        {c.rank ? ` · ${c.rank}` : ""}
+                      </span>
+                      <em>{c.activity}</em>
+                      <small>
+                        {capitalise(c.where)} · {Math.round(c.distance)} m away
+                        {mem && mem.messageCount > 0
+                          ? ` · remembers you (${mem.messageCount})`
+                          : ""}
+                      </small>
+                    </span>
+                  </button>
                   <button
                     type="button"
                     className="rh-btn rh-btn--small"
-                    title={`Follow ${c.name}`}
-                    onClick={() => api.selectAgent(c.index, { fly: true, follow: true })}
+                    title={mem && mem.messageCount > 0 ? `Continue talking with ${c.name}` : `Talk with ${c.name}`}
+                    onClick={() => api.talkToAgent(c.index)}
                   >
-                    <Icon name="eye" size={15} />
+                    <Icon name="talk" size={15} />
                   </button>
-                )}
-              </li>
-            ))}
+                  {viewMode === "aerial" && (
+                    <button
+                      type="button"
+                      className="rh-btn rh-btn--small"
+                      title={`Follow ${c.name}`}
+                      onClick={() => api.selectAgent(c.index, { fly: true, follow: true })}
+                    >
+                      <Icon name="eye" size={15} />
+                    </button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
           {citizens.rows.length === 0 && <p className="rh-muted">No one matches.</p>}
         </>
@@ -867,33 +1004,33 @@ export function QuestPanel({
       </>
     );
   }
+  // one filled button at most: the first errand on offer when none is in hand
+  const firstOffer = quests.find((q) => q.state === "offered")?.id;
   return (
     <>
       {quests.length === 0 && <p className="rh-muted">Looking for errands…</p>}
-      <ul className="rh-quests">
+      <ul className="rh-errands">
         {quests.map((q) => {
           const active = q.id === activeId && q.state === "active";
           return (
-            <li key={q.id} className="rh-quest rh-well" data-state={q.state}>
-              <div className="rh-quest-head">
-                <span className="rh-card-icon">
-                  <Icon name={q.icon} size={22} />
+            <li key={q.id} className={active ? "rh-errand is-on" : "rh-errand"} data-state={q.state}>
+              {active && <span className="rh-flag">In hand</span>}
+              <header>
+                <h3>{q.title}</h3>
+                <span className="rh-pay">
+                  {q.reward} {coin}
                 </span>
-                <div>
-                  <b>{q.title}</b>
-                  <small>{q.giver}</small>
-                </div>
-                <span className="rh-quest-reward">
-                  <Icon name="coins" size={15} /> {q.reward} {coin}
-                </span>
-              </div>
+              </header>
+              <span className="rh-who">{q.giver}</span>
               <p>{q.brief}</p>
-              <ol>
+              <ol className="rh-steps">
                 {q.objectives.map((o) => (
                   <li key={o.id} className={o.done ? "is-done" : undefined}>
                     <Icon name={o.done ? "check" : "pin"} size={14} />
-                    {o.text}
-                    {o.need ? ` (${o.have ?? 0}/${o.need})` : ""}
+                    <span>
+                      {o.text}
+                      {o.need ? ` (${o.have ?? 0}/${o.need})` : ""}
+                    </span>
                   </li>
                 ))}
               </ol>
@@ -904,7 +1041,15 @@ export function QuestPanel({
                   Set aside
                 </button>
               ) : (
-                <button type="button" className="rh-btn rh-btn--small rh-btn--primary" onClick={() => onAccept(q.id)}>
+                <button
+                  type="button"
+                  className={
+                    !activeId && q.id === firstOffer
+                      ? "rh-btn rh-btn--small rh-btn--primary"
+                      : "rh-btn rh-btn--small"
+                  }
+                  onClick={() => onAccept(q.id)}
+                >
                   {activeId ? "Take this instead" : "Take it"}
                 </button>
               )}
@@ -920,10 +1065,24 @@ export function QuestPanel({
   );
 }
 
-export function InventoryPanel({ items }: { items: InventoryItem[] }) {
-  const [picked, setPicked] = useState<string | null>(items[0]?.id ?? null);
+export function InventoryPanel({
+  items,
+  picked: pickedProp,
+  onPick,
+}: {
+  items: InventoryItem[];
+  /** the slot chosen on the satchel bar, when the bar and this panel share one selection */
+  picked?: string | null;
+  onPick?: (id: string) => void;
+}) {
+  const [own, setOwn] = useState<string | null>(items[0]?.id ?? null);
+  const picked = pickedProp !== undefined ? pickedProp : own;
+  const setPicked = (id: string) => {
+    setOwn(id);
+    onPick?.(id);
+  };
   const item = items.find((i) => i.id === picked) ?? items[0];
-  const slots = Math.max(12, Math.ceil(items.length / 4) * 4);
+  const slots = Math.max(15, Math.ceil(items.length / 5) * 5);
   return (
     <>
       <ul className="rh-inventory" aria-label="Inventory">
@@ -934,16 +1093,16 @@ export function InventoryPanel({ items }: { items: InventoryItem[] }) {
               {it ? (
                 <button
                   type="button"
-                  className="rh-slot rh-well"
+                  className="rh-slot"
                   aria-pressed={item?.id === it.id}
                   onClick={() => setPicked(it.id)}
                   title={it.name}
                 >
-                  <Icon name={it.icon} size={26} />
+                  <ItemIcon itemId={it.id} name={it.name} fallbackIcon={it.icon} size={38} />
                   {it.qty > 1 && <span className="rh-slot-qty">{it.qty}</span>}
                 </button>
               ) : (
-                <span className="rh-slot rh-well is-empty" />
+                <span className="rh-slot is-empty" />
               )}
             </li>
           );
@@ -1013,32 +1172,7 @@ export function TourPanel({
 
 // --- settings and menu --------------------------------------------------------------------------------
 
-export function ThemePicker({ theme, onTheme }: { theme: HudThemeId; onTheme: (id: HudThemeId) => void }) {
-  return (
-    <div className="rh-themes" role="radiogroup" aria-label="Interface style">
-      {HUD_THEMES.map((t) => (
-        <button
-          key={t.id}
-          type="button"
-          role="radio"
-          aria-checked={theme === t.id}
-          className="rh-theme-card rh-well"
-          data-preview={t.id}
-          onClick={() => onTheme(t.id)}
-        >
-          <span className="rh-theme-swatch" aria-hidden="true" />
-          <b>{t.label}</b>
-          <small>{t.genre}</small>
-          <span>{t.blurb}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export function SettingsPanel(props: {
-  theme: HudThemeId;
-  onTheme: (id: HudThemeId) => void;
   hour: number;
   onHour: (hour: number) => void;
   timeScale: number;
@@ -1054,9 +1188,6 @@ export function SettingsPanel(props: {
 }) {
   return (
     <>
-      <Section title="Interface style">
-        <ThemePicker theme={props.theme} onTheme={props.onTheme} />
-      </Section>
       <Section title="Time of day">
         <div className="rh-pills">
           {HOUR_PRESETS.map((h) => (
@@ -1141,68 +1272,91 @@ export function MenuPanel({
   onViewMode,
   onPanel,
   onOpenTimeMachine,
+  onReplayGuide,
   onHideHud,
   onClose,
-  theme,
-  onTheme,
 }: {
   viewMode: ViewMode;
   onViewMode: (mode: ViewMode) => void;
   onPanel: (id: HudPanelId) => void;
   onOpenTimeMachine: () => void;
+  onReplayGuide: () => void;
   onHideHud: () => void;
   onClose: () => void;
-  theme: HudThemeId;
-  onTheme: (id: HudThemeId) => void;
 }) {
+  const rows: { icon: IconName; label: string; hint?: string; run: () => void }[] = [
+    { icon: "play", label: "Return to Rome", hint: "Esc", run: onClose },
+    { icon: "flame", label: `Historical Events (${HISTORICAL_EVENTS.length})`, hint: "C", run: () => onPanel("events") },
+    {
+      icon: "compass",
+      label: "Replay Aurelia's Guide",
+      hint: "G",
+      run: () => {
+        onClose();
+        onReplayGuide();
+      },
+    },
+    {
+      icon: viewMode === "aerial" ? "walk" : "eagle",
+      label: viewMode === "aerial" ? "Walk the streets" : "Rise to the bird's-eye view",
+      hint: "Tab",
+      run: () => {
+        onViewMode(viewMode === "aerial" ? "walk" : "aerial");
+        onClose();
+      },
+    },
+    { icon: "hourglass", label: "Time control", hint: "T", run: onOpenTimeMachine },
+    { icon: "laurel", label: "State of the city", run: () => onPanel("status") },
+    { icon: "scales", label: "Economy", run: () => onPanel("economy") },
+    { icon: "amphora", label: "Resources", run: () => onPanel("resources") },
+    { icon: "map", label: "Map", hint: "M", run: () => onPanel("map") },
+    { icon: "people", label: "People", run: () => onPanel("people") },
+    { icon: "scroll", label: "Errands", run: () => onPanel("quests") },
+    { icon: "helmet", label: "Armory & Satchel", hint: "I", run: () => onPanel("inventory") },
+    { icon: "colosseum", label: "Colosseum & Arena", hint: "K", run: () => onPanel("arena") },
+    { icon: "flag", label: "Guided tour", run: () => onPanel("tour") },
+    { icon: "gear", label: "Display and clock", run: () => onPanel("settings") },
+    { icon: "eye", label: "Hide the interface", hint: "H", run: onHideHud },
+  ];
   return (
     <>
-      <div className="rh-menu-list">
-        <button type="button" className="rh-btn rh-btn--primary rh-btn--wide" onClick={onClose}>
-          <Icon name="play" size={18} />
-          <span>Return to Rome</span>
-        </button>
-        <button
-          type="button"
-          className="rh-btn rh-btn--wide"
-          onClick={() => {
-            onViewMode(viewMode === "aerial" ? "walk" : "aerial");
-            onClose();
-          }}
-        >
-          <Icon name={viewMode === "aerial" ? "walk" : "eagle"} size={18} />
-          <span>{viewMode === "aerial" ? "Walk the streets" : "Rise to the bird's-eye view"}</span>
-        </button>
-        <button type="button" className="rh-btn rh-btn--wide" onClick={onOpenTimeMachine}>
-          <Icon name="hourglass" size={18} />
-          <span>Time control</span>
-        </button>
-        <button type="button" className="rh-btn rh-btn--wide" onClick={() => onPanel("tour")}>
-          <Icon name="flag" size={18} />
-          <span>Guided tour</span>
-        </button>
-        <button type="button" className="rh-btn rh-btn--wide" onClick={() => onPanel("settings")}>
-          <Icon name="gear" size={18} />
-          <span>Display and clock</span>
-        </button>
-        <button type="button" className="rh-btn rh-btn--wide" onClick={onHideHud}>
-          <Icon name="eye" size={18} />
-          <span>Hide the interface (H brings it back)</span>
-        </button>
-      </div>
-      <Section title="Interface style">
-        <ThemePicker theme={theme} onTheme={onTheme} />
-      </Section>
-      <Section title="Other worlds">
-        <div className="rh-pills">
-          <Link href="/" className="rh-btn rh-btn--small">
-            Villa Rustica
-          </Link>
-          <Link href="/art-db" className="rh-btn rh-btn--small">
-            Art Database
-          </Link>
-        </div>
-      </Section>
+      <ul className="rh-menu">
+        {rows.map((r) => (
+          <li key={r.label}>
+            <button type="button" onClick={r.run}>
+              <Icon name={r.icon} size={18} />
+              <span>{r.label}</span>
+              {r.hint && <kbd>{r.hint}</kbd>}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {process.env.NEXT_PUBLIC_ROOT_WORLD === "rome" ? (
+        <Section title="Mused">
+          <div className="rh-pills">
+            <a href="https://mused.com/city/" className="rh-btn rh-btn--small">
+              All Cities on Mused
+            </a>
+            <a href="https://mused.com/" className="rh-btn rh-btn--small">
+              Mused Home
+            </a>
+          </div>
+        </Section>
+      ) : (
+        <Section title="Other worlds">
+          <div className="rh-pills">
+            <Link href="/" className="rh-btn rh-btn--small">
+              Villa Rustica
+            </Link>
+            <Link href="/art-db" className="rh-btn rh-btn--small">
+              Art Database
+            </Link>
+            <Link href="/items" className="rh-btn rh-btn--small">
+              Roman Items (240)
+            </Link>
+          </div>
+        </Section>
+      )}
     </>
   );
 }

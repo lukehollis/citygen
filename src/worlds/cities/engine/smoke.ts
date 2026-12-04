@@ -24,9 +24,9 @@ import {
 import { getSoftSmokePuffTexture } from '@/art-db/materials/tinyGladeCityMaterials'
 import { cityUniforms } from './materials'
 
-const PUFFS = 4
-const MAX_VISIBLE_SOURCES = 36
-const CAPACITY_FADE_SOURCES = 8
+const PUFFS = 5
+const MAX_VISIBLE_SOURCES = 72
+const CAPACITY_FADE_SOURCES = 12
 
 function smokeGeometry(): BufferGeometry {
   const base = new PlaneGeometry(1.0, 1.0)
@@ -73,8 +73,8 @@ function smokeMaterial(): ShaderMaterial {
       uTime: cityUniforms.uTime,
       uNight: cityUniforms.uNight,
       uPuffMap: { value: getSoftSmokePuffTexture() },
-      uFadeStart: { value: 260 },
-      uFadeEnd: { value: 410 },
+      uFadeStart: { value: 340 },
+      uFadeEnd: { value: 560 },
     },
     vertexShader: /* glsl */ `
       attribute float aPuff;
@@ -92,9 +92,11 @@ function smokeMaterial(): ShaderMaterial {
         vec3 ip = vec3(instanceMatrix[3]);
         float seed = fract(sin(dot(ip.xz, vec2(12.9898, 78.233))) * 43758.5453);
         float puffSeed = fract(seed + aPuff * 0.6180339);
-        float t = fract(uTime * (0.055 + seed * 0.035) + aPuff / ${PUFFS}.0 + seed + (puffSeed - 0.5) * 0.16);
-        float scaleX = (0.52 + t * 2.35) * (0.72 + puffSeed * 0.48);
-        float scaleY = scaleX * (1.15 + puffSeed * 0.32);
+        float t = fract(uTime * (0.048 + seed * 0.032) + aPuff / ${PUFFS}.0 + seed + (puffSeed - 0.5) * 0.16);
+        float camDist = distance(ip.xz, cameraPosition.xz);
+        float aerialLift = smoothstep(55.0, 260.0, camDist);
+        float scaleX = (0.82 + t * (3.35 + aerialLift * 1.45)) * (0.76 + puffSeed * 0.46);
+        float scaleY = scaleX * (1.22 + puffSeed * 0.32);
         float roll = (puffSeed - 0.5) * 1.8 + t * (seed > 0.5 ? 0.8 : -0.8);
         float cr = cos(roll), sr = sin(roll);
         vec2 quad = vec2(position.x * cr - position.y * sr, position.x * sr + position.y * cr);
@@ -102,13 +104,13 @@ function smokeMaterial(): ShaderMaterial {
         vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
         vec3 camUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
         vec3 drift = vec3(
-          t * t * (2.1 + seed * 1.2) + sin(t * 5.2 + puffSeed * 6.28) * 0.38,
-          t * (6.2 + puffSeed * 2.0),
-          t * (0.8 + seed * 0.9) + cos(t * 4.1 + puffSeed * 6.28) * 0.28
+          t * t * (3.6 + seed * 2.0) + sin(t * 5.2 + puffSeed * 6.28) * 0.6,
+          t * (11.5 + puffSeed * 4.2 + aerialLift * 4.5),
+          t * (1.4 + seed * 1.2) + cos(t * 4.1 + puffSeed * 6.28) * 0.45
         );
         vec3 worldPos = ip + drift + camRight * (quad.x * scaleX) + camUp * (quad.y * scaleY);
-        float distanceFade = 1.0 - smoothstep(uFadeStart, uFadeEnd, distance(ip.xz, cameraPosition.xz));
-        vFade = smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.38, 0.94, t)) * aVisibility * distanceFade;
+        float distanceFade = 1.0 - smoothstep(uFadeStart, uFadeEnd, camDist);
+        vFade = smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.42, 0.95, t)) * aVisibility * distanceFade;
         if (uYear < aLife.x || uYear >= aLife.y) {
           worldPos = vec3(0.0, -100000.0, 0.0);
           vFade = 0.0;
@@ -126,11 +128,11 @@ function smokeMaterial(): ShaderMaterial {
         vec2 d = (vUv - 0.5) * 2.0;
         float r2 = dot(d, d);
         if (r2 >= 1.0) discard;
-        float radial = pow(max(0.0, 1.0 - r2), 1.65);
+        float radial = pow(max(0.0, 1.0 - r2), 1.5);
         float texA = texture2D(uPuffMap, vUv).a;
-        float alpha = texA * radial * vFade * mix(0.20, 0.095, uNight);
+        float alpha = texA * radial * vFade * mix(0.40, 0.16, uNight);
         if (alpha < 0.004) discard;
-        vec3 warmCream = mix(vec3(0.95, 0.90, 0.87), vec3(0.45, 0.46, 0.58), uNight * 0.72);
+        vec3 warmCream = mix(vec3(0.96, 0.92, 0.87), vec3(0.52, 0.50, 0.56), uNight * 0.68);
         gl_FragColor = vec4(warmCream, alpha);
       }
     `,
@@ -150,7 +152,7 @@ export class SmokeLayer {
   private viewProj = new Matrix4()
   private bounds = new Sphere(new Vector3(), 9)
 
-  constructor(data: Float32Array, private view = 420) {
+  constructor(data: Float32Array, private view = 560) {
     const n = data.length / 5
     this.xyz = new Float32Array(n * 3)
     this.lives = new Float32Array(n * 2)

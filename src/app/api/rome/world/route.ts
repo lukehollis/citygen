@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { connection } from 'next/server'
+import { withBasePath } from '@/lib/appBasePath'
 import {
   BAKED_SCHEMA_VERSION,
   type BakedCityManifest,
@@ -40,7 +41,7 @@ export async function GET() {
   const nowMs = Date.now()
   const payload: BakedWorldStatePayload = {
     manifest,
-    assetBaseUrl: '/api/rome/world/asset',
+    assetBaseUrl: withBasePath('/api/rome/world/asset'),
     worldClock: {
       serverNowMs: nowMs,
       epochMs: WORLD_CLOCK_EPOCH_MS,

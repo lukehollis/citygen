@@ -32,6 +32,7 @@ const VERNACULAR_QUALITY_EXCLUSIONS = new Set([
   "vernacular:rome:v02-ostian-lightwell-insula",
   "vernacular:rome:v11-schola-collegii-guildhall",
   "vernacular:rome:v15-medieval-casa-torre",
+  "vernacular:rome:v15-medieval-casa-a-schiera",
   "vernacular:rome:v16-renaissance-baroque-palazzo",
   "vernacular:rome:v16-baroque-roman-palazzetto",
 ]);

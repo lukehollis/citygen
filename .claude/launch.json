@@ -4,8 +4,36 @@
     {
       "name": "citygen-dev",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["exec", "next", "dev", "-p", "3040"],
+      "runtimeArgs": [
+        "exec",
+        "next",
+        "dev",
+        "-p",
+        "3040"
+      ],
       "port": 3040
+    },
+    {
+      "name": "citygen-shadow",
+      "runtimeExecutable": "node_modules/.bin/next",
+      "runtimeArgs": [
+        "dev",
+        "scratch/shadow-dev-3041",
+        "-p",
+        "3041"
+      ],
+      "port": 3041
+    },
+    {
+      "name": "citygen-shadow-3047",
+      "runtimeExecutable": "node_modules/.bin/next",
+      "runtimeArgs": [
+        "dev",
+        "scratch/shadow-dev-3047",
+        "-p",
+        "3047"
+      ],
+      "port": 3047
     }
   ]
 }

@@ -267,7 +267,7 @@ class TinyGladeArtDatabase {
   buildVernacularHouse(
     ctx: VernacularBuildCtx,
     accept?: (solids: Solid[], blueprintId: string) => boolean
-  ): { solids: Solid[]; chimneys?: [number, number, number][]; blueprintId?: string; plants?: TgPlantSpot[] } | null {
+  ): { solids: Solid[]; chimneys?: [number, number, number][]; farHull?: Solid[]; blueprintId?: string; plants?: TgPlantSpot[] } | null {
     if (!this.vernacularList.length) return null;
     const eligible = this.vernacularList.filter(
       (v) => v.cultures.includes(ctx.culture) &&

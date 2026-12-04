@@ -1152,7 +1152,9 @@ export class TgCityKit {
   }
 
   /**
-   * Standing or equestrian bronze/marble statue on an ashlar pedestal.
+   * Sculpted standing or equestrian bronze/marble statue on a three-part molded ashlar pedestal.
+   * All sculpted figure parts carry `detail: true` (no masonry `surf`) so `ruinify()` cleanly leaves
+   * a weathered empty pedestal instead of a floating or decapitated statue.
    */
   statue(
     u: number,
@@ -1165,24 +1167,61 @@ export class TgCityKit {
   ): void {
     let base = y;
     if (pedestal) {
-      this.box(u, v, y, h * 0.52, h * 0.52, h * 0.54, TG_ROMAN_PALETTE.travertine, TG_SURF.travertineAshlar, undefined, 0, true);
-      this.box(u, v, y + h * 0.5, h * 0.6, h * 0.6, h * 0.07, TG_ROMAN_PALETTE.carraraMarble, undefined, undefined, 0, true);
+      // Three-part classical Roman pedestal: molded travertine base plinth, inscribed die & marble cornice
+      this.chamferedBlock(u, v, y, h * 0.58, h * 0.58, h * 0.12, TG_ROMAN_PALETTE.travertine, {
+        bevel: 0.03,
+        surf: TG_SURF.travertineAshlar,
+        detail: true,
+      });
+      this.chamferedBlock(u, v, y + h * 0.12, h * 0.48, h * 0.48, h * 0.38, shade(TG_ROMAN_PALETTE.travertine, 1.03), {
+        bevel: 0.025,
+        surf: TG_SURF.grandAshlar,
+        detail: true,
+      });
+      this.chamferedBlock(u, v, y + h * 0.5, h * 0.58, h * 0.58, h * 0.07, TG_ROMAN_PALETTE.carraraMarble, {
+        bevel: 0.022,
+        surf: TG_SURF.travertineAshlar,
+        top: TG_SURF.marblePaving,
+        detail: true,
+      });
       base = y + h * 0.57;
     }
+    const accent = shade(color, 1.09);
+    const dark = shade(color, 0.86);
     if (mounted) {
-      this.box(u, v, base + h * 0.24, h * 0.62, h * 0.22, h * 0.24, color, undefined, undefined, 0, true);
-      for (const du of [-0.22, 0.22]) {
-        for (const dv of [-0.07, 0.07]) {
-          this.box(u + du * h, v + dv * h, base, h * 0.06, h * 0.06, h * 0.26, color, undefined, undefined, 0, true);
-        }
-      }
-      this.box(u + h * 0.32, v, base + h * 0.38, h * 0.14, h * 0.11, h * 0.25, color, undefined, undefined, 0, true);
-      this.cyl(u, v, base + h * 0.48, h * 0.09, h * 0.32, color, 7, h * 0.07, undefined, undefined, true);
-      this.dome(u, v, base + h * 0.8, h * 0.065, h * 0.1, color, 7, undefined, true);
+      // Sculpted bronze plinth bar under hooves
+      this.chamferedBlock(u, v, base, h * 0.56, h * 0.22, h * 0.035, dark, { bevel: 0.012, detail: true });
+      const b0 = base + h * 0.03;
+      // Three-part contoured horse barrel (muscular chest, sleek flank, rounded haunches)
+      this.chamferedBlock(u, v, b0 + h * 0.24, h * 0.44, h * 0.17, h * 0.18, color, { bevel: 0.045, detail: true });
+      this.dome(u + h * 0.16, v, b0 + h * 0.24, h * 0.115, h * 0.2, accent, 9, undefined, true);
+      this.dome(u - h * 0.16, v, b0 + h * 0.24, h * 0.115, h * 0.19, color, 9, undefined, true);
+      // Four slender tapered cylindrical legs (3 grounded, front-right raised in imperial stride)
+      this.cyl(u - h * 0.19, v - h * 0.055, b0, h * 0.026, h * 0.27, dark, 7, h * 0.036, undefined, undefined, true);
+      this.cyl(u - h * 0.19, v + h * 0.055, b0, h * 0.026, h * 0.27, dark, 7, h * 0.036, undefined, undefined, true);
+      this.cyl(u + h * 0.19, v - h * 0.055, b0, h * 0.025, h * 0.27, dark, 7, h * 0.035, undefined, undefined, true);
+      // Raised right foreleg (upper thigh + bent knee + proud lifted hoof)
+      this.cyl(u + h * 0.21, v + h * 0.055, b0 + h * 0.14, h * 0.028, h * 0.14, color, 7, h * 0.034, undefined, undefined, true);
+      this.chamferedBlock(u + h * 0.27, v + h * 0.055, b0 + h * 0.13, h * 0.12, h * 0.045, h * 0.045, dark, { bevel: 0.012, detail: true });
+      // Flowing tail curving down behind haunches
+      this.cyl(u - h * 0.26, v, b0 + h * 0.11, h * 0.032, h * 0.24, dark, 7, h * 0.018, undefined, undefined, true);
+      // Arched tapered horse neck, crested mane & sculpted head/muzzle
+      this.frustum(u + h * 0.23, v, b0 + h * 0.34, h * 0.13, h * 0.1, h * 0.19, h * 0.085, h * 0.07, color, undefined, 0, true);
+      this.chamferedBlock(u + h * 0.29, v, b0 + h * 0.47, h * 0.15, h * 0.075, h * 0.08, accent, { bevel: 0.02, detail: true });
+      this.dome(u + h * 0.25, v, b0 + h * 0.51, h * 0.048, h * 0.065, accent, 7, undefined, true);
+      // Armored imperial rider: draped saddlecloth, cuirass torso, flowing paludamentum cloak, head & adlocutio arm
+      this.chamferedBlock(u - h * 0.01, v, b0 + h * 0.36, h * 0.16, h * 0.2, h * 0.09, dark, { bevel: 0.02, detail: true });
+      this.cyl(u, v, b0 + h * 0.42, h * 0.072, h * 0.29, accent, 8, h * 0.088, undefined, undefined, true);
+      this.chamferedBlock(u - h * 0.06, v - h * 0.02, b0 + h * 0.43, h * 0.11, h * 0.15, h * 0.24, color, { bevel: 0.025, detail: true });
+      this.dome(u + h * 0.01, v, b0 + h * 0.71, h * 0.058, h * 0.095, accent, 8, undefined, true);
+      this.chamferedBlock(u + h * 0.1, v + h * 0.06, b0 + h * 0.62, h * 0.15, h * 0.042, h * 0.042, accent, { bevel: 0.012, detail: true });
     } else {
-      this.cyl(u, v, base, h * 0.14, h * 0.62, color, 7, h * 0.1, undefined, undefined, true);
-      this.dome(u, v, base + h * 0.62, h * 0.075, h * 0.14, color, 7, undefined, true);
-      this.box(u + h * 0.08, v, base + h * 0.38, h * 0.07, h * 0.07, h * 0.28, color, undefined, undefined, 0, true);
+      // Draped standing toga/cuirass figure with shoulder fold, head & raised gesture arm
+      this.chamferedBlock(u, v, base, h * 0.28, h * 0.28, h * 0.04, dark, { bevel: 0.012, detail: true });
+      this.cyl(u, v, base + h * 0.04, h * 0.125, h * 0.56, color, 9, h * 0.095, undefined, undefined, true);
+      this.chamferedBlock(u - h * 0.02, v, base + h * 0.38, h * 0.21, h * 0.14, h * 0.22, accent, { bevel: 0.03, detail: true });
+      this.dome(u, v, base + h * 0.6, h * 0.068, h * 0.125, accent, 9, undefined, true);
+      this.chamferedBlock(u + h * 0.09, v + h * 0.03, base + h * 0.46, h * 0.14, h * 0.055, h * 0.06, color, { bevel: 0.015, detail: true });
     }
   }
 
@@ -1200,25 +1239,36 @@ export class TgCityKit {
     const ct = Math.cos(turn);
     const st = Math.sin(turn);
     const rotAt = (lx: number, lz: number): V2 => [u + lx * ct - lz * st, v + lx * st + lz * ct];
-    // Plinth
-    this.box(u, v, y, scaleM * 0.95, scaleM * 1.45, scaleM * 0.18, TG_ROMAN_PALETTE.travertine, TG_SURF.travertineAshlar, undefined, turn, true);
+    const accent = shade(color, 1.08);
+    const dark = shade(color, 0.86);
+    // Molded travertine plinth
+    this.chamferedBlock(u, v, y, scaleM * 0.95, scaleM * 1.45, scaleM * 0.18, TG_ROMAN_PALETTE.travertine, {
+      bevel: 0.03,
+      surf: TG_SURF.travertineAshlar,
+      turn,
+      detail: true,
+    });
     const by = y + scaleM * 0.18;
-    // Four abreast horses
+    // Four abreast sculpted bronze horses
     for (const horseZ of [-0.48, -0.16, 0.16, 0.48]) {
       const [hx, hz] = rotAt(scaleM * 0.22, horseZ * scaleM);
-      this.box(hx, hz, by + scaleM * 0.22, scaleM * 0.48, scaleM * 0.16, scaleM * 0.2, color, undefined, undefined, turn, true);
-      const [nhx, nhz] = rotAt(scaleM * 0.44, horseZ * scaleM);
-      this.box(nhx, nhz, by + scaleM * 0.36, scaleM * 0.14, scaleM * 0.11, scaleM * 0.22, color, undefined, undefined, turn, true);
-      for (const lx of [0.04, 0.38]) {
+      this.chamferedBlock(hx, hz, by + scaleM * 0.21, scaleM * 0.42, scaleM * 0.14, scaleM * 0.17, color, { bevel: 0.035, turn, detail: true });
+      const [chx, chz] = rotAt(scaleM * 0.36, horseZ * scaleM);
+      this.dome(chx, chz, by + scaleM * 0.21, scaleM * 0.095, scaleM * 0.17, accent, 8, undefined, true);
+      const [nhx, nhz] = rotAt(scaleM * 0.41, horseZ * scaleM);
+      this.frustum(nhx, nhz, by + scaleM * 0.32, scaleM * 0.12, scaleM * 0.09, scaleM * 0.18, scaleM * 0.075, scaleM * 0.06, color, undefined, turn, true);
+      const [hdx, hdz] = rotAt(scaleM * 0.47, horseZ * scaleM);
+      this.chamferedBlock(hdx, hdz, by + scaleM * 0.45, scaleM * 0.13, scaleM * 0.065, scaleM * 0.07, accent, { bevel: 0.018, turn, detail: true });
+      for (const lx of [0.06, 0.36]) {
         const [legX, legZ] = rotAt(lx * scaleM, horseZ * scaleM);
-        this.box(legX, legZ, by, scaleM * 0.06, scaleM * 0.12, scaleM * 0.24, color, undefined, undefined, turn, true);
+        this.cyl(legX, legZ, by, scaleM * 0.028, scaleM * 0.23, dark, 6, scaleM * 0.036, undefined, undefined, true);
       }
     }
     // Chariot car + victorious imperator
     const [cx, cz] = rotAt(-scaleM * 0.24, 0);
-    this.cyl(cx, cz, by + scaleM * 0.1, scaleM * 0.2, scaleM * 0.28, color, 8, scaleM * 0.22, undefined, undefined, true);
-    this.cyl(cx, cz, by + scaleM * 0.38, scaleM * 0.09, scaleM * 0.42, color, 7, scaleM * 0.07, undefined, undefined, true);
-    this.dome(cx, cz, by + scaleM * 0.8, scaleM * 0.065, scaleM * 0.1, color, 7, undefined, true);
+    this.cyl(cx, cz, by + scaleM * 0.1, scaleM * 0.2, scaleM * 0.28, color, 10, scaleM * 0.22, undefined, undefined, true);
+    this.cyl(cx, cz, by + scaleM * 0.38, scaleM * 0.085, scaleM * 0.42, accent, 8, scaleM * 0.075, undefined, undefined, true);
+    this.dome(cx, cz, by + scaleM * 0.8, scaleM * 0.062, scaleM * 0.1, accent, 8, undefined, true);
   }
 
   /**
@@ -1323,21 +1373,29 @@ export class TgCityKit {
   }
 
   /**
-   * Stylized spindle cypress tree (`detail: true`) for sacred groves, mausolea (Augustus/Hadrian), and peristyle gardens.
+   * Organic multi-clustered Mediterranean cypress (*Cupressus sempervirens*, `detail: true`) for sacred groves,
+   * mausolea (Augustus/Hadrian), and peristyle gardens — layered soft foliage domes, never a faceted traffic cone.
    */
   cypress(u: number, v: number, y: number, h = 9.5): void {
-    this.cyl(u, v, y, h * 0.025, h * 0.18, TG_ROMAN_PALETTE.darkTimber, 6, h * 0.02, TG_SURF.timberGrain, undefined, true);
-    this.cyl(u, v, y + h * 0.14, h * 0.11, h * 0.46, "#3a5734", 8, h * 0.085, TG_SURF.pineCanopy, undefined, true);
-    this.cyl(u, v, y + h * 0.56, h * 0.088, h * 0.44, "#46663d", 8, 0.02, TG_SURF.pineCanopy, undefined, true);
+    this.cyl(u, v, y, h * 0.028, h * 0.19, TG_ROMAN_PALETTE.darkTimber, 7, h * 0.02, TG_SURF.timberGrain, undefined, true);
+    // Five layered organic foliage puffs creating a painterly flame-shaped Tuscan cypress silhouette
+    this.dome(u, v, y + h * 0.12, h * 0.145, h * 0.26, "#2f4a2a", 10, TG_SURF.pineCanopy, true);
+    this.dome(u + h * 0.018, v - h * 0.015, y + h * 0.27, h * 0.135, h * 0.27, "#385631", 10, TG_SURF.pineCanopy, true);
+    this.dome(u - h * 0.016, v + h * 0.014, y + h * 0.44, h * 0.118, h * 0.26, "#406137", 10, TG_SURF.pineCanopy, true);
+    this.dome(u + h * 0.012, v + h * 0.01, y + h * 0.62, h * 0.09, h * 0.23, "#496c3e", 10, TG_SURF.pineCanopy, true);
+    this.dome(u, v, y + h * 0.78, h * 0.054, h * 0.22, "#517444", 9, TG_SURF.pineCanopy, true);
   }
 
   /**
-   * Stylized Roman umbrella stone pine (*Pinus pinea*) for hilltops, temple precincts, and gardens.
+   * Painterly Roman umbrella stone pine (*Pinus pinea*) with furrowed trunk & billowing 5-lobe Mediterranean crown.
    */
   stonePine(u: number, v: number, y: number, h = 13.0): void {
-    this.cyl(u, v, y, h * 0.032, h * 0.66, "#6e5038", 7, h * 0.02, TG_SURF.timberGrain, undefined, true);
-    this.dome(u, v, y + h * 0.62, h * 0.38, h * 0.26, "#56723c", 10, TG_SURF.pineCanopy, true);
-    this.dome(u + h * 0.12, v - h * 0.08, y + h * 0.65, h * 0.24, h * 0.18, "#617d44", 8, TG_SURF.pineCanopy, true);
+    this.cyl(u, v, y, h * 0.036, h * 0.64, "#6a4c35", 8, h * 0.022, TG_SURF.timberGrain, undefined, true);
+    this.dome(u, v, y + h * 0.6, h * 0.36, h * 0.25, "#4a6835", 12, TG_SURF.pineCanopy, true);
+    this.dome(u + h * 0.15, v - h * 0.09, y + h * 0.62, h * 0.25, h * 0.2, "#58763e", 10, TG_SURF.pineCanopy, true);
+    this.dome(u - h * 0.14, v + h * 0.1, y + h * 0.61, h * 0.24, h * 0.19, "#4e6d38", 10, TG_SURF.pineCanopy, true);
+    this.dome(u - h * 0.06, v - h * 0.14, y + h * 0.64, h * 0.21, h * 0.17, "#607f43", 9, TG_SURF.pineCanopy, true);
+    this.dome(u + h * 0.05, v + h * 0.12, y + h * 0.67, h * 0.22, h * 0.18, "#678648", 9, TG_SURF.pineCanopy, true);
   }
 
   layeredCornice(

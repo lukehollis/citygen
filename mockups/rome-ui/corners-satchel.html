@@ -28,12 +28,15 @@
 .bc { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); }
 .bc .label { text-align: center; font-size: 14px; margin-top: 3px; }
 .vitals { padding: 0 4px; }
-.prompt { left: 50%; bottom: 132px; transform: translateX(-50%); }
+.prompt { left: 50%; bottom: 96px; transform: translateX(-50%); }
+.objective { position: absolute; left: 20px; top: 74px; }
+.stage[data-side="open"] .objective { display: none; }
 .nameplate { left: 50%; top: 45%; }
 .scene-tag { left: 45%; top: 56%; }
 .panel { position: absolute; left: 16px; top: 74px; width: min(430px, calc(100vw - 32px)); max-height: calc(100% - 74px - 150px); z-index: 3 !important; }
 .stage[data-side="open"] .bl { display: none; }
 </style>
+<link rel="stylesheet" href="assets/dark.css">
 </head>
 <body>
 <nav class="review" id="review" data-page="corners-satchel" aria-label="Review"></nav>
@@ -47,24 +50,22 @@
     <button class="plaque purple seal-btn" id="menu" data-bare title="Menu"></button>
     <span class="place marble float" id="place"></span>
   </div>
+  <div class="objective shade not-time" data-part="objective"></div>
   <div class="tr not-time">
     <div class="tondo"><canvas id="mini"></canvas></div>
     <button class="when shade" data-view="time" title="Open the time control"><b>AD 320 · 16:40</b><small>hora undecima</small></button>
   </div>
 
   <button class="handle not-time" data-side="open" title="Open the satchel (I)"><span data-ico></span><i>Satchel</i></button>
-  <section class="panel mosaic fresco not-time" id="panel" hidden>
-    <header class="panel-head marble"><h2 class="incised" id="panelTitle"></h2><button class="plaque sm" id="panelClose" aria-label="Close"></button></header>
-    <div class="panel-body veil scrolly" id="panelBody"></div>
+  <section class="panel side not-time" id="panel" hidden>
+    <header class="side-head"><h2 id="panelTitle"></h2><button class="side-x" id="panelClose" aria-label="Close"></button></header>
+    <div class="side-body scrolly" id="panelBody"></div>
   </section>
 
-  <div class="prompt mosaic slim street-only"><kbd>E</kbd><span>Talk to <b>Flavia Paulla</b><small>wool-seller</small></span></div>
+  <div class="prompt street-only"><kbd>E</kbd><span>Talk to <b>Flavia Paulla</b><small>wool-seller</small></span></div>
   <div class="bl log shade not-time" data-part="log"></div>
   <div class="bc not-time">
-    <div class="vitals shade" data-part="vitals"></div>
-    <ul class="hot hot9 tesserae" data-part="hot9" aria-label="Satchel, slots 1 to 9"></ul>
-    <div class="xp"><i style="width:50%"></i></div>
-    <div class="label shade">Carry water · step 1 of 2 done</div>
+    <ul class="hot hot9" data-part="hot9" aria-label="Satchel, slots 1 to 9"></ul>
   </div>
 
   <section class="tm-read marble slab time-only" id="tmRead"></section>
@@ -76,6 +77,7 @@
 <script src="assets/mock.js"></script>
 <script src="assets/play.js"></script>
 <script src="assets/play2.js"></script>
+<script src="assets/sidebar.js"></script>
 <script>
   document.querySelectorAll("[data-ico]").forEach(function (el) { el.innerHTML = RomeIcon("satchel", 18); });
   RomePlay.boot({ start: "street", place: ["Flavian Amphitheatre", "Colosseum valley"], view: { x: 620, z: 190, bearing: -42, reach: 700 }, sidebar: { aerial: "inventory", street: "inventory" }, onView: RomeParts.fill });

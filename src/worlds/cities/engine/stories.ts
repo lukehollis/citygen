@@ -376,6 +376,78 @@ const ROOM_ROLE_MAP: Record<string, { role: string; stories: string[] }> = {
       'A consecrated Christian apse and altar sanctuary gleaming with gold-ground mosaics, marble chancel screens, and hanging bronze polycandelon lamps.',
     ],
   },
+  navis: {
+    role: 'Basilica Nave',
+    stories: [
+      'A soaring columned nave where citizens, petitioners, or worshippers gather beneath sunlit clerestory windows and polychrome marble pavements.',
+    ],
+  },
+  narthex: {
+    role: 'Church Entrance Porch',
+    stories: [
+      'A sheltered colonnaded entrance porch (narthex) where pilgrims, catechumens, and worshippers pause beside marble basins before entering the nave.',
+    ],
+  },
+  baptisterium: {
+    role: 'Baptistery & Chapel',
+    stories: [
+      'An octagonal marble baptistery and instruction chamber centered on a stepped immersion font beneath mosaic vaults and bronze oil lamps.',
+    ],
+  },
+  diaconicon: {
+    role: 'Vestry & Charity Pantry',
+    stories: [
+      'The church vestry and ecclesiastical charity storehouse (diaconicon), keeping liturgical vessels, registers, and bread and olive oil for the poor.',
+    ],
+  },
+  pronaos: {
+    role: 'Temple Columned Porch',
+    stories: [
+      'The marble-columned front porch (pronaos) where priests pour libations and citizens leave votive tablets beneath the temple pediment.',
+    ],
+  },
+  porticus: {
+    role: 'Shaded Colonnade',
+    stories: [
+      'A cool marble-columned gallery (porticus) sheltering strolling citizens, advocates, scholars, and civic inscriptions from noon sun and rain.',
+    ],
+  },
+  tribunal: {
+    role: 'Magistrate Dais',
+    stories: [
+      'A raised marble judicial tribunal where praetors and magistrates hear civil suits, seal contracts, and pronounce decrees before assembled citizens.',
+    ],
+  },
+  rostra: {
+    role: 'Speakers’ Platform',
+    stories: [
+      'A stepped travertine orators’ platform overlooking the Forum square where magistrates and senators address public assemblies.',
+    ],
+  },
+  tabularium: {
+    role: 'Civic Archive',
+    stories: [
+      'A vaulted masonry archive lined with timber scroll cupboards (armaria) preserving bronze law tablets, census rolls, and treasury ledgers.',
+    ],
+  },
+  principia: {
+    role: 'Garrison Command Hall',
+    stories: [
+      'The garrison headquarters (principia) housing unit standards, duty rosters, signal horns, and the legionary pay chest.',
+    ],
+  },
+  armamentarium: {
+    role: 'Armory & Weapons Vault',
+    stories: [
+      'A stoutly guarded military armory storing painted scuta shields, iron-tipped pila, helmets, and bronze fire-fighting gear in neat timber racks.',
+    ],
+  },
+  valetudinarium: {
+    role: 'Garrison Infirmary',
+    stories: [
+      'A clean garrison infirmary ward with linen-draped cots, herbal poultices, surgical bronze instruments, and ration stores.',
+    ],
+  },
   nave: {
     role: 'Public Assembly Hall',
     stories: [
@@ -494,6 +566,30 @@ const MEDIEVAL_ROOM_ROLE_MAP: Record<string, { role: string; stories: string[] }
     role: 'Stone & Timber Stairwell',
     stories: [
       'A steep medieval stone-and-timber staircase (scala) linking the vaulted street cellar to the shuttered family living hall upstairs.',
+    ],
+  },
+  principia: {
+    role: 'Garrison Command Hall',
+    stories: [
+      'The fortified Captain’s Hall (Sala del Capitano) hung with baronial banners beside a stone hearth, iron-bound war chest, and watch rosters for the river bridge and walls.',
+    ],
+  },
+  contubernium: {
+    role: 'Medieval Guardroom',
+    stories: [
+      'A vaulted medieval guardroom (Corpo di Guardia) where Rione militia watchmen and papal men-at-arms share timber cots, oak benches, and iron-banded gear chests between shifts.',
+    ],
+  },
+  armamentarium: {
+    role: 'Armory & Weapons Vault',
+    stories: [
+      'A secure medieval armory vault (Camera d’Armi) racked with painted kite shields, steel-prod crossbows, iron halberds, and bolted arrow chests.',
+    ],
+  },
+  valetudinarium: {
+    role: 'Garrison Pantry & Cistern',
+    stories: [
+      'A stone-vaulted garrison pantry and rainwater cistern (Dispensa) stocked with oak provision casks, flour sacks, salted pork, and siege rations.',
     ],
   },
 }

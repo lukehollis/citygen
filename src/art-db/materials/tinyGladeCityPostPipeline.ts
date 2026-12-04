@@ -164,7 +164,7 @@ const CityContactAOAndVolShader = {
     uNear: { value: 1.5 },
     uFar: { value: 9000.0 },
     uAoStrength: { value: 0.48 },
-    uAoColor: { value: new THREE.Color("#3b263e") },
+    uAoColor: { value: new THREE.Color("#3d3037") },
     uVolEnabled: { value: 1.0 },
   },
   vertexShader: /* glsl */ `
@@ -198,10 +198,23 @@ const CityContactAOAndVolShader = {
       return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
     }
 
+    vec3 sanitizeHdr(vec3 c) {
+      return clamp(
+        vec3(
+          (c.r >= 0.0 && c.r <= 65000.0) ? c.r : 0.0,
+          (c.g >= 0.0 && c.g <= 65000.0) ? c.g : 0.0,
+          (c.b >= 0.0 && c.b <= 65000.0) ? c.b : 0.0
+        ),
+        vec3(0.0),
+        vec3(16.0)
+      );
+    }
+
     void main() {
       vec4 base = texture2D(tSceneColor, vUv);
       float centerD = readLinearDepth(vUv);
-      vec3 col = base.rgb;
+      vec3 baseRgb = sanitizeHdr(base.rgb);
+      vec3 col = baseRgb;
 
       // Scale-adaptive warm-plum Contact AO across both street-level (30m) and aerial (600m) views.
       if (centerD <= uFar * 0.78 && base.a >= 0.6) {
@@ -226,7 +239,7 @@ const CityContactAOAndVolShader = {
           occ += clamp(pairDiff * 0.85 - 0.04, 0.0, 1.0) * rangeCheck;
         }
         occ = clamp((occ / float(SAMPLES)) * uAoStrength * 1.75, 0.0, 0.48);
-        col = mix(base.rgb, base.rgb * uAoColor * 1.40, occ);
+        col = mix(baseRgb, baseRgb * uAoColor * 1.40, occ);
       }
 
       if (uVolEnabled > 0.5) {
@@ -248,7 +261,7 @@ const CityContactAOAndVolShader = {
         col = col + volLight * (1.0 - clamp(col * 0.36, 0.0, 0.62));
       }
 
-      gl_FragColor = vec4(col, 1.0);
+      gl_FragColor = vec4(sanitizeHdr(col), 1.0);
     }
   `,
 };
@@ -289,8 +302,8 @@ const CityDioramaFinishShader = {
     }
 
     vec3 filmicTinyGlade(vec3 x, float dayWeight, float dayFactor) {
-      // Villa Rustica-calibrated luminous exposure (never crushed to muddy 0.62 in golden hour!)
-      float exposure = mix(2.35, 1.06, smoothstep(0.05, 0.55, dayFactor));
+      // Villa Rustica-calibrated luminous exposure by day; crisp moonlit Tiny Glade contrast at night
+      float exposure = mix(2.38, 1.06, smoothstep(0.05, 0.55, dayFactor));
       exposure = mix(exposure, 0.92, smoothstep(0.75, 1.0, dayFactor));
       x = max(vec3(0.0), x) * exposure;
       const float a = 2.42;
@@ -312,9 +325,9 @@ const CityDioramaFinishShader = {
       mapped = mix(mapped, mapped * mapped * (3.0 - 2.0 * mapped), contrast);
       float luma = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
       mapped = mix(vec3(luma), mapped, mix(1.02, 1.14, dayWeight));
-      // Villa Rustica lavender-plum shadows vs warm sunlit honey-apricot highlights
-      vec3 shadowTone = mix(vec3(0.955, 0.945, 1.085), vec3(0.980, 0.960, 1.035), dayWeight);
-      vec3 highlightTone = mix(vec3(1.020, 1.005, 0.985), vec3(1.050, 0.990, 0.895), dayWeight);
+      // Deep cobalt-teal shadows vs warm golden-honey glow highlights at night; Villa Rustica balance by day
+      vec3 shadowTone = mix(vec3(0.895, 0.972, 1.080), vec3(0.986, 0.978, 1.020), dayWeight);
+      vec3 highlightTone = mix(vec3(1.075, 1.012, 0.895), vec3(1.050, 0.990, 0.895), dayWeight);
       vec3 splitTone = mix(shadowTone, highlightTone, smoothstep(0.10, 0.72, luma));
       return pow(max(vec3(1e-5), clamp(mapped * splitTone, 0.0, 1.0)), vec3(1.0 / 2.2));
     }
@@ -346,11 +359,11 @@ const CityDioramaFinishShader = {
       float isSky = step(uFar * 0.82, centerD);
       float dayWeight = smoothstep(0.05, 0.62, uDayFactor);
       float nightWeight = 1.0 - dayWeight;
-      col += nightWeight * (1.0 - isSky) * vec3(0.006, 0.009, 0.018);
+      col += nightWeight * (1.0 - isSky) * vec3(0.004, 0.010, 0.022);
       float hazeNear = max(90.0, uFocusDistance * 1.4);
       float hazeFar = max(260.0, uFocusDistance * 4.5);
       float haze = smoothstep(hazeNear, hazeFar, centerD) * 0.13 * (1.0 - isSky);
-      vec3 hazeColor = mix(vec3(0.025, 0.035, 0.065), vec3(0.48, 0.39, 0.31), dayWeight);
+      vec3 hazeColor = mix(vec3(0.016, 0.035, 0.068), vec3(0.48, 0.39, 0.31), dayWeight);
       col = mix(col, hazeColor, haze);
 
       vec3 graded = filmicTinyGlade(col, dayWeight, uDayFactor);
@@ -470,8 +483,10 @@ export function createTinyGladeCityPostPipeline(
   const shadowViewProj = new THREE.Matrix4();
   const focusViewPos = new THREE.Vector3();
   const beamWarm = new THREE.Color("#ffdcae");
-  const beamNight = new THREE.Color("#6f82b8");
+  const beamNight = new THREE.Color("#5c7eb8");
   const beamOut = new THREE.Color();
+  const aoDayColor = new THREE.Color("#3d3037");
+  const aoNightColor = new THREE.Color("#182840");
 
   return {
     setSize(w: number, h: number, nextDpr: number) {
@@ -507,9 +522,19 @@ export function createTinyGladeCityPostPipeline(
       finishPass.uniforms.uNear.value = camera.near;
       finishPass.uniforms.uFar.value = camera.far;
       finishPass.uniforms.uFocusDistance.value = Math.max(camera.near, -focusViewPos.z);
-      finishPass.uniforms.uDayFactor.value = THREE.MathUtils.clamp(dayFactor, 0, 1);
+      const clampedDay = THREE.MathUtils.clamp(dayFactor, 0, 1);
+      const nightBloomAmt = 1.0 - THREE.MathUtils.smoothstep(clampedDay, 0.04, 0.55);
+      finishPass.uniforms.uDayFactor.value = clampedDay;
       finishPass.uniforms.uTiltShift.value = tiltShift;
-      aoPass.uniforms.uAoStrength.value = THREE.MathUtils.lerp(0.32, 0.56, dayFactor);
+      aoPass.uniforms.uAoStrength.value = THREE.MathUtils.lerp(0.30, 0.56, clampedDay);
+      (aoPass.uniforms.uAoColor.value as THREE.Color)
+        .copy(aoNightColor)
+        .lerp(aoDayColor, THREE.MathUtils.smoothstep(clampedDay, 0.05, 0.55));
+      // Adaptive Tiny Glade dusk/night bloom: keeps daytime crisp (0.13 / 0.98) while wrapping
+      // lit windows, street lanterns, braziers, and glow coronas in a delicate velvety amber glow!
+      bloomPass.strength = THREE.MathUtils.lerp(0.13, 0.26, nightBloomAmt);
+      bloomPass.radius = THREE.MathUtils.lerp(0.44, 0.54, nightBloomAmt);
+      bloomPass.threshold = THREE.MathUtils.lerp(0.98, 0.72, nightBloomAmt);
 
       // 1. Render city into dedicated RGBA16F target with depth
       const prevTarget = renderer.getRenderTarget();

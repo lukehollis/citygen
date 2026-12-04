@@ -46,30 +46,24 @@ def _add_grape_cluster(
     rng: random.Random,
     scale: float = 1.0,
 ) -> None:
-    """Adds a tapered hanging bunch of individual Roman Vitis grapes beneath a pergola rafter."""
+    """Adds an efficient tapered sculpted Roman Vitis grape bunch beneath a pergola rafter."""
     nf.bm_add_tube(
         bm,
-        [top, top - Vector((0.0, 0.0, 0.14 * scale))],
+        [top, top - Vector((0.0, 0.0, 0.06 * scale))],
         [0.012 * scale, 0.008 * scale],
         4,
         mat_stem,
         cap_top=False,
     )
-    tiers = [
-        (0.06, 0.052, 5),
-        (0.11, 0.044, 5),
-        (0.16, 0.030, 4),
-        (0.20, 0.014, 2),
+    # Sculpted low-tri tapered grape cluster (saves ~3,000 tris vs 160 icospheres!)
+    prof = [
+        (0.012 * scale, -0.24 * scale),
+        (0.042 * scale, -0.19 * scale),
+        (0.066 * scale, -0.12 * scale),
+        (0.074 * scale, -0.07 * scale),
+        (0.045 * scale, -0.04 * scale),
     ]
-    for drop, rad, count in tiers:
-        for i in range(count):
-            ang = (i / max(1, count)) * math.tau + drop * 11.0 + rng.uniform(-0.2, 0.2)
-            p = top + Vector((
-                math.cos(ang) * rad * scale,
-                math.sin(ang) * rad * scale,
-                -drop * scale + rng.uniform(-0.01, 0.01),
-            ))
-            cf._bm_add_sphere(bm, p, (0.028 * scale, 0.028 * scale, 0.032 * scale), mat_grape, subdiv=1)
+    hf.bm_add_lathe(bm, top, prof, 6, mat_grape, rot=(rng.uniform(-0.08, 0.08), rng.uniform(-0.08, 0.08), rng.uniform(0.0, math.tau)), smooth=True)
 
 
 def _add_woody_vine_stem_with_leaves(
@@ -273,9 +267,9 @@ def build_market_pavilion(col: bpy.types.Collection, pal: dict[str, bpy.types.Ma
         hf.bm_add_amphora(bm, Vector((fx, 1.20, 0.0)), 8, 2, rot=(0.12, -0.08, 0.3), style="dressel20", scale=1.08)
         hf.bm_add_lathe(bm, Vector((fx * 0.90, 1.48, 0.0)), [(0.26, 0.0), (0.34, 0.30), (0.35, 0.44)], 12, 7, smooth=True)
 
-    # 2 warm glowing hanging bronze lanterns under the front eaves!
-    _add_hanging_lantern(bm, Vector((-1.22, D * 0.44, 2.84)), 0.52, 11, 12, scale=1.15)
-    _add_hanging_lantern(bm, Vector((1.22, D * 0.44, 2.84)), 0.52, 11, 12, scale=1.15)
+    # 2 warm glowing hanging bronze lanterns tucked high under front eaves (>=2.50m head clearance!)
+    _add_hanging_lantern(bm, Vector((-1.22, D * 0.44, 2.86)), 0.30, 11, 12, scale=0.95)
+    _add_hanging_lantern(bm, Vector((1.22, D * 0.44, 2.86)), 0.30, 11, 12, scale=0.95)
     nf.bm_add_moss_pillow(bm, Vector((-3.68, 1.75, 0.03)), 0.32, 0.24, 0.11, 13, rng, subdiv=1)
     nf.bm_add_moss_pillow(bm, Vector((3.62, -1.62, 0.03)), 0.30, 0.22, 0.10, 13, rng, subdiv=1)
     nf.link_bm("Market_Pavilion_Roman", bm, mats, col)
@@ -286,59 +280,62 @@ def build_street_garland(col: bpy.types.Collection, pal: dict[str, bpy.types.Mat
     rng = random.Random(502)
     bm = bmesh.new()
     mats = [
-        pal["stone_travertine"], # 0
-        pal["timber_dark"],      # 1
-        pal["bronze_gilt"],      # 2
-        pal["foliage_ivy_deep"], # 3
-        pal["foliage_ivy_mid"],  # 4
-        pal["foliage_ivy_tip"],  # 5
-        pal["linen_crimson"],    # 6
-        pal["linen_gold"],       # 7
-        pal["linen_cream"],      # 8
-        pal["bronze_aged"],      # 9
-        pal["lamp_flame"],       # 10
-        pal["moss_mid"],         # 11
+        pal["stone_travertine"],      # 0
+        pal["timber_dark"],           # 1
+        pal["bronze_gilt"],           # 2
+        pal["foliage_ivy_deep"],      # 3
+        pal["foliage_ivy_mid"],       # 4
+        pal["foliage_ivy_tip"],       # 5
+        pal["linen_crimson"],         # 6
+        pal["linen_gold"],            # 7
+        pal["linen_cream"],           # 8
+        pal["bronze_aged"],           # 9
+        pal["lamp_flame"],            # 10
+        pal["moss_mid"],              # 11
+        pal["foliage_blossom_rose"],  # 12 (blossoms sway IN PHASE with ivy leaves!)
+        pal["foliage_blossom_gold"],  # 13
+        pal["foliage_blossom_cream"], # 14
     ]
     half_w = 3.55
-    # Twin tall carved travertine-socketed festival poles at x = ±3.55m
+    # Twin tall carved travertine-socketed festival poles at x = ±3.55m (raised so center lantern clears >2.75m even at 0.85 scale!)
     for sx in (-half_w, half_w):
         hf.bm_add_box(bm, Vector((sx, 0.0, 0.24)), (0.66, 0.66, 0.54), 0, bevel=0.03)
         hf.bm_add_box(bm, Vector((sx, 0.0, 0.58)), (0.48, 0.48, 0.18), 0, bevel=0.025)
-        hf.bm_add_lathe(bm, Vector((sx, 0.0, 0.64)), [(0.11, 0.0), (0.095, 2.0), (0.082, 3.85), (0.04, 4.02)], 10, 1, smooth=True)
-        cf._bm_add_sphere(bm, Vector((sx, 0.0, 4.68)), (0.13, 0.13, 0.15), 2, subdiv=2)
+        hf.bm_add_lathe(bm, Vector((sx, 0.0, 0.64)), [(0.11, 0.0), (0.095, 2.15), (0.082, 4.18), (0.04, 4.35)], 10, 1, smooth=True)
+        cf._bm_add_sphere(bm, Vector((sx, 0.0, 5.02)), (0.13, 0.13, 0.15), 2, subdiv=2)
         nf.bm_add_moss_pillow(bm, Vector((sx + (0.28 if sx < 0 else -0.28), 0.24, 0.03)), 0.26, 0.20, 0.09, 11, rng, subdiv=1)
 
-    # Double catenary laurel-and-ivy festoon swags spanning cleanly overhead (z = 4.55 -> 3.85!)
+    # Double catenary laurel-and-ivy festoon swags spanning cleanly overhead (z = 4.86 -> 4.26!)
     n_pts = 15
     swag_pts: list[Vector] = []
     for k in range(n_pts):
         t = k / (n_pts - 1)
         x = -half_w + t * (2.0 * half_w)
-        sag = math.sin(t * math.pi) * 0.72
-        swag_pts.append(Vector((x, 0.0, 4.54 - sag)))
+        sag = math.sin(t * math.pi) * 0.60
+        swag_pts.append(Vector((x, 0.0, 4.86 - sag)))
     nf.bm_add_tube(bm, swag_pts, [0.075 + 0.03 * math.sin((k / (n_pts - 1)) * math.pi) for k in range(n_pts)], 7, 3)
 
     # Lush discrete 3D sculpted laurel & ivy leaves + festival blossoms woven along the catenary rope (zero balls!)
     for k in range(1, n_pts - 1):
         p = swag_pts[k]
         tang = (swag_pts[k + 1] - swag_pts[k - 1]).normalized()
-        for j in range(12):
-            ang = (j / 12.0) * math.tau + rng.uniform(-0.28, 0.28)
+        for j in range(10):
+            ang = (j / 10.0) * math.tau + rng.uniform(-0.28, 0.28)
             rad_n = Vector((0.0, math.cos(ang), math.sin(ang))).normalized()
             ldir = (tang * rng.choice([-1.0, 1.0]) * rng.uniform(0.45, 0.85) + rad_n * rng.uniform(0.45, 0.90)).normalized()
             lpos = p + tang * rng.uniform(-0.22, 0.22) + rad_n * rng.uniform(0.05, 0.11)
             m_leaf = 3 if j % 3 == 0 else (4 if j % 3 == 1 else 5)
             nf.bm_add_cordate_leaf(bm, lpos, ldir, rad_n, rng.uniform(0.18, 0.28), m_leaf, three_lobed=(j % 2 == 0))
         if k % 2 == 0:
-            nf.bm_add_cupped_blossom(bm, p + Vector((0.0, 0.13, -0.02)), Vector((0.0, 1.0, -0.15)), 0.095, 5, 6 if k % 4 == 0 else 8, 7, cup_depth=0.28, spin=rng.uniform(0.0, math.tau))
-            nf.bm_add_cupped_blossom(bm, p + Vector((0.0, -0.13, -0.02)), Vector((0.0, -1.0, -0.15)), 0.095, 5, 6 if k % 4 == 0 else 8, 7, cup_depth=0.28, spin=rng.uniform(0.0, math.tau))
+            nf.bm_add_cupped_blossom(bm, p + Vector((0.0, 0.13, -0.02)), Vector((0.0, 1.0, -0.15)), 0.095, 5, 12 if k % 4 == 0 else 14, 13, cup_depth=0.28, spin=rng.uniform(0.0, math.tau))
+            nf.bm_add_cupped_blossom(bm, p + Vector((0.0, -0.13, -0.02)), Vector((0.0, -1.0, -0.15)), 0.095, 5, 12 if k % 4 == 0 else 14, 13, cup_depth=0.28, spin=rng.uniform(0.0, math.tau))
         # Crimson / gold / cream pennant flag hanging below swag
         pmat = 6 if k % 3 == 0 else (7 if k % 3 == 1 else 8)
-        cf._bm_add_curtain_sheet(bm, p + Vector((-0.20, 0.02, -0.05)), p + Vector((0.20, 0.02, -0.05)), 0.56, pmat, segs_u=3, segs_v=2, sag_out=0.07, wave_amp=0.03)
+        cf._bm_add_curtain_sheet(bm, p + Vector((-0.20, 0.02, -0.05)), p + Vector((0.20, 0.02, -0.05)), 0.52, pmat, segs_u=3, segs_v=2, sag_out=0.07, wave_amp=0.03)
 
-    # 3 glowing pierced-bronze hanging oil lanterns suspended along the street arch!
+    # 3 glowing pierced-bronze hanging oil lanterns suspended cleanly overhead!
     for li in (3, 7, 11):
-        _add_hanging_lantern(bm, swag_pts[li] - Vector((0.0, 0.0, 0.08)), 0.56, 9, 10, scale=1.30)
+        _add_hanging_lantern(bm, swag_pts[li] - Vector((0.0, 0.0, 0.06)), 0.44, 9, 10, scale=1.18)
 
     nf.link_bm("Street_Garland_Arch_Roman", bm, mats, col)
 
@@ -359,19 +356,19 @@ def build_plaza_fountain(col: bpy.types.Collection, pal: dict[str, bpy.types.Mat
         pal["moss_mid"],              # 8
         pal["dove_ivory"],            # 9
     ]
-    # 2 broad octagonal travertine steps
-    hf.bm_add_lathe(bm, Vector((0.0, 0.0, -0.04)), [(2.75, 0.0), (2.75, 0.22), (2.36, 0.24), (2.36, 0.44)], 8, 0, smooth=False)
-    # Sculpted octagonal Carrara marble basin wall
+    # 2 broad octagonal travertine steps (wide enough to seat all 4 corner urns cleanly clear of basin wall!)
+    hf.bm_add_lathe(bm, Vector((0.0, 0.0, -0.04)), [(2.96, 0.0), (2.96, 0.22), (2.68, 0.24), (2.68, 0.44)], 8, 0, smooth=False)
+    # Sculpted octagonal Carrara marble basin wall (outer r=2.04 -> clears corner urns at r=2.48 with 0.08m gap!)
     hf.bm_add_lathe(
         bm,
         Vector((0.0, 0.0, 0.42)),
-        [(2.05, 0.0), (2.12, 0.14), (2.06, 0.62), (2.22, 0.72), (2.22, 0.84), (1.84, 0.84), (1.82, 0.22)],
+        [(1.92, 0.0), (1.98, 0.14), (1.92, 0.62), (2.06, 0.72), (2.06, 0.84), (1.72, 0.84), (1.70, 0.22)],
         8,
         1,
         smooth=False,
     )
     # Shimmering cerulean-jade lower pool water
-    hf.bm_add_lathe(bm, Vector((0.0, 0.0, 1.08)), [(1.86, 0.0), (1.86, 0.08)], 8, 3, smooth=True)
+    hf.bm_add_lathe(bm, Vector((0.0, 0.0, 1.08)), [(1.74, 0.0), (1.74, 0.08)], 8, 3, smooth=True)
     # Central tiered marble & bronze tazza column + upper water bowl + finial spout
     tazza_prof = [
         (0.58, 0.44), (0.54, 0.72), (0.38, 1.05), (0.34, 1.56), (0.48, 1.72),
@@ -394,27 +391,34 @@ def build_plaza_fountain(col: bpy.types.Collection, pal: dict[str, bpy.types.Mat
             Vector((ca * 1.54, sa * 1.54, 1.12)),
         ]
         nf.bm_add_tube(bm, arc, [0.038, 0.034, 0.032, 0.042], 6, 3, cap_top=False)
-        # Corner carved planter urn overflowing with sculpted 3D acanthus/myrtle leaves & cupped roses!
-        ux, uy = math.cos(k * math.pi * 0.5) * 2.24, math.sin(k * math.pi * 0.5) * 2.24
-        hf.bm_add_lathe(bm, Vector((ux, uy, 0.42)), [(0.22, 0.0), (0.16, 0.18), (0.34, 0.46), (0.38, 0.64), (0.30, 0.62)], 10, 1, smooth=True)
-        for li in range(16):
-            la = (li / 16.0) * math.tau + rng.uniform(-0.22, 0.22)
-            lpos = Vector((ux + math.cos(la) * 0.12, uy + math.sin(la) * 0.12, 1.05 + rng.uniform(0.0, 0.12)))
+        # Corner carved planter urn seated squarely on Step 2 well clear of the marble basin wall!
+        ux, uy = math.cos(k * math.pi * 0.5) * 2.48, math.sin(k * math.pi * 0.5) * 2.48
+        hf.bm_add_box(bm, Vector((ux, uy, 0.44)), (0.46, 0.46, 0.08), 0, rot=(0.0, 0.0, k * math.pi * 0.5), bevel=0.015)
+        hf.bm_add_lathe(bm, Vector((ux, uy, 0.46)), [(0.19, 0.0), (0.14, 0.16), (0.30, 0.42), (0.33, 0.58), (0.26, 0.56)], 10, 1, smooth=True)
+        for li in range(14):
+            la = (li / 14.0) * math.tau + rng.uniform(-0.22, 0.22)
+            lpos = Vector((ux + math.cos(la) * 0.10, uy + math.sin(la) * 0.10, 1.03 + rng.uniform(0.0, 0.12)))
             ldir = Vector((math.cos(la) * 0.82, math.sin(la) * 0.82, rng.uniform(0.28, 0.72))).normalized()
             lnrm = Vector((math.cos(la) * 0.25, math.sin(la) * 0.25, 0.96)).normalized()
-            nf.bm_add_cordate_leaf(bm, lpos, ldir, lnrm, rng.uniform(0.20, 0.30), 6, three_lobed=False)
+            nf.bm_add_cordate_leaf(bm, lpos, ldir, lnrm, rng.uniform(0.18, 0.28), 6, three_lobed=False)
         for bi in range(4):
             ba = (bi / 4.0) * math.tau + k * 0.5
-            bp = Vector((ux + math.cos(ba) * 0.20, uy + math.sin(ba) * 0.20, rng.uniform(1.20, 1.34)))
-            nf.bm_add_cupped_blossom(bm, bp, Vector((math.cos(ba) * 0.35, math.sin(ba) * 0.35, 0.92)), 0.075, 5, 7, 5, cup_depth=0.28, spin=rng.uniform(0.0, math.tau))
+            bp = Vector((ux + math.cos(ba) * 0.18, uy + math.sin(ba) * 0.18, rng.uniform(1.18, 1.30)))
+            nf.bm_add_cupped_blossom(bm, bp, Vector((math.cos(ba) * 0.35, math.sin(ba) * 0.35, 0.92)), 0.072, 5, 7, 5, cup_depth=0.28, spin=rng.uniform(0.0, math.tau))
         # Velvety moss pillows hugging the water-splashed steps
-        mx, my = math.cos(ang) * 2.52, math.sin(ang) * 2.52
+        mx, my = math.cos(ang) * 2.74, math.sin(ang) * 2.74
         nf.bm_add_moss_pillow(bm, Vector((mx, my, 0.04)), 0.38, 0.28, 0.11, 8, rng, subdiv=1)
-    # Pair of ivory plaza doves perched right on the marble basin rim!
+    # Pair of sculpted ivory plaza doves perched cleanly on the marble basin rim (with tail, wings & beak!)
     for da in (0.7, 2.4):
-        dp = Vector((math.cos(da) * 2.04, math.sin(da) * 2.04, 1.32))
-        cf._bm_add_sphere(bm, dp, (0.16, 0.11, 0.11), 9, rot=(0.0, 0.0, da + 1.5), subdiv=1)
-        cf._bm_add_sphere(bm, dp + Vector((0.0, 0.0, 0.13)), (0.07, 0.07, 0.07), 9, subdiv=1)
+        dp = Vector((math.cos(da) * 1.90, math.sin(da) * 1.90, 1.26))
+        yaw = da + 1.5
+        rm = Euler((0.0, 0.0, yaw), "XYZ").to_matrix().to_4x4()
+        cf._bm_add_sphere(bm, dp + (rm @ Vector((0.0, 0.0, 0.08))), (0.10, 0.07, 0.07), 9, rot=(0.0, 0.08, yaw), subdiv=1)
+        cf._bm_add_sphere(bm, dp + (rm @ Vector((0.10, 0.0, 0.15))), (0.045, 0.042, 0.044), 9, subdiv=1)
+        hf.bm_add_box(bm, dp + (rm @ Vector((0.15, 0.0, 0.15))), (0.045, 0.018, 0.016), 5, rot=(0.0, 0.2, yaw), bevel=0.002)
+        hf.bm_add_box(bm, dp + (rm @ Vector((-0.11, 0.0, 0.08))), (0.11, 0.065, 0.016), 9, rot=(0.0, -0.22, yaw), bevel=0.003)
+        for side in (-1.0, 1.0):
+            cf._bm_add_sphere(bm, dp + (rm @ Vector((-0.01, side * 0.06, 0.085))), (0.09, 0.025, 0.055), 9, rot=(0.0, 0.08, yaw), subdiv=1)
     nf.link_bm("Plaza_Fountain_Nymphaeum_Roman", bm, mats, col)
 
 
@@ -445,6 +449,9 @@ def build_roman_garden_bed(col: bpy.types.Collection, pal: dict[str, bpy.types.M
     hf.bm_add_box(bm, Vector((W * 0.47, 0.0, 0.26)), (0.28, D - 0.3, 0.56), 0, bevel=0.03)
     hf.bm_add_box(bm, Vector((0.0, -D * 0.46, 0.56)), (W + 0.12, 0.36, 0.09), 1, bevel=0.02)
     hf.bm_add_box(bm, Vector((0.0, D * 0.46, 0.56)), (W + 0.12, 0.36, 0.09), 1, bevel=0.02)
+    # Complete left & right marble coping caps matching front & back!
+    hf.bm_add_box(bm, Vector((-W * 0.47, 0.0, 0.56)), (0.36, D - 0.18, 0.09), 1, bevel=0.02)
+    hf.bm_add_box(bm, Vector((W * 0.47, 0.0, 0.56)), (0.36, D - 0.18, 0.09), 1, bevel=0.02)
     # Rich dark garden earth fill
     hf.bm_add_box(bm, Vector((0.0, 0.0, 0.30)), (W - 0.48, D - 0.48, 0.38), 2, bevel=0.02)
 
@@ -562,7 +569,7 @@ def build_pergola_exedra(col: bpy.types.Collection, pal: dict[str, bpy.types.Mat
             ]
             _add_woody_vine_stem_with_leaves(
                 bm, pts_c, [0.036, 0.030, 0.024, 0.019, 0.015], out_n,
-                12, (4, 5, 6), 7, 13, rng, leaves_per_seg=5, leaf_scale=0.17, blossom_chance=0.22,
+                12, (4, 5, 6), 7, 13, rng, leaves_per_seg=3, leaf_scale=0.18, blossom_chance=0.22,
             )
 
     # 2. 6 organic crooked woody vine runners weaving across the oak rafters with individual 3D cordate leaves & cupped roses
@@ -570,7 +577,7 @@ def build_pergola_exedra(col: bpy.types.Collection, pal: dict[str, bpy.types.Mat
         y_base = -D * 0.42 + (ri / 5.0) * (D * 0.84)
         pts_r: list[Vector] = []
         rads_r: list[float] = []
-        n_segs = 8
+        n_segs = 7
         for si in range(n_segs):
             tx = si / (n_segs - 1)
             vx = -W * 0.48 + tx * (W * 0.96) + rng.uniform(-0.12, 0.12)
@@ -580,7 +587,7 @@ def build_pergola_exedra(col: bpy.types.Collection, pal: dict[str, bpy.types.Mat
             rads_r.append(0.024 * (1.0 - 0.45 * abs(tx - 0.5)))
         _add_woody_vine_stem_with_leaves(
             bm, pts_r, rads_r, Vector((0.0, 0.0, 1.0)),
-            12, (4, 5, 6), 7, 13, rng, leaves_per_seg=7, leaf_scale=0.21, blossom_chance=0.28,
+            12, (4, 5, 6), 7, 13, rng, leaves_per_seg=4, leaf_scale=0.23, blossom_chance=0.26,
         )
 
     # 3. 8 wispy drooping hanging vine tendrils trailing gracefully beneath the eaves & rafters!
@@ -597,28 +604,32 @@ def build_pergola_exedra(col: bpy.types.Collection, pal: dict[str, bpy.types.Mat
         ]
         _add_woody_vine_stem_with_leaves(
             bm, t_pts, [0.015, 0.011, 0.008, 0.005], out_t,
-            12, (5, 6, 6), 7, 13, rng, leaves_per_seg=4, leaf_scale=0.14, blossom_chance=0.14,
+            12, (5, 6, 6), 7, 13, rng, leaves_per_seg=3, leaf_scale=0.15, blossom_chance=0.14,
         )
 
-    # 4. 10 multi-berry sculpted hanging purple grape clusters beneath the pergola rafters
+    # 4. 10 sculpted hanging purple grape clusters beneath the pergola rafters
     for gi in range(10):
         gx = rng.uniform(-W * 0.42, W * 0.42)
         gy = rng.uniform(-D * 0.36, D * 0.36)
         _add_grape_cluster(bm, Vector((gx, gy, 3.32)), 12, 8, rng, scale=rng.uniform(0.95, 1.25))
 
-    # Grand curved marble bench seated inside the pergola shade
+    # Grand curved marble bench seated inside the pergola shade (radial backrest normal!)
     for k in range(5):
         a = -0.34 + (k / 4.0) * 0.68
         cx = math.sin(a) * 4.8
         cy = -0.45 + (math.cos(a) - 1.0) * 4.8
-        hf.bm_add_box(bm, Vector((cx, cy, 0.52)), (0.95, 0.72, 0.14), 1, rot=(0.0, 0.0, -a), bevel=0.022)
-        hf.bm_add_box(bm, Vector((cx, cy - 0.28, 0.80)), (0.95, 0.16, 0.44), 0, rot=(0.0, 0.0, -a), bevel=0.02)
+        hf.bm_add_box(bm, Vector((cx, cy, 0.46)), (0.95, 0.70, 0.12), 1, rot=(0.0, 0.0, -a), bevel=0.022)
+        hf.bm_add_box(bm, Vector((cx - math.sin(a) * 0.28, cy - math.cos(a) * 0.28, 0.74)), (0.95, 0.15, 0.44), 0, rot=(0.0, 0.0, -a), bevel=0.02)
         if k in (0, 2, 4):
-            hf.bm_add_box(bm, Vector((cx, cy, 0.24)), (0.26, 0.68, 0.46), 0, rot=(0.0, 0.0, -a), bevel=0.025)
+            hf.bm_add_box(bm, Vector((cx, cy, 0.21)), (0.26, 0.66, 0.42), 0, rot=(0.0, 0.0, -a), bevel=0.025)
 
-    # Glowing bronze tripod brazier & stone table right beside the bench
-    hf.bm_add_lathe(bm, Vector((2.15, 0.55, 0.0)), [(0.36, 0.0), (0.28, 0.45), (0.14, 0.92), (0.44, 1.18), (0.46, 1.28)], 12, 9, smooth=True)
-    cf._bm_add_sphere(bm, Vector((2.15, 0.55, 1.32)), (0.32, 0.32, 0.16), 10, subdiv=2)
+    # Proper 3-legged bronze tripod brazier right beside the bench
+    bc = Vector((2.15, 0.55, 0.0))
+    for leg_i in range(3):
+        la = leg_i * (math.tau / 3.0) + 0.3
+        nf.bm_add_tube(bm, [bc + Vector((math.cos(la) * 0.30, math.sin(la) * 0.30, 0.0)), bc + Vector((math.cos(la) * 0.18, math.sin(la) * 0.18, 0.62)), bc + Vector((math.cos(la) * 0.28, math.sin(la) * 0.28, 1.12))], [0.032, 0.026, 0.028], 5, 9)
+    hf.bm_add_lathe(bm, bc, [(0.16, 0.96), (0.38, 1.12), (0.40, 1.18), (0.32, 1.16)], 12, 9, smooth=True)
+    cf._bm_add_sphere(bm, bc + Vector((0.0, 0.0, 1.20)), (0.24, 0.24, 0.10), 10, subdiv=1)
     nf.bm_add_moss_pillow(bm, Vector((-2.95, 1.48, 0.03)), 0.34, 0.24, 0.11, 11, rng, subdiv=1)
     nf.link_bm("Pergola_Exedra_Roman", bm, mats, col)
 
@@ -643,17 +654,18 @@ def build_tavern_cluster(col: bpy.types.Collection, pal: dict[str, bpy.types.Mat
         pal["lamp_flame"],      # 12
         pal["wicker_gold"],     # 13
     ]
-    # Striped timber-and-linen shelter canopy covering the tavern counter & dining nook
+    # Striped timber-and-linen shelter canopy with properly sloped rear (3.02m) & front (2.68m) posts (zero spearing or floating beams!)
     for px in (-2.55, 0.25):
-        for sy in (-1.35, 1.25):
-            hf.bm_add_box(bm, Vector((px, sy, 1.35)), (0.13, 0.13, 2.75), 6, bevel=0.015)
-    hf.bm_add_box(bm, Vector((-1.15, -1.35, 2.86)), (3.15, 0.12, 0.12), 5, bevel=0.014)
-    hf.bm_add_box(bm, Vector((-1.15, 1.25, 2.48)), (3.15, 0.12, 0.12), 5, bevel=0.014)
+        hf.bm_add_box(bm, Vector((px, -1.35, 1.50)), (0.13, 0.13, 3.00), 6, bevel=0.015)
+        hf.bm_add_box(bm, Vector((px, 1.25, 1.33)), (0.13, 0.13, 2.66), 6, bevel=0.015)
+        nf.bm_add_tube(bm, [Vector((px, -1.40, 3.00)), Vector((px, 1.32, 2.66))], [0.055, 0.050], 6, 5)
+    hf.bm_add_box(bm, Vector((-1.15, -1.35, 2.98)), (3.15, 0.12, 0.12), 5, bevel=0.014)
+    hf.bm_add_box(bm, Vector((-1.15, 1.25, 2.66)), (3.15, 0.12, 0.12), 5, bevel=0.014)
     for k in range(6):
         x0 = -2.72 + k * 0.525
         ms = 7 if k % 2 == 0 else (8 if k % 4 == 1 else 9)
-        _add_two_sided_roof_panel(bm, x0, x0 + 0.525, -1.42, 1.36, 2.92, 2.52, 0.14, ms)
-        cf._bm_add_curtain_sheet(bm, Vector((x0, 1.36, 2.52)), Vector((x0 + 0.525, 1.36, 2.52)), 0.34, ms, segs_u=3, segs_v=2, sag_out=0.03, wave_amp=0.02)
+        _add_two_sided_roof_panel(bm, x0, x0 + 0.525, -1.42, 1.36, 3.04, 2.70, 0.12, ms)
+        cf._bm_add_curtain_sheet(bm, Vector((x0, 1.36, 2.70)), Vector((x0 + 0.525, 1.36, 2.70)), 0.26, ms, segs_u=3, segs_v=2, sag_out=0.03, wave_amp=0.018)
 
     # Marble thermopolium counter under the canopy
     hf.bm_add_box(bm, Vector((-1.18, -0.30, 0.48)), (2.40, 0.88, 0.96), 2, bevel=0.025)
@@ -678,14 +690,14 @@ def build_tavern_cluster(col: bpy.types.Collection, pal: dict[str, bpy.types.Mat
     hf.bm_add_lathe(bm, Vector((tx - 0.24, ty, 0.83)), [(0.08, 0.0), (0.13, 0.14), (0.11, 0.28), (0.05, 0.38), (0.08, 0.42)], 10, 4, smooth=True)
     cf._bm_add_sphere(bm, Vector((tx + 0.34, ty + 0.08, 0.90)), (0.16, 0.15, 0.08), 10, subdiv=1)
 
-    # Giant wine dolium vat, leaning amphorae & produce basket on the street edge
-    hf.bm_add_lathe(bm, Vector((-2.48, 0.86, 0.0)), [(0.26, 0.0), (0.50, 0.28), (0.58, 0.58), (0.44, 0.94), (0.34, 1.06), (0.42, 1.12)], 14, 3, smooth=True)
+    # Giant wine dolium vat cleanly clear of front-left post (-2.55, 1.25), leaning amphorae & produce basket!
+    hf.bm_add_lathe(bm, Vector((-2.98, 0.42, 0.0)), [(0.26, 0.0), (0.50, 0.28), (0.56, 0.58), (0.44, 0.94), (0.34, 1.06), (0.42, 1.12)], 14, 3, smooth=True)
     hf.bm_add_amphora(bm, Vector((0.36, -1.04, 0.0)), 4, 5, rot=(0.06, -0.05, 0.4), style="dressel20", scale=1.05)
     hf.bm_add_amphora(bm, Vector((0.76, -1.08, 0.0)), 3, 5, rot=(-0.08, 0.05, -0.3), style="dressel24", scale=1.05)
     hf.bm_add_lathe(bm, Vector((2.68, -0.68, 0.0)), [(0.24, 0.0), (0.32, 0.28), (0.34, 0.40)], 12, 13, smooth=True)
 
-    # Warm glowing tavern lantern hanging over the front corner!
-    _add_hanging_lantern(bm, Vector((0.25, 1.25, 2.46)), 0.48, 11, 12, scale=1.22)
+    # Warm glowing tavern lantern tucked high over front corner (>=2.45m clearance!)
+    _add_hanging_lantern(bm, Vector((0.25, 1.25, 2.68)), 0.26, 11, 12, scale=0.92)
     nf.link_bm("Tavern_Cluster_Roman", bm, mats, col)
 
 
@@ -696,31 +708,32 @@ def build_covered_wagon(col: bpy.types.Collection, pal: dict[str, bpy.types.Mate
         pal["timber_oak"],   # 0
         pal["timber_dark"],  # 1
         pal["iron_forged"],  # 2
-        pal["linen_cream"],  # 3
-        pal["linen_warm"],   # 4
-        pal["burlap_tan"],   # 5
+        pal["canopy_cream"], # 3 (rigid arched canvas tilt — never detaches from wagon ribs!)
+        pal["canopy_warm"],  # 4 (rigid arched canvas tilt)
+        pal["canopy_warm"],  # 5 (sacks stowed rigidly inside bed — zero billowing out of wagon!)
         pal["clay_amphora"], # 6
         pal["hemp_rope"],    # 7
     ]
     # Heavy oak wagon chassis & slatted sideboards (length along X)
-    hf.bm_add_box(bm, Vector((-0.35, 0.0, 0.82)), (3.55, 1.66, 0.16), 1, bevel=0.02)
+    hf.bm_add_box(bm, Vector((-0.35, 0.0, 0.87)), (3.55, 1.66, 0.16), 1, bevel=0.02)
     for sy in (-0.80, 0.80):
-        hf.bm_add_box(bm, Vector((-0.35, sy, 1.18)), (3.52, 0.10, 0.56), 0, bevel=0.015)
-    hf.bm_add_box(bm, Vector((-2.08, 0.0, 1.18)), (0.10, 1.62, 0.56), 0, bevel=0.015)
+        hf.bm_add_box(bm, Vector((-0.35, sy, 1.23)), (3.52, 0.10, 0.56), 0, bevel=0.015)
+    hf.bm_add_box(bm, Vector((-2.08, 0.0, 1.23)), (0.10, 1.62, 0.56), 0, bevel=0.015)
     # Long oak draught tongue & yoke crossbar projecting forward (+X)
-    hf.bm_add_box(bm, Vector((2.28, 0.0, 0.72)), (2.25, 0.12, 0.12), 1, rot=(0.0, 0.14, 0.0), bevel=0.014)
-    hf.bm_add_box(bm, Vector((3.12, 0.0, 0.62)), (0.16, 1.48, 0.13), 0, bevel=0.016)
-    # 4 sturdy iron-rimmed 10-spoke wheels (larger rear wheels!)
+    hf.bm_add_box(bm, Vector((2.28, 0.0, 0.77)), (2.25, 0.12, 0.12), 1, rot=(0.0, 0.14, 0.0), bevel=0.014)
+    hf.bm_add_box(bm, Vector((3.12, 0.0, 0.67)), (0.16, 1.48, 0.13), 0, bevel=0.016)
+    # 4 sturdy iron-rimmed 10-spoke wheels (axle lifted by tire radius 0.062 so bottom sits flush at Z=0.0!)
     for wx, wr in ((-1.38, 0.76), (0.68, 0.64)):
-        hf.bm_add_lathe(bm, Vector((wx, 0.0, wr)), [(0.08, -0.98), (0.08, 0.98)], 8, 1, rot=(math.pi * 0.5, 0.0, 0.0), smooth=True)
+        wz = wr + 0.062
+        hf.bm_add_lathe(bm, Vector((wx, 0.0, wz)), [(0.08, -0.98), (0.08, 0.98)], 8, 1, rot=(math.pi * 0.5, 0.0, 0.0), smooth=True)
         for sy in (-0.94, 0.94):
-            rim = [Vector((wx + math.cos(a) * wr, sy, wr + math.sin(a) * wr)) for a in [i * math.tau / 16.0 for i in range(17)]]
+            rim = [Vector((wx + math.cos(a) * wr, sy, wz + math.sin(a) * wr)) for a in [i * math.tau / 16.0 for i in range(17)]]
             nf.bm_add_tube(bm, rim, [0.055] * len(rim), 6, 0, cap_top=False)
-            tire = [Vector((wx + math.cos(a) * (wr + 0.04), sy, wr + math.sin(a) * (wr + 0.04))) for a in [i * math.tau / 16.0 for i in range(17)]]
+            tire = [Vector((wx + math.cos(a) * (wr + 0.04), sy, wz + math.sin(a) * (wr + 0.04))) for a in [i * math.tau / 16.0 for i in range(17)]]
             nf.bm_add_tube(bm, tire, [0.022] * len(tire), 5, 2, cap_top=False)
             for s in range(10):
                 a = s * (math.tau / 10.0)
-                nf.bm_add_tube(bm, [Vector((wx, sy, wr)), Vector((wx + math.cos(a) * (wr - 0.03), sy, wr + math.sin(a) * (wr - 0.03)))], [0.032, 0.026], 5, 1)
+                nf.bm_add_tube(bm, [Vector((wx, sy, wz)), Vector((wx + math.cos(a) * (wr - 0.03), sy, wz + math.sin(a) * (wr - 0.03)))], [0.032, 0.026], 5, 1)
 
     # Solid arched canvas tilt canopy over bentwood ribs
     segs_x, segs_a = 8, 10
@@ -736,8 +749,8 @@ def build_covered_wagon(col: bpy.types.Collection, pal: dict[str, bpy.types.Mate
             ang = (ia / segs_a) * math.pi
             ro = 0.86 + rib_bump
             ri = ro - 0.04
-            y_o, z_o = math.cos(ang) * ro, 1.46 + math.sin(ang) * (1.24 + rib_bump)
-            y_i, z_i = math.cos(ang) * ri, 1.46 + math.sin(ang) * (1.20 + rib_bump)
+            y_o, z_o = math.cos(ang) * ro, 1.51 + math.sin(ang) * (1.24 + rib_bump)
+            y_i, z_i = math.cos(ang) * ri, 1.51 + math.sin(ang) * (1.20 + rib_bump)
             row_o.append(bm.verts.new(Vector((x, y_o, z_o))))
             row_i.append(bm.verts.new(Vector((x, y_i, z_i))))
         outer_g.append(row_o)
@@ -751,10 +764,10 @@ def build_covered_wagon(col: bpy.types.Collection, pal: dict[str, bpy.types.Mate
             f2.material_index = 4
             f2.smooth = True
 
-    # Visible stacked burlap grain sacks inside wagon & unloaded oak barrel + amphorae beside the rear wheel!
-    for sx, sy, sz in ((-1.72, -0.32, 1.18), (-1.72, 0.34, 1.18), (-1.62, 0.0, 1.48)):
+    # Visible stacked grain sacks inside wagon & unloaded Dressel amphorae beside rear wheel (authentic from -500 BCE!)
+    for sx, sy, sz in ((-1.72, -0.32, 1.23), (-1.72, 0.34, 1.23), (-1.62, 0.0, 1.53)):
         cf._bm_add_sphere(bm, Vector((sx, sy, sz)), (0.34, 0.30, 0.24), 5, subdiv=2)
-    hf.bm_add_barrel(bm, Vector((-2.48, 0.82, 0.44)), 0.36, 0.88, 0, 2)
+    hf.bm_add_amphora(bm, Vector((-2.48, 0.72, 0.0)), 6, 0, rot=(0.08, -0.05, 0.8), style="dressel20", scale=1.08)
     hf.bm_add_amphora(bm, Vector((-2.56, -0.58, 0.0)), 6, 0, rot=(0.14, 0.06, 0.4), style="dressel20", scale=1.08)
     hf.bm_add_amphora(bm, Vector((-2.24, -1.04, 0.0)), 6, 0, rot=(-0.08, -0.10, -0.2), style="dressel24", scale=1.02)
     nf.link_bm("Covered_Wagon_Plaustrum_Roman", bm, mats, col)
@@ -887,8 +900,8 @@ def build_plaza_tree_planter(col: bpy.types.Collection, pal: dict[str, bpy.types
             fork_tip = p1 + b_dir * 0.55 + side_b * (fork_s * 0.52) + Vector((0.0, 0.0, 0.38))
             nf.bm_add_tube(bm, [mid.lerp(p1, 0.68), fork_tip], [0.068, 0.024], 5, 6)
 
-    # Cozy hanging bronze lantern suspended from the lowest horizontal bough!
-    _add_hanging_lantern(bm, Vector((1.22, 0.52, 3.56)), 0.58, 12, 13, scale=1.22)
+    # Cozy hanging bronze lantern anchored directly into Bough 0 underside (z=3.78, zero air gap!)
+    _add_hanging_lantern(bm, Vector((1.22, 0.52, 3.78)), 0.72, 12, 13, scale=1.16)
     nf.link_bm("Plaza_Tree_Planter_Roman", bm, mats, col)
 
 

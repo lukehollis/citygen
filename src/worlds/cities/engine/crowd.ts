@@ -6,16 +6,16 @@
 // viewing the same year on the shared Rome world clock see the same citizens in roughly the same
 // streets, plazas, and interior rooms — with zero per-NPC network traffic and zero frame-rate drift.
 import {
-  BoxGeometry, BufferGeometry, Camera, Color, CylinderGeometry, DynamicDrawUsage, Frustum, Group, IcosahedronGeometry,
+  BoxGeometry, BufferAttribute, BufferGeometry, Camera, Color, CylinderGeometry, DynamicDrawUsage, Frustum, Group, IcosahedronGeometry,
   InstancedBufferAttribute, InstancedMesh, Matrix4, MeshLambertMaterial, Object3D, Quaternion, Sphere, Vector3,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { crowdMesh, type AnimName, type CharacterAsset } from './characters'
 import type { Flow } from './economy'
-import type { V2 } from './geo'
 import { buildDailyPlan, dayPlanStopAt, type DayPlanStop, type PlanPlace, type PlannedActivity } from './dayPlan'
 import { lifeStageForAge, type CitizenRecord, type RomanPopulationRegistry } from './demographics'
 import type { Places } from './places'
+import { isChristianBasilica } from './interiorEvolution'
 import type { InteriorDestination } from './interiors'
 import type { RomanInteriorLibrary } from './interiorLibrary'
 import { mark, t } from './i18n'
@@ -24,23 +24,27 @@ import type { GeneratedCity } from './generate'
 import { lookFor, type Carry, type Headwear, type Palette, type RoleLook } from './palette'
 import { makeRng } from './rng'
 import { romanCalendarFor, type RomanCalendarDay } from './romanCalendar'
-import { nearestNodeFinder } from './streets'
+import { connectedNodeFinder } from './streets'
 import type { CityPlan, Culture } from './types'
 import { WORLD_DAY_SECONDS } from './worldClock'
+import { createEmptyWalkSurfaceData, createWalkSurfaceIndex, type WalkSurfaceIndex } from './walkSurface'
 import {
   LivingRomanWorld,
+  isMilitaryRole,
+  militaryProfileFor,
   type AgentEconomySnapshot,
   type CarriedPropKind,
   type CityEconomySummary,
   type ShopEconomySnapshot,
 } from './livingWorld'
 import { CONDITION_CODE, type RealityYearState } from './realityTypes'
+import { cityUniforms } from './materials'
 
 const WALK_SPEED = 1.35 // m/s baseline Roman pedestrian pace
 const FIGURE_SCALE = 1.15 // a little larger than life, so people read from above
-const UPDATE_RADIUS = 480 // people farther from the RTS camera than this are not drawn
+const UPDATE_RADIUS = 520 // people farther from the camera than this are not drawn
 const ROUTE_SOLVE_RADIUS = UPDATE_RADIUS + 90
-const MAX_CACHED_ROUTES = 6000
+const MAX_CACHED_ROUTES = 8000
 const SHOP_GRID_CELL = 200
 
 type PartName =
@@ -145,36 +149,22 @@ function hashUnit(seed: number, salt: number): number {
   return hashU32(seed, salt) / 4294967296
 }
 
-function triangleSurfaceY(
-  x: number, z: number,
-  a: V2, b: V2, c: V2,
-  ay: number, by: number, cy: number,
-): number | null {
-  const den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
-  if (Math.abs(den) < 1e-9) return null
-  const wa = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (z - c[1])) / den
-  const wb = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (z - c[1])) / den
-  const wc = 1 - wa - wb
-  if (wa < -1e-7 || wb < -1e-7 || wc < -1e-7) return null
-  return wa * ay + wb * by + wc * cy
-}
-
 /** roles whose people work in shops and carry goods */
 const WORKING_ROLES = new Set(['plebeian', 'woman', 'merchant', 'slave', 'peasant', 'worker', 'commoner', 'craftsman', 'farmer', 'citizen', 'resident', 'commuter', 'scribe'])
 const CARRYING_ROLES = new Set(['plebeian', 'slave', 'peasant', 'worker', 'commoner', 'farmer', 'craftsman'])
 
 const OUTDOOR_SHARE_BY_ACTIVITY: Record<PlannedActivity, number> = {
-  patrol: 0.86,
-  freight: 0.82,
-  market: 0.64,
-  leisure: 0.62,
-  civic: 0.54,
-  gym: 0.42,
-  worship: 0.4,
-  work: 0.36,
-  meal: 0.34,
-  school: 0.28,
-  home: 0.24,
+  patrol: 0.95,
+  freight: 0.94,
+  market: 0.90,
+  leisure: 0.90,
+  civic: 0.88,
+  gym: 0.78,
+  worship: 0.78,
+  work: 0.78,
+  meal: 0.64,
+  school: 0.60,
+  home: 0.48,
 }
 
 /** Compressed adjacency of the street graph, with edge lengths */
@@ -315,7 +305,9 @@ function partGeometries(voxel: boolean): Record<PartName, BufferGeometry> {
 }
 
 const LONG = new Set(['toga', 'robe', 'dress', 'long_tunic'])
-const OPEN_PLACES = new Set(['forum', 'plaza', 'market', 'baths', 'harbor', 'stoa', 'circus', 'amphitheater', 'temple', 'basilica', 'mosque', 'church', 'cathedral', 'station', 'arena', 'theater', 'stadium'])
+// Only genuinely open civic/market/harbor spaces use free-roaming piazza strolls;
+// enclosed roofed buildings (temples, basilicas, baths, churches, theaters) stroll on adjacent streets/forecourts.
+const OPEN_PLACES = new Set(['forum', 'plaza', 'agora', 'market', 'harbor'])
 const SKIRTED = new Set(['tunic', 'kilt', 'armor', 'coat'])
 
 const CARRIED_PROP_KINDS: readonly Exclude<CarriedPropKind, 'none'>[] = ['basket', 'amphora', 'scroll', 'sack', 'lantern']
@@ -325,6 +317,20 @@ function buildCarriedPropGeometries(): Record<Exclude<CarriedPropKind, 'none'>, 
     new BoxGeometry(w, h, d).translate(x, y, z)
   const cyl = (rt: number, rb: number, h: number, x: number, y: number, z: number, seg = 6) =>
     new CylinderGeometry(rt, rb, h, seg).translate(x, y, z)
+  const paint = (g: BufferGeometry, hex: string): BufferGeometry => {
+    const out = g.index ? g.toNonIndexed() : g
+    if (out !== g) g.dispose()
+    const col = new Color(hex)
+    const count = out.getAttribute('position').count
+    const arr = new Float32Array(count * 3)
+    for (let i = 0; i < count; i++) {
+      arr[i * 3] = col.r
+      arr[i * 3 + 1] = col.g
+      arr[i * 3 + 2] = col.b
+    }
+    out.setAttribute('color', new BufferAttribute(arr, 3))
+    return out
+  }
   const mergeParts = (parts: BufferGeometry[]): BufferGeometry => {
     const normalized = parts.map(p => (p.index ? p.toNonIndexed() : p))
     const merged = mergeGeometries(normalized, false)
@@ -337,22 +343,29 @@ function buildCarriedPropGeometries(): Record<Exclude<CarriedPropKind, 'none'>, 
   }
   return {
     basket: mergeParts([
-      cyl(0.20, 0.14, 0.19, 0.30, 0.96, 0.16, 7),
-      new IcosahedronGeometry(0.14, 0).translate(0.30, 1.07, 0.16),
+      paint(cyl(0.20, 0.14, 0.19, 0.30, 0.96, 0.16, 7), '#c89b56'),
+      paint(new IcosahedronGeometry(0.135, 0).scale(1.05, 0.72, 1.05).translate(0.30, 1.07, 0.16), '#8f3932'),
     ]),
     amphora: mergeParts([
-      cyl(0.11, 0.06, 0.28, 0.27, 1.30, 0.08, 7),
-      cyl(0.05, 0.08, 0.13, 0.27, 1.48, 0.08, 6),
+      // Classic tapered Dressel belly + slender neck + flared rim + twin ear-handles
+      paint(cyl(0.11, 0.055, 0.27, 0.28, 1.29, 0.08, 7), '#c46a42'),
+      paint(cyl(0.055, 0.075, 0.11, 0.28, 1.47, 0.08, 6), '#c46a42'),
+      paint(cyl(0.088, 0.055, 0.045, 0.28, 1.545, 0.08, 6), '#d27c52'),
+      paint(box(0.028, 0.13, 0.028, 0.28 + 0.095, 1.44, 0.08), '#b55c37'),
+      paint(box(0.028, 0.13, 0.028, 0.28 - 0.095, 1.44, 0.08), '#b55c37'),
     ]),
-    scroll: cyl(0.038, 0.038, 0.32, 0, 0, 0, 6).rotateZ(Math.PI / 2).translate(-0.27, 1.06, 0.20),
+    scroll: paint(cyl(0.038, 0.038, 0.32, 0, 0, 0, 6).rotateZ(Math.PI / 2).translate(-0.27, 1.06, 0.20), '#efe5c8'),
     sack: mergeParts([
-      new IcosahedronGeometry(0.19, 0).scale(0.95, 1.2, 0.85).translate(-0.22, 1.50, -0.09),
-      cyl(0.06, 0.09, 0.09, -0.22, 1.71, -0.09, 6),
+      // Shifted cleanly outward over left shoulder (x=-0.34, y=1.44) — zero head intersection!
+      paint(new IcosahedronGeometry(0.18, 0).scale(0.92, 1.15, 0.85).translate(-0.34, 1.42, -0.09), '#b89a6e'),
+      paint(cyl(0.055, 0.085, 0.08, -0.34, 1.61, -0.09, 6), '#a28256'),
     ]),
     lantern: mergeParts([
-      box(0.03, 0.12, 0.03, 0.30, 1.18, 0.34),
-      cyl(0.09, 0.08, 0.18, 0.30, 1.04, 0.34, 6),
-      cyl(0.11, 0.04, 0.06, 0.30, 1.15, 0.34, 6),
+      // Dark cast bronze handle, base pan & RIGHT-SIDE-UP conical hood + bright glowing amber oil core!
+      paint(box(0.028, 0.12, 0.028, 0.30, 1.22, 0.34), '#3d332b'),
+      paint(cyl(0.038, 0.115, 0.065, 0.30, 1.155, 0.34, 7), '#4b3f34'),
+      paint(cyl(0.095, 0.075, 0.035, 0.30, 0.945, 0.34, 7), '#4b3f34'),
+      paint(cyl(0.078, 0.074, 0.16, 0.30, 1.04, 0.34, 7), '#ffe085'),
     ]),
   }
 }
@@ -363,6 +376,9 @@ export class Crowd {
   private agents: Agent[] = []
   private meshes = new Map<PartName, InstancedMesh>()
   private carriedPropMeshes = new Map<Exclude<CarriedPropKind, 'none'>, InstancedMesh>()
+  /** Stride-5 buffer `[flameX, flameY, flameZ, footY, scale]` of currently visible carried night lanterns */
+  private activeLanterns = new Float32Array(256 * 5)
+  private activeLanternCount = 0
   private pois: GeneratedCity['pois']
   private poiByNode = new Map<number, GeneratedCity['pois'][number]>()
   private homes: GeneratedCity['homes']
@@ -372,7 +388,7 @@ export class Crowd {
   private tmp = new Matrix4()
   private q = new Quaternion()
   private zero = new Matrix4().makeScale(0, 0, 0)
-  private pathBudget = 16
+  private pathBudget = 64
   private footSurfaceSampler: CrowdFootSurfaceSampler | null = null
 
   private chars: CharacterAsset[] = []
@@ -398,6 +414,7 @@ export class Crowd {
   private interiorKey: string | null = null
   private interiorFloor: number | null = null
   private city: GeneratedCity
+  private walkSurface: WalkSurfaceIndex
   /** shops standing in the year: lot, nearest street node, what it sells & needs */
   private shops: { lot: number; node: number; x: number; z: number; tradeId: string; tradeLabel: string; sells: string[]; needs: string[]; label: string; labelShown: string }[] = []
   private shopByLot = new Map<number, { lot: number; node: number; x: number; z: number; tradeId: string; tradeLabel: string; sells: string[]; needs: string[]; label: string; labelShown: string }>()
@@ -409,9 +426,18 @@ export class Crowd {
   /** Active non-baseline counterfactual reality state (null on canonical baseline) */
   private realityState: RealityYearState | null = null
 
-  constructor(city: GeneratedCity, plan: CityPlan, pal: Palette, voxel: boolean, maxPeople = 2500, chars: CharacterAsset[] = [], people?: number, year = 0, society?: Society) {
+  constructor(city: GeneratedCity, plan: CityPlan, pal: Palette, voxel: boolean, maxPeople = 2500, chars: CharacterAsset[] = [], people?: number, year = 0, society?: Society, walkSurface?: WalkSurfaceIndex) {
     this.society = society ?? null
     this.city = city
+    this.walkSurface = walkSurface ?? createWalkSurfaceIndex({
+      data: city.walkSurface ?? createEmptyWalkSurfaceData(),
+      lifeTable: city.lifeTable,
+      ground: city.ground,
+      groundRelief: city.groundRelief,
+      chunkSize: city.chunkSize,
+      wetAt: city.wetAt,
+      lots: city.lots,
+    })
     const yr = Math.round(year)
     this.graph = new Graph(city.nav.nodes, city.nav.edges, city.nav.edgeLife)
     this.year = yr
@@ -426,16 +452,38 @@ export class Crowd {
     if (this.graph.size < 2) return
 
     const total = people ?? plan.population?.total ?? 20000
-    const count = Math.max(200, Math.min(maxPeople, Math.round(Math.sqrt(total) * 4)))
+    const count = Math.max(200, Math.min(maxPeople, Math.round(Math.sqrt(total) * 7.8)))
     const roles = (plan.population?.roles?.length ? plan.population.roles : pal.defaultRoles).filter(r => r.share > 0)
     const sum = roles.reduce((s, r) => s + r.share, 0) || 1
     const rng = makeRng(42)
+    // Partition homes by radial urban density so the dense monumental core (Forum, Palatine,
+    // Subura, Campus Martius, Pantheon, Colosseum) is never starved by the huge outer suburban area.
+    const innerHomes: GeneratedCity['homes'] = []
+    const midHomes: GeneratedCity['homes'] = []
+    const outerHomes: GeneratedCity['homes'] = []
+    for (const h of this.homes) {
+      const hx = this.graph.nodes[h.node * 3]
+      const hz = this.graph.nodes[h.node * 3 + 2]
+      const r = Math.hypot(hx, hz)
+      if (r <= 650) innerHomes.push(h)
+      else if (r <= 1200) midHomes.push(h)
+      else outerHomes.push(h)
+    }
+    const pickWeightedHome = () => {
+      const u = rng()
+      if (u < 0.46 && innerHomes.length) return rng.pick(innerHomes)
+      if (u < 0.82 && midHomes.length) return rng.pick(midHomes)
+      if (outerHomes.length) return rng.pick(outerHomes)
+      if (midHomes.length) return rng.pick(midHomes)
+      if (innerHomes.length) return rng.pick(innerHomes)
+      return rng.pick(this.homes)
+    }
     for (let i = 0; i < count; i++) {
       let pick = rng() * sum, role = roles[0].role
       for (const r of roles) { if ((pick -= r.share) <= 0) { role = r.role; break } }
       const look = lookFor(pal, role)
       this.roleOf[role] = look
-      const homeRec = rng.pick(this.homes)
+      const homeRec = pickWeightedHome()
       const home = homeRec.node
       const validLot = homeRec.lot >= 0 ? homeRec.lot : (this.homes.find(h => h.lot >= 0)?.lot ?? 0)
       const skin = new Color(rng.pick(pal.skin)), hair = new Color(rng.pick(pal.hair))
@@ -544,16 +592,38 @@ export class Crowd {
     if (!this.agents.length) return
     const geos = buildCarriedPropGeometries()
     const matSpecs: Record<Exclude<CarriedPropKind, 'none'>, MeshLambertMaterial> = {
-      basket: new MeshLambertMaterial({ color: '#c89b56', flatShading: true }),
-      amphora: new MeshLambertMaterial({ color: '#c0653e', flatShading: true }),
-      scroll: new MeshLambertMaterial({ color: '#efe5c8', flatShading: true }),
-      sack: new MeshLambertMaterial({ color: '#b89a6e', flatShading: true }),
-      lantern: new MeshLambertMaterial({
-        color: '#ffe092',
-        emissive: '#ff9824',
-        emissiveIntensity: 1.85,
-        flatShading: true,
-      }),
+      basket: new MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+      amphora: new MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+      scroll: new MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+      sack: new MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+      lantern: (() => {
+        const lm = new MeshLambertMaterial({
+          vertexColors: true,
+          flatShading: true,
+        })
+        lm.onBeforeCompile = shader => {
+          shader.uniforms['uNight'] = cityUniforms.uNight
+          shader.uniforms['uTime'] = cityUniforms.uTime
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', `#include <common>\nvarying vec3 vLanternWorld;`)
+            .replace(
+              '#include <worldpos_vertex>',
+              `#include <worldpos_vertex>\nvLanternWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;`,
+            )
+          shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', `#include <common>\nuniform float uNight;\nuniform float uTime;\nvarying vec3 vLanternWorld;`)
+            .replace(
+              '#include <emissivemap_fragment>',
+              `#include <emissivemap_fragment>
+              // Only the warm amber horn/glass core emits light; bronze handle, hood & pan stay dark bronze
+              float coreMask = smoothstep(0.45, 0.72, diffuseColor.r) * smoothstep(0.32, 0.58, diffuseColor.g);
+              float flick = 0.90 + 0.10 * sin(uTime * 6.2 + vLanternWorld.x * 1.9 + vLanternWorld.z * 2.3);
+              totalEmissiveRadiance += vec3(1.22, 0.78, 0.26) * coreMask * (0.45 + uNight * 2.45) * flick;`,
+            )
+        }
+        lm.customProgramCacheKey = () => 'tg-crowd-lantern-v1'
+        return lm
+      })(),
     }
     for (const kind of CARRIED_PROP_KINDS) {
       const mesh = new InstancedMesh(geos[kind], matSpecs[kind], Math.max(1, this.agents.length))
@@ -718,6 +788,61 @@ export class Crowd {
     return { solved: true, route: built }
   }
 
+  /**
+   * Deterministically attenuate a lateral street offset along the SAME side with real pedestrian
+   * body clearance (`0.34 m` radius) so narrow alleys, monument balustrades, noticeboards, stalls,
+   * benches, and columns never let walkers clip through props or walls.
+   */
+  private resolveWalkableOffset(
+    cx: number,
+    cz: number,
+    nx: number,
+    nz: number,
+    offset: number,
+  ): { x: number; y: number; z: number } {
+    const center = this.walkSurface.sample(cx, cz, this.year)
+    const centerClear = center.walkable ? this.walkSurface.isClearPoint(cx, cz, this.year, 0.34, 0.80) : null
+    if (centerClear && Math.abs(offset) < 0.05) return { x: cx, y: centerClear.y, z: cz }
+    if (Math.abs(offset) >= 0.05) {
+      for (const scale of [1.0, 0.60, 0.25]) {
+        const tx = cx + nx * offset * scale
+        const tz = cz + nz * offset * scale
+        const res = this.walkSurface.isClearPoint(tx, tz, this.year, 0.34, 0.80)
+        if (res && Math.abs(res.y - center.y) <= 0.85) {
+          return { x: tx, y: res.y, z: tz }
+        }
+      }
+    }
+    if (centerClear) return { x: cx, y: centerClear.y, z: cz }
+    // Centerline itself grazes a solid prop, balustrade wall, or monument corner: bypass cleanly
+    // using strictly ascending lateral distances so pedestrians sidestep gently instead of leaping across the street.
+    const sign = offset >= 0 ? 1 : -1
+    for (const dist of [0.55, -0.55, 1.15, -1.15, 1.80, -1.80, 2.45, -2.45]) {
+      const tx = cx + nx * dist * sign
+      const tz = cz + nz * dist * sign
+      const res = this.walkSurface.isClearPoint(tx, tz, this.year, 0.34, 0.80)
+      if (res && Math.abs(res.y - center.y) <= 1.25) {
+        return { x: tx, y: res.y, z: tz }
+      }
+    }
+    // Wide prop/stall fallback: search 8 compass directions anchored to the preferred normal side
+    // so consecutive frames stay coherent on the same side of an obstacle without oscillating.
+    const baseAng = Math.atan2(nz * sign, nx * sign)
+    for (const r of [1.0, 1.75, 2.5]) {
+      for (const dk of [0, 1, -1, 2, -2, 3, -3, 4]) {
+        const a = baseAng + (dk / 8) * Math.PI * 2
+        const tx = cx + Math.cos(a) * r
+        const tz = cz + Math.sin(a) * r
+        const res = this.walkSurface.isClearPoint(tx, tz, this.year, 0.34, 0.80)
+        if (res && Math.abs(res.y - center.y) <= 1.35) {
+          return { x: tx, y: res.y, z: tz }
+        }
+      }
+    }
+    if (center.walkable) return { x: cx, y: center.y, z: cz }
+    return { x: cx, y: center.y, z: cz }
+  }
+
   private sampleRoutePoint(route: CachedRoute, dist: number, offset: number): { x: number; y: number; z: number; heading: number; node: number } {
     const pos = this.graph.nodes
     const cum = route.cumDist
@@ -733,14 +858,14 @@ export class Crowd {
     const segLen = Math.max(0.001, cum[lo + 1] - cum[lo])
     const t = Math.max(0, Math.min(1, (d - cum[lo]) / segLen))
     const p0 = nodes[lo], p1 = nodes[lo + 1]
-    const x0 = pos[p0 * 3], y0 = pos[p0 * 3 + 1], z0 = pos[p0 * 3 + 2]
-    const x1 = pos[p1 * 3], y1 = pos[p1 * 3 + 1], z1 = pos[p1 * 3 + 2]
+    const x0 = pos[p0 * 3], z0 = pos[p0 * 3 + 2]
+    const x1 = pos[p1 * 3], z1 = pos[p1 * 3 + 2]
     const dx = (x1 - x0) / segLen
     const dz = (z1 - z0) / segLen
-    const x = x0 + (x1 - x0) * t - dz * offset
-    const z = z0 + (z1 - z0) * t + dx * offset
-    const y = y0 + (y1 - y0) * t
-    return { x, y, z, heading: Math.atan2(dx, dz), node: t < 0.5 ? p0 : p1 }
+    const cx = x0 + (x1 - x0) * t
+    const cz = z0 + (z1 - z0) * t
+    const placed = this.resolveWalkableOffset(cx, cz, -dz, dx, offset)
+    return { x: placed.x, y: placed.y, z: placed.z, heading: Math.atan2(dx, dz), node: t < 0.5 ? p0 : p1 }
   }
 
   private sampleRouteSmooth(route: CachedRoute, dist: number, offset: number, reverse = false): { x: number; y: number; z: number; heading: number; node: number } {
@@ -755,56 +880,31 @@ export class Crowd {
     return { x: p.x, y: p.y, z: p.z, heading, node: p.node }
   }
 
-  private terrainY(x: number, z: number): number {
-    const g = this.city.ground
-    const n = Math.round(Math.sqrt(g.positions.length / 3))
-    if (n < 2) return 0
-    const half = -g.positions[0], cell = g.positions[3] - g.positions[0]
-    const fi = Math.max(0, Math.min(n - 1.001, (x + half) / cell))
-    const fj = Math.max(0, Math.min(n - 1.001, (z + half) / cell))
-    const i = Math.floor(fi), j = Math.floor(fj), tx = fi - i, tz = fj - j
-    const y = (a: number, b: number) => g.positions[((j + b) * n + i + a) * 3 + 1]
-    const ya = y(0, 0), yb = y(1, 0), yc = y(1, 1), yd = y(0, 1)
-    if ((i + j) % 2) {
-      return tz >= tx
-        ? ya + (yd - ya) * (tz - tx) + (yc - ya) * tx
-        : ya + (yb - ya) * (tx - tz) + (yc - ya) * tz
-    }
-    return tx + tz <= 1
-      ? ya + (yb - ya) * tx + (yd - ya) * tz
-      : yc + (yb - yc) * (1 - tz) + (yd - yc) * (1 - tx)
-  }
-
   private exteriorSurfaceY(x: number, z: number): number {
-    let surfaceY = this.terrainY(x, z)
-    const size = this.city.chunkSize
-    const quads = this.city.groundRelief[`${Math.floor(x / size)},${Math.floor(z / size)}`]
-    if (!quads) return surfaceY
-    for (const quad of quads) {
-      if (this.year < quad.life.begun || this.year >= quad.life.to || quad.pts.length !== 4) continue
-      const [a, b, c, d] = quad.pts
-      const ta = this.terrainY(a[0], a[1]), tb = this.terrainY(b[0], b[1])
-      const tc = this.terrainY(c[0], c[1]), td = this.terrainY(d[0], d[1])
-      const ground = Math.min(ta, tb, tc, td) + 0.18
-      const rise = quad.life.from > quad.life.begun
-        ? Math.max(0, Math.min(1, (this.year - quad.life.begun) / (quad.life.from - quad.life.begun)))
-        : 1
-      const ay = ground + (ta + 0.18 - ground) * rise, by = ground + (tb + 0.18 - ground) * rise
-      const cy = ground + (tc + 0.18 - ground) * rise, dy = ground + (td + 0.18 - ground) * rise
-      const roadY = triangleSurfaceY(x, z, a, b, c, ay, by, cy) ?? triangleSurfaceY(x, z, a, c, d, ay, cy, dy)
-      if (roadY !== null) surfaceY = Math.max(surfaceY, roadY)
-    }
-    return surfaceY
+    return this.walkSurface.heightAt(x, z, this.year)
   }
 
   private groundAgent(a: Agent) {
-    const fallbackY = a.inside ? a.inside.y : this.exteriorSurfaceY(a.x, a.z)
-    const sampledY = this.footSurfaceSampler?.(a.x, a.z, fallbackY, a.inside ?? null)
-    a.y = sampledY !== null && sampledY !== undefined && Number.isFinite(sampledY) ? sampledY : fallbackY
+    if (a.inside) {
+      const sampledY = this.footSurfaceSampler?.(a.x, a.z, a.inside.y, a.inside)
+      a.y = sampledY !== null && sampledY !== undefined && Number.isFinite(sampledY) ? sampledY : a.inside.y
+      return
+    }
+    a.y = this.walkSurface.heightAt(a.x, a.z, this.year)
+  }
+
+  /** Visual-only micro-lift onto close-up 3D cobblestones without perturbing canonical UTC-lockstep `a.y`. */
+  private renderFootY(a: Agent): number {
+    if (a.inside || !this.footSurfaceSampler) return a.y
+    const sampledY = this.footSurfaceSampler(a.x, a.z, a.y, null)
+    if (sampledY !== null && sampledY !== undefined && Number.isFinite(sampledY) && sampledY > a.y && sampledY <= a.y + 0.14) {
+      return sampledY
+    }
+    return a.y
   }
 
   private hiddenFromView(a: Agent): boolean {
-    if (!a.inside) return false
+    if (!a.inside) return this.interiorKey !== null
     const key = a.inside.lot !== undefined ? `lot:${a.inside.lot}` : `site:${a.inside.siteId ?? ''}`
     return this.interiorKey !== key || this.interiorFloor !== a.inside.floor
   }
@@ -825,7 +925,8 @@ export class Crowd {
       if (this.heroAgents.has(agentIndex) || this.hiddenFromView(a)) continue
       if (a.hidden || a.absent || (a.x - cam.x) ** 2 + (a.z - cam.z) ** 2 > r2) continue
       this.groundAgent(a)
-      this.bounds.center.set(a.x, a.y + 0.9 * a.scale, a.z)
+      const footY = this.renderFootY(a)
+      this.bounds.center.set(a.x, footY + 0.9 * a.scale, a.z)
       if (camera && !this.frustum.intersectsSphere(this.bounds)) continue
       visibleForProps.push(agentIndex)
       const anim: AnimName = a.walking ? 'Walk' : a.talking ? 'Talk' : 'Idle'
@@ -836,7 +937,7 @@ export class Crowd {
       anims[a.char].setXYZW(i, clip.row, clip.frames, a.animPhase, fps)
       uvs[a.char].setXY(i, (a.variant % 2) * 0.5, Math.floor(a.variant / 2) * 0.5)
       this.q.setFromAxisAngle(up, a.heading)
-      pos.set(a.x, a.y, a.z)
+      pos.set(a.x, footY, a.z)
       scl.setScalar(a.scale)
       this.m.compose(pos, this.q, scl)
       this.charMeshes[a.char].setMatrixAt(i, this.m)
@@ -854,6 +955,7 @@ export class Crowd {
   }
 
   private updateCarriedProps(visibleIndices: number[]) {
+    this.activeLanternCount = 0
     if (!this.carriedPropMeshes.size) return
     const lw = this.ensureLivingWorld()
     const counts: Record<Exclude<CarriedPropKind, 'none'>, number> = {
@@ -870,17 +972,40 @@ export class Crowd {
       for (let idx = 0; idx < visibleIndices.length; idx++) {
         const agentIndex = visibleIndices[idx]
         const a = this.agents[agentIndex]
-        const prop = lw.carriedPropAt(agentIndex, this.lastHour, a.carrying)
+        const prop = lw.carriedPropAt(agentIndex, this.lastHour, a.carrying, a.walking)
         if (prop === 'none') continue
+        // Children never hoist heavy adult amphorae/grain sacks or lit oil lanterns
+        if (a.body === 'child' && (prop === 'sack' || prop === 'amphora' || prop === 'lantern')) continue
         const mesh = this.carriedPropMeshes.get(prop)
         if (!mesh) continue
         const slot = counts[prop]++
         const bob = a.walking ? Math.abs(Math.sin(a.phase)) * 0.045 : 0
+        const bodyScale = a.body === 'child' ? 0.64 : 1.0
+        const s = a.scale * bodyScale
+        const footY = this.renderFootY(a)
         this.q.setFromAxisAngle(up, a.heading)
-        pos.set(a.x, a.y + bob, a.z)
-        scl.setScalar(a.scale)
+        // Shift soldier night lanterns to left hand so they never clip baked GLB right-hand spear/gladius gear
+        const leftShift = this.chars.length > 0 && prop === 'lantern' && isMilitaryRole(a.role) ? -0.58 * s : 0
+        const cosH = Math.cos(a.heading)
+        const sinH = Math.sin(a.heading)
+        const sx = leftShift !== 0 ? cosH * leftShift : 0
+        const sz = leftShift !== 0 ? -sinH * leftShift : 0
+        pos.set(a.x + sx, footY + bob, a.z + sz)
+        scl.setScalar(s)
         this.m.compose(pos, this.q, scl)
         mesh.setMatrixAt(slot, this.m)
+        if (prop === 'lantern' && this.activeLanternCount < 256) {
+          // Exact world position of the glowing lantern horn core (local [0.30, 1.04, 0.34] rotated by heading)
+          const lx = 0.30 * s + leftShift
+          const lz = 0.34 * s
+          const o = this.activeLanternCount * 5
+          this.activeLanterns[o] = a.x + lx * cosH + lz * sinH
+          this.activeLanterns[o + 1] = footY + bob + 1.04 * s
+          this.activeLanterns[o + 2] = a.z - lx * sinH + lz * cosH
+          this.activeLanterns[o + 3] = footY
+          this.activeLanterns[o + 4] = s
+          this.activeLanternCount++
+        }
       }
     }
     for (const kind of CARRIED_PROP_KINDS) {
@@ -895,6 +1020,14 @@ export class Crowd {
     }
   }
 
+  /**
+   * Read-only view of currently visible carried night lanterns for `CityNightGlowLayer`.
+   * Each entry is 5 floats: `[flameX, flameY, flameZ, footY, scale]`.
+   */
+  getActiveLanterns(): { data: Float32Array; count: number } {
+    return { data: this.activeLanterns, count: this.activeLanternCount }
+  }
+
   private roleOf: Record<string, RoleLook> = {}
 
   private uses(a: Agent, name: PartName): boolean {
@@ -906,7 +1039,7 @@ export class Crowd {
       case 'bodyShort': return !LONG.has(g)
       case 'skirt': return SKIRTED.has(g)
       case 'drape': return g === 'toga' || !!(a.look.trim && g === 'robe')
-      default: return a.look.head === name || a.look.carry === name
+      default: return a.look.head === name || (!this.carriedPropMeshes.size && a.look.carry === name)
     }
   }
 
@@ -931,6 +1064,8 @@ export class Crowd {
     this.shops = []
     this.shopByLot.clear()
     this.shopGrid.clear()
+    this.livingWorld = null
+    this.syncAbsentState(yr, this.share)
     for (const a of this.agents) { a.work = null; a.flow = -1; a.leg = 0; a.carrying = null; a.engagedHold = undefined; a.positioned = false }
     this.assignWork(this.city, soc, yr)
   }
@@ -940,7 +1075,7 @@ export class Crowd {
     const yr = Math.round(year)
     const rng = makeRng(seedOf(soc.cityName, city.era.id, 'work'))
     const L = city.lots
-    const nearest = nearestNodeFinder(city.nav.nodes)
+    const nearest = connectedNodeFinder(city.nav, yr, this.walkSurface)
     this.shops = []
     this.shopByLot.clear()
     this.shopGrid.clear()
@@ -1008,6 +1143,8 @@ export class Crowd {
     for (const a of this.agents) {
       const prevId = a.citizen?.id
       const district = a.lot >= 0 ? soc.places.districtOf(a.lot) : undefined
+      const isMilitary = a.patrol || a.role === 'legionary' || a.role === 'soldier' || a.role === 'guard' || a.role === 'warrior'
+      const milOcc = isMilitary ? militaryProfileFor(yr, a.seed).occupation : undefined
       a.citizen = soc.demographics.citizenForSlot({
         slotSeed: a.dynastySeed,
         year: yr,
@@ -1015,7 +1152,7 @@ export class Crowd {
         role: a.role,
         body: a.body,
         district,
-        occupation: a.work?.occupation,
+        occupation: milOcc ?? a.work?.occupation,
       })
       if (prevId && prevId !== a.citizen.id) changedGeneration = true
     }
@@ -1061,19 +1198,20 @@ export class Crowd {
     const culture = soc.culture
     const standingPois = this.pois.filter(p => yr >= p.from && yr < p.to)
 
-    // Pre-index standing sites by Roman civic/religious/leisure function
+    // Pre-index standing sites by Roman civic/religious/leisure/military function
     const bathPois = standingPois.filter(p => ['baths', 'thermae', 'gymnasium'].includes(p.type))
     const paganPois = standingPois.filter(p => ['temple', 'round_temple', 'shrine', 'altar'].includes(p.type))
-    const churchPois = standingPois.filter(p => ['church', 'cathedral', 'monastery', 'synagogue'].includes(p.type))
+    const churchPois = standingPois.filter(p => ['church', 'cathedral', 'monastery', 'synagogue'].includes(p.type) || isChristianBasilica(p))
     const worshipPois = yr >= 391 && churchPois.length
       ? churchPois
       : yr >= 313 && churchPois.length
         ? [...churchPois, ...paganPois]
         : paganPois.length ? paganPois : standingPois
-    const civicPois = standingPois.filter(p => ['forum', 'agora', 'basilica', 'town_hall', 'palace'].includes(p.type))
-    const schoolPois = standingPois.filter(p => ['library', 'school', 'university', 'basilica', 'forum'].includes(p.type))
-    const leisurePois = standingPois.filter(p => ['theater', 'amphitheater', 'circus', 'stadium', 'arena', 'baths', 'forum', 'plaza'].includes(p.type))
-    const patrolPois = standingPois.filter(p => ['barracks', 'fortress', 'castle', 'gate', 'wall'].includes(p.type))
+    const civicPois = standingPois.filter(p => ['forum', 'agora', 'town_hall', 'palace', 'portico'].includes(p.type) || (p.type === 'basilica' && !isChristianBasilica(p)))
+    const schoolPois = standingPois.filter(p => ['library', 'school', 'university', 'forum', 'portico'].includes(p.type) || (p.type === 'basilica' && !isChristianBasilica(p)))
+    const leisurePois = standingPois.filter(p => ['theater', 'amphitheater', 'circus', 'stadium', 'arena', 'baths', 'forum', 'plaza', 'portico', 'palace', 'round_temple'].includes(p.type))
+    const patrolPois = standingPois.filter(p => ['barracks', 'fortress', 'castle', 'tower', 'gate', 'wall', 'palace', 'forum'].includes(p.type))
+    const activeGates = this.city.gateList.filter(g => yr >= g.from && yr < g.to && g.node >= 0 && g.node < this.graph.size)
     const freightPois = standingPois.filter(p => ['warehouse', 'granary', 'harbor', 'dock', 'market'].includes(p.type))
 
     const toSitePlace = (
@@ -1086,6 +1224,32 @@ export class Crowd {
       return { node: poi.node, activity, label: poi.name, labelShown: poi.name, interior: dest }
     }
 
+    // Iconic central Roman hubs (Forum, Imperial Fora, Palatine palaces, Pantheon, Saepta, Colosseum,
+    // Markets, Baths) draw heavy pedestrian crowds from every neighborhood across the city.
+    const ICONIC_HUB_TYPES = new Set(['forum', 'plaza', 'agora', 'palace', 'portico', 'round_temple', 'amphitheater', 'baths', 'thermae', 'market', 'basilica'])
+    const centralHubsFor = (pool: GeneratedCity['pois']) => {
+      const base = pool
+        .filter(p => Math.hypot(p.x, p.z) <= 1150 && ICONIC_HUB_TYPES.has(p.type))
+        .sort((a, b) => a.id.localeCompare(b.id))
+      const src = base.length ? base : pool.filter(p => Math.hypot(p.x, p.z) <= 1150).sort((a, b) => a.id.localeCompare(b.id))
+      const weighted: GeneratedCity['pois'] = []
+      for (const p of src) {
+        const w =
+          p.id === 'a-forum-square' ? 8
+            : p.type === 'palace' || p.type === 'amphitheater' ? 5
+              : p.type === 'forum' || p.type === 'plaza' || p.type === 'portico' || p.type === 'market' ? 4
+                : p.type === 'round_temple' || p.type === 'baths' || p.type === 'thermae' ? 3
+                  : 1
+        for (let k = 0; k < w; k++) weighted.push(p)
+      }
+      return weighted
+    }
+    const centralCivicHubs = centralHubsFor(civicPois)
+    const centralLeisureHubs = centralHubsFor(leisurePois)
+    const centralWorshipHubs = centralHubsFor(worshipPois)
+    const centralPatrolHubs = centralHubsFor(patrolPois)
+    const centralMarketHubs = centralHubsFor(standingPois.filter(p => ['forum', 'plaza', 'market', 'portico'].includes(p.type)))
+
     const nearestPlaces = (
       pool: GeneratedCity['pois'],
       hx: number,
@@ -1093,12 +1257,26 @@ export class Crowd {
       activity: PlanPlace['activity'],
       seed: number,
       limit = 5,
+      centralHubs?: GeneratedCity['pois'],
     ): PlanPlace[] => {
+      const hubSlots = centralHubs && centralHubs.length > 0 && limit >= 5 ? 3 : centralHubs && centralHubs.length > 0 && limit >= 4 ? 2 : 0
+      const localCount = Math.max(1, limit - hubSlots)
       const sorted = [...pool]
         .sort((p, q) => (Math.hypot(p.x - hx, p.z - hz) - Math.hypot(q.x - hx, q.z - hz)) || p.id.localeCompare(q.id))
-        .slice(0, limit)
+        .slice(0, localCount)
+      const picked = [...sorted]
+      if (centralHubs && centralHubs.length > 0 && picked.length < limit) {
+        const seenIds = new Set(picked.map(p => p.id))
+        for (let k = 0; k < 8 && picked.length < limit; k++) {
+          const hub = centralHubs[hashU32(seed, 911 + k * 29) % centralHubs.length]
+          if (!seenIds.has(hub.id)) {
+            seenIds.add(hub.id)
+            picked.push(hub)
+          }
+        }
+      }
       const out: PlanPlace[] = []
-      sorted.forEach((p, idx) => {
+      picked.forEach((p, idx) => {
         const place = toSitePlace(p, activity, seed + idx * 17)
         if (place) out.push(place)
       })
@@ -1123,20 +1301,44 @@ export class Crowd {
 
       const hx = this.graph.nodes[a.home * 3], hz = this.graph.nodes[a.home * 3 + 2]
 
-      // Nearest standing shops — EVERY stop resolves to a real labeled ground-floor shop interior!
-      const shopPool = this.nearestShopsFor(hx, hz, 8)
+      // Nearest standing shops plus iconic central market/forum/portico hubs so shoppers throng civic plazas too
+      const shopPool = this.nearestShopsFor(hx, hz, 6)
       const shopping: PlanPlace[] = []
       shopPool.forEach((sh, idx) => {
         const dest = interiors.lotDestination(sh.lot, 'market', a.seed + idx * 11, yr)
         if (dest) shopping.push({ node: sh.node, activity: 'market', label: sh.label, labelShown: sh.labelShown, interior: dest })
       })
+      if (centralMarketHubs.length) {
+        for (let k = 0; k < 2; k++) {
+          const mHub = centralMarketHubs[hashU32(a.seed, 977 + k * 31) % centralMarketHubs.length]
+          const place = toSitePlace(mHub, 'market', a.seed + 131 + k * 19)
+          if (place) shopping.push(place)
+        }
+      }
 
       const baths = nearestPlaces(bathPois.length ? bathPois : standingPois, hx, hz, 'gym', a.seed + 31, 4)
-      const worship = nearestPlaces(worshipPois.length ? worshipPois : standingPois, hx, hz, 'worship', a.seed + 47, 4)
-      const civic = nearestPlaces(civicPois.length ? civicPois : standingPois, hx, hz, 'civic', a.seed + 59, 4)
+      const worship = nearestPlaces(worshipPois.length ? worshipPois : standingPois, hx, hz, 'worship', a.seed + 47, 5, centralWorshipHubs)
+      const civic = nearestPlaces(civicPois.length ? civicPois : standingPois, hx, hz, 'civic', a.seed + 59, 5, centralCivicHubs)
       const school = nearestPlaces(schoolPois.length ? schoolPois : standingPois, hx, hz, 'school', a.seed + 71, 4)
-      const leisure = nearestPlaces(leisurePois.length ? leisurePois : standingPois, hx, hz, 'leisure', a.seed + 83, 6)
-      const patrol = a.patrol ? nearestPlaces(patrolPois.length ? patrolPois : civicPois.length ? civicPois : standingPois, hx, hz, 'patrol', a.seed + 97, 4) : undefined
+      const leisure = nearestPlaces(leisurePois.length ? leisurePois : standingPois, hx, hz, 'leisure', a.seed + 83, 6, centralLeisureHubs)
+      let patrol = a.patrol ? nearestPlaces(patrolPois.length ? patrolPois : civicPois.length ? civicPois : standingPois, hx, hz, 'patrol', a.seed + 97, 5, centralPatrolHubs) : undefined
+      // Include real standing Servian/Aurelian/Leonine wall gates in garrison patrol rotations!
+      if (a.patrol && activeGates.length && patrol && patrol.length > 0) {
+        const nearestGate = [...activeGates].sort((g1, g2) => (Math.hypot(g1.x - hx, g1.z - hz) - Math.hypot(g2.x - hx, g2.z - hz)))[0]
+        if (nearestGate && patrol[0]) {
+          const gName = nearestGate.name || 'City Gate'
+          patrol = [
+            ...patrol,
+            {
+              node: nearestGate.node,
+              activity: 'patrol',
+              label: gName,
+              labelShown: gName,
+              interior: patrol[0].interior,
+            },
+          ]
+        }
+      }
       const freight = a.flow >= 0 ? nearestPlaces(freightPois.length ? freightPois : standingPois, hx, hz, 'freight', a.seed + 109, 4) : undefined
 
       // Real interior work destination (whether shop lot OR monument/port/warehouse site!)
@@ -1159,7 +1361,8 @@ export class Crowd {
       }
 
       const flow = a.flow >= 0 ? soc.flows[a.flow] : undefined
-      const nightWork = flow ? flow.hours[0] > flow.hours[1] : a.patrol && a.seed % 3 !== 0
+      const milNightBias = a.patrol ? militaryProfileFor(yr, a.seed).nightDutyBias : 0
+      const nightWork = flow ? flow.hours[0] > flow.hours[1] : a.patrol && hashUnit(a.seed, 117) < milNightBias
       const cit = a.citizen
       const sex: 'm' | 'f' = cit?.sex ?? (a.body === 'female' ? 'f' : 'm')
       const status = cit?.status ?? (a.role === 'senator' ? 'elite' : a.role === 'slave' ? 'enslaved' : a.role === 'priest' || a.role === 'monk' ? 'clergy' : a.role === 'citizen' ? 'citizen' : 'commoner')
@@ -1303,9 +1506,10 @@ export class Crowd {
 
         if (tCycle < pauseSec) {
           a.node = srcNode
-          a.x = nodes[srcNode * 3] + a.offset * 0.5
-          a.y = nodes[srcNode * 3 + 1]
-          a.z = nodes[srcNode * 3 + 2]
+          const p = this.resolveWalkableOffset(nodes[srcNode * 3], nodes[srcNode * 3 + 2], 1, 0, a.offset * 0.5)
+          a.x = p.x
+          a.y = p.y
+          a.z = p.z
           a.heading = hashUnit(a.seed, 210) * Math.PI * 2
           a.walking = false
           a.carrying = null
@@ -1319,10 +1523,15 @@ export class Crowd {
           if (route) {
             const p = this.sampleRouteSmooth(route, dist, a.offset, false)
             a.x = p.x; a.y = p.y; a.z = p.z; a.heading = p.heading; a.node = p.node
+            a.walking = true
           } else {
-            this.lerpNodes(a, srcNode, destNode, progress)
+            // Never crow-flies lerp straight through walls/props when no route exists or off-camera cache is cold
+            const holdNode = progress < 0.5 ? srcNode : destNode
+            const p = this.resolveWalkableOffset(nodes[holdNode * 3], nodes[holdNode * 3 + 2], 1, 0, a.offset * 0.5)
+            a.x = p.x; a.y = p.y; a.z = p.z; a.node = holdNode
+            a.heading = hashUnit(a.seed, 212) * Math.PI * 2
+            a.walking = false
           }
-          a.walking = true
           a.carrying = f.good
           a.leg = 1
           a.phase = secInShift * 7.5 + a.animPhase
@@ -1333,9 +1542,10 @@ export class Crowd {
         }
         if (tCycle < 2 * pauseSec + walkSec) {
           a.node = destNode
-          a.x = nodes[destNode * 3] + a.offset * 0.5
-          a.y = nodes[destNode * 3 + 1]
-          a.z = nodes[destNode * 3 + 2]
+          const p = this.resolveWalkableOffset(nodes[destNode * 3], nodes[destNode * 3 + 2], 1, 0, a.offset * 0.5)
+          a.x = p.x
+          a.y = p.y
+          a.z = p.z
           a.heading = hashUnit(a.seed, 211) * Math.PI * 2
           a.walking = false
           a.carrying = f.good
@@ -1348,10 +1558,14 @@ export class Crowd {
         if (route) {
           const p = this.sampleRouteSmooth(route, dist, a.offset, true)
           a.x = p.x; a.y = p.y; a.z = p.z; a.heading = p.heading; a.node = p.node
+          a.walking = true
         } else {
-          this.lerpNodes(a, destNode, srcNode, progress)
+          const holdNode = progress < 0.5 ? destNode : srcNode
+          const p = this.resolveWalkableOffset(nodes[holdNode * 3], nodes[holdNode * 3 + 2], 1, 0, a.offset * 0.5)
+          a.x = p.x; a.y = p.y; a.z = p.z; a.node = holdNode
+          a.heading = hashUnit(a.seed, 213) * Math.PI * 2
+          a.walking = false
         }
-        a.walking = true
         a.carrying = null
         a.leg = 0
         a.phase = secInShift * 7.5 + a.animPhase
@@ -1364,8 +1578,26 @@ export class Crowd {
     }
 
     // 2. Physical 3D Social Clustering (Dawn Salutatio queues, Patron walking escorts, Face-to-Face Conversations)
+    //    Suppressed during active counterfactual hazards (burning/invaded/quarantined lot or severe citywide lockdown!)
     const lw = this.ensureLivingWorld()
-    if (lw && a.flow < 0) {
+    const rStateEarly = this.realityState
+    let socialClusterBlocked = false
+    if (rStateEarly) {
+      if (rStateEarly.crowdMod.outdoorMobilityMult < 0.55) {
+        socialClusterBlocked = true
+      } else if (a.lot >= 0 && a.lot < rStateEarly.lotBuffers.count) {
+        const homeCond = rStateEarly.lotBuffers.condition[a.lot]
+        if (
+          homeCond === CONDITION_CODE.burning ||
+          homeCond === CONDITION_CODE.invaded ||
+          homeCond === CONDITION_CODE.quarantined ||
+          homeCond === CONDITION_CODE.ruined
+        ) {
+          socialClusterBlocked = true
+        }
+      }
+    }
+    if (lw && a.flow < 0 && !socialClusterBlocked) {
       // 2A. Dawn Salutatio client queue outside patron's domus doorway
       const sal = lw.salutatioPlan(agentIndex)
       if (sal && h >= sal.fromHour && h < sal.toHour) {
@@ -1373,11 +1605,38 @@ export class Crowd {
         if (patron && !patron.absent && sal.patronHomeNode >= 0 && sal.patronHomeNode < this.graph.size) {
           const px = nodes[sal.patronHomeNode * 3]
           const pz = nodes[sal.patronHomeNode * 3 + 2]
-          const ang = -0.95 + sal.queueSlot * 0.38
-          const rad = 2.1 + (sal.queueSlot % 2) * 0.65
-          a.x = px + Math.cos(ang) * rad
-          a.z = pz + Math.sin(ang) * rad
-          a.y = this.exteriorSurfaceY(a.x, a.z)
+          const baseAng = -0.95 + sal.queueSlot * 0.38
+          const baseRad = 2.1 + (sal.queueSlot % 2) * 0.65
+          const pCenter = this.walkSurface.sample(px, pz, this.year)
+          let sx = px + Math.cos(baseAng) * baseRad
+          let sz = pz + Math.sin(baseAng) * baseRad
+          let sy = pCenter.y
+          let foundSal = false
+          for (const [angOff, radScale] of [
+            [0, 1.0],
+            [Math.PI, 1.0],
+            [0, 0.65],
+            [Math.PI, 0.65],
+            [Math.PI * 0.5, 0.85],
+            [-Math.PI * 0.5, 0.85],
+          ] as const) {
+            const cx = px + Math.cos(baseAng + angOff) * baseRad * radScale
+            const cz = pz + Math.sin(baseAng + angOff) * baseRad * radScale
+            const sample = this.walkSurface.isClearPoint(cx, cz, this.year, 0.34, 0.75)
+            if (sample && Math.abs(sample.y - pCenter.y) <= 0.85) {
+              sx = cx; sz = cz; sy = sample.y; foundSal = true
+              break
+            }
+          }
+          if (!foundSal) {
+            const safe = this.resolveWalkableOffset(px, pz, Math.cos(baseAng), Math.sin(baseAng), 0.55)
+            sx = safe.x
+            sz = safe.z
+            sy = safe.y
+          }
+          a.x = sx
+          a.z = sz
+          a.y = sy
           a.heading = Math.atan2(px - a.x, pz - a.z)
           a.inside = undefined
           a.hidden = false
@@ -1407,30 +1666,53 @@ export class Crowd {
           if (patron.walking && !patron.inside && !patron.hidden && patron.flow < 0) {
             const lagSec = esc.followRank === 1 ? 1.25 : 2.25
             const lagHour = (h - (lagSec / this.daySeconds) * 24 + 24) % 24
+            const latShift = esc.followRank === 1 ? 0.36 : -0.36
             const trail: Agent = {
               ...patron,
-              offset: Math.max(-1.6, Math.min(1.6, patron.offset + (esc.followRank === 1 ? 0.36 : -0.36))),
+              offset: Math.max(-1.6, Math.min(1.6, patron.offset + latShift)),
             }
             this.evaluateDeterministic(trail, esc.patronIndex, lagHour, allowSolve, budget)
-            if (trail.walking && !trail.inside && !trail.hidden && trail.flow < 0) {
+            const sameStopNear =
+              trail.walking &&
+              !trail.inside &&
+              !trail.hidden &&
+              trail.flow < 0 &&
+              trail.stopIndex === patron.stopIndex &&
+              Math.hypot(trail.x - patron.x, trail.z - patron.z) <= 8.0
+            if (sameStopNear) {
               a.x = trail.x
               a.z = trail.z
               a.y = this.exteriorSurfaceY(a.x, a.z)
               a.heading = trail.heading
-              a.walking = true
-              a.talking = false
-              a.inside = undefined
-              a.hidden = false
-              a.carrying = null
-              a.node = trail.node
-              a.phase = trail.phase + esc.followRank * 1.15
-              a.routeExact = patron.routeExact && trail.routeExact
-              a.socialCluster = 'escort'
-              const scheduledNow = dayPlanStopAt(a.schedule, h)
-              a.stopIndex = scheduledNow ? a.schedule.indexOf(scheduledNow) : -1
-              this.doing(a, phrase(mark('escorting {patron}'), { patron: esc.patronName }))
-              return
+            } else {
+              const backDist = 1.25 * esc.followRank
+              const sinH = Math.sin(patron.heading)
+              const cosH = Math.cos(patron.heading)
+              const placed = this.resolveWalkableOffset(
+                patron.x - sinH * backDist,
+                patron.z - cosH * backDist,
+                -cosH,
+                sinH,
+                latShift,
+              )
+              a.x = placed.x
+              a.z = placed.z
+              a.y = placed.y
+              a.heading = patron.heading
             }
+            a.walking = true
+            a.talking = false
+            a.inside = undefined
+            a.hidden = false
+            a.carrying = null
+            a.node = sameStopNear ? trail.node : patron.node
+            a.phase = (sameStopNear ? trail.phase : patron.phase) + esc.followRank * 1.15
+            a.routeExact = patron.routeExact && (!sameStopNear || trail.routeExact)
+            a.socialCluster = 'escort'
+            const scheduledNow = dayPlanStopAt(a.schedule, h)
+            a.stopIndex = scheduledNow ? a.schedule.indexOf(scheduledNow) : -1
+            this.doing(a, phrase(mark('escorting {patron}'), { patron: esc.patronName }))
+            return
           }
         }
       }
@@ -1441,10 +1723,18 @@ export class Crowd {
         const partner = this.agents[cl.partnerIndex]
         const partnerSal = lw.salutatioPlan(cl.partnerIndex)
         const partnerInSal = Boolean(partnerSal && h >= partnerSal.fromHour && h < partnerSal.toHour)
+        let partnerHazard = false
+        if (rStateEarly && partner && partner.lot >= 0 && partner.lot < rStateEarly.lotBuffers.count) {
+          const pc = rStateEarly.lotBuffers.condition[partner.lot]
+          if (pc === CONDITION_CODE.burning || pc === CONDITION_CODE.invaded || pc === CONDITION_CODE.quarantined || pc === CONDITION_CODE.ruined) {
+            partnerHazard = true
+          }
+        }
         if (
           partner &&
           !partner.absent &&
           !partnerInSal &&
+          !partnerHazard &&
           !this.engagedAgents.has(cl.partnerIndex) &&
           cl.anchorNode >= 0 &&
           cl.anchorNode < this.graph.size
@@ -1455,27 +1745,72 @@ export class Crowd {
           const axisAngle = pairAngle + 1.1
           const ax = nodes[cl.anchorNode * 3]
           const az = nodes[cl.anchorNode * 3 + 2]
-          const cx = ax + Math.cos(pairAngle) * (1.8 + Math.abs(cl.slotOffset) * 0.35)
-          const cz = az + Math.sin(pairAngle) * (1.8 + Math.abs(cl.slotOffset) * 0.35)
+          const anchorSample = this.walkSurface.sample(ax, az, this.year)
           const halfSep = 0.68 // 1.36 m face-to-face conversation distance
-          a.x = cx + Math.cos(axisAngle) * halfSep * cl.side
-          a.z = cz + Math.sin(axisAngle) * halfSep * cl.side
-          a.y = this.exteriorSurfaceY(a.x, a.z)
-          const otherX = cx - Math.cos(axisAngle) * halfSep * cl.side
-          const otherZ = cz - Math.sin(axisAngle) * halfSep * cl.side
-          a.heading = Math.atan2(otherX - a.x, otherZ - a.z)
-          a.inside = undefined
-          a.hidden = false
-          a.walking = false
-          a.talking = true
-          a.carrying = null
-          a.node = cl.anchorNode
-          a.routeExact = true
-          a.socialCluster = 'conversation'
-          const scheduledNow = dayPlanStopAt(a.schedule, h)
-          a.stopIndex = scheduledNow ? a.schedule.indexOf(scheduledNow) : -1
-          this.doing(a, phrase(mark('talking with {partner} at {place}'), { partner: cl.partnerName, place: cl.place }))
-          return
+          const baseRad = 1.9 + hashUnit(loIdx * 41 + hiIdx * 97, 779) * 3.6
+          let cx = ax
+          let cz = az
+          let chosenAxis = axisAngle
+          let foundClear = false
+          let yPlus = anchorSample.y
+          let yMinus = anchorSample.y
+          // Deterministic symmetric pair placement so BOTH partners select the exact same clear outdoor spot
+          for (const [angStep, radScale, axOff] of [
+            [0, 1.0, 0],
+            [Math.PI, 1.0, 0],
+            [Math.PI * 0.5, 0.85, 0],
+            [-Math.PI * 0.5, 0.85, 0],
+            [0, 0.45, Math.PI * 0.5],
+            [0, 0.0, 0],
+            [0, 0.0, Math.PI * 0.5],
+            [0.6, 1.75, 0],
+            [2.2, 1.75, Math.PI * 0.5],
+            [3.8, 1.75, 0],
+            [5.3, 1.75, Math.PI * 0.5],
+          ] as const) {
+            const tryCx = ax + Math.cos(pairAngle + angStep) * baseRad * radScale
+            const tryCz = az + Math.sin(pairAngle + angStep) * baseRad * radScale
+            const tryAxis = axisAngle + axOff
+            const p1 = this.walkSurface.isClearPoint(tryCx + Math.cos(tryAxis) * halfSep, tryCz + Math.sin(tryAxis) * halfSep, this.year, 0.34, 0.75)
+            const p2 = this.walkSurface.isClearPoint(tryCx - Math.cos(tryAxis) * halfSep, tryCz - Math.sin(tryAxis) * halfSep, this.year, 0.34, 0.75)
+            if (
+              p1 &&
+              p2 &&
+              Math.abs(p1.y - anchorSample.y) <= 0.95 &&
+              Math.abs(p2.y - anchorSample.y) <= 0.95 &&
+              Math.abs(p1.y - p2.y) <= 0.55
+            ) {
+              cx = tryCx
+              cz = tryCz
+              chosenAxis = tryAxis
+              yPlus = p1.y
+              yMinus = p2.y
+              foundClear = true
+              break
+            }
+          }
+          if (foundClear) {
+            const myTargetX = cx + Math.cos(chosenAxis) * halfSep * cl.side
+            const myTargetZ = cz + Math.sin(chosenAxis) * halfSep * cl.side
+            const otherX = cx - Math.cos(chosenAxis) * halfSep * cl.side
+            const otherZ = cz - Math.sin(chosenAxis) * halfSep * cl.side
+            a.x = myTargetX
+            a.z = myTargetZ
+            a.y = cl.side > 0 ? yPlus : yMinus
+            a.heading = Math.atan2(otherX - a.x, otherZ - a.z)
+            a.inside = undefined
+            a.hidden = false
+            a.walking = false
+            a.talking = true
+            a.carrying = null
+            a.node = cl.anchorNode
+            a.routeExact = true
+            a.socialCluster = 'conversation'
+            const scheduledNow = dayPlanStopAt(a.schedule, h)
+            a.stopIndex = scheduledNow ? a.schedule.indexOf(scheduledNow) : -1
+            this.doing(a, phrase(mark('talking with {partner} at {place}'), { partner: cl.partnerName, place: cl.place }))
+            return
+          }
         }
       }
     }
@@ -1487,9 +1822,10 @@ export class Crowd {
       a.walking = false
       a.talking = false
       a.node = a.home
-      a.x = nodes[a.home * 3] + a.offset
-      a.y = nodes[a.home * 3 + 1]
-      a.z = nodes[a.home * 3 + 2]
+      const p = this.resolveWalkableOffset(nodes[a.home * 3], nodes[a.home * 3 + 2], 1, 0, a.offset)
+      a.x = p.x
+      a.y = p.y
+      a.z = p.z
       a.routeExact = true
       return
     }
@@ -1506,7 +1842,7 @@ export class Crowd {
     const spanSec = spanH * secPerHour
     const elapsedSec = elapsedH * secPerHour
 
-    const vBrisk = Math.min(2.8, vBase * 1.65)
+    const vBrisk = Math.min(2.25, vBase * 1.38)
     const maxArriveSec = Math.min(spanSec * 0.48, 62)
 
     // Phase A: Arrival commute along the exact A* street route from prevStop.node -> stop.node.
@@ -1521,25 +1857,40 @@ export class Crowd {
       arriveSec = Math.min(maxArriveSec, Math.max(4, (straightIn * 1.28) / vBase))
       if (elapsedSec < arriveSec) {
         const { solved, route } = this.getCachedRoute(prevStop.node, stop.node, allowSolve, budget)
-        const lenIn = route ? route.totalLen : Math.max(8, straightIn * 1.28)
-        a.inside = undefined
-        a.hidden = false
-        a.walking = true
-        a.talking = false
-        a.routeExact = solved
-        const frac = arriveSec > 0.01 ? elapsedSec / arriveSec : 1
-        const approachLen = Math.min(lenIn, vBrisk * arriveSec)
-        const startDist = Math.max(0, lenIn - approachLen)
-        const distAlong = startDist + frac * approachLen
         if (route) {
+          const lenIn = route.totalLen
+          a.inside = undefined
+          a.hidden = false
+          a.walking = true
+          a.talking = false
+          a.routeExact = solved
+          const frac = arriveSec > 0.01 ? elapsedSec / arriveSec : 1
+          const approachLen = Math.min(lenIn, vBrisk * arriveSec)
+          const startDist = Math.max(0, lenIn - approachLen)
+          const distAlong = startDist + frac * approachLen
           const p = this.sampleRouteSmooth(route, distAlong, a.offset, false)
           a.x = p.x; a.y = p.y; a.z = p.z; a.heading = p.heading; a.node = p.node
-        } else {
-          this.lerpNodes(a, prevStop.node, stop.node, Math.max(0, Math.min(1, distAlong / Math.max(1, lenIn))))
+          a.phase = elapsedSec * 7.5 + a.animPhase
+          this.describeTransit(a, stop, h)
+          return
         }
-        a.phase = elapsedSec * 7.5 + a.animPhase
-        this.describeTransit(a, stop, h)
-        return
+        if (!solved) {
+          // Off-camera route not solved yet: hold cleanly on a walkable node instead of flying through walls!
+          const frac = arriveSec > 0.01 ? elapsedSec / arriveSec : 1
+          const holdNode = frac < 0.5 ? prevStop.node : stop.node
+          const p = this.resolveWalkableOffset(nodes[holdNode * 3], nodes[holdNode * 3 + 2], 1, 0, a.offset * 0.5)
+          a.inside = undefined
+          a.hidden = false
+          a.walking = false
+          a.talking = false
+          a.routeExact = false
+          a.x = p.x; a.y = p.y; a.z = p.z; a.node = holdNode
+          a.heading = hashUnit(a.seed, 311 + sIdx) * Math.PI * 2
+          this.describeTransit(a, stop, h)
+          return
+        }
+        // `solved && !route`: genuinely disconnected endpoints (e.g., across an unbridged prehistoric river).
+        // Fall straight through to Phase B dwelling cleanly at `stop.node` — NEVER crow-flies lerp through walls!
       }
     }
 
@@ -1554,7 +1905,7 @@ export class Crowd {
       if (checkLot >= 0 && checkLot < rState.lotBuffers.count) {
         lotCond = rState.lotBuffers.condition[checkLot]
       }
-      if (lotCond === CONDITION_CODE.burning) {
+      if (lotCond === CONDITION_CODE.burning || lotCond === CONDITION_CODE.ruined) {
         outdoorProb = 1.0
       } else if (lotCond === CONDITION_CODE.quarantined) {
         outdoorProb *= 0.15
@@ -1577,13 +1928,22 @@ export class Crowd {
       a.routeExact = true
       const poi = this.poiByNode.get(stop.node)
       const paceMult = lotCond === CONDITION_CODE.burning || (lotCond === CONDITION_CODE.invaded && !a.patrol) ? 1.45 : 1.0
-      if (poi && OPEN_PLACES.has(poi.type)) {
+      if (poi && (OPEN_PLACES.has(poi.type) || (poi.type === 'portico' && poi.r >= 24))) {
         this.evaluateOpenPiazzaStroll(a, poi, dwellSec, sIdx)
       } else {
         this.evaluateLocalStreetStroll(a, stop.node, dwellSec, sIdx, vBase * paceMult)
       }
       if (rState && lotCond === CONDITION_CODE.burning) {
         this.doing(a, phrase(mark('fleeing the fire near {place}'), { place: stop.label }, { place: stop.labelShown }))
+      } else if (rState && lotCond === CONDITION_CODE.ruined) {
+        this.doing(
+          a,
+          phrase(
+            stop.activity === 'work' ? mark('clearing rubble near ruined {place}') : mark('displaced outside ruined {place}'),
+            { place: stop.label },
+            { place: stop.labelShown },
+          ),
+        )
       } else if (rState && lotCond === CONDITION_CODE.invaded) {
         this.doing(
           a,
@@ -1621,19 +1981,6 @@ export class Crowd {
     }
   }
 
-  private lerpNodes(a: Agent, fromNode: number, toNode: number, t: number) {
-    const pos = this.graph.nodes
-    const x0 = pos[fromNode * 3], y0 = pos[fromNode * 3 + 1], z0 = pos[fromNode * 3 + 2]
-    const x1 = pos[toNode * 3], y1 = pos[toNode * 3 + 1], z1 = pos[toNode * 3 + 2]
-    const dx = x1 - x0, dz = z1 - z0
-    const len = Math.hypot(dx, dz) || 1
-    a.x = x0 + dx * t - (dz / len) * a.offset
-    a.z = z0 + dz * t + (dx / len) * a.offset
-    a.y = y0 + (y1 - y0) * t
-    a.heading = Math.atan2(dx, dz)
-    a.node = t < 0.5 ? fromNode : toNode
-  }
-
   private evaluateOpenPiazzaStroll(
     a: Agent,
     poi: GeneratedCity['pois'][number],
@@ -1641,21 +1988,16 @@ export class Crowd {
     sIdx: number,
   ) {
     const pos = this.graph.nodes
-    const anchorX = pos[poi.node * 3]
-    const anchorZ = pos[poi.node * 3 + 2]
-    const radius = Math.max(6, Math.min(18, poi.r * 0.55))
-    const legPeriod = 16 // up to 10s gentle stroll + >=6s pause/talk
+    const safeAnchor = this.resolveWalkableOffset(pos[poi.node * 3], pos[poi.node * 3 + 2], 1, 0, 0)
+    const anchorX = safeAnchor.x
+    const anchorZ = safeAnchor.z
+    const radius = Math.max(10, Math.min(48, poi.r * 0.92))
+    const legPeriod = 14 // up to 9.5s stroll + >=4.5s pause/talk
     const strollSpeed = WALK_SPEED * 0.65 // ~0.88 m/s
     const maxStepDist = strollSpeed * 9.5 // <= ~8.3 m per leg so speed never exceeds strollSpeed
     const cycle = Math.floor(dwellSec / legPeriod)
     const inCycle = dwellSec - cycle * legPeriod
 
-    const targetPt = (k: number): readonly [number, number] => {
-      if (k <= 0) return [anchorX, anchorZ]
-      const ang = hashUnit(a.seed, 520 + sIdx * 97 + k * 2) * Math.PI * 2
-      const rad = Math.sqrt(hashUnit(a.seed, 521 + sIdx * 97 + k * 2)) * radius
-      return [poi.x + Math.cos(ang) * rad, poi.z + Math.sin(ang) * rad]
-    }
     const clampStep = (from: readonly [number, number], to: readonly [number, number]): readonly [number, number] => {
       const dx = to[0] - from[0]
       const dz = to[1] - from[1]
@@ -1664,30 +2006,60 @@ export class Crowd {
       const s = maxStepDist / d
       return [from[0] + dx * s, from[1] + dz * s]
     }
-    // Walk deterministically from anchor -> bounded local steps (cycle is small, <= ~20 per stop)
-    let cur = targetPt(0)
-    for (let k = 1; k <= cycle; k++) {
-      cur = clampStep(cur, targetPt(k))
+
+    const pickClearStep = (from: readonly [number, number], fromY: number, k: number): readonly [number, number, number] => {
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const saltBase = 520 + sIdx * 97 + k * 19 + attempt * 2
+        const ang = hashUnit(a.seed, saltBase) * Math.PI * 2
+        const rad = Math.sqrt(hashUnit(a.seed, saltBase + 1)) * radius
+        const rawTarget: readonly [number, number] = [poi.x + Math.cos(ang) * rad, poi.z + Math.sin(ang) * rad]
+        const [tx, tz] = clampStep(from, rawTarget)
+        const end = this.walkSurface.isClearPoint(tx, tz, this.year, 0.36, 0.75)
+        if (!end || Math.abs(end.y - fromY) > 0.85) continue
+        // March every 0.55 m with 0.34 m pedestrian clearance so legs NEVER pierce thin walls, balustrades, or props!
+        if (this.walkSurface.isSegmentClear(from[0], from[1], tx, tz, this.year, 0.55, 0.34, 0.75)) {
+          return [tx, tz, end.y]
+        }
+      }
+      return [from[0], from[1], fromY]
     }
-    const [x0, z0] = cur
-    const [x1, z1] = clampStep(cur, targetPt(cycle + 1))
+
+    // Walk deterministically from anchor -> bounded, obstacle-free local steps (cycle is small, <= ~20 per stop)
+    const anchorY = safeAnchor.y
+    let curX = anchorX
+    let curZ = anchorZ
+    let curY = anchorY
+    for (let k = 1; k <= cycle; k++) {
+      const next = pickClearStep([curX, curZ], curY, k)
+      curX = next[0]
+      curZ = next[1]
+      curY = next[2]
+    }
+    const [x0, z0] = [curX, curZ]
+    const [x1, z1] = pickClearStep([x0, z0], curY, cycle + 1)
     const dist = Math.hypot(x1 - x0, z1 - z0)
     const walkDur = dist / Math.max(0.5, strollSpeed)
 
     if (inCycle < walkDur && dist > 0.3) {
       const u = inCycle / walkDur
-      a.x = x0 + (x1 - x0) * u
-      a.z = z0 + (z1 - z0) * u
-      a.y = this.exteriorSurfaceY(a.x, a.z)
+      const wx = x0 + (x1 - x0) * u
+      const wz = z0 + (z1 - z0) * u
+      const dx = (x1 - x0) / dist
+      const dz = (z1 - z0) / dist
+      const safe = this.resolveWalkableOffset(wx, wz, -dz, dx, 0)
+      a.x = safe.x
+      a.z = safe.z
+      a.y = safe.y
       a.heading = Math.atan2(x1 - x0, z1 - z0)
       a.walking = true
       a.talking = false
       a.phase = dwellSec * 6 + a.animPhase
     } else {
-      a.x = x1
-      a.z = z1
-      a.y = this.exteriorSurfaceY(a.x, a.z)
-      a.heading = Math.atan2(poi.x - x1, poi.z - z1) + (hashUnit(a.seed, 550 + cycle) - 0.5) * 1.4
+      const safe = this.resolveWalkableOffset(x1, z1, 1, 0, 0)
+      a.x = safe.x
+      a.z = safe.z
+      a.y = safe.y
+      a.heading = Math.atan2(poi.x - safe.x, poi.z - safe.z) + (hashUnit(a.seed, 550 + cycle) - 0.5) * 1.4
       a.walking = false
       a.talking = hashU32(a.seed, 560 + cycle) % 3 === 0
     }
@@ -1702,58 +2074,85 @@ export class Crowd {
     vBase: number,
   ) {
     const pos = this.graph.nodes
-    const nb = this.graph.standingNeighbor(anchorNode, a.seed + sIdx * 19)
-    if (nb < 0) {
+    const n1 = this.graph.standingNeighbor(anchorNode, a.seed + sIdx * 19)
+    if (n1 < 0) {
       a.node = anchorNode
-      a.x = pos[anchorNode * 3] + a.offset
-      a.y = pos[anchorNode * 3 + 1]
-      a.z = pos[anchorNode * 3 + 2]
+      const p = this.resolveWalkableOffset(pos[anchorNode * 3], pos[anchorNode * 3 + 2], 1, 0, a.offset)
+      a.x = p.x
+      a.y = p.y
+      a.z = p.z
       a.heading = hashUnit(a.seed, 601 + sIdx) * Math.PI * 2
       a.walking = false
       a.talking = hashU32(a.seed, 602 + sIdx) % 2 === 0
       return
     }
-    const x0 = pos[anchorNode * 3], y0 = pos[anchorNode * 3 + 1], z0 = pos[anchorNode * 3 + 2]
-    const x1 = pos[nb * 3], y1 = pos[nb * 3 + 1], z1 = pos[nb * 3 + 2]
-    const segDist = Math.hypot(x1 - x0, z1 - z0)
-    const span = Math.max(4, Math.min(30, segDist))
-    const maxT = segDist > 0.1 ? span / segDist : 1
-    const vStroll = vBase * 0.72
-    const walkSec = Math.max(4, span / Math.max(0.5, vStroll))
-    const pauseSec = 7
+    // Build a deterministic 1- or 2-edge connected street stroll path so pedestrians flow along boulevards & terraces.
+    // Only chain a second edge when edge 0 completes cleanly at n1 (<= 36 m) so there is zero discontinuity at the corner.
+    const d0 = Math.hypot(pos[n1 * 3] - pos[anchorNode * 3], pos[n1 * 3 + 2] - pos[anchorNode * 3 + 2])
+    const n2 = d0 <= 36 ? this.graph.standingNeighbor(n1, a.seed + sIdx * 37 + 13, anchorNode) : -1
+    const pathNodes = n2 >= 0 ? [anchorNode, n1, n2] : [anchorNode, n1]
+    const segLens: number[] = []
+    const segMaxT: number[] = []
+    let totalSpan = 0
+    for (let k = 0; k < pathNodes.length - 1; k++) {
+      const pA = pathNodes[k], pB = pathNodes[k + 1]
+      const d = Math.hypot(pos[pB * 3] - pos[pA * 3], pos[pB * 3 + 2] - pos[pA * 3 + 2])
+      const isLast = k === pathNodes.length - 2
+      const span = isLast ? Math.max(3, Math.min(32, d)) : Math.max(3, d)
+      segLens.push(span)
+      segMaxT.push(d > 0.1 ? Math.min(1, span / d) : 1)
+      totalSpan += span
+    }
+    const vStroll = vBase * 0.82
+    const walkSec = Math.max(4, totalSpan / Math.max(0.5, vStroll))
+    const pauseSec = 3.2
     const fullCycle = 2 * (walkSec + pauseSec)
     // Start smoothly at anchorNode (dwellSec = 0) with zero teleport jump from arrival commute
     const c = dwellSec % fullCycle
-    const dx = (x1 - x0) / Math.max(0.01, segDist)
-    const dz = (z1 - z0) / Math.max(0.01, segDist)
 
-    let u = 0
+    let distAlong = 0
     let dir = 1
     let walking = false
     if (c < walkSec) {
-      u = (c / walkSec) * maxT
+      distAlong = (c / walkSec) * totalSpan
       dir = 1
       walking = true
     } else if (c < walkSec + pauseSec) {
-      u = maxT
+      distAlong = totalSpan
       dir = 1
       walking = false
     } else if (c < 2 * walkSec + pauseSec) {
-      u = (1 - (c - walkSec - pauseSec) / walkSec) * maxT
+      distAlong = (1 - (c - walkSec - pauseSec) / walkSec) * totalSpan
       dir = -1
       walking = true
     } else {
-      u = 0
+      distAlong = 0
       dir = -1
       walking = false
     }
-    a.x = x0 + (x1 - x0) * u - dz * a.offset
-    a.z = z0 + (z1 - z0) * u + dx * a.offset
-    a.y = y0 + (y1 - y0) * u
+
+    // Locate segment along the 1- or 2-edge stroll polyline
+    let segIdx = 0
+    let rem = distAlong
+    while (segIdx < segLens.length - 1 && rem > segLens[segIdx]) {
+      rem -= segLens[segIdx]
+      segIdx++
+    }
+    const pA = pathNodes[segIdx], pB = pathNodes[segIdx + 1]
+    const x0 = pos[pA * 3], z0 = pos[pA * 3 + 2]
+    const x1 = pos[pB * 3], z1 = pos[pB * 3 + 2]
+    const rawLen = Math.hypot(x1 - x0, z1 - z0)
+    const u = (rem / Math.max(0.01, segLens[segIdx])) * segMaxT[segIdx]
+    const dx = (x1 - x0) / Math.max(0.01, rawLen)
+    const dz = (z1 - z0) / Math.max(0.01, rawLen)
+    const placed = this.resolveWalkableOffset(x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, -dz, dx, a.offset)
+    a.x = placed.x
+    a.z = placed.z
+    a.y = placed.y
     a.heading = Math.atan2(dx * dir, dz * dir)
     a.walking = walking
     a.talking = !walking && hashU32(a.seed, 620 + Math.floor(dwellSec / fullCycle)) % 3 === 0
-    a.node = u < 0.5 ? anchorNode : nb
+    a.node = u < 0.5 ? pA : pB
     if (walking) a.phase = dwellSec * 6.5 + a.animPhase
   }
 
@@ -1820,6 +2219,21 @@ export class Crowd {
     this.repositionForHour(this.lastHour)
   }
 
+  private syncAbsentState(yr: number, share: number): boolean {
+    const effShare = this.realityState
+      ? Math.min(1, share * Math.sqrt(Math.max(0.05, this.realityState.crowdMod.populationRatio)))
+      : share
+    let absentChanged = false
+    for (let i = 0; i < this.agents.length; i++) {
+      const a = this.agents[i]
+      const nextAbsent = yr < a.homeFrom || yr >= a.homeTo || a.rank > effShare
+      if (nextAbsent !== a.absent) absentChanged = true
+      a.absent = nextAbsent
+      if (a.absent) a.engagedHold = undefined
+    }
+    return absentChanged
+  }
+
   /**
    * The year shown, and the share of the era's peak population living then: people whose house doesn't
    * stand that year, or who are beyond the city's size, stay out of the picture.
@@ -1827,7 +2241,8 @@ export class Crowd {
    */
   setYear(year: number, share: number) {
     const yr = Math.round(year)
-    if (yr === this.year && share === this.share && this.planYear === yr) return
+    const absentChangedPre = this.syncAbsentState(yr, share)
+    if (yr === this.year && share === this.share && this.planYear === yr && !absentChangedPre) return
     const yearChanged = yr !== this.year
     this.year = yr
     this.share = share
@@ -1840,21 +2255,11 @@ export class Crowd {
       this.society?.interiors?.setYear(yr)
       this.assignDayPlans()
     }
-    const effShare = this.realityState
-      ? Math.min(1, share * Math.sqrt(Math.max(0.05, this.realityState.crowdMod.populationRatio)))
-      : share
-    let absentChanged = false
-    for (let i = 0; i < this.agents.length; i++) {
-      const a = this.agents[i]
-      const nextAbsent = yr < a.homeFrom || yr >= a.homeTo || a.rank > effShare
-      if (nextAbsent !== a.absent) absentChanged = true
-      a.absent = nextAbsent
-      if (a.absent) a.engagedHold = undefined
-    }
+    const absentChanged = this.syncAbsentState(yr, share) || absentChangedPre
     if (yearChanged || absentChanged) {
       this.livingWorld = null
     }
-    if (yearChanged) {
+    if (yearChanged || absentChanged) {
       this.repositionForHour(this.lastHour)
     }
   }
@@ -1879,22 +2284,30 @@ export class Crowd {
     this.lastHour = h
     this.evalStamp++
     const nodes = this.graph.nodes
+    const visR2 = UPDATE_RADIUS * UPDATE_RADIUS
     const solveR2 = ROUTE_SOLVE_RADIUS * ROUTE_SOLVE_RADIUS
+    const farCullR2 = (ROUTE_SOLVE_RADIUS + 80) * (ROUTE_SOLVE_RADIUS + 80)
     const budget = { left: this.pathBudget }
 
     for (let i = 0; i < this.agents.length; i++) {
       const a = this.agents[i]
       if (a.absent) continue
       if (a.evalStamp === this.evalStamp && a.routeExact) continue
+      const priority = i === this.selectedAgentIndex || this.heroAgents.has(i) || this.engagedAgents.has(i)
       // Quick proximity check using current coords or scheduled stop coords before deciding whether to spend A* budget
       const stop = a.schedule.length ? dayPlanStopAt(a.schedule, h) : undefined
       const sx = stop ? nodes[stop.node * 3] : a.x
       const sz = stop ? nodes[stop.node * 3 + 2] : a.z
-      const nearCam =
-        (a.x - cam.x) ** 2 + (a.z - cam.z) ** 2 <= solveR2 ||
-        (sx - cam.x) ** 2 + (sz - cam.z) ** 2 <= solveR2
-      const priority = i === this.selectedAgentIndex || this.heroAgents.has(i)
-      this.evaluateAgentAt(a, i, h, nearCam || priority, priority ? undefined : budget)
+      const dCur2 = (a.x - cam.x) ** 2 + (a.z - cam.z) ** 2
+      const dStop2 = (sx - cam.x) ** 2 + (sz - cam.z) ** 2
+      // Stagger far-off-camera agents across 6 frames so 4,000+ citizens stay 60fps with zero lockstep drift
+      if (!priority && a.positioned && dCur2 > farCullR2 && dStop2 > farCullR2 && (i + this.evalStamp) % 6 !== 0) {
+        continue
+      }
+      const nearVisible = dCur2 <= visR2 || dStop2 <= visR2
+      const nearCam = nearVisible || dCur2 <= solveR2 || dStop2 <= solveR2
+      // Visible on-screen citizens always solve their exact street route (cached O(1) thereafter)
+      this.evaluateAgentAt(a, i, h, nearCam || priority, priority || nearVisible ? undefined : budget)
     }
     this.draw(cam, camera)
   }
@@ -1913,10 +2326,11 @@ export class Crowd {
         continue
       }
       this.groundAgent(a)
+      const footY = this.renderFootY(a)
       visibleForProps.push(i)
       const swing = a.walking ? Math.sin(a.phase) * 0.55 : 0
       this.q.setFromAxisAngle(up, a.heading)
-      pos.set(a.x, a.y, a.z)
+      pos.set(a.x, footY, a.z)
       scl.setScalar(a.scale)
       this.m.compose(pos, this.q, scl)
       for (const [name, mesh] of this.meshes) {
@@ -2045,7 +2459,7 @@ export class Crowd {
     this.groundAgent(a)
     const c = this.chars[a.char]
     const lw = this.ensureLivingWorld()
-    const carriedProp: CarriedPropKind = lw && !a.absent ? lw.carriedPropAt(i, this.lastHour, a.carrying) : 'none'
+    const carriedProp: CarriedPropKind = lw && !a.absent ? lw.carriedPropAt(i, this.lastHour, a.carrying, a.walking) : 'none'
     return {
       index: i, role: a.role, body: a.body, charId: c?.id,
       seed: a.seed, lot: a.lot, work: a.work, carrying: a.carrying, carriedProp,

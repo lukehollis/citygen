@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roma · Wayfarer · B Eagle sight</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/roma.css">
+<link rel="stylesheet" href="assets/play.css">
+<link rel="stylesheet" href="assets/play2.css">
+<link rel="stylesheet" href="assets/way.css">
+<style>
+/* Wayfarer B: EAGLE SIGHT. The screen is empty until you hold a key; then the world dims and
+   everything near you is named where it stands: people, doors, goods, your errand. Release and it is
+   gone. From above the same key names the monuments. Shown here with the key held (click the key
+   hint bottom right, or press V, to let go).
+   Most common task served: "who is that, what is that?" answered in place, only when asked. */
+</style>
+<link rel="stylesheet" href="assets/dark.css">
+</head>
+<body>
+<nav class="review" id="review" data-set="way" data-page="way-sight" aria-label="Review"></nav>
+<div class="stage" id="stage" data-view="street" data-side="closed" data-sight="on">
+  <div class="backdrop"></div>
+  <div class="sight-veil sight-only not-time"></div>
+  <span class="lb street-only sight-only" style="left:50.8%;top:44%"><span><b>Flavia Paulla</b><small>wool-seller · selling cloth</small></span></span>
+  <span class="lb street-only hide-open sight-only" style="left:26%;top:53%"><span><b>Quintus</b><small>porter · carrying wool to the Campus</small></span></span>
+  <span class="lb door flip street-only hide-open sight-only" style="left:22%;top:24%"><span><b>Insula</b><small>five storeys · about 40 live here</small></span></span>
+  <span class="lb door street-only sight-only" style="left:44%;top:38.5%"><span><b>Cookshop</b><small>hot food · open till nightfall</small></span></span>
+  <span class="lb door street-only sight-only" style="left:86%;top:34%"><span><b>Dyer’s stall</b><small>cloth drying</small></span></span>
+  <span class="lb goods street-only sight-only" style="left:67%;top:61%"><span><b>Amphorae</b><small>olive oil · from the Emporium</small></span></span>
+  <span class="lb goods street-only hide-open sight-only" style="left:13%;top:80%"><span><b>Sacks</b><small>grain for the bakery</small></span></span>
+  <span class="lb errand street-only sight-only" style="left:63%;top:28%"><span><b>Your errand</b><small>shops of the Campus · 412 m</small></span></span>
+  <span class="nameplate shade street-only sight-off"><b>Flavia Paulla</b><small>wool-seller</small><span class="keys"><span><kbd>E</kbd> Talk</span></span></span>
+  <span class="lb door aerial-only sight-only" style="left:47%;top:66%"><span><b>Basilica Julia</b><small>law courts · built 46 BC</small></span></span>
+  <span class="lb door aerial-only sight-only" style="left:62%;top:30%"><span><b>Basilica Aemilia</b><small>basilica</small></span></span>
+  <span class="lb aerial-only sight-only" style="left:47.8%;top:52%"><span><b>Titus Licinius Priscus</b><small>artisan · gathering at the Basilica Julia</small></span></span>
+  <span class="lb goods aerial-only hide-open sight-only" style="left:33%;top:44%"><span><b>Market stalls</b><small>wool and cloth today</small></span></span>
+  <span class="lb errand aerial-only hide-open sight-only" style="left:27%;top:37%"><span><b>Your errand</b><small>510 m</small></span></span>
+  <div class="w-tl not-time">
+    <button class="plaque purple seal-btn" id="menu" data-bare title="Menu"></button>
+    <div class="w-stack hide-open"><div class="w-place shade" id="place"></div><div class="objective shade" data-part="objective"></div></div>
+  </div>
+  <div class="w-tc not-time sight-only">
+    <div class="sightbar street-only"><b>Eagle sight</b><span>People 2</span><span style="--c:var(--d-gilt)">Doors 3</span><span style="--c:#b9ab95">Goods 2</span><span style="--c:var(--d-red)">Errand 1</span></div>
+    <div class="sightbar aerial-only"><b>Eagle sight</b><span>People 1</span><span style="--c:var(--d-gilt)">Monuments 2</span><span style="--c:#b9ab95">Goods 1</span><span style="--c:var(--d-red)">Errand 1</span></div>
+  </div>
+  <button class="when shade w-tr not-time" data-view="time" title="Open the time control"><b>AD 320</b><small>16:40 · hora undecima</small></button>
+
+  <button class="handle not-time" data-side="open" title="Open the codex (J)" data-i="tablet:18"><i>Codex</i></button>
+  <section class="panel side not-time" id="panel" hidden>
+    <header class="side-head"><h2 id="panelTitle"></h2><button class="side-x" id="panelClose" aria-label="Close"></button></header>
+    <div class="side-body scrolly" id="panelBody"></div>
+  </section>
+
+  <div class="w-bl not-time"><div class="tondo"><canvas id="mini"></canvas></div></div>
+  <div class="w-bc not-time"><ul class="hot hot9" data-part="hot9" aria-label="Satchel, slots 1 to 9"></ul></div>
+  <div class="w-br keys shade not-time"><button class="keybtn" data-toggle="sight" title="Hold to name everything near you"><span>Eagle sight <kbd>V</kbd></span></button><span class="street-only">Talk <kbd>E</kbd></span><span>Codex <kbd>J</kbd></span><span><i class="street-only" style="font-style:normal">Eagle view</i><i class="aerial-only" style="font-style:normal">Descend here</i> <kbd>Tab</kbd></span></div>
+  <section class="tm-read marble slab time-only" id="tmRead"></section>
+  <footer class="tm-slab marble slab time-only" id="tmSlab"></footer>
+</div>
+<script src="assets/data.js"></script>
+<script src="assets/icons.js"></script>
+<script src="assets/tex.js"></script>
+<script src="assets/mock.js"></script>
+<script src="assets/play.js"></script>
+<script src="assets/play2.js"></script>
+<script src="assets/sidebar.js"></script>
+<script src="assets/way.js"></script>
+<script>
+  RomePlay.boot({ start: "street", place: ["Forum Romanum", "Forum, Capitol and Palatine"], view: { x: 0, z: 0, bearing: 32, reach: 600 }, sidebar: { aerial: "codex", street: "codex" }, onView: RomeParts.fill });
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 import type { GeneratedCity } from './generate'
 import type { V2 } from './geo'
-import { evolveDomesticRoom, evolveLotShopRoom, evolveSiteRoom, ROOM_PURPOSE_DEFAULTS, type RoomEvolutionPhase } from './interiorEvolution'
+import { evolveDomesticRoom, evolveLotShopRoom, evolveSiteRoom, isChristianBasilica, ROOM_PURPOSE_DEFAULTS, type RoomEvolutionPhase } from './interiorEvolution'
 import { paletteFor } from './palette'
 import { makeRng, type Rng } from './rng'
 import { seedOf } from './society'
@@ -212,7 +212,14 @@ class SolidBrush {
 }
 
 class RoomBrush {
-  constructor(readonly b: SolidBrush, readonly spec: RoomSpec, readonly y: number, readonly floorHeight: number) {}
+  constructor(
+    readonly b: SolidBrush,
+    readonly spec: RoomSpec,
+    readonly y: number,
+    readonly floorHeight: number,
+    readonly year = 100,
+    readonly culture: Culture = 'roman',
+  ) {}
   box(u: number, v: number, y: number, w: number, d: number, h: number, color: string, surf: Surface = PLAIN, turn = 0) {
     this.b.box(this.spec.u + u, this.spec.v + v, this.y + y, w, d, h, color, surf, turn)
   }
@@ -484,9 +491,14 @@ function drapedTextile(r: RoomBrush, u: number, v: number, y: number, w: number,
   r.softBox(u + su, v + sv, y - drop * 0.72, 0.05, d * 0.82, drop * 0.74, shade(color, 0.98), CLOTH, turn, 0.016)
 }
 
-function table(r: RoomBrush, u: number, v: number, w = 1.25, d = 0.72, h = 0.72) {
-  r.softBox(u, v, h, w, d, 0.09, C.wood, WOOD, 0, 0.065)
-  for (const su of [-1, 1]) for (const sv of [-1, 1]) r.softBox(u + su * (w / 2 - 0.09), v + sv * (d / 2 - 0.09), 0, 0.1, 0.1, h, C.darkWood, WOOD, 0, 0.022)
+function clampRoom(v: number, halfSpan: number, halfObj: number, pad = 0.14): number {
+  const lim = Math.max(0, halfSpan - pad - halfObj)
+  return Math.max(-lim, Math.min(lim, v))
+}
+
+function table(r: RoomBrush, u: number, v: number, w = 1.25, d = 0.72, h = 0.72, baseY = 0) {
+  r.softBox(u, v, baseY + h, w, d, 0.09, C.wood, WOOD, 0, 0.065)
+  for (const su of [-1, 1]) for (const sv of [-1, 1]) r.softBox(u + su * (w / 2 - 0.09), v + sv * (d / 2 - 0.09), baseY, 0.1, 0.1, h, C.darkWood, WOOD, 0, 0.022)
 }
 
 function bench(r: RoomBrush, u: number, v: number, w = 1.5, turn = 0) {
@@ -498,12 +510,24 @@ function bench(r: RoomBrush, u: number, v: number, w = 1.5, turn = 0) {
 }
 
 function bed(r: RoomBrush, u: number, v: number, wealthy: boolean, turn = 0, blanket = wealthy ? C.linen : C.wool) {
-  for (const end of [-1, 1]) r.softBox(u - Math.sin(turn) * end * 0.72, v + Math.cos(turn) * end * 0.72, 0, 0.9, 0.18, 0.27, C.darkWood, WOOD, turn, 0.035)
-  r.softBox(u, v, 0.24, 1.02, 2.0, 0.22, C.wood, WOOD, turn, 0.075)
-  r.softBox(u, v, 0.46, 0.94, 1.9, 0.16, wealthy ? C.linen : '#b9a581', CLOTH, turn, 0.09)
-  r.softBox(u + Math.sin(turn) * 0.69, v - Math.cos(turn) * 0.69, 0.62, 0.72, 0.42, 0.12, C.linen, CLOTH, turn, 0.1)
-  drapedTextile(r, u - Math.sin(turn) * 0.27, v + Math.cos(turn) * 0.27, 0.625, 0.96, 0.82, blanket, turn, wealthy ? 0.34 : 0.24)
-  r.softBox(u + Math.sin(turn) * 0.94, v - Math.cos(turn) * 0.94, 0.38, 1.04, 0.09, 0.55, C.darkWood, WOOD, turn, 0.035)
+  const rot90 = Math.abs(Math.sin(turn)) > 0.5
+  const availL = (rot90 ? r.spec.w : r.spec.d) - 0.32
+  const availW = (rot90 ? r.spec.d : r.spec.w) - 0.32
+  const L = Math.max(0.92, Math.min(2.0, availL))
+  const BW = Math.max(0.58, Math.min(1.02, availW))
+  const sL = L / 2.0
+  const sW = BW / 1.02
+  const extU = (rot90 ? L / 2 : BW / 2) + 0.02
+  const extV = (rot90 ? BW / 2 : L / 2) + 0.02
+  const cu = clampRoom(u, r.spec.w / 2, extU, 0.14)
+  const cv = clampRoom(v, r.spec.d / 2, extV, 0.14)
+  const st = Math.sin(turn), ct = Math.cos(turn)
+  for (const end of [-1, 1]) r.softBox(cu - st * end * 0.72 * sL, cv + ct * end * 0.72 * sL, 0, 0.9 * sW, 0.18 * sL, 0.27, C.darkWood, WOOD, turn, 0.035)
+  r.softBox(cu, cv, 0.24, BW, L, 0.22, C.wood, WOOD, turn, Math.min(0.075, BW * 0.08))
+  r.softBox(cu, cv, 0.46, 0.94 * sW, 1.9 * sL, 0.16, wealthy ? C.linen : '#b9a581', CLOTH, turn, Math.min(0.09, BW * 0.09))
+  r.softBox(cu + st * 0.69 * sL, cv - ct * 0.69 * sL, 0.62, 0.72 * sW, 0.42 * sL, 0.12, C.linen, CLOTH, turn, 0.08)
+  drapedTextile(r, cu - st * 0.27 * sL, cv + ct * 0.27 * sL, 0.625, 0.96 * sW, 0.82 * sL, blanket, turn, wealthy ? 0.34 : 0.24)
+  r.softBox(cu + st * 0.94 * sL, cv - ct * 0.94 * sL, 0.38, Math.min(BW + 0.02, 1.04 * sW), 0.09, 0.55, C.darkWood, WOOD, turn, 0.035)
 }
 
 function chest(r: RoomBrush, u: number, v: number, scale = 1) {
@@ -646,6 +670,48 @@ function shelves(r: RoomBrush, u: number, v: number, w: number, h = 1.65) {
   for (let i = 0; i < 3; i++) r.softBox(u, v, 0.35 + i * (h - 0.4) / 2, w, 0.42, 0.08, C.wood, WOOD, 0, 0.035)
 }
 
+function furnishHutHearth(r: RoomBrush, rng: Rng) {
+  const s = Math.max(0.65, Math.min(1, Math.min(r.spec.w, r.spec.d) / 4.2))
+  // Latian Iron Age circular fieldstone hearth ring + charcoal embers + tripod cauldron
+  r.ring(0, -r.spec.d * 0.06, 0, 0.56 * s, 0.14 * s, 0.18 * s, C.stone, RUSTIC)
+  r.cyl(0, -r.spec.d * 0.06, 0.02, 0.4 * s, 0.07, C.coal, 0.36 * s, 9)
+  r.cyl(0, -r.spec.d * 0.06, 0.09, 0.26 * s, 0.05, C.ember, 0.18 * s, 8)
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI * 2) / 3 + 0.3
+    r.cyl(Math.cos(a) * 0.36 * s, -r.spec.d * 0.06 + Math.sin(a) * 0.36 * s, 0, 0.035 * s, 0.92 * s, C.darkWood, 0.025 * s, 6, WOOD)
+  }
+  r.cyl(0, -r.spec.d * 0.06, 0.24 * s, 0.19 * s, 0.26 * s, '#4c3e35', 0.15 * s, 9)
+  // Woven reed sleeping mats along one side, rough hewn log bench on the other
+  const matW = Math.min(0.82, r.spec.w * 0.26), matD = Math.min(1.55, r.spec.d * 0.48)
+  r.softBox(-r.spec.w * 0.31, r.spec.d * 0.08, 0.01, matW, matD, 0.06, C.straw, CLOTH, 0, 0.025)
+  r.softBox(-r.spec.w * 0.31, r.spec.d * 0.08 + matD * 0.26, 0.07, matW * 0.85, matD * 0.42, 0.05, C.wool, CLOTH, 0, 0.025)
+  r.softBox(r.spec.w * 0.3, r.spec.d * 0.12, 0, 0.34, Math.min(1.25, r.spec.d * 0.38), 0.36, C.darkWood, WOOD, 0, 0.04)
+  // Hand-built dark impasto cooking vessels & bundled firewood
+  for (let i = 0; i < 2; i++) {
+    r.cyl(r.spec.w * (0.26 + i * 0.1), -r.spec.d * 0.3, 0, (0.14 - i * 0.02) * s, (0.28 - i * 0.04) * s, i === 0 ? '#5c4a3e' : '#6c5646', (0.11 - i * 0.01) * s, 8)
+  }
+  if (rng.chance(0.85)) fuelStack(r, -r.spec.w * 0.28, -r.spec.d * 0.32)
+}
+
+function furnishHutStorage(r: RoomBrush, rng: Rng) {
+  const s = Math.max(0.65, Math.min(1, Math.min(r.spec.w, r.spec.d) / 3.8))
+  // Squat impasto grain dolia instead of Greco-Roman wine amphorae
+  for (let i = 0; i < 2; i++) {
+    const u = -r.spec.w * 0.3 + i * Math.min(0.68 * s, r.spec.w * 0.24)
+    r.cyl(u, -r.spec.d * 0.14, 0, 0.22 * s, 0.48 * s, i === 0 ? '#654f3f' : '#735a47', 0.16 * s, 9)
+    r.dome(u, -r.spec.d * 0.14, 0.46 * s, 0.16 * s, 0.08 * s, C.saffron)
+  }
+  // Vertical warp-weighted wooden loom against the back wall
+  const lu = r.spec.w * 0.24, lv = -r.spec.d * 0.22, lw = Math.min(1.15 * s, r.spec.w * 0.34)
+  for (const side of [-1, 1]) r.box(lu + side * (lw / 2), lv, 0, 0.07, 0.07, 1.48 * s, C.darkWood, WOOD)
+  r.box(lu, lv, 1.42 * s, lw + 0.1, 0.08, 0.07, C.wood, WOOD)
+  r.box(lu, lv, 0.54 * s, lw * 0.84, 0.03, 0.86 * s, C.wool, CLOTH)
+  for (let i = 0; i < 3; i++) r.cyl(lu + (i - 1) * lw * 0.26, lv, 0.28 * s, 0.045, 0.12, C.clay, 0.035, 6)
+  // Woven willow grain & wool baskets
+  basket(r, -r.spec.w * 0.04, r.spec.d * 0.18, rng.pick([C.saffron, C.wool, C.straw]), 0.82 * s)
+  if (rng.chance(0.75)) basket(r, r.spec.w * 0.32, r.spec.d * 0.18, C.wool, 0.72 * s)
+}
+
 function furnishStore(r: RoomBrush, rng: Rng) {
   const w = Math.min(1.7, r.spec.w * 0.55)
   shelves(r, -r.spec.w * 0.22, -r.spec.d * 0.32, w, 1.45)
@@ -658,6 +724,32 @@ function furnishStore(r: RoomBrush, rng: Rng) {
 
 function furnishBakery(r: RoomBrush, rng: Rng) {
   const s = Math.max(0.55, Math.min(0.92, Math.min(r.spec.w, r.spec.d) / 6))
+  const isMed = r.culture === 'medieval' || r.year >= 600
+  if (isMed) {
+    // Medieval Roman Forno: brick wood-fired bread oven, oak firewood stack, timber dough trough (madia), bread counter
+    const ou = r.spec.w * 0.24, ov = -r.spec.d * 0.25
+    r.softBox(ou, ov, 0, 1.85 * s, 1.6 * s, 0.76 * s, C.brick, BRICK, 0, 0.05)
+    r.dome(ou, ov, 0.76 * s, 0.8 * s, 0.74 * s, C.darkBrick, BRICK)
+    r.box(ou, ov + 0.76 * s, 0.28 * s, 0.64 * s, 0.12 * s, 0.48 * s, C.coal)
+    r.box(ou, ov + 0.82 * s, 0.31 * s, 0.42 * s, 0.06 * s, 0.14 * s, C.ember)
+    r.cyl(ou, ov, 1.44 * s, 0.18 * s, 0.62 * s, C.darkBrick, 0.15 * s, 8, BRICK)
+    // Timber dough-kneading trough (madia)
+    const mu = -r.spec.w * 0.24, mv = -r.spec.d * 0.14, mw = Math.min(1.55 * s, r.spec.w * 0.38)
+    r.softBox(mu, mv, 0.42 * s, mw, 0.68 * s, 0.44 * s, C.wood, WOOD, 0, 0.04)
+    for (const su of [-1, 1]) for (const sv of [-1, 1]) r.box(mu + su * (mw / 2 - 0.08), mv + sv * 0.26 * s, 0, 0.09, 0.09, 0.44 * s, C.darkWood, WOOD)
+    r.softBox(mu, mv, 0.84 * s, mw * 0.84, 0.52 * s, 0.06 * s, C.flour, PLAIN, 0, 0.02)
+    fuelStack(r, -r.spec.w * 0.3, -r.spec.d * 0.34)
+    const tx = -r.spec.w * 0.12, tv = r.spec.d * 0.28, tw = Math.min(1.55, r.spec.w * 0.38), th = 0.72 * s
+    table(r, tx, tv, tw, 0.65 * s, th)
+    const step = Math.min(0.32 * s, tw * 0.26)
+    for (let i = 0; i < 3; i++) {
+      r.dome(tx + (i - 1) * step, tv, th + 0.09, 0.13 * s, 0.09 * s, C.bread)
+      r.box(tx + (i - 1) * step, tv, th + 0.17, 0.16 * s, 0.018 * s, 0.012 * s, C.flour, PLAIN, 0.18)
+    }
+    for (let i = 0; i < 2; i++) r.cyl(r.spec.w * (0.26 + i * 0.1), r.spec.d * 0.26, 0, 0.2 * s, 0.52 * s, C.linen, 0.14 * s, 8)
+    if (rng.chance(0.7)) r.box(ou - 0.96 * s, ov + 0.25 * s, 0, 0.07 * s, 0.09 * s, 1.55 * s, C.wood, WOOD)
+    return
+  }
   const mills = r.spec.w > 4.8 && r.spec.d > 4.5 ? 2 : 1
   for (let i = 0; i < mills; i++) {
     const u = -r.spec.w * 0.27 + i * 1.65 * s, v = r.spec.d * 0.12
@@ -679,11 +771,12 @@ function furnishBakery(r: RoomBrush, rng: Rng) {
   r.ring(ku, kv, 0, 0.47 * s, 0.1 * s, 0.55 * s, C.darkBrick)
   r.cyl(ku, kv, 0.08 * s, 0.34 * s, 0.34 * s, C.flour, 0.34 * s, 10)
   r.cyl(ku, kv, 0.18 * s, 0.045 * s, 0.95 * s, C.wood, 0.04 * s, 7, WOOD)
-  const tx = -r.spec.w * 0.18, tv = r.spec.d * 0.36
-  table(r, tx, tv, Math.min(1.5, r.spec.w * 0.35), 0.65 * s, 0.72 * s)
+  const tx = -r.spec.w * 0.18, tv = r.spec.d * 0.36, tw = Math.min(1.5, r.spec.w * 0.35), th = 0.72 * s
+  table(r, tx, tv, tw, 0.65 * s, th)
+  const step = Math.min(0.3 * s, tw * 0.26)
   for (let i = 0; i < 3; i++) {
-    r.dome(tx + (i - 1) * 0.3 * s, tv, 0.81 * s, 0.12 * s, 0.08 * s, C.bread)
-    r.box(tx + (i - 1) * 0.3 * s, tv, 0.88 * s, 0.16 * s, 0.018 * s, 0.012 * s, C.flour, PLAIN, 0.18)
+    r.dome(tx + (i - 1) * step, tv, th + 0.09, 0.12 * s, 0.08 * s, C.bread)
+    r.box(tx + (i - 1) * step, tv, th + 0.16, 0.16 * s, 0.018 * s, 0.012 * s, C.flour, PLAIN, 0.18)
   }
   amphora(r, r.spec.w * 0.37, r.spec.d * 0.29, 0.72 * s)
   if (rng.chance(0.65)) r.cyl(-r.spec.w * 0.39, -r.spec.d * 0.32, 0, 0.2 * s, 0.48 * s, C.linen, 0.15 * s, 8)
@@ -691,6 +784,29 @@ function furnishBakery(r: RoomBrush, rng: Rng) {
 
 function furnishTavern(r: RoomBrush, rng: Rng) {
   const s = Math.max(0.62, Math.min(1, Math.min(r.spec.w, r.spec.d) / 6))
+  const isMed = r.culture === 'medieval' || r.year >= 600
+  if (isMed) {
+    // Medieval Roman Osteria: heavy oak trestle tables, timber wine-cask stillage, earthenware boccali, stone hearth
+    const tu = -r.spec.w * 0.12, tv = r.spec.d * 0.16, tw = Math.min(1.85 * s, r.spec.w * 0.46)
+    table(r, tu, tv, tw, 0.76 * s, 0.74 * s)
+    const topY = 0.74 * s + 0.09
+    const step = Math.min(0.42 * s, tw * 0.26)
+    for (let i = 0; i < 3; i++) r.cyl(tu + (i - 1) * step, tv, topY, 0.065 * s, 0.15 * s, i === 1 ? C.clayLight : C.clay, 0.045 * s, 8)
+    bench(r, tu, tv + 0.56 * s, Math.min(1.65 * s, tw * 0.92))
+    bench(r, tu, tv - 0.56 * s, Math.min(1.65 * s, tw * 0.92))
+    // Oak wine barrels on timber stillage along back-left wall
+    const bu = -r.spec.w * 0.24, bv = -r.spec.d * 0.31, bw = Math.min(1.65 * s, r.spec.w * 0.4)
+    r.box(bu, bv, 0, bw, 0.52 * s, 0.22 * s, C.darkWood, WOOD)
+    for (let i = 0; i < 2; i++) {
+      const cu = bu + (i - 0.5) * Math.min(0.68 * s, bw * 0.46)
+      r.cyl(cu, bv, 0.22 * s, 0.26 * s, 0.76 * s, C.wood, 0.25 * s, 10, WOOD)
+      r.ring(cu, bv, 0.42 * s, 0.275 * s, 0.025 * s, 0.05 * s, C.iron)
+      r.ring(cu, bv, 0.76 * s, 0.27 * s, 0.025 * s, 0.05 * s, C.iron)
+    }
+    hearth(r, r.spec.w * 0.28, -r.spec.d * 0.28, 0.74 * s)
+    if (rng.chance(0.75)) lamp(r, r.spec.w * 0.32, r.spec.d * 0.12)
+    return
+  }
   const u = -r.spec.w * 0.08, v = r.spec.d * 0.22
   const cw = Math.min(2.8 * s, r.spec.w * 0.62), cd = Math.min(2.0 * s, r.spec.d * 0.42)
   r.softBox(u, v, 0, cw, 0.58 * s, 0.9 * s, C.stone, STONE, 0, 0.08)
@@ -707,7 +823,7 @@ function furnishTavern(r: RoomBrush, rng: Rng) {
   for (let i = 0; i < 3; i++) amphora(r, -r.spec.w * 0.32 + (i - 1) * 0.4 * s, -r.spec.d * 0.34, 0.58 * s)
   bench(r, r.spec.w * 0.24, r.spec.d * 0.32, Math.min(1.45 * s, r.spec.w * 0.35))
   for (let i = 0; i < 3; i++) {
-    r.cyl(u + (i - 1) * 0.48 * s, v - 0.18 * s, 0.99 * s, 0.065 * s, 0.12 * s, C.clay, 0.08 * s, 8)
+    r.cyl(u + (i - 1) * Math.min(0.48 * s, cw * 0.24), v - 0.18 * s, 0.98 * s, 0.065 * s, 0.12 * s, C.clay, 0.08 * s, 8)
     r.box(u + (i - 1) * cw * 0.27, v + 0.3 * s, 0.16 * s, cw * 0.2, 0.025, 0.54 * s, [C.red, C.ochre, C.frescoGreen][i])
   }
   pottedHerb(r, -r.spec.w * 0.4, r.spec.d * 0.3, 0.65 * s, rng.chance(0.5))
@@ -747,6 +863,7 @@ function furnishSmith(r: RoomBrush) {
   r.box(au, av, 0.55 * s, 0.38 * s, 0.68 * s, 0.22 * s, C.iron)
   r.frustum(au, av + 0.4 * s, 0.61 * s, 0.25 * s, 0.34 * s, 0.13 * s, 0.08 * s, 0.08 * s, C.iron, PLAIN)
   const bu = -r.spec.w * 0.02, bv = -r.spec.d * 0.32
+  for (const side of [-1, 1]) r.box(bu + side * 0.24 * s, bv, 0, 0.1 * s, 0.44 * s, 0.18 * s, C.darkWood, WOOD)
   r.box(bu, bv, 0.18 * s, 0.72 * s, 0.48 * s, 0.26 * s, C.darkWood, WOOD)
   r.box(bu, bv, 0.46 * s, 0.62 * s, 0.4 * s, 0.16 * s, C.linen)
   r.box(bu + 0.48 * s, bv, 0.3 * s, 0.36 * s, 0.09 * s, 0.09 * s, C.bronze)
@@ -775,57 +892,71 @@ function furnishPotter(r: RoomBrush, rng: Rng) {
   r.dome(ku, kv, 0.72 * s, 0.67 * s, 0.62 * s, C.darkBrick, BRICK)
   r.box(ku, kv + 0.62 * s, 0.18 * s, 0.48 * s, 0.12 * s, 0.42 * s, C.coal)
   r.cyl(ku, kv, 1.22 * s, 0.18 * s, 0.58 * s, C.darkBrick, 0.15 * s, 8, BRICK)
-  const su = -r.spec.w * 0.23, sv = -r.spec.d * 0.35
-  shelves(r, su, sv, Math.min(1.8 * s, r.spec.w * 0.45), 1.55 * s)
-  for (let i = 0; i < 4; i++) amphora(r, su + (i - 1.5) * 0.35 * s, sv, 0.38 * s, i % 2 ? C.clay : C.clayLight, i < 2 ? 0.43 : 1.01)
-  table(r, r.spec.w * 0.19, r.spec.d * 0.29, Math.min(1.35 * s, r.spec.w * 0.34), 0.65 * s)
-  for (let i = 0; i < 3; i++) r.cyl(r.spec.w * 0.19 + (i - 1) * 0.3 * s, r.spec.d * 0.29, 0.81 * s, 0.11 * s, 0.16 * s, C.clayLight, 0.07 * s, 8)
+  const su = -r.spec.w * 0.23, sv = -r.spec.d * 0.35, sw = Math.min(1.8 * s, r.spec.w * 0.45), sh = 1.55 * s
+  shelves(r, su, sv, sw, sh)
+  const shelfY0 = 0.35 + 0.08, shelfY1 = 0.35 + (sh - 0.4) / 2 + 0.08
+  const shelfStep = Math.min(0.35 * s, sw * 0.2)
+  for (let i = 0; i < 4; i++) amphora(r, su + (i - 1.5) * shelfStep, sv, 0.38 * s, i % 2 ? C.clay : C.clayLight, i < 2 ? shelfY0 : shelfY1)
+  const tu = r.spec.w * 0.19, tv = r.spec.d * 0.29, tw = Math.min(1.35 * s, r.spec.w * 0.34), th = 0.72 * s
+  table(r, tu, tv, tw, 0.65 * s, th)
+  const potStep = Math.min(0.3 * s, tw * 0.28)
+  for (let i = 0; i < 3; i++) r.cyl(tu + (i - 1) * potStep, tv, th + 0.09, 0.11 * s, 0.16 * s, C.clayLight, 0.07 * s, 8)
   if (rng.chance(0.6)) r.box(-r.spec.w * 0.4, r.spec.d * 0.32, 0, 0.48 * s, 0.55 * s, 0.38 * s, C.clay)
 }
 
 function furnishBooks(r: RoomBrush) {
-  const su = -r.spec.w * 0.25, sv = -r.spec.d * 0.32
-  shelves(r, su, sv, Math.min(2.0, r.spec.w * 0.5), 1.75)
+  const su = -r.spec.w * 0.25, sv = -r.spec.d * 0.32, sw = Math.min(2.0, r.spec.w * 0.5)
+  shelves(r, su, sv, sw, 1.75)
+  const scrollStep = Math.min(0.31, sw * 0.2)
   for (let i = 0; i < 8; i++) {
     const row = Math.floor(i / 4), col = i % 4
-    r.cyl(su + (col - 1.5) * 0.31, sv, 0.43 + row * 0.66, 0.055, 0.42, i % 3 ? C.papyrus : C.linen, 0.05, 7)
+    r.cyl(su + (col - 1.5) * scrollStep, sv, 0.43 + row * 0.675, 0.055, 0.42, i % 3 ? C.papyrus : C.linen, 0.05, 7)
   }
-  table(r, r.spec.w * 0.15, r.spec.d * 0.13, Math.min(1.45, r.spec.w * 0.38), 0.78)
-  r.box(r.spec.w * 0.1, r.spec.d * 0.13, 0.875, 0.42, 0.31, 0.035, C.wax)
-  r.box(r.spec.w * 0.28, r.spec.d * 0.13, 0.875, 0.38, 0.29, 0.035, C.wax)
-  r.box(r.spec.w * 0.11, r.spec.d * 0.13, 0.915, 0.025, 0.32, 0.025, C.bronze, PLAIN, 0.25)
-  r.cyl(r.spec.w * 0.31, r.spec.d * 0.25, 0.875, 0.055, 0.09, C.iron, 0.045, 7)
-  bench(r, r.spec.w * 0.12, r.spec.d * 0.35, 1.05)
+  const tu = r.spec.w * 0.15, tv = r.spec.d * 0.13, tw = Math.min(1.45, r.spec.w * 0.38), td = Math.min(0.78, r.spec.d * 0.3)
+  table(r, tu, tv, tw, td, 0.72)
+  const topY = 0.81
+  r.box(tu - tw * 0.16, tv, topY, Math.min(0.42, tw * 0.32), Math.min(0.31, td * 0.44), 0.035, C.wax)
+  r.box(tu + tw * 0.22, tv - td * 0.06, topY, Math.min(0.38, tw * 0.28), Math.min(0.29, td * 0.42), 0.035, C.wax)
+  r.box(tu - tw * 0.12, tv, topY + 0.035, 0.025, Math.min(0.32, td * 0.42), 0.025, C.bronze, PLAIN, 0.25)
+  r.cyl(tu + tw * 0.32, tv + td * 0.24, topY, 0.055, 0.09, C.iron, 0.045, 7)
+  r.box(tu - tw * 0.3, tv + td * 0.06, topY, Math.min(0.3, tw * 0.24), Math.min(0.42, td * 0.56), 0.025, C.papyrus, PLAIN, -0.12)
+  bench(r, tu, tv + td * 0.5 + 0.32, Math.min(1.05, tw * 0.85))
   chest(r, -r.spec.w * 0.3, r.spec.d * 0.26, 0.82)
   pottedHerb(r, r.spec.w * 0.37, -r.spec.d * 0.3, 0.58, false)
-  r.box(r.spec.w * 0.04, r.spec.d * 0.13, 0.875, 0.32, 0.44, 0.025, C.papyrus, PLAIN, -0.12)
 }
 
 function furnishBank(r: RoomBrush) {
-  table(r, 0, r.spec.d * 0.08, Math.min(1.8, r.spec.w * 0.5), 0.84, 0.78)
-  scales(r, -0.35, r.spec.d * 0.08, 0.87)
-  for (let i = 0; i < 4; i++) r.cyl(0.25 + (i % 2) * 0.22, r.spec.d * 0.08 + Math.floor(i / 2) * 0.19, 0.87, 0.09, 0.025 + i * 0.012, C.bronze, 0.09, 9)
+  const tu = 0, tv = r.spec.d * 0.08, tw = Math.min(1.8, r.spec.w * 0.5), td = Math.min(0.84, r.spec.d * 0.32)
+  table(r, tu, tv, tw, td, 0.78)
+  const topY = 0.87
+  scales(r, tu - tw * 0.22, tv, topY)
+  for (let i = 0; i < 4; i++) {
+    const cu = tu + tw * 0.08 + (i % 2) * Math.min(0.22, tw * 0.14)
+    const cv = tv - td * 0.18 + Math.floor(i / 2) * Math.min(0.19, td * 0.26)
+    r.cyl(cu, cv, topY, 0.085, 0.025 + i * 0.012, C.bronze, 0.085, 9)
+  }
+  r.box(tu + tw * 0.26, tv + td * 0.16, topY, Math.min(0.42, tw * 0.26), Math.min(0.3, td * 0.38), 0.035, C.wax)
   chest(r, -r.spec.w * 0.28, -r.spec.d * 0.29, 1.15)
   r.box(r.spec.w * 0.29, -r.spec.d * 0.29, 0, 0.9, 0.62, 0.65, C.darkWood, WOOD)
   r.box(r.spec.w * 0.29, -r.spec.d * 0.29, 0.65, 0.94, 0.66, 0.1, C.iron)
-  r.box(0.35, r.spec.d * 0.27, 0.875, 0.46, 0.32, 0.035, C.wax)
-  bench(r, -r.spec.w * 0.22, r.spec.d * 0.34, 1.1)
+  bench(r, -r.spec.w * 0.22, r.spec.d * 0.34, Math.min(1.1, r.spec.w * 0.35))
 }
 
 function furnishMarket(r: RoomBrush, rng: Rng) {
   const w = Math.min(1.65, r.spec.w * 0.4)
   table(r, -r.spec.w * 0.22, r.spec.d * 0.12, w, 0.78, 0.8)
   table(r, r.spec.w * 0.23, -r.spec.d * 0.12, w, 0.78, 0.8)
+  const step = Math.min(0.38, w * 0.28)
   for (let i = 0; i < 6; i++) {
     const left = i < 3
-    const u = (left ? -r.spec.w * 0.22 : r.spec.w * 0.23) + (i % 3 - 1) * 0.38
+    const u = (left ? -r.spec.w * 0.22 : r.spec.w * 0.23) + (i % 3 - 1) * step
     const v = left ? r.spec.d * 0.12 : -r.spec.d * 0.12
     r.dome(u, v, 0.89, 0.13, 0.1, [C.produce, C.meat, C.fish][i % 3])
   }
-  for (let i = 0; i < 3; i++) r.cyl(-r.spec.w * 0.3 + i * 0.48, -r.spec.d * 0.34, 0, 0.24, 0.28, '#a88b58', 0.28, 9, WOOD)
+  for (let i = 0; i < 3; i++) r.cyl(-r.spec.w * 0.3 + i * Math.min(0.48, r.spec.w * 0.2), -r.spec.d * 0.34, 0, 0.24, 0.28, '#a88b58', 0.28, 9, WOOD)
   amphora(r, r.spec.w * 0.35, r.spec.d * 0.3, 0.85)
   amphora(r, r.spec.w * 0.23, r.spec.d * 0.34, 0.7, C.clayLight)
-  scales(r, r.spec.w * 0.24, -r.spec.d * 0.12, 0.89)
+  scales(r, r.spec.w * 0.23, -r.spec.d * 0.12, 0.89)
   if (rng.chance(0.5)) r.box(-r.spec.w * 0.32, r.spec.d * 0.33, 0, 0.62, 0.5, 0.42, C.wood, WOOD)
 }
 
@@ -843,38 +974,47 @@ function furnishGeneric(r: RoomBrush, rng: Rng) {
 
 function furnishBedroom(r: RoomBrush, rng: Rng, wealthy: boolean) {
   const variant = rng.int(0, 3), outer = r.spec.u < 0 ? -1 : 1
-  const turn = variant === 1 || variant === 3 ? Math.PI / 2 : 0
-  const clearance = turn ? 1.12 : 0.62
-  const bedU = outer * Math.max(0.15, Math.min(r.spec.w * 0.27, r.spec.w / 2 - clearance))
-  const bedV = -r.spec.d * (variant === 2 ? 0.2 : 0.13)
+  let turn = variant === 1 || variant === 3 ? Math.PI / 2 : 0
+  if (r.spec.w < 2.25 && r.spec.d >= r.spec.w) turn = 0
+  else if (r.spec.d < 2.25 && r.spec.w > r.spec.d) turn = Math.PI / 2
+  const clearance = turn ? 1.05 : 0.58
+  const bedU = outer * Math.max(0.1, Math.min(r.spec.w * 0.25, Math.max(0, r.spec.w / 2 - clearance)))
+  const bedV = -r.spec.d * (variant === 2 ? 0.16 : 0.11)
   const blanket = rng.pick(wealthy ? [C.linen, C.madder, C.frescoGreen] : [C.wool, '#a99170', '#a47d62'])
   bed(r, bedU, bedV, wealthy, turn, blanket)
-  lamp(r, outer * r.spec.w * 0.34, r.spec.d * 0.07)
-  if (variant !== 1 || wealthy) chest(r, outer * r.spec.w * 0.29, -r.spec.d * 0.34, wealthy ? 0.95 : 0.72)
-  if (variant === 0) {
-    const cu = outer * r.spec.w * 0.04, cv = -r.spec.d * 0.33
+  lamp(r, clampRoom(outer * r.spec.w * 0.34, r.spec.w / 2, 0.18), clampRoom(r.spec.d * 0.07, r.spec.d / 2, 0.18))
+  const chestScale = wealthy ? 0.9 : Math.min(0.72, Math.min(r.spec.w, r.spec.d) * 0.26)
+  if ((variant !== 1 || wealthy) && r.spec.w >= 2.0 && r.spec.d >= 2.0) {
+    chest(r, clampRoom(outer * r.spec.w * 0.28, r.spec.w / 2, 0.45 * chestScale), clampRoom(-r.spec.d * 0.32, r.spec.d / 2, 0.3 * chestScale), chestScale)
+  }
+  const tight = r.spec.w < 2.2 || r.spec.d < 2.2
+  if (variant === 0 && !tight) {
+    const cu = clampRoom(outer * r.spec.w * 0.04, r.spec.w / 2, 0.35), cv = clampRoom(-r.spec.d * 0.32, r.spec.d / 2, 0.48)
+    for (const end of [-1, 1]) r.softBox(cu, cv + end * 0.32, 0, 0.66, 0.12, 0.18, C.darkWood, WOOD, 0, 0.03)
     r.box(cu, cv, 0.18, 0.62, 0.9, 0.28, C.wood, WOOD)
     r.box(cu, cv, 0.46, 0.52, 0.77, 0.09, C.linen)
-    basket(r, outer * r.spec.w * 0.3, r.spec.d * 0.3, C.produce, 0.82)
-  } else if (variant === 1) {
-    distaff(r, outer * r.spec.w * 0.25, r.spec.d * 0.24)
-    basket(r, outer * r.spec.w * 0.34, r.spec.d * 0.32, C.wool, 0.9)
-    stool(r, outer * r.spec.w * 0.08, r.spec.d * 0.28)
-    for (let i = 0; i < 3; i++) wallFace(r, 'back', outer * r.spec.w * 0.24 + i * 0.18, 0.46, 0.06, 0.16, C.wood)
-  } else if (variant === 2) {
-    const tu = outer * r.spec.w * 0.23, tv = r.spec.d * 0.27
-    table(r, tu, tv, Math.min(1.05, r.spec.w * 0.28), 0.58, 0.64)
-    r.box(tu, tv, 0.735, 0.38, 0.28, 0.035, C.wax)
-    r.box(tu + 0.15, tv, 0.775, 0.025, 0.28, 0.025, C.bronze, PLAIN, 0.2)
-    r.cyl(tu - 0.25, tv, 0.73, 0.05, 0.36, C.papyrus, 0.045, 7)
-    stool(r, outer * r.spec.w * 0.08, r.spec.d * 0.3)
-  } else {
-    const tu = outer * r.spec.w * 0.25, tv = r.spec.d * 0.28
-    table(r, tu, tv, Math.min(1.0, r.spec.w * 0.26), 0.58, 0.62)
-    r.cyl(tu - 0.18, tv, 0.71, 0.12, 0.15, C.clay, 0.09, 8)
-    r.cyl(tu + 0.17, tv, 0.71, 0.09, 0.1, C.clayLight, 0.07, 8)
-    basket(r, outer * r.spec.w * 0.32, -r.spec.d * 0.02, C.straw, 0.8)
-    linenStack(r, outer * r.spec.w * 0.25, -r.spec.d * 0.35, 0.52)
+    basket(r, clampRoom(outer * r.spec.w * 0.3, r.spec.w / 2, 0.28), clampRoom(r.spec.d * 0.3, r.spec.d / 2, 0.28), C.produce, 0.82)
+  } else if (variant === 1 && !tight) {
+    distaff(r, clampRoom(outer * r.spec.w * 0.25, r.spec.w / 2, 0.25), clampRoom(r.spec.d * 0.24, r.spec.d / 2, 0.25))
+    basket(r, clampRoom(outer * r.spec.w * 0.34, r.spec.w / 2, 0.28), clampRoom(r.spec.d * 0.32, r.spec.d / 2, 0.28), C.wool, 0.9)
+    stool(r, clampRoom(outer * r.spec.w * 0.08, r.spec.w / 2, 0.28), clampRoom(r.spec.d * 0.28, r.spec.d / 2, 0.28))
+    for (let i = 0; i < 3; i++) wallFace(r, 'back', clampRoom(outer * r.spec.w * 0.22 + i * 0.16, r.spec.w / 2, 0.1), 0.46, 0.06, 0.16, C.wood)
+  } else if (variant === 2 && !tight) {
+    const tw = Math.min(1.05, r.spec.w * 0.28), td = Math.min(0.58, r.spec.d * 0.24)
+    const tu = clampRoom(outer * r.spec.w * 0.23, r.spec.w / 2, tw / 2), tv = clampRoom(r.spec.d * 0.27, r.spec.d / 2, td / 2)
+    table(r, tu, tv, tw, td, 0.64)
+    r.box(tu, tv, 0.73, Math.min(0.36, tw * 0.38), Math.min(0.28, td * 0.5), 0.035, C.wax)
+    r.box(tu + tw * 0.15, tv, 0.765, 0.025, Math.min(0.26, td * 0.46), 0.025, C.bronze, PLAIN, 0.2)
+    r.cyl(tu - tw * 0.24, tv, 0.73, 0.05, 0.34, C.papyrus, 0.045, 7)
+    stool(r, clampRoom(outer * r.spec.w * 0.06, r.spec.w / 2, 0.28), clampRoom(r.spec.d * 0.3, r.spec.d / 2, 0.28))
+  } else if (!tight) {
+    const tw = Math.min(1.0, r.spec.w * 0.26), td = Math.min(0.58, r.spec.d * 0.24)
+    const tu = clampRoom(outer * r.spec.w * 0.25, r.spec.w / 2, tw / 2), tv = clampRoom(r.spec.d * 0.28, r.spec.d / 2, td / 2)
+    table(r, tu, tv, tw, td, 0.62)
+    r.cyl(tu - tw * 0.2, tv, 0.71, 0.11, 0.15, C.clay, 0.085, 8)
+    r.cyl(tu + tw * 0.2, tv, 0.71, 0.085, 0.1, C.clayLight, 0.065, 8)
+    basket(r, clampRoom(outer * r.spec.w * 0.32, r.spec.w / 2, 0.26), clampRoom(-r.spec.d * 0.02, r.spec.d / 2, 0.26), C.straw, 0.8)
+    linenStack(r, clampRoom(outer * r.spec.w * 0.25, r.spec.w / 2, 0.28), clampRoom(-r.spec.d * 0.32, r.spec.d / 2, 0.24), 0.52 * chestScale)
   }
   if (wealthy) {
     if (variant !== 0) pottedHerb(r, -outer * r.spec.w * 0.25, -r.spec.d * 0.31, 0.68, variant % 2 === 0)
@@ -884,10 +1024,11 @@ function furnishBedroom(r: RoomBrush, rng: Rng, wealthy: boolean) {
 
 function furnishKitchen(r: RoomBrush, rng: Rng, wealthy: boolean) {
   hearth(r, -r.spec.w * 0.25, -r.spec.d * 0.28, wealthy ? 1 : 0.78)
-  table(r, r.spec.w * 0.17, r.spec.d * 0.15, Math.min(1.4, r.spec.w * 0.38), 0.68, 0.72)
+  const tu = r.spec.w * 0.17, tv = r.spec.d * 0.15, tw = Math.min(1.4, r.spec.w * 0.38)
+  table(r, tu, tv, tw, 0.68, 0.72)
   amphora(r, r.spec.w * 0.33, -r.spec.d * 0.27, 0.82)
-  r.cyl(r.spec.w * 0.07, r.spec.d * 0.15, 0.81, 0.16, 0.2, C.clay, 0.12, 8)
-  r.cyl(r.spec.w * 0.25, r.spec.d * 0.15, 0.81, 0.12, 0.12, C.clayLight, 0.09, 8)
+  r.cyl(tu - tw * 0.24, tv, 0.81, 0.15, 0.2, C.clay, 0.12, 8)
+  r.cyl(tu + tw * 0.24, tv, 0.81, 0.12, 0.12, C.clayLight, 0.09, 8)
   r.box(-r.spec.w * 0.3, r.spec.d * 0.27, 0, 0.75, 0.52, 0.52, C.stone, STONE)
   r.box(-r.spec.w * 0.3, r.spec.d * 0.27, 0.43, 0.57, 0.36, 0.1, C.water)
   basket(r, r.spec.w * 0.32, r.spec.d * 0.3, C.produce, 0.82)
@@ -911,9 +1052,10 @@ function furnishTriclinium(r: RoomBrush) {
     drapedTextile(r, u, v, 0.5, 0.68 * s, 1.68 * s, C.madder, turn, 0.24)
     r.softBox(u + Math.sin(turn) * 0.66 * s, v - Math.cos(turn) * 0.66 * s, 0.66, 0.52 * s, 0.36 * s, 0.12, C.linen, CLOTH, turn, 0.09)
   }
-  table(r, 0, 0.15 * s, 0.9 * s, 0.75 * s, 0.48 * s)
-  r.cyl(0, 0.15 * s, 0.57 * s, 0.12 * s, 0.19 * s, C.bronze, 0.08 * s, 8)
-  for (const side of [-1, 1]) r.cyl(side * 0.27 * s, 0.18 * s, 0.57 * s, 0.09 * s, 0.045, C.clayLight, 0.1 * s, 8)
+  const th = 0.48 * s, topY = th + 0.09
+  table(r, 0, 0.15 * s, 0.9 * s, 0.75 * s, th)
+  r.cyl(0, 0.15 * s, topY, 0.12 * s, 0.19 * s, C.bronze, 0.08 * s, 8)
+  for (const side of [-1, 1]) r.cyl(side * 0.27 * s, 0.18 * s, topY, 0.09 * s, 0.045, C.clayLight, 0.1 * s, 8)
   lamp(r, r.spec.w * 0.32, r.spec.d * 0.3)
 }
 
@@ -922,14 +1064,23 @@ function furnishAtrium(r: RoomBrush) {
   pool(r, 0, 0, w, d)
   for (const su of [-1, 1]) for (const sv of [-1, 1]) r.column(su * (w / 2 + 0.22), sv * (d / 2 + 0.22), 0, 0.13, r.floorHeight * 0.74)
   chest(r, -r.spec.w * 0.33, -r.spec.d * 0.3, 0.85)
-  r.box(r.spec.w * 0.33, -r.spec.d * 0.34, 0.7, 0.65, 0.18, 0.75, C.red)
-  r.box(r.spec.w * 0.33, -r.spec.d * 0.28, 1.45, 0.78, 0.35, 0.1, C.stone, STONE)
-  for (const side of [-1, 1]) {
-    r.cyl(r.spec.w * 0.33 + side * 0.17, -r.spec.d * 0.28, 1.5, 0.045, 0.18, C.bronze, 0.065, 7)
-    r.dome(r.spec.w * 0.33 + side * 0.17, -r.spec.d * 0.28, 1.67, 0.06, 0.07, C.bronze)
+  // Grounded, flush back-wall household shrine (pagan Lararium before 392 CE, Christian Oratorium niche thereafter)
+  const lu = r.spec.w * 0.32, lv = -r.spec.d / 2 + 0.24
+  r.softBox(lu, lv, 0, 0.76, 0.38, 0.72, C.stone, STONE, 0, 0.04)
+  r.box(lu, lv - 0.04, 0.72, 0.66, 0.18, 0.74, r.year >= 392 ? C.frescoBlue : C.red)
+  r.box(lu, lv, 1.46, 0.8, 0.36, 0.1, C.stone, STONE)
+  if (r.year < 392) {
+    for (const side of [-1, 1]) {
+      r.cyl(lu + side * 0.17, lv + 0.02, 0.74, 0.045, 0.18, C.bronze, 0.065, 7)
+      r.dome(lu + side * 0.17, lv + 0.02, 0.91, 0.06, 0.07, C.bronze)
+    }
+  } else {
+    // Post-Theodosian Christian household cross plaque inside the grounded niche
+    r.box(lu, lv + 0.04, 0.82, 0.07, 0.05, 0.48, C.saffron)
+    r.box(lu, lv + 0.04, 1.1, 0.3, 0.05, 0.07, C.saffron)
   }
   r.ring(-w / 2 - 0.38, 0, 0, 0.3, 0.09, 0.62, C.marble, STONE)
-  lamp(r, r.spec.w * 0.33, -r.spec.d * 0.22, 1.5)
+  lamp(r, lu, lv + 0.04, 1.56)
 }
 
 function furnishPeristyle(r: RoomBrush) {
@@ -1076,18 +1227,21 @@ function furnishBathRoom(r: RoomBrush, rng: Rng) {
     for (let i = 0; i < 4; i++) r.cyl(-w * 0.35 + i * 0.45, d * 0.08, 0, 0.11, 0.38, C.brick, 0.1, 8, BRICK)
     r.box(0, d * 0.1, 0.03, w * 0.58, 0.12, 0.04, '#56646a')
     table(r, -w * 0.3, -d * 0.02, 1.1, 0.62, 0.66)
-    for (let i = 0; i < 3; i++) r.box(-w * 0.3 + i * 0.18, -d * 0.02, 0.73, 0.07, 0.52, 0.06, C.iron)
+    for (let i = 0; i < 3; i++) r.box(-w * 0.3 + (i - 1) * 0.24, -d * 0.02, 0.75, 0.07, 0.52, 0.06, C.iron)
     if (rng.chance(0.5)) amphora(r, w * 0.3, d * 0.3, 0.8)
   }
 }
 
 function furnishMonumentRoom(r: RoomBrush, rng: Rng) {
   const w = r.spec.w, d = r.spec.d, kind = r.spec.kind
+  const isMed = r.culture === 'medieval' || r.year >= 550
   const colH = Math.min(r.floorHeight * 0.72, 4.4)
   switch (kind) {
     case 'oratorium': {
       r.softBox(0, -d * 0.28, 0, Math.min(1.6, w * 0.42), 0.72, 0.88, C.marble, MARBLE, 0, 0.05)
       drapedTextile(r, 0, -d * 0.28, 0.89, Math.min(1.4, w * 0.36), 0.62, C.linen, 0, 0.3)
+      r.box(0, -d * 0.28 - 0.14, 0.94, 0.07, 0.05, 0.52, C.saffron)
+      r.box(0, -d * 0.28 - 0.14, 1.24, 0.32, 0.05, 0.07, C.saffron)
       lamp(r, -w * 0.28, -d * 0.28)
       lamp(r, w * 0.28, -d * 0.28)
       bench(r, 0, d * 0.22, Math.min(2.2, w * 0.56))
@@ -1118,6 +1272,8 @@ function furnishMonumentRoom(r: RoomBrush, rng: Rng) {
       } else {
         r.softBox(0, -d * 0.24, 0.65, Math.min(2.1, w * 0.3), 0.95, 0.85, C.marble, MARBLE, 0, 0.05)
         drapedTextile(r, 0, -d * 0.24, 1.5, Math.min(1.9, w * 0.26), 0.88, C.madder, 0, 0.35)
+        r.box(0, -d * 0.24 - 0.16, 1.56, 0.09, 0.06, 0.68, C.saffron)
+        r.box(0, -d * 0.24 - 0.16, 1.96, 0.42, 0.06, 0.09, C.saffron)
         for (const side of [-1, 1]) lamp(r, side * Math.min(1.4, w * 0.26), -d * 0.12)
       }
       for (const side of [-1, 1]) {
@@ -1153,7 +1309,7 @@ function furnishMonumentRoom(r: RoomBrush, rng: Rng) {
     }
     case 'tribunal': case 'rostra': case 'exedra': {
       r.softBox(0, -d * 0.22, 0, Math.min(4.6, w * 0.68), Math.min(2.4, d * 0.44), 0.72, C.marble, MARBLE, 0, 0.06)
-      table(r, 0, -d * 0.22, Math.min(2.2, w * 0.38), 0.85, 0.72)
+      table(r, 0, -d * 0.22, Math.min(2.2, w * 0.38), 0.85, 0.72, 0.72)
       bench(r, -w * 0.24, d * 0.26, Math.min(2.0, w * 0.32))
       bench(r, w * 0.24, d * 0.26, Math.min(2.0, w * 0.32))
       break
@@ -1180,8 +1336,9 @@ function furnishMonumentRoom(r: RoomBrush, rng: Rng) {
       break
     }
     case 'mensa_ponderaria': case 'statio': case 'custodia': {
-      table(r, 0, 0, Math.min(2.2, w * 0.52), 0.9, 0.82)
-      scales(r, -0.35, 0, 0.91)
+      const tw = Math.min(2.2, w * 0.52)
+      table(r, 0, 0, tw, 0.9, 0.82)
+      scales(r, -tw * 0.22, 0, 0.91)
       chest(r, w * 0.3, -d * 0.28, 0.9)
       amphora(r, -w * 0.32, -d * 0.26, 0.82)
       bench(r, 0, d * 0.32, Math.min(1.6, w * 0.4))
@@ -1200,12 +1357,38 @@ function furnishMonumentRoom(r: RoomBrush, rng: Rng) {
       if (kind === 'principia') {
         table(r, 0, -d * 0.1, Math.min(2.4, w * 0.45), 1.1, 0.82)
         chest(r, -w * 0.32, -d * 0.28, 1.05)
-        r.cyl(0, -d * 0.34, 0, 0.05, 2.2, C.bronze, 0.04, 8)
-        r.box(0, -d * 0.34, 1.85, 0.65, 0.08, 0.45, C.red, CLOTH)
+        if (isMed) {
+          // Medieval Captain's Hall (Sala del Capitano): stone hearth + baronial heraldic tapestry on back wall
+          hearth(r, w * 0.28, -d * 0.28, 0.9)
+          const bv = -d / 2 + 0.18
+          r.box(0, bv, 2.35, 1.1, 0.07, 0.08, C.iron)
+          r.box(0, bv, 1.25, 0.92, 0.05, 1.1, C.madder, CLOTH)
+          r.box(0, bv + 0.03, 1.5, 0.24, 0.04, 0.68, C.ochre, CLOTH)
+        } else {
+          r.cyl(0, -d * 0.34, 0, 0.05, 2.2, C.bronze, 0.04, 8)
+          r.box(0, -d * 0.34, 1.85, 0.65, 0.08, 0.45, C.red, CLOTH)
+        }
       } else if (kind === 'contubernium') {
-        bed(r, -w * 0.28, -d * 0.16, false, 0, C.red)
-        bed(r, w * 0.28, -d * 0.16, false, 0, C.wool)
+        bed(r, -w * 0.26, -d * 0.14, false, 0, isMed ? C.wool : C.red)
+        bed(r, w * 0.26, -d * 0.14, false, 0, C.wool)
         chest(r, 0, d * 0.26, 0.85)
+      } else if (isMed) {
+        // Medieval Armory & Crossbow Vault (Camera d'Armi): timber weapon rack, kite shields, crossbows & bolt chests
+        shelves(r, -w * 0.25, -d * 0.3, Math.min(2.0, w * 0.4), 1.75)
+        const ru = w * 0.2, rv = -d * 0.18, rw = Math.min(1.6, w * 0.36)
+        r.box(ru, rv, 0, rw, 0.38, 0.14, C.darkWood, WOOD)
+        for (let i = 0; i < 3; i++) {
+          const su = ru + (i - 1) * Math.min(0.42, rw * 0.3)
+          r.frustum(su, rv, 0.14, 0.12, 0.2, 0.98, 0.32, 0.42, i % 2 ? C.madder : C.stone, STONE)
+          r.cyl(su, rv + 0.42, 0, 0.03, 2.05, C.darkWood, 0.025, 6, WOOD)
+          r.box(su, rv + 0.42, 1.92, 0.09, 0.16, 0.26, C.iron)
+        }
+        table(r, w * 0.18, d * 0.24, Math.min(1.4, w * 0.36), 0.68, 0.74)
+        for (let i = 0; i < 2; i++) {
+          const cu = w * 0.18 + (i - 0.5) * 0.42
+          r.box(cu, d * 0.24, 0.83, 0.07, 0.56, 0.06, C.darkWood, WOOD)
+          r.box(cu, d * 0.24 - 0.18, 0.85, 0.42, 0.05, 0.04, C.iron)
+        }
       } else {
         shelves(r, -w * 0.25, -d * 0.3, Math.min(2.0, w * 0.4), 1.75)
         for (let i = 0; i < 4; i++) {
@@ -1216,10 +1399,23 @@ function furnishMonumentRoom(r: RoomBrush, rng: Rng) {
       break
     }
     case 'valetudinarium': {
-      bed(r, -w * 0.26, -d * 0.16, true, 0, C.linen)
-      bed(r, w * 0.26, -d * 0.16, true, 0, C.linen)
-      table(r, 0, d * 0.26, Math.min(1.4, w * 0.35), 0.68)
-      pottedHerb(r, -w * 0.34, d * 0.28, 0.72, true)
+      if (r.spec.name === 'dispensa') {
+        // Medieval Garrison Pantry & Cistern (Dispensa)
+        r.ring(-w * 0.22, -d * 0.18, 0, Math.min(0.9, w * 0.18), 0.18, 0.78, C.stone, STONE)
+        r.cyl(-w * 0.22, -d * 0.18, 0.12, Math.min(0.7, w * 0.14), 0.52, C.coldWater, Math.min(0.7, w * 0.14), 10)
+        for (let i = 0; i < 3; i++) {
+          const cu = w * 0.08 + i * Math.min(0.62, w * 0.14)
+          r.cyl(cu, -d * 0.26, 0, 0.24, 0.74, C.wood, 0.22, 9, WOOD)
+          r.ring(cu, -d * 0.26, 0.52, 0.25, 0.025, 0.05, C.iron)
+        }
+        for (let i = 0; i < 3; i++) r.cyl(-w * 0.24 + i * 0.5, d * 0.24, 0, 0.22, 0.55, C.linen, 0.16, 8)
+        chest(r, w * 0.26, d * 0.22, 0.95)
+      } else {
+        bed(r, -w * 0.26, -d * 0.16, true, 0, C.linen)
+        bed(r, w * 0.26, -d * 0.16, true, 0, C.linen)
+        table(r, 0, d * 0.26, Math.min(1.4, w * 0.35), 0.68)
+        pottedHerb(r, -w * 0.34, d * 0.28, 0.72, true)
+      }
       break
     }
     case 'cavea': case 'ambulacrum': {
@@ -1253,11 +1449,15 @@ function furnishMonumentRoom(r: RoomBrush, rng: Rng) {
       break
     }
     case 'columbarium': {
+      // Grounded, flush back-wall masonry niche bank with ash-urn recesses
+      const nv = -d / 2 + 0.28
+      r.softBox(0, nv, 0, w * 0.82, 0.46, 0.62, C.brick, BRICK, 0, 0.03)
       for (let i = 0; i < 4; i++) {
         const u = -w * 0.34 + (i * w * 0.68) / 3
-        r.softBox(u, -d * 0.34, 0.6, 0.62, 0.36, 0.72, C.brick, BRICK, 0, 0.03)
-        r.cyl(u, -d * 0.32, 0.66, 0.14, 0.26, C.marble, 0.12, 8, MARBLE)
+        r.softBox(u, nv - 0.02, 0.62, 0.62, 0.42, 0.78, C.brick, BRICK, 0, 0.03)
+        r.cyl(u, nv + 0.06, 0.66, 0.14, 0.26, C.marble, 0.12, 8, MARBLE)
       }
+      r.softBox(0, nv, 1.4, w * 0.84, 0.5, 0.09, C.stone, STONE, 0, 0.03)
       r.softBox(0, d * 0.1, 0, Math.min(1.6, w * 0.35), 0.9, 0.75, C.marble, MARBLE, 0, 0.05)
       lamp(r, w * 0.28, d * 0.1)
       break
@@ -1279,8 +1479,9 @@ function furnish(r: RoomBrush, rng: Rng, floorHeight: number, top: boolean, weal
     case 'argentarius': case 'aurifex': furnishBank(r); break
     case 'market': case 'medica': case 'coronaria': case 'salinae': furnishMarket(r, rng); break
     case 'vestiaria': case 'pictoria': case 'taberna': case 'schola': furnishGeneric(r, rng); break
-    case 'horreum': case 'carpentaria': case 'navalia_shop': case 'store': case 'hut_storage': furnishStore(r, rng); break
-    case 'hut_hearth': furnishKitchen(r, rng, false); break
+    case 'horreum': case 'carpentaria': case 'navalia_shop': case 'store': furnishStore(r, rng); break
+    case 'hut_storage': furnishHutStorage(r, rng); break
+    case 'hut_hearth': furnishHutHearth(r, rng); break
     case 'cenaculum': furnishBedroom(r, rng, false); break
     case 'cubiculum': furnishBedroom(r, rng, wealthy); break
     case 'culina': furnishKitchen(r, rng, wealthy); break
@@ -1317,17 +1518,23 @@ function furnish(r: RoomBrush, rng: Rng, floorHeight: number, top: boolean, weal
   }
 }
 
-function furnishedRoom(b: SolidBrush, spec: RoomSpec, y: number, rng: Rng, fh: number, top: boolean, wealthy: boolean, floorIndex = 0): InteriorRoom {
+function furnishedRoom(
+  b: SolidBrush, spec: RoomSpec, y: number, rng: Rng, fh: number, top: boolean, wealthy: boolean, floorIndex = 0,
+  year = 100, culture: Culture = 'roman',
+): InteriorRoom {
   const room = addRoom(b, spec, y, floorIndex)
-  const detailStart = b.out.length, brush = new RoomBrush(b, spec, y + 0.12, fh)
+  const detailStart = b.out.length, brush = new RoomBrush(b, spec, y + 0.12, fh, year, culture)
   decorateRoom(brush, rng, b.life.from, wealthy)
   furnish(brush, rng, fh, top, wealthy)
   room.solids.push(...b.out.slice(detailStart))
   return room
 }
 
-function completeFloor(b: SolidBrush, specs: RoomSpec[], y: number, fh: number, top: boolean, wealthy: boolean, rng: Rng, upper = false, floorIndex = 0): InteriorRoom[] {
-  const rooms = specs.map(spec => furnishedRoom(b, spec, y, rng, fh, top, wealthy, floorIndex))
+function completeFloor(
+  b: SolidBrush, specs: RoomSpec[], y: number, fh: number, top: boolean, wealthy: boolean, rng: Rng, upper = false, floorIndex = 0,
+  year = 100, culture: Culture = 'roman',
+): InteriorRoom[] {
+  const rooms = specs.map(spec => furnishedRoom(b, spec, y, rng, fh, top, wealthy, floorIndex, year, culture))
   const architecturalStart = b.out.length
   addStructuralBase(b, Math.max(...specs.map(s => Math.abs(s.u) + s.w / 2)) * 2,
     Math.max(...specs.map(s => Math.abs(s.v) + s.d / 2)) * 2, y, fh, upper)
@@ -1370,7 +1577,7 @@ function buildHutFloor(
       door: 'front',
     },
   ]
-  const rooms = specs.map(spec => furnishedRoom(b, spec, y, rng, fh, true, false, 0))
+  const rooms = specs.map(spec => furnishedRoom(b, spec, y, rng, fh, true, false, 0, fromYear, 'prehistoric'))
   const architecturalStart = b.out.length
   addStructuralBase(b, W, D, y, fh, false)
   addPartitions(b, specs, y, fh)
@@ -1407,7 +1614,7 @@ function buildShopFloor(
     })
   }
   void dwelling
-  for (const spec of specs) rooms.push(furnishedRoom(b, spec, y, rng, fh, !hasUp, false, 0))
+  for (const spec of specs) rooms.push(furnishedRoom(b, spec, y, rng, fh, !hasUp, false, 0, year, culture))
   const architecturalStart = b.out.length
   addStructuralBase(b, W, D, y, fh, false)
   addPartitions(b, specs, y, fh)
@@ -1448,7 +1655,7 @@ function buildUpperFloor(
     { id: `f${floorIndex}:${backRightName}`, name: backRightEvo.name, nameShown: backRightEvo.nameShown, kind: backRightEvo.kind, purpose: backRightEvo.purpose, purposeHistory: backRightEvo.history, u: rightU, v: -D / 2 + rearD / 2, w: sideW, d: rearD, door: 'left' },
     { id: `f${floorIndex}:scalae`, name: isMed ? 'scala' : 'scalae', nameShown: isMed ? 'Stone & Timber Stairwell (Scala)' : 'Stairs and landing (Scalae)', kind: 'stairs', purpose: isMed ? 'Steep medieval stairwell linking lower workshops to upper family living chambers' : ROOM_PURPOSE_DEFAULTS.stairs, u: 0, v: 0, w: corridor, d: D, door: 'front', open: ['left', 'right'] },
   )
-  return completeFloor(b, specs, y, fh, top, wealthy, rng, true, floorIndex)
+  return completeFloor(b, specs, y, fh, top, wealthy, rng, true, floorIndex, year, culture)
 }
 
 function buildDomusGround(
@@ -1478,15 +1685,16 @@ function buildDomusGround(
       ? { id: 'f0:scalae', name: isMed ? 'scala' : 'scalae', nameShown: isMed ? 'Stone & Timber Stairwell (Scala)' : 'Stairs and landing (Scalae)', kind: 'stairs', purpose: ROOM_PURPOSE_DEFAULTS.stairs, u: leftU, v: -D / 2 + serviceD / 2, w: sideW, d: serviceD, door: 'right' }
       : mk('cubiculum', 'cubiculum-3', 'Rear Bedchamber (Cubiculum)', leftU, -D / 2 + serviceD / 2, sideW, serviceD, 'right'),
   ]
-  return completeFloor(b, specs, y, fh, !hasUp, true, rng, false, 0)
+  return completeFloor(b, specs, y, fh, !hasUp, true, rng, false, 0, year, culture)
 }
 
 function siteRoom(
   siteType: string, kind: string, name: string, label: string,
   fromYear: number, toYear: number, year: number,
   u: number, v: number, w: number, d: number, door: DoorSide = 'front', doorWidth?: number,
+  siteName?: string,
 ): RoomSpec {
-  const evo = evolveSiteRoom(siteType, kind, name, label, fromYear, toYear, year)
+  const evo = evolveSiteRoom(siteType, kind, name, label, fromYear, toYear, year, siteName)
   return {
     id: `f0:${name}`, name: evo.name, nameShown: evo.nameShown, kind: evo.kind,
     purpose: evo.purpose, purposeHistory: evo.history,
@@ -1508,17 +1716,20 @@ function buildBaths(b: SolidBrush, rng: Rng, W: number, D: number, y: number, fh
     siteRoom(st, 'frigidarium', 'frigidarium', 'Cold Hall & Plunge (Frigidarium)', fromYear, toYear, year, -W / 2 + frigW / 2, rearV, frigW, rearD, 'front', 1.65),
     ...(early ? [] : [siteRoom(st, 'praefurnium', 'praefurnium', 'Furnace & Boiler Hall (Praefurnium)', fromYear, toYear, year, W / 2 - serviceW / 2, rearV, serviceW, rearD, 'left', 1.25)]),
   ]
-  return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+  return completeFloor(b, specs, y, fh, true, true, rng, false, 0, year, 'roman')
 }
 
 function buildMonumentPlan(
   b: SolidBrush, rng: Rng, siteType: string, W: number, D: number, y: number, fh: number,
-  fromYear: number, toYear: number, year: number,
+  fromYear: number, toYear: number, year: number, siteName?: string, siteCulture?: Culture,
 ): InteriorRoom[] {
+  const effectiveType = isChristianBasilica({ type: siteType, name: siteName }) ? 'church' : siteType
+  const cul: Culture = siteCulture ?? (year >= 550 ? 'medieval' : 'roman')
+  const finish = (specs: RoomSpec[], wealthy: boolean) => completeFloor(b, specs, y, fh, true, wealthy, rng, false, 0, year, cul)
   const mk = (kind: string, name: string, label: string, u: number, v: number, w: number, d: number, door: DoorSide = 'front', doorWidth?: number) =>
-    siteRoom(siteType, kind, name, label, fromYear, toYear, year, u, v, w, d, door, doorWidth)
+    siteRoom(effectiveType, kind, name, label, fromYear, toYear, year, u, v, w, d, door, doorWidth, siteName)
 
-  if (['temple', 'round_temple', 'shrine', 'altar'].includes(siteType)) {
+  if (['temple', 'round_temple', 'shrine', 'altar'].includes(effectiveType)) {
     const pronaosD = D * 0.28, cellaD = D * 0.46, rearD = D - pronaosD - cellaD
     const sideW = W * 0.22, midW = W - sideW * 2
     const specs: RoomSpec[] = [
@@ -1528,10 +1739,10 @@ function buildMonumentPlan(
       mk('porticus', 'porticus-east', 'East Sacred Colonnade (Porticus)', midW / 2 + sideW / 2, -D / 2 + rearD + cellaD / 2, sideW, cellaD, 'left'),
       mk('thesaurus', 'thesaurus', 'Temple Treasury (Thesaurus)', 0, -D / 2 + rearD / 2, W, rearD, 'front', 1.3),
     ]
-    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+    return finish(specs, true)
   }
 
-  if (['basilica', 'town_hall'].includes(siteType)) {
+  if (['basilica', 'town_hall'].includes(effectiveType)) {
     const vestD = D * 0.18, tribD = D * 0.24, naveD = D - vestD - tribD
     const aisleW = W * 0.22, naveW = W - aisleW * 2
     const specs: RoomSpec[] = [
@@ -1541,7 +1752,7 @@ function buildMonumentPlan(
       mk('tabularium', 'tabularium', 'Civic Archive (Tabularium)', naveW / 2 + aisleW / 2, -D / 2 + tribD + naveD / 2, aisleW, naveD, 'left'),
       mk('tribunal', 'tribunal', 'Magistrate Dais (Tribunal)', 0, -D / 2 + tribD / 2, W, tribD, 'front', 2.0),
     ]
-    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+    return finish(specs, true)
   }
 
   if (['forum', 'agora', 'plaza', 'colonnade', 'portico'].includes(siteType)) {
@@ -1552,7 +1763,7 @@ function buildMonumentPlan(
       mk('argentarius', 'tabernae-argentariae', 'Forum Bankers Arcades (Tabernae Argentariae)', midW / 2 + sideW / 2, D / 2 - bodyD / 2, sideW, bodyD, 'left'),
       mk('rostra', 'rostra', 'Speakers Platform (Rostra)', 0, -D / 2 + rostraD / 2, W, rostraD, 'front', 2.2),
     ]
-    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+    return finish(specs, true)
   }
 
   if (['market', 'macellum'].includes(siteType)) {
@@ -1564,7 +1775,7 @@ function buildMonumentPlan(
       mk('mensa_ponderaria', 'mensa-ponderaria', 'Weights & Measures Office (Mensa Ponderaria)', -W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
       mk('store', 'cella-frigorifica', 'Cold Provision Vault (Cella Frigorifica)', W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
     ]
-    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+    return finish(specs, true)
   }
 
   if (['warehouse', 'granary'].includes(siteType)) {
@@ -1576,7 +1787,7 @@ function buildMonumentPlan(
       mk('horreum_vault', 'cella-olearia', 'Oil & Amphora Bay (Cella Olearia)', 0, -D / 2 + rearD / 2, bayW, rearD, 'front'),
       mk('tabularium', 'tabularium-annonae', 'Annona Clerk Office (Tabularium)', bayW, -D / 2 + rearD / 2, bayW, rearD, 'front'),
     ]
-    return completeFloor(b, specs, y, fh, true, false, rng, false, 0)
+    return finish(specs, false)
   }
 
   if (['harbor', 'dock'].includes(siteType)) {
@@ -1587,21 +1798,29 @@ function buildMonumentPlan(
       mk('statio', 'statio-portorii', 'Customs & Toll Desk (Statio Portorii)', 0, -D / 2 + rearD / 2, bayW, rearD, 'front'),
       mk('thermopolium', 'taberna-nautarum', "Rivermen's Cookshop (Taberna Nautarum)", bayW, -D / 2 + rearD / 2, bayW, rearD, 'front'),
     ]
-    return completeFloor(b, specs, y, fh, true, false, rng, false, 0)
+    return finish(specs, false)
   }
 
-  if (['barracks', 'fortress', 'castle', 'tower', 'gate'].includes(siteType)) {
+  if (['barracks', 'fortress', 'castle', 'tower', 'gate'].includes(effectiveType)) {
     const frontD = D * 0.45, rearD = D - frontD
-    const specs: RoomSpec[] = [
-      mk('principia', 'principia', 'Command Headquarters (Principia)', -W * 0.25, D / 2 - frontD / 2, W * 0.5, frontD, 'front', 1.8),
-      mk('contubernium', 'contubernium', 'Watch & Squad Quarters (Contubernium)', W * 0.25, D / 2 - frontD / 2, W * 0.5, frontD, 'front', 1.5),
-      mk('armamentarium', 'armamentarium', 'Armory & Fire Gear (Armamentarium)', -W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
-      mk('valetudinarium', 'valetudinarium', 'Garrison Infirmary & Rations (Valetudinarium)', W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
-    ]
-    return completeFloor(b, specs, y, fh, true, false, rng, false, 0)
+    const isMedFort = year >= 550 || siteCulture === 'medieval' || effectiveType === 'castle'
+    const specs: RoomSpec[] = isMedFort
+      ? [
+          mk('principia', 'sala-capitano', "Captain's Hall (Sala del Capitano)", -W * 0.25, D / 2 - frontD / 2, W * 0.5, frontD, 'front', 1.8),
+          mk('contubernium', 'corpo-guardia', 'Guardroom & Watch Quarters (Corpo di Guardia)', W * 0.25, D / 2 - frontD / 2, W * 0.5, frontD, 'front', 1.5),
+          mk('armamentarium', 'camera-armi', "Armory & Crossbow Vault (Camera d'Armi)", -W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
+          mk('valetudinarium', 'dispensa', 'Garrison Pantry & Cistern (Dispensa)', W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
+        ]
+      : [
+          mk('principia', 'principia', 'Command Headquarters (Principia)', -W * 0.25, D / 2 - frontD / 2, W * 0.5, frontD, 'front', 1.8),
+          mk('contubernium', 'contubernium', 'Watch & Squad Quarters (Contubernium)', W * 0.25, D / 2 - frontD / 2, W * 0.5, frontD, 'front', 1.5),
+          mk('armamentarium', 'armamentarium', 'Armory & Fire Gear (Armamentarium)', -W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
+          mk('valetudinarium', 'valetudinarium', 'Garrison Infirmary & Rations (Valetudinarium)', W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
+        ]
+    return finish(specs, false)
   }
 
-  if (['theater', 'odeon', 'amphitheater', 'arena', 'circus', 'stadium', 'hippodrome'].includes(siteType)) {
+  if (['theater', 'odeon', 'amphitheater', 'arena', 'circus', 'stadium', 'hippodrome'].includes(effectiveType)) {
     const ambD = D * 0.22, caveaD = D * 0.28, arenaD = D * 0.28, backD = D - ambD - caveaD - arenaD
     const specs: RoomSpec[] = [
       mk('ambulacrum', 'ambulacrum', 'Vaulted Crowd Concourse (Ambulacrum)', 0, D / 2 - ambD / 2, W, ambD, 'front', 2.4),
@@ -1610,10 +1829,10 @@ function buildMonumentPlan(
       mk('scaena_carceres', 'scaena', 'Stage House / Starting Gates (Scaena)', -W * 0.22, -D / 2 + backD / 2, W * 0.56, backD, 'front'),
       mk('spoliarium', 'spoliarium', 'Backstage & Stables Vault (Spoliarium)', W * 0.28, -D / 2 + backD / 2, W * 0.44, backD, 'front'),
     ]
-    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+    return finish(specs, true)
   }
 
-  if (['church', 'cathedral', 'monastery', 'synagogue'].includes(siteType)) {
+  if (['church', 'cathedral', 'monastery', 'synagogue'].includes(effectiveType)) {
     const narD = D * 0.2, sanctD = D * 0.26, naveD = D - narD - sanctD
     const sideW = W * 0.22, midW = W - sideW * 2
     const specs: RoomSpec[] = [
@@ -1623,7 +1842,7 @@ function buildMonumentPlan(
       mk('diaconicon', 'diaconicon', 'Vestry & Charity Pantry (Diaconicon)', midW / 2 + sideW / 2, -D / 2 + sanctD + naveD / 2, sideW, naveD, 'left'),
       mk('presbyterium', 'presbyterium', 'Altar Sanctuary (Presbyterium)', 0, -D / 2 + sanctD / 2, W, sanctD, 'front', 1.8),
     ]
-    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+    return finish(specs, true)
   }
 
   if (['library', 'school', 'university', 'museum'].includes(siteType)) {
@@ -1634,7 +1853,7 @@ function buildMonumentPlan(
       mk('armaria', 'armaria', 'Scroll Cupboards Hall (Armaria)', -W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
       mk('scriptorium', 'scriptorium', 'Copyists Scriptorium (Scriptorium)', W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
     ]
-    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+    return finish(specs, true)
   }
 
   if (['palace', 'villa', 'domus'].includes(siteType)) {
@@ -1646,7 +1865,7 @@ function buildMonumentPlan(
       mk('triclinium', 'cenatio', 'State Banqueting Hall (Triclinium)', -W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
       mk('peristyle', 'peristylium', 'Palace Garden Court (Peristylium)', W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
     ]
-    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+    return finish(specs, true)
   }
 
   if (['mill', 'factory'].includes(siteType)) {
@@ -1656,7 +1875,7 @@ function buildMonumentPlan(
       mk('store', 'horreum-farinae', 'Flour & Grain Store (Cella Farinae)', -W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
       mk('cenaculum', 'taberna-molitoris', "Miller's Quarters (Cenaculum)", W * 0.25, -D / 2 + rearD / 2, W * 0.5, rearD, 'front'),
     ]
-    return completeFloor(b, specs, y, fh, true, false, rng, false, 0)
+    return finish(specs, false)
   }
 
   if (['tomb', 'mausoleum', 'pyramid'].includes(siteType)) {
@@ -1665,7 +1884,7 @@ function buildMonumentPlan(
       mk('vestibulum', 'vestibulum-sepulcri', 'Memorial Forecourt (Vestibulum)', 0, D / 2 - frontD / 2, W, frontD, 'front', 1.6),
       mk('columbarium', 'columbarium', 'Urn Niche Chamber (Columbarium)', 0, -D / 2 + rearD / 2, W, rearD, 'front', 1.4),
     ]
-    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+    return finish(specs, true)
   }
 
   if (['fountain', 'nymphaeum', 'aqueduct', 'bridge'].includes(siteType)) {
@@ -1674,7 +1893,7 @@ function buildMonumentPlan(
       mk('castellum_aquae', 'castellum-aquae', 'Water Settling Basin (Castellum Aquae)', 0, D / 2 - frontD / 2, W, frontD, 'front', 2.0),
       mk('porticus', 'porticus-aquae', 'Public Basin & Portico (Lacus)', 0, -D / 2 + rearD / 2, W, rearD, 'front', 2.0),
     ]
-    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+    return finish(specs, true)
   }
 
   if (siteType === 'hospital') {
@@ -1684,7 +1903,7 @@ function buildMonumentPlan(
       mk('valetudinarium', 'valetudinarium-e', 'Convalescent Ward (Valetudinarium)', W * 0.25, D / 2 - frontD / 2, W * 0.5, frontD, 'front'),
       mk('store', 'apotheca-medica', 'Herbal Dispensary (Apotheca)', 0, -D / 2 + rearD / 2, W, rearD, 'front'),
     ]
-    return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+    return finish(specs, true)
   }
 
   // Remaining civic/honorific/residential landmark types (insula, house, hut, arch, column, statue, obelisk, station, ruins, building, monument, stairs)
@@ -1693,7 +1912,7 @@ function buildMonumentPlan(
     mk('porticus', 'porticus-monumenti', 'Public Precinct & Gallery (Porticus)', 0, D / 2 - frontD / 2, W, frontD, 'front', 2.0),
     mk('schola', 'cella-custodis', 'Keeper & Custodian Hall (Schola)', 0, -D / 2 + rearD / 2, W, rearD, 'front', 1.5),
   ]
-  return completeFloor(b, specs, y, fh, true, true, rng, false, 0)
+  return finish(specs, true)
 }
 
 function floorHeight(culture: Culture): number {
@@ -1770,7 +1989,7 @@ export function buildSiteInterior(city: GeneratedCity, siteId: string, heightAt:
   const fh = floorHeight(site.culture)
   const rooms = baths
     ? buildBaths(b, rng, W, D, ground, Math.min(6.4, Math.max(4.8, fh * 1.45)), site.type === 'gymnasium', site.from < -50, site.built, site.to, activeYear)
-    : buildMonumentPlan(b, rng, site.type, W, D, ground, Math.min(5.8, Math.max(3.6, fh * 1.25)), site.built, site.to, activeYear)
+    : buildMonumentPlan(b, rng, site.type, W, D, ground, Math.min(5.8, Math.max(3.6, fh * 1.25)), site.built, site.to, activeYear, site.name, site.culture)
   return {
     key: `site:${site.id}`, title: site.name, buildingKind: site.type, year: activeYear,
     siteId: site.id, center, w: site.L, d: site.W, rot: site.rot, floors: [{ index: 0, y: ground, rooms }],

@@ -27,6 +27,7 @@ import { buildNav, clearStreets, districtAngle, gridStreets, nearestNodeFinder, 
 import { ALWAYS, cultureOf, eraAt, hasTimeline, lifeOf, present, ruinLifeOf, timelineOf, type Life } from './time'
 import type { Biome, CityPlan, Culture, District, Era, Green, LandmarkType, TreeKind } from './types'
 import { activePhaseAt, buildInitialUrbanAtlas, enrichAtlasStreetsAndClearings, isGreenPolicy, pickAtlasTradeAt, registerUrbanClearings, resolveAtlasAt, type CityUrbanAtlas, type PropPolicy } from './urbanAtlas'
+import { createWalkSurfaceIndex, WalkSurfaceBuilder, type WalkSurfaceData } from './walkSurface'
 
 export type { MeshData } from './solids'
 import type { MeshData } from './solids'
@@ -77,6 +78,8 @@ export interface GeneratedCity {
   smoke: Float32Array
   /** exterior structural wall panels for true 3D climbing ivy & blossoms: stride 10 [cx, cy, cz, nx, nz, w, h, from, to, lush] */
   ivyWalls: Float32Array
+  /** Canonical offline-baked walkable slabs, steps, bridge decks, and ground-level obstacle volumes */
+  walkSurface?: WalkSurfaceData
   nav: Nav
   pois: { id: string; type: string; name: string; node: number; x: number; z: number; r: number; from: number; to: number }[]
   /** where people live: a street node, the years the house stands, and the house (index into lots) */
@@ -170,10 +173,6 @@ const LANE_SURFACE: Partial<Record<string, NonNullable<District['street_surface'
   east_asian: 'dirt', islamic: 'dirt', mesoamerican: 'dirt', andean: 'dirt', native_american: 'dirt',
 }
 const SURFACE_PAVING: Record<string, number> = { basalt: PAVING.basalt, stone: PAVING.marble, cobble: PAVING.cobbles, brick: PAVING.brick, gravel: PAVING.earth, dirt: PAVING.earth, asphalt: PAVING.asphalt }
-const SURFACE_GROUND: Record<string, GroundSurface> = {
-  basalt: GroundSurface.Basalt, stone: GroundSurface.Flagstones, cobble: GroundSurface.Cobbles, brick: GroundSurface.Cobbles,
-  gravel: GroundSurface.Gravel, dirt: GroundSurface.Earth, asphalt: GroundSurface.Asphalt,
-}
 // today's footprints stop at three times this (the backend ships at most that many, nearest first: featured.py MAX_FOOTPRINTS)
 const DEFAULT_MAX_BUILDINGS = 26000
 const MAX_TREES = 56000
@@ -230,6 +229,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
   const cover = new GroundCover(ground, w0, w1)
   const obstacles = new Obstacles()
   const solids: Solid[] = []
+  const walkBuilder = new WalkSurfaceBuilder()
   const flatQuads: { pts: V2[]; c: string; life: Life; paving: number; regional?: boolean }[] = []
   const waterMesh = new MeshBuilder()
   const labels: GeneratedCity['labels'] = []
@@ -285,7 +285,9 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
           const line = rs.map(r => add(r.p, scale(r.n, side * (width / 2 + 1))))
           for (let i = 1; i < line.length; i++) {
             const a = line[i - 1], b = line[i], m: V2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
-            solids.push({ t: 'box', x: m[0], y: level - 2, z: m[1], w: dist(a, b) + 0.3, d: 1.6, h: ground.height(m[0], m[1]) - level + 2.6, rot: Math.atan2(b[1] - a[1], b[0] - a[0]), c: '#cdb498', surf: { k: SURF.masonry, s: 0, a: 0.6, b: 1.4 }, life, g: level - 2 })
+            const emb: Solid = { t: 'box', x: m[0], y: level - 2, z: m[1], w: dist(a, b) + 0.3, d: 1.6, h: ground.height(m[0], m[1]) - level + 2.6, rot: Math.atan2(b[1] - a[1], b[0] - a[0]), c: '#cdb498', surf: { k: SURF.masonry, s: 0, a: 0.6, b: 1.4 }, life, g: level - 2 }
+            solids.push(emb)
+            walkBuilder.addSolids([emb], 'embankment', level, life)
           }
         }
       }
@@ -365,18 +367,68 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       if (len < 1) continue
       const mid: V2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
       const rot = Math.atan2(b[1] - a[1], b[0] - a[0])
-      solids.push({
+      const rev: Solid = {
         t: 'box', x: mid[0], y: waterRef - 1.6, z: mid[1],
         w: len + 0.6, d: 2.2, h: (topY - (waterRef - 1.6)) + 0.18,
         rot, c: '#d8c9b0', surf: { k: SURF.masonry, s: 0, a: 0.65, b: 1.5 }, life, g: waterRef - 1.6,
-      })
+      }
+      solids.push(rev)
+      walkBuilder.addSolids([rev], 'revetment', topY, life)
     }
   }
 
+  // Precompute AABBs and a fast 120 m river segment grid so wetAt() runs in O(1) across 500k+ queries
+  const polyBox = (pts: V2[]) => {
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity
+    for (let i = 0; i < pts.length; i++) {
+      const [px, pz] = pts[i]
+      if (px < x0) x0 = px; if (px > x1) x1 = px
+      if (pz < z0) z0 = pz; if (pz > z1) z1 = pz
+    }
+    return { pts, x0, z0, x1, z1 }
+  }
+  const raisedBoxes = raisedLands.map(polyBox)
+  const basinBoxes = waters.filter(w => w.kind !== 'river').map(w => polyBox(w.pts))
+  const WET_CELL = 120
+  const wetKey = (i: number, j: number) => (i + 32768) * 65536 + (j + 32768)
+  const riverSegGrid = new Map<number, { a: V2; b: V2; hw: number }[]>()
+  for (const w of waters) {
+    if (w.kind !== 'river') continue
+    const hw = w.width / 2
+    for (let i = 1; i < w.pts.length; i++) {
+      const a = w.pts[i - 1], b = w.pts[i]
+      const seg = { a, b, hw }
+      const i0 = Math.floor((Math.min(a[0], b[0]) - hw) / WET_CELL)
+      const i1 = Math.floor((Math.max(a[0], b[0]) + hw) / WET_CELL)
+      const j0 = Math.floor((Math.min(a[1], b[1]) - hw) / WET_CELL)
+      const j1 = Math.floor((Math.max(a[1], b[1]) + hw) / WET_CELL)
+      for (let ci = i0; ci <= i1; ci++) for (let cj = j0; cj <= j1; cj++) {
+        const k = wetKey(ci, cj), arr = riverSegGrid.get(k)
+        if (arr) arr.push(seg); else riverSegGrid.set(k, [seg])
+      }
+    }
+  }
   // water at a point in the era: the sea, a basin or a river (never inside an explicitly raised island landmass!)
-  const wetAt = (q: V2) => !raisedLands.some(poly => pointInPolygon(q, poly)) && (ground.wet(q[0], q[1]) || waters.some(w => w.kind === 'river'
-    ? w.pts.some((a, i) => i > 0 && distToSegment(q, w.pts[i - 1], a) < w.width / 2)
-    : pointInPolygon(q, w.pts)))
+  const wetAt = (q: V2) => {
+    const qx = q[0], qz = q[1]
+    for (let i = 0; i < raisedBoxes.length; i++) {
+      const rb = raisedBoxes[i]
+      if (qx >= rb.x0 && qx <= rb.x1 && qz >= rb.z0 && qz <= rb.z1 && pointInPolygon(q, rb.pts)) return false
+    }
+    if (ground.wet(qx, qz)) return true
+    const segs = riverSegGrid.get(wetKey(Math.floor(qx / WET_CELL), Math.floor(qz / WET_CELL)))
+    if (segs) {
+      for (let i = 0; i < segs.length; i++) {
+        const s = segs[i]
+        if (distToSegment(q, s.a, s.b) < s.hw) return true
+      }
+    }
+    for (let i = 0; i < basinBoxes.length; i++) {
+      const bb = basinBoxes[i]
+      if (qx >= bb.x0 && qx <= bb.x1 && qz >= bb.z0 && qz <= bb.z1 && pointInPolygon(q, bb.pts)) return true
+    }
+    return false
+  }
 
   // --- what occupies the ground in this era (so expired or future features never punch ghost holes) ---
   const placedLandmarks: { lm: NonNullable<CityPlan['landmarks']>[number]; p: Placed; poly: V2[]; line?: V2[] }[] = []
@@ -643,24 +695,30 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
           }
           siteSlabTop.set(lm.id, topY)
         }
-        // the ground under a landmark is paved or packed while it stands
+        // the ground under a landmark is paved or packed while it stands (`life` ends when it falls to ruin). Round a
+        // ruin nobody sweeps: the precinct lies under earth going green, and the apron goes back to the land.
         const stonePrecinct = flat || (APRON.has(lm.type) && !['native_american', 'prehistoric'].includes(culture))
-        cover.coverPoly(footprintOf(p, 3), flat ? pal.plaza : mix(pal.plaza, pal.dirt, 0.4), { ...life, to: lm.to ?? ALWAYS }, 3, 0,
+        cover.coverPoly(footprintOf(p, 3), flat ? pal.plaza : mix(pal.plaza, pal.dirt, 0.4), life, 3, 0,
           stonePrecinct ? GroundSurface.Flagstones : GroundSurface.Earth)
+        if (ruin) cover.coverPoly(footprintOf(p, 3), mix(mix(pal.plaza, pal.dirt, 0.6), '#7f8a4f', 0.3), ruin, 3, 0.08, GroundSurface.Earth, { feather: 8 })
         // and round the public monuments of the ancient and southern city, a paved apron (the travertine round the
         // Colosseum and the Meta Sudans, the courts of the imperial fora, the temple precincts)
         if (APRON.has(lm.type) && biomeName !== 'temperate' && biomeName !== 'continental' && !['modern', 'future', 'native_american', 'prehistoric'].includes(culture)) {
           const m = Math.min(28, Math.max(8, Math.min(p.L, p.W) * 0.25))
-          cover.coverPoly(footprintOf(p, m), mix(pal.plaza, pal.dirt, 0.25), { ...life, to: lm.to ?? ALWAYS }, 2.5, 0, GroundSurface.Flagstones)
+          cover.coverPoly(footprintOf(p, m), mix(pal.plaza, pal.dirt, 0.25), life, 2.5, 0, GroundSurface.Flagstones)
         }
       }
       opts.onLandmarkParts?.(lm.id, parts, groundY)
       collectLandmarkIvyWalls(parts, lm.type, life, groundY, false)
-      pushAll(solids, stamp(parts, life, groundY))
+      const stampedParts = stamp(parts, life, groundY)
+      pushAll(solids, stampedParts)
+      walkBuilder.addSolids(stampedParts, lm.type, groundY, life)
       if (ruin && ruin.begun < w1) {
         const ruinedParts = ruinify(parts.map(s => ({ ...s })), lrng, groundY, 0.5)
         collectLandmarkIvyWalls(ruinedParts, lm.type, ruin, groundY, true)
-        pushAll(solids, stamp(ruinedParts, ruin, groundY))
+        const stampedRuins = stamp(ruinedParts, ruin, groundY)
+        pushAll(solids, stampedRuins)
+        walkBuilder.addSolids(stampedRuins, 'ruins', groundY, ruin)
       }
       landmarkCount++
     } catch (e) {
@@ -707,7 +765,9 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       const box = orientedBox(pts)
       parts.push({ t: b.roof === 'gable' ? 'gable' : 'hip', x: box.c[0], y: y + h, z: box.c[1], w: box.L + 0.5, d: box.W + 0.5, h: Math.min(box.W * 0.3, 6), rot: box.rot, c: b.roof_color ?? brng.pick(pal.roofs), surf: { k: SURF.roof, s: b.roof_color ? 1 : 0, a: 0.5 } })
     }
-    pushAll(solids, stamp(parts, lifeOf(b), y))
+    const stampedExplicit = stamp(parts, lifeOf(b), y)
+    pushAll(solids, stampedExplicit)
+    walkBuilder.addSolids(stampedExplicit, 'building', y, lifeOf(b))
     const box = orientedBox(pts)
     lateLots.push({ lot: { c: box.c, rot: box.rot, w: box.L, d: box.W, life: lifeOf(b), floors: b.levels ?? Math.max(1, Math.round(h / pal.floorHeight)), name: b.name } })
     buildingCount++
@@ -882,7 +942,12 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     }
     for (const s of parts) { s.life = life }
     pushAll(solids, parts)
-    if (ruin && ruin.begun < w1) pushAll(solids, ruinify(parts.map(s => ({ ...s })), wrng, 0, 0.4).map(s => ({ ...s, life: ruin, g: s.g ?? 0 })))
+    walkBuilder.addSolids(parts, 'wall', parts[0]?.g ?? 0, life)
+    if (ruin && ruin.begun < w1) {
+      const ruinedWall = ruinify(parts.map(s => ({ ...s })), wrng, 0, 0.4).map(s => ({ ...s, life: ruin, g: s.g ?? 0 }))
+      pushAll(solids, ruinedWall)
+      walkBuilder.addSolids(ruinedWall, 'wall', ruinedWall[0]?.g ?? 0, ruin)
+    }
     for (const { p, g } of gates) {
       if (!inWindow({ from: g.from ?? w.from, begun: g.begun, to: g.to ?? w.to })) continue
       let best = samples[0]
@@ -890,7 +955,9 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       const rot = Math.atan2(best.dir[1], best.dir[0])
       const y = ground.height(p[0], p[1])
       const glife = lifeOf({ from: g.from ?? w.from, begun: g.begun ?? w.begun, to: g.to ?? w.ruin ?? w.to })
-      solids.push(...stamp(generateLandmark('gate', { c: p, L: 12, W: T + 2, H: H * 1.1, rot, y }, pal, culture), glife, y))
+      const gateParts = stamp(generateLandmark('gate', { c: p, L: 12, W: T + 2, H: H * 1.1, rot, y }, pal, culture), glife, y)
+      solids.push(...gateParts)
+      walkBuilder.addSolids(gateParts, 'gate', y, glife)
       gateNodes.push({ p, life: glife, name: g.name ?? '' })
     }
   }
@@ -980,7 +1047,9 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
         placed.y = py
         const parts = generateLandmark(spec.type, placed, eraPal, 'roman')
         collectLandmarkIvyWalls(parts, spec.type, life, py, false)
-        pushAll(solids, stamp(parts, life, py))
+        const stampedPav = stamp(parts, life, py)
+        pushAll(solids, stampedPav)
+        walkBuilder.addSolids(stampedPav, spec.type, py, life)
         obstacles.add({ life, poly: footprintOf(placed, 3), kind: 'building', id: `horti-pav:${g.id}:${ei}` })
         cover.coverPoly(footprintOf(placed, 4), mix(eraPal.plaza, '#dccfae', 0.42), life, 5, 0.04, GroundSurface.Flagstones, { feather: 4 })
         gardenNodes.push(placed.c)
@@ -1012,16 +1081,22 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
         const curbT = 0.85
         const rimColor = '#ece2cf'
         const curbSurf = { k: SURF.masonry, s: 0, a: 0.6, b: 1.4 }
+        const poolSolids: Solid[] = []
         const pushRim = (du: number, dv: number, w: number, d: number, h: number, c: string) => {
           const q = rotateV([du, dv], poolPlaced!.rot)
-          solids.push({ t: 'box', x: poolPlaced!.c[0] + q[0], y: py, z: poolPlaced!.c[1] + q[1], w, d, h, rot: poolPlaced!.rot, c, surf: curbSurf, life, g: py })
+          const rim: Solid = { t: 'box', x: poolPlaced!.c[0] + q[0], y: py, z: poolPlaced!.c[1] + q[1], w, d, h, rot: poolPlaced!.rot, c, surf: curbSurf, life, g: py }
+          solids.push(rim)
+          poolSolids.push(rim)
         }
         pushRim(0, -(pW / 2 - curbT / 2), pL, curbT, 0.85, rimColor)
         pushRim(0, (pW / 2 - curbT / 2), pL, curbT, 0.85, rimColor)
         pushRim(-(pL / 2 - curbT / 2), 0, curbT, pW - curbT * 2, 0.85, rimColor)
         pushRim((pL / 2 - curbT / 2), 0, curbT, pW - curbT * 2, 0.85, rimColor)
         // Shimmering turquoise water inset
-        solids.push({ t: 'box', x: poolPlaced.c[0], y: py + 0.15, z: poolPlaced.c[1], w: pL - curbT * 2, d: pW - curbT * 2, h: 0.42, rot: poolPlaced.rot, c: '#5497ae', life, g: py })
+        const waterSolid: Solid = { t: 'box', x: poolPlaced.c[0], y: py + 0.15, z: poolPlaced.c[1], w: pL - curbT * 2, d: pW - curbT * 2, h: 0.42, rot: poolPlaced.rot, c: '#5497ae', life, g: py }
+        solids.push(waterSolid)
+        poolSolids.push(waterSolid)
+        walkBuilder.addSolids(poolSolids, 'fountain', py, life)
         cover.coverPoly(footprintOf(poolPlaced, 3.2), '#dad0ba', life, 5, 0.03, GroundSurface.Gravel, { feather: 3 })
         obstacles.add({ life, poly: footprintOf(poolPlaced, 2.5), kind: 'building', id: `horti-pool:${g.id}:${pi}` })
         gardenNodes.push(poolPlaced.c)
@@ -1066,7 +1141,9 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
         placed.y = py
         const parts = generateLandmark('tomb', placed, eraPal, 'roman')
         collectLandmarkIvyWalls(parts, 'tomb', life, py, false)
-        pushAll(solids, stamp(parts, life, py))
+        const stampedTomb = stamp(parts, life, py)
+        pushAll(solids, stampedTomb)
+        walkBuilder.addSolids(stampedTomb, 'tomb', py, life)
         obstacles.add({ life, poly: footprintOf(placed, 2.5), kind: 'building', id: `cemetery-tomb:${g.id}:${ti}` })
         cover.coverDisc(placed.c[0], placed.c[1], Math.max(Lval, Wval) * 0.9, '#d6cab2', life, 5, GroundSurface.Gravel, 0.45)
         tombNodes.push(placed.c)
@@ -1175,7 +1252,9 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     } : d0
     const culture = before ? rb.culture ?? cultureOf(tl, { from: (rb.from + rb.to) / 2 }, era.culture) : cultureOf(tl, d, era.culture)
     const built = eraOf(before ? (rb.from + rb.to) / 2 : d.from ?? d.begun)
-    districts.push({ d, poly, angle: 0, life: { begun: d.begun ?? d.from ?? -ALWAYS, from: d.from ?? -ALWAYS, to: d.to ?? ALWAYS }, culture, pal: palOf(culture, d.culture && !before ? undefined : built), area: Math.abs(polygonArea(poly)), biome: biomeName })
+    // (a quarter that names its own culture keeps that culture's stock colours, unless it is the culture of the era it
+    // was built in: then the era's own colours are its colours too, as for a quarter that names none)
+    districts.push({ d, poly, angle: 0, life: { begun: d.begun ?? d.from ?? -ALWAYS, from: d.from ?? -ALWAYS, to: d.to ?? ALWAYS }, culture, pal: palOf(culture, d.culture && !before && built?.culture !== culture ? undefined : built), area: Math.abs(polygonArea(poly)), biome: biomeName })
   }
   // a plan of one moment with no districts (or that asks for it) gets houses everywhere inside its walls
   if (!timed && plan.fill_gaps !== false) {
@@ -1645,7 +1724,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       : ctx.culture === 'modern' || ctx.culture === 'future' || era.culture === 'modern' || era.culture === 'future' || w0 >= 1900 ? mix('#b4b0a6', ctx.pal.plaza, 0.35)
       : (ctx.culture === 'early_modern' || ctx.culture === 'industrial') && ['commercial', 'market', 'port', 'industrial'].includes(d.use ?? '') ? mix(ctx.pal.dirt, '#a39a8a', 0.82)
       : ctx.culture === 'early_modern' || ctx.culture === 'industrial' ? mix(ctx.pal.dirt, '#a9a090', 0.62)
-      : ctx.culture === 'medieval' || ctx.culture === 'renaissance' ? mix(ctx.pal.dirt, '#a59b88', 0.58)
+      : ctx.culture === 'medieval' || ctx.culture === 'renaissance' ? mix('#b8a07c', ctx.pal.dirt, 0.34)
       : ctx.culture === 'east_asian' ? mix(ctx.pal.dirt, '#b6a27e', 0.25)
       : mix(ctx.pal.dirt, ctx.pal.plaza, dens >= 0.7 ? 0.35 : 0.18)
     const groundSurface = d.use === 'farmland' ? GroundSurface.Field
@@ -1659,19 +1738,21 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     const sparseMeadowDistrict =
       ctx.culture === 'prehistoric' ||
       isSuburbBelt ||
-      ((dens < 0.25 || (ctx.culture === 'medieval' && dens <= 0.42)) &&
+      ((dens < 0.25 || (ctx.culture === 'medieval' && dens <= 0.62)) &&
         !['civic', 'religious', 'market', 'port'].includes(d.use ?? ''))
     if (sparseMeadowDistrict) {
-      // Hilltop villages, intra-mural Roman suburban villa estates, and sparse medieval Disabitato
-      // quarters (e.g. Monti, Lateran) sit on sunlit green meadow/vineyard slopes with soft warm
-      // earth/gravel courtyards around houses and lanes instead of a heavy solid grey-brown slab!
-      const padColor = isSuburbBelt ? mix('#d6c6a2', ctx.pal.plaza, 0.35) : ctx.culture === 'medieval' ? mix('#b6a58b', ctx.pal.dirt, 0.42) : mix('#b8915f', ctx.pal.dirt, 0.35)
+      // Hilltop villages, intra-mural Roman suburban villa estates, and medieval quarters
+      // sit on sunlit green meadow/garden slopes with warm earth/gravel courtyards around
+      // actual houses & lanes (merging naturally in dense clusters without stamping a bare slab over ruins!).
+      const padColor = isSuburbBelt ? mix('#d6c6a2', ctx.pal.plaza, 0.35) : ctx.culture === 'medieval' ? mix('#baa280', ctx.pal.dirt, 0.34) : mix('#b8915f', ctx.pal.dirt, 0.35)
       const padSurf = isSuburbBelt ? GroundSurface.Gravel : GroundSurface.Earth
+      const padReach = ctx.culture === 'medieval' && dens > 0.42 ? 9.5 : isSuburbBelt ? 5.5 : 4.5
+      const padStrength = ctx.culture === 'medieval' && dens > 0.42 ? 0.76 : isSuburbBelt ? 0.45 : 0.56
       for (const l of out.lots) {
-        cover.coverDisc(l.c[0], l.c[1], Math.max(l.w, l.d) * (isSuburbBelt ? 0.95 : 1.1) + (isSuburbBelt ? 5.5 : 4.5), padColor, l.life, 2, padSurf, isSuburbBelt ? 0.45 : 0.56)
+        cover.coverDisc(l.c[0], l.c[1], Math.max(l.w, l.d) * (isSuburbBelt ? 0.95 : 1.15) + padReach, padColor, l.life, 2, padSurf, padStrength)
       }
       for (const st of mine) {
-        if (st.pts.length >= 2) cover.coverLine(st.pts, Math.max(3.2, st.width * 0.85), padColor, st.life, 2, padSurf)
+        if (st.pts.length >= 2) cover.coverLine(st.pts, Math.max(3.6, st.width * 0.95), padColor, st.life, 2, padSurf)
       }
     } else {
       cover.coverPoly(ctx.poly, groundColor, groundLife, 2, 0.07, groundSurface, {
@@ -1820,9 +1901,56 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     return false
   }
 
+  // Rome's raised stone footways run along its lanes as well as its avenues; the later city's wider flagged sidewalks
+  // follow the main streets (London's Westminster Paving Act of 1762, Paris's from the 1820s, New York's).
+  const footwayWidth = (s: (typeof streets)[number]): number => {
+    const romanFootways = ['roman', 'byzantine'].includes(era.culture) && w0 < 700 && s.width >= 4.5
+    const footways = s.surface !== 'dirt' && s.surface !== 'gravel' && (romanFootways || (s.width >= 9
+      && (['industrial', 'modern', 'future'].includes(era.culture) || (era.culture === 'early_modern' && w1 > 1765))))
+    return footways ? Math.min(romanFootways ? 1.6 : 3.2, s.width * (romanFootways ? 0.2 : 0.18)) : 0
+  }
+  // Every street's carriageway by 16 m cell: a footway stops where it would cross another street. (The kerb stones of
+  // one lane lay straight across the next at every junction: the footways were cleared of everything but streets.)
+  const CARRIAGE_CELL = 16
+  const carriageCells = new Map<string, { a: V2; b: V2; half: number; fw: number; street: number; life: Life }[]>()
+  streets.forEach((s, street) => {
+    const fw = footwayWidth(s), half = s.width / 2 - fw
+    const rs = resampleWithNormals(s.pts, 8)
+    for (let i = 1; i < rs.length; i++) {
+      const a = rs[i - 1].p, b = rs[i].p, reach = s.width / 2
+      const seg = { a, b, half, fw, street, life: s.life }
+      for (let cx = Math.floor((Math.min(a[0], b[0]) - reach) / CARRIAGE_CELL); cx <= Math.floor((Math.max(a[0], b[0]) + reach) / CARRIAGE_CELL); cx++) {
+        for (let cz = Math.floor((Math.min(a[1], b[1]) - reach) / CARRIAGE_CELL); cz <= Math.floor((Math.max(a[1], b[1]) + reach) / CARRIAGE_CELL); cz++) {
+          const key = `${cx},${cz}`
+          const list = carriageCells.get(key)
+          if (list) list.push(seg)
+          else carriageCells.set(key, [seg])
+        }
+      }
+    }
+  })
+  /** Would a footway of street `self`, `width` wide and centred on p, lie on another street's carriageway? Where two
+   * footways meet at a corner the earlier street's runs through and the later one's stops against it. */
+  const onOtherCarriageway = (p: V2, self: number, life: Life, width: number): boolean => {
+    const list = carriageCells.get(`${Math.floor(p[0] / CARRIAGE_CELL)},${Math.floor(p[1] / CARRIAGE_CELL)}`)
+    if (!list) return false
+    for (const seg of list) {
+      if (seg.street === self || seg.life.to <= life.from || seg.life.begun >= life.to) continue
+      const dx = seg.b[0] - seg.a[0], dz = seg.b[1] - seg.a[1]
+      const l2 = dx * dx + dz * dz
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((p[0] - seg.a[0]) * dx + (p[1] - seg.a[1]) * dz) / l2)) : 0
+      const qx = seg.a[0] + dx * t - p[0], qz = seg.a[1] + dz * t - p[1]
+      // (half a sampling step and the slab's corner at an oblique crossing: 0.4 m more than the bare widths)
+      const reach = seg.half + (seg.street < self ? seg.fw : 0) + width * 0.5 + 0.4
+      if (qx * qx + qz * qz < reach * reach) return true
+    }
+    return false
+  }
+
   // street surfaces, with their years; avenues with trees get them
   let streetLen = 0
-  for (const s of streets) {
+  for (let streetIx = 0; streetIx < streets.length; streetIx++) {
+    const s = streets[streetIx]
     const sLen = polylineLength(s.pts)
     streetLen += sLen
     // Detached short auto-generated street stubs with no houses along them are clipping artifacts: skip paving them
@@ -1832,12 +1960,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     // grey-tan, earth and gravel a pale tan)
     const color = s.surface === 'asphalt' ? '#55636a' : s.surface === 'basalt' ? '#786b63' : s.surface === 'cobble' ? '#a7957f' : s.surface === 'dirt' || s.surface === 'gravel' ? '#d2b591' : s.major ? pal.streetMajor : pal.streetMinor
     const rs = resampleWithNormals(s.pts, 8)
-    // Rome's raised stone footways run along its lanes as well as its avenues; the later city's wider flagged sidewalks
-    // follow the main streets (London's Westminster Paving Act of 1762, Paris's from the 1820s, New York's).
-    const romanFootways = ['roman', 'byzantine'].includes(era.culture) && w0 < 700 && s.width >= 4.5
-    const footways = s.surface !== 'dirt' && s.surface !== 'gravel' && (romanFootways || (s.width >= 9
-      && (['industrial', 'modern', 'future'].includes(era.culture) || (era.culture === 'early_modern' && w1 > 1765))))
-    const fw = footways ? Math.min(romanFootways ? 1.6 : 3.2, s.width * (romanFootways ? 0.2 : 0.18)) : 0
+    const fw = footwayWidth(s)
     for (let i = 1; i < rs.length; i++) {
       const a = rs[i - 1], b = rs[i]
       const segMid: V2 = [(a.p[0] + b.p[0]) / 2, (a.p[1] + b.p[1]) / 2]
@@ -1846,8 +1969,10 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       if (s.auto && apronNoHouse) continue
       const q: V2[] = [add(a.p, scale(a.n, s.width / 2 - fw)), add(b.p, scale(b.n, s.width / 2 - fw)), add(b.p, scale(b.n, -s.width / 2 + fw)), add(a.p, scale(a.n, -s.width / 2 + fw))]
       flatQuads.push({ pts: q, c: color, life: s.life, paving: SURFACE_PAVING[s.surface ?? ''] ?? (s.major ? PAVING.marble : PAVING.earth) })
-      const groundSurface = SURFACE_GROUND[s.surface ?? ''] ?? (s.major ? GroundSurface.Flagstones : GroundSurface.Earth)
-      cover.coverPoly(q, color, s.life, 5, 0, groundSurface)
+      // The carriageway is drawn by its own quad and is not painted on the land under it. The land's grid (a vertex
+      // every 6 to 20 m) cannot hold a road's edge: a road's colour and paving on the few vertices that fall inside it
+      // showed as dark teeth and stray patches of paving stones along every road (art review 2026-12-03). The ground
+      // of a built-up quarter is painted by the quarter, and a lane's worn earth by its houses' pads.
       if (fw && !apronNoHouse) for (const side of [1, -1]) {
         const m0 = add(a.p, scale(a.n, side * (s.width / 2 - fw / 2))), m1 = add(b.p, scale(b.n, side * (s.width / 2 - fw / 2)))
         const life = era.culture === 'early_modern' ? { begun: Math.max(s.life.begun, 1765), from: Math.max(s.life.from, 1766), to: s.life.to } : s.life
@@ -1856,8 +1981,27 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
           const p0 = part.pts[j - 1], p1 = part.pts[j]
           const mid: V2 = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2], len = dist(p0, p1)
           if (len < 3.5 || (onMonumentApron(mid, part.life) && !hasNearbyLot(mid, part.life, 13))) continue
-          const gy = ground.height(mid[0], mid[1])
-          solids.push({ t: 'box', x: mid[0], y: gy, z: mid[1], w: len, d: fw, h: 0.32, rot: Math.atan2(p1[1] - p0[1], p1[0] - p0[0]), c: '#c8b9a2', top: { k: SURF.paving, s: PAVING.marble, a: 0.9 }, life: part.life, g: gy, detail: true })
+          // kept in runs between the streets it meets (sampled every 0.8 m): whole when it meets none
+          const rot = Math.atan2(p1[1] - p0[1], p1[0] - p0[0])
+          const steps = Math.max(1, Math.ceil(len / 0.8))
+          let runFrom = -1
+          for (let k = 0; k <= steps; k++) {
+            const t = (k + 0.5) / steps
+            const keep = k < steps && !onOtherCarriageway([p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t], streetIx, part.life, fw)
+            if (keep) {
+              if (runFrom < 0) runFrom = k
+              continue
+            }
+            if (runFrom < 0) continue
+            const whole = runFrom === 0 && k === steps
+            const t0 = runFrom / steps, t1 = k / steps
+            runFrom = -1
+            const runLen = whole ? len : (t1 - t0) * len
+            if (runLen < 1.1) continue
+            const c: V2 = whole ? mid : [p0[0] + (p1[0] - p0[0]) * (t0 + t1) / 2, p0[1] + (p1[1] - p0[1]) * (t0 + t1) / 2]
+            const gy = ground.height(c[0], c[1])
+            solids.push({ t: 'box', x: c[0], y: gy, z: c[1], w: runLen, d: fw, h: 0.32, rot, c: '#c8b9a2', top: { k: SURF.paving, s: PAVING.marble, a: 0.9 }, life: part.life, g: gy, detail: true })
+          }
         }
       }
     }
@@ -1877,10 +2021,14 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
 
   // --- extramural settlements, continuing consular highways & regional bridges (isolated RNG!) --------
   const builtUp = districts.map(d => ({ poly: d.poly, life: { ...d.life, to: d.d.to ?? ALWAYS } }))
+  const activeBuiltBoxes = builtUp
+    .filter(b => b.life.to > w0 && b.life.begun < w1)
+    .map(b => ({ poly: b.poly, box: boxOf(b.poly) }))
   const isUrbanPoint = (p: V2) => {
     if (monumentGround.has(monumentCell(Math.floor(p[0] / MONUMENT_CELL), Math.floor(p[1] / MONUMENT_CELL)))) return true
-    for (const b of builtUp) {
-      if (b.life.to <= w0 || b.life.begun >= w1) continue
+    for (let i = 0; i < activeBuiltBoxes.length; i++) {
+      const b = activeBuiltBoxes[i]
+      if (p[0] < b.box[0] || p[0] > b.box[2] || p[1] < b.box[1] || p[1] > b.box[3]) continue
       if (pointInPolygon(p, b.poly)) return true
     }
     return false
@@ -1892,6 +2040,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     isUrban: isUrbanPoint,
     wetAt,
     paintYard: (poly, hex, life, priority, surface) => cover.coverPoly(poly, hex, life, priority, 0, surface as GroundSurface),
+    paintDisc: (x, z, r, hex, life, priority, surface, strength) => cover.coverDisc(x, z, r, hex, life, priority, surface as GroundSurface, strength),
     extent,
     window: [w0, w1],
     era,
@@ -1907,6 +2056,11 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     pavings: { basalt: PAVING.basalt, cobbles: PAVING.cobbles, earth: PAVING.earth },
   })
   pushAll(solids, extramural.solids)
+  for (const es of extramural.solids) {
+    const [ex, ez] = solidCenter(es)
+    const isBridgeDeck = wetAt([ex, ez]) && (es.top?.k === SURF.paving || es.surf?.k === SURF.paving)
+    walkBuilder.addSolids([es], isBridgeDeck ? 'bridge' : 'building', es.g ?? ground.height(ex, ez), es.life)
+  }
   for (const rq of extramural.roadQuads) flatQuads.push({ ...rq, regional: true })
   pushAll(treeList, extramural.trees)
 
@@ -2010,30 +2164,39 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
         }
         if (inCeremonial) continue
 
-        // 3. Require genuine anchoring to built urban fabric: standing house lot, non-park landmark apron, or city gate
+        // 3. Require genuine anchoring to built urban fabric (STRICTLY OUTSIDE standing lots & solid monuments!)
         let nearestLot: Lot | undefined
         let nearestLotEdge = Infinity
+        let insideLot = false
         for (const l of lotIndex.near(p)) {
           if (l.life.from >= w1 || l.life.to <= w0) continue
           const dx = p[0] - l.c[0], dz = p[1] - l.c[1]
           const c = Math.cos(l.rot), s = Math.sin(l.rot)
           const u = Math.abs(dx * c + dz * s) - l.w * 0.5
           const v = Math.abs(-dx * s + dz * c) - l.d * 0.5
+          if (u < 1.6 && v < 1.6) { insideLot = true; break }
           const edgeD = Math.hypot(Math.max(0, u), Math.max(0, v))
           if (edgeD < nearestLotEdge) { nearestLotEdge = edgeD; nearestLot = l }
         }
+        if (insideLot) continue
         let nearestSite: (typeof anchorSites)[number] | undefined
         let nearestSiteEdge = Infinity
+        let insideSite = false
         for (const as of anchorSites) {
           const dx = p[0] - as.st.x, dz = p[1] - as.st.z
           if (Math.abs(dx) > as.reach || Math.abs(dz) > as.reach) continue
           const u = Math.abs(dx * as.cos + dz * as.sin) - as.hL
           const v = Math.abs(-dx * as.sin + dz * as.cos) - as.hW
+          if (u < 1.0 && v < 1.0 && !['forum', 'plaza', 'market', 'portico'].includes(as.st.type)) {
+            insideSite = true
+            break
+          }
           const edgeD = Math.hypot(Math.max(0, u), Math.max(0, v))
           if (edgeD < nearestSiteEdge) { nearestSiteEdge = edgeD; nearestSite = as }
         }
+        if (insideSite) continue
         const nearGate = gateNodes.find(g => dist(p, g.p) < 38)
-        const anchoredToLot = nearestLot !== undefined && nearestLotEdge <= 14.5
+        const anchoredToLot = nearestLot !== undefined && nearestLotEdge >= 1.6 && nearestLotEdge <= 14.5
         const anchoredToSite = nearestSite !== undefined && nearestSiteEdge <= 32.0
         if (!anchoredToLot && !anchoredToSite && !nearGate) continue
 
@@ -2083,12 +2246,59 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     registerUrbanClearings(urbanAtlas, clearingCandidates, w0, w1)
   }
 
+  // Fast O(1) rotated-box standing-lot blocker with precomputed cos/sin on a fine 20 m grid
+  const lotBlockGrid = new Map<number, { x: number; z: number; c: number; s: number; hw: number; hd: number; begun: number; to: number }[]>()
+  const LB_CELL = 20
+  const lbKey = (i: number, j: number) => (i + 32768) * 65536 + (j + 32768)
+  for (let li = 0; li < lots.length; li++) {
+    const l = lots[li]
+    if (l.life.to <= w0 || l.life.begun >= w1) continue
+    const entry = {
+      x: l.c[0], z: l.c[1], c: Math.cos(l.rot), s: Math.sin(l.rot),
+      hw: l.w * 0.5 + 0.18, hd: l.d * 0.5 + 0.18, begun: l.life.begun, to: l.life.to,
+    }
+    const r = Math.hypot(entry.hw, entry.hd)
+    for (let cx = Math.floor((entry.x - r) / LB_CELL); cx <= Math.floor((entry.x + r) / LB_CELL); cx++) {
+      for (let cz = Math.floor((entry.z - r) / LB_CELL); cz <= Math.floor((entry.z + r) / LB_CELL); cz++) {
+        const k = lbKey(cx, cz), arr = lotBlockGrid.get(k)
+        if (arr) arr.push(entry); else lotBlockGrid.set(k, [entry])
+      }
+    }
+  }
+  const lotBlocks = (samples: V2[], life: Life): boolean => {
+    for (let si = 0; si < samples.length; si++) {
+      const q = samples[si]
+      const arr = lotBlockGrid.get(lbKey(Math.floor(q[0] / LB_CELL), Math.floor(q[1] / LB_CELL)))
+      if (!arr) continue
+      for (let li = 0; li < arr.length; li++) {
+        const l = arr[li]
+        if (l.to <= life.from || l.begun >= life.to) continue
+        const dx = q[0] - l.x, dz = q[1] - l.z
+        if (Math.abs(dx * l.c + dz * l.s) < l.hw && Math.abs(-dx * l.s + dz * l.c) < l.hd) return true
+      }
+    }
+    return false
+  }
+  // Build ground mesh + pre-prop architectural WalkSurfaceIndex so props placed inside monument
+  // courtyards and aprons (Saepta Julia, Forum Romanum, Imperial Fora) never clip interior balustrades,
+  // columns, reflecting pools, or colonnade walls.
+  const groundData = groundMesh(cover)
+  const archWalkSurface = createWalkSurfaceIndex({
+    data: walkBuilder.build(),
+    lifeTable: lifeTable.done(),
+    ground: groundData,
+    groundRelief: {},
+    chunkSize: CHUNK,
+    wetAt,
+  })
   // --- the props: boats, traffic, lamps, stalls, goods, washing ----------------------------------------
   const propList = placeProps({
     culture: era.culture, region: regionOf(plan.center), w0, w1, radius, seed, ground, obstacles, seaLevel, waters, streets, lots,
+    lotBlocks,
+    walkSurface: archWalkSurface,
     lotCulture: i => districts[lotDistrict[i]]?.culture ?? era.culture,
     lotUse: i => districts[lotDistrict[i]]?.d.use ?? 'residential',
-    squares: sites.map(s => ({ id: s.id, type: s.type, name: s.name, culture: s.culture, c: [s.x, s.z] as V2, L: s.L, W: s.W, rot: s.rot, life: { begun: s.from, from: s.built, to: s.to }, jetty: s.jetty,
+    squares: sites.map(s => ({ id: s.id, type: s.type, name: s.name, culture: s.culture, c: [s.x, s.z] as V2, L: s.L, W: s.W, rot: s.rot, life: { begun: s.from, from: s.built, to: s.ruin ?? s.to }, jetty: s.jetty,
       slabTop: siteSlabTop.get(s.id),
       quay: s.type === 'harbor' || s.type === 'dock' ? tinyGladeArtDB.getQuayPlan(s.id, s.L, s.W, s.H) ?? undefined : undefined })),
     gates: gateNodes.map(g => ({ p: g.p, life: g.life })),
@@ -2116,7 +2326,11 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
   // the plants the houses' blueprints asked for (window boxes, terrace pots and pergolas, court laurels)
   for (const p of housePlants) {
     const from = Math.max(p.life.from, w0 - 1), to = Math.min(p.life.to, w1 + 1)
-    if (to > from) propList.push({ kind: p.kind, x: p.x, y: p.y, z: p.z, s: p.s, r: p.r, from, to })
+    if (to > from) {
+      // Clamp ground-anchored wall-ivy against sloped Seven-Hills terrain so uphill walls never bury vines underground!
+      const py = p.kind === 'wall-ivy' ? Math.max(p.y, ground.height(p.x, p.z) - 0.12) : p.y
+      propList.push({ kind: p.kind, x: p.x, y: py, z: p.z, s: p.s, r: p.r, from, to })
+    }
   }
   // Export exact real exterior wall faces of houses (skipping party walls!) for true 3D Villa Rustica climbing ivy
   const houseCellSize = 24
@@ -2170,6 +2384,10 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       ivyWallList.push(fx, h.y, fz, nx, nz, fw, wallH, from, to, lush)
     }
   })
+  // Register solid ground-level urban props into WalkSurfaceBuilder BEFORE building WalkSurfaceData & navmesh
+  // so navmesh edges, strolling NPCs, and first-person walking never pass through noticeboards, stalls,
+  // fountains, tree planters, benches, carts, or shrines.
+  walkBuilder.addProps(propList, { maxRadius: Math.max(radius * 1.15, 2600) })
   const propsByKind = new Map<string, number[]>()
   for (const p of propList) {
     let a = propsByKind.get(p.kind)
@@ -2191,13 +2409,21 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
   const farChunks = new Map<string, MeshBuilder>()
   const detailChunks = new Map<string, Solid[]>()
   const nearChunks = new Map<string, Solid[]>()
-  const chunkFor = (x: number, z: number, far = false) => {
-    const key = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`
+  const chunkKeyCache = new Map<number, string>()
+  const chunkKeyOf = (x: number, z: number): string => {
+    const ci = Math.floor(x / CHUNK), cj = Math.floor(z / CHUNK)
+    const ik = (ci + 32768) * 65536 + (cj + 32768)
+    let key = chunkKeyCache.get(ik)
+    if (!key) { key = `${ci},${cj}`; chunkKeyCache.set(ik, key) }
+    return key
+  }
+  const chunkForKey = (key: string, far = false) => {
     const map = far ? farChunks : chunks
     let m = map.get(key)
     if (!m) map.set(key, (m = new MeshBuilder()))
     return m
   }
+  const chunkFor = (x: number, z: number, far = false) => chunkForKey(chunkKeyOf(x, z), far)
   const VOXEL = voxelMode ? (radius > 1800 ? 2.5 : 2) : 0
   if (voxelMode) {
     const grid = new VoxelGrid(VOXEL)
@@ -2208,9 +2434,10 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       else chunks.set(key, m)
     }
   } else {
-    for (const s of solids) {
+    for (let si = 0; si < solids.length; si++) {
+      const s = solids[si]
       const [x, z] = solidCenter(s)
-      const key = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`
+      const key = chunkKeyOf(x, z)
       if (s.detail) {
         registerLife(s.life, s.g ?? ('y' in s ? s.y : 0))
         const details = detailChunks.get(key)
@@ -2219,15 +2446,15 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       } else if (s.lod === 'near') {
         // streamed structure: kept as solids and meshed by the scene when the chunk comes close; its lifetime enters
         // the table now, because the table goes to the GPU with the city
-        chunkFor(x, z)
+        chunkForKey(key)
         registerLife(s.life, s.g ?? ('y' in s ? s.y : 0))
         const near = nearChunks.get(key)
         if (near) near.push(s)
         else nearChunks.set(key, [s])
       } else if (s.lod !== 'far') {
-        meshSolid(chunkFor(x, z), s)
+        meshSolid(chunkForKey(key), s)
       }
-      if (s.lod !== 'near') meshSolid(chunkFor(x, z, true), s, 1)
+      if (s.lod !== 'near') meshSolid(chunkForKey(key, true), s, 1)
     }
     for (const q of flatQuads) {
       const c = centroid(q.pts)
@@ -2286,19 +2513,21 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     }
   }
 
-  // --- the walking graph and the places people go ------------------------------------------------------
-  const nav = buildNav(streets, ground)
-  const nearest = nearestNodeFinder(nav.nodes)
-  for (const s of poiSites) {
-    const node = nearest(s.c[0], s.c[1], s.r + 60)
-    if (node >= 0) pois.push({ id: s.id, type: s.type, name: s.name, node, x: s.c[0], z: s.c[1], r: s.r, from: s.life.from, to: s.life.to })
+  // --- road relief, lots, baked walk surface & detailed walking graph ----------------------------------
+  const reliefChunks = new Map<string, GroundReliefQuad[]>()
+  for (const q of flatQuads) {
+    const xs = q.pts.map(p => p[0]), zs = q.pts.map(p => p[1])
+    const i0 = Math.floor(Math.min(...xs) / CHUNK), i1 = Math.floor(Math.max(...xs) / CHUNK)
+    const j0 = Math.floor(Math.min(...zs) / CHUNK), j1 = Math.floor(Math.max(...zs) / CHUNK)
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const key = `${i},${j}`
+      const relief = reliefChunks.get(key)
+      if (relief) relief.push(q)
+      else reliefChunks.set(key, [q])
+    }
   }
-  const homes: GeneratedCity['homes'] = []
-  for (let i = 0; i < lots.length; i += Math.max(1, Math.floor(lots.length / 5000))) {
-    if (lots[i].trade && lots[i].works) continue
-    const n = nearest(lots[i].c[0], lots[i].c[1], 40)
-    if (n >= 0) homes.push({ node: n, from: lots[i].life.from, to: lots[i].life.to, lot: i })
-  }
+  const groundRelief = Object.fromEntries(reliefChunks)
+
   // the houses, compactly, for the people and the shops in them (with offline-baked canonical stories for every building)
   const streetIndex = new Map(planStreets.map((s, i) => [s.id, i]))
   const lotStories: string[] = new Array<string>(lots.length)
@@ -2342,9 +2571,136 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       eraMidYear: midYr,
     })
   })
-  const gates = gateNodes.map(g => nearest(g.p[0], g.p[1], 60)).filter(n => n >= 0)
+
+  const finalLifeTable = lifeTable.done()
+  const walkSurfaceData = walkBuilder.build()
+  const walkSurfaceIndex = createWalkSurfaceIndex({
+    data: walkSurfaceData,
+    lifeTable: finalLifeTable,
+    ground: groundData,
+    groundRelief,
+    chunkSize: CHUNK,
+    wetAt,
+    lots: lotData,
+  })
+
+  const navBridges = placedLandmarks
+    .filter(x => x.lm.type === 'bridge' && x.line && x.line.length >= 2 && inWindow(x.lm))
+    .map(x => {
+      const life = lifeOf(x.lm)
+      return { pts: x.line!, from: life.from, to: x.lm.to ?? ALWAYS }
+    })
+  const nav = buildNav(streets, ground, { walkSurface: walkSurfaceIndex, sites, bridges: navBridges, window: [w0, w1] })
+  // Compute connected components & walkability of nav nodes per standing sub-window so POIs, homes,
+  // and gates (including late-era monuments like Forum of Trajan 112 CE or Theatre of Pompey 55 BCE!)
+  // ALWAYS snap to a node that is alive, walkable, and in the main connected network during their own
+  // standing window — never an expired early-era stub or isolated `compSize = 1` node!
+  const navN = nav.nodes.length / 3
+  const navEl = nav.edgeLife
+  interface YearNavState {
+    comp: Int32Array
+    compSize: number[]
+    majorMin: number
+    walkable: Uint8Array
+    alive: Uint8Array
+  }
+  const yearNavCache = new Map<number, YearNavState>()
+  const yearNavState = (yr: number): YearNavState => {
+    const key = Math.round(yr / 10) * 10
+    const cached = yearNavCache.get(key)
+    if (cached) return cached
+    const adj: number[][] = Array.from({ length: navN }, () => [])
+    const alive = new Uint8Array(navN)
+    for (let i = 0; i < nav.edges.length; i += 2) {
+      const f = navEl ? navEl[i] : -ALWAYS
+      const t = navEl ? navEl[i + 1] : ALWAYS
+      if (yr < f || yr >= t) continue
+      const a = nav.edges[i], b = nav.edges[i + 1]
+      adj[a].push(b)
+      adj[b].push(a)
+      alive[a] = 1
+      alive[b] = 1
+    }
+    const comp = new Int32Array(navN).fill(-1)
+    const compSize: number[] = []
+    for (let i = 0; i < navN; i++) {
+      if (comp[i] >= 0 || !alive[i]) continue
+      const cid = compSize.length
+      const q = [i]
+      comp[i] = cid
+      for (let qi = 0; qi < q.length; qi++) {
+        for (const nb of adj[q[qi]]) {
+          if (comp[nb] < 0) { comp[nb] = cid; q.push(nb) }
+        }
+      }
+      compSize.push(q.length)
+    }
+    const largest = compSize.length ? Math.max(...compSize) : 0
+    const majorMin = Math.max(8, Math.min(40, Math.floor(largest * 0.05)))
+    const walkable = new Uint8Array(navN)
+    for (let i = 0; i < navN; i++) {
+      if (!alive[i]) continue
+      if (walkSurfaceIndex.isClearPoint(nav.nodes[i * 3], nav.nodes[i * 3 + 2], yr, 0.34, 0.85)) {
+        walkable[i] = 1
+      }
+    }
+    const state: YearNavState = { comp, compSize, majorMin, walkable, alive }
+    yearNavCache.set(key, state)
+    return state
+  }
+  const finderCache = new Map<string, (x: number, z: number, r: number) => number>()
+  const snapFinderForWindow = (fromYr: number, toYr: number) => {
+    const lo = Math.max(w0, fromYr)
+    const hi = Math.min(w1, toYr)
+    const y1 = hi > lo ? Math.min(hi - 0.1, lo + (hi - lo) * 0.5) : Math.max(w0, Math.min(w1 - 0.1, fromYr))
+    const y2 = hi - lo > 45 ? Math.min(hi - 0.1, lo + (hi - lo) * 0.82) : y1
+    const k1 = Math.round(y1 / 10) * 10
+    const k2 = Math.round(y2 / 10) * 10
+    const ck = `${k1}|${k2}`
+    const cached = finderCache.get(ck)
+    if (cached) return cached
+    const st1 = yearNavState(y1)
+    const st2 = k2 !== k1 ? yearNavState(y2) : st1
+    const isMajorBoth = (i: number) =>
+      st1.walkable[i] === 1 && st1.comp[i] >= 0 && st1.compSize[st1.comp[i]] >= st1.majorMin &&
+      st2.walkable[i] === 1 && st2.comp[i] >= 0 && st2.compSize[st2.comp[i]] >= st2.majorMin
+    const isMajorLate = (i: number) =>
+      st2.walkable[i] === 1 && st2.comp[i] >= 0 && st2.compSize[st2.comp[i]] >= st2.majorMin
+    const isWalkable = (i: number) =>
+      st2.walkable[i] === 1 && st2.comp[i] >= 0 && st2.compSize[st2.comp[i]] >= 2
+    const nBoth = nearestNodeFinder(nav.nodes, isMajorBoth)
+    const nLate = nearestNodeFinder(nav.nodes, isMajorLate)
+    const nWalk = nearestNodeFinder(nav.nodes, isWalkable)
+    const nAny = nearestNodeFinder(nav.nodes)
+    const fn = (x: number, z: number, r: number): number => {
+      const a = nBoth(x, z, r)
+      if (a >= 0) return a
+      const b = nBoth(x, z, Math.max(r * 2.5, 280))
+      if (b >= 0) return b
+      const c = nLate(x, z, Math.max(r * 2.5, 280))
+      if (c >= 0) return c
+      const d = nWalk(x, z, Math.max(r, 120))
+      if (d >= 0) return d
+      return nAny(x, z, r)
+    }
+    finderCache.set(ck, fn)
+    return fn
+  }
+  for (const s of poiSites) {
+    const snap = snapFinderForWindow(s.life.from, s.life.to)
+    const node = snap(s.c[0], s.c[1], s.r + 75)
+    if (node >= 0) pois.push({ id: s.id, type: s.type, name: s.name, node, x: s.c[0], z: s.c[1], r: s.r, from: s.life.from, to: s.life.to })
+  }
+  const homes: GeneratedCity['homes'] = []
+  for (let i = 0; i < lots.length; i += Math.max(1, Math.floor(lots.length / 5000))) {
+    if (lots[i].trade && lots[i].works) continue
+    const snap = snapFinderForWindow(lots[i].life.from, lots[i].life.to)
+    const n = snap(lots[i].c[0], lots[i].c[1], 55)
+    if (n >= 0) homes.push({ node: n, from: lots[i].life.from, to: lots[i].life.to, lot: i })
+  }
+  const gates = gateNodes.map(g => snapFinderForWindow(g.life.from, g.life.to)(g.p[0], g.p[1], 75)).filter(n => n >= 0)
   const gateList = gateNodes
-    .map(g => ({ node: nearest(g.p[0], g.p[1], 60), name: g.name, x: g.p[0], z: g.p[1], from: g.life.begun, to: g.life.to }))
+    .map(g => ({ node: snapFinderForWindow(g.life.from, g.life.to)(g.p[0], g.p[1], 75), name: g.name, x: g.p[0], z: g.p[1], from: g.life.begun, to: g.life.to }))
     .filter(g => g.node >= 0)
 
   // Post-house species-aware canopy clearance pass: zero trunks or canopies intersecting roofs, houses, monuments, or walls
@@ -2364,29 +2720,34 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     }
   }
   const byKind = new Map<TreeKind, number[]>()
-  for (const t of treeList) {
-    if (wetAt([t.x, t.z])) continue
+  const ringDirOuter: [number, number][] = Array.from({ length: 8 }, (_, k) => [Math.cos((k / 8) * Math.PI * 2), Math.sin((k / 8) * Math.PI * 2)])
+  const ringDirInner: [number, number][] = Array.from({ length: 4 }, (_, k) => [Math.cos((k / 4) * Math.PI * 2 + 0.39), Math.sin((k / 4) * Math.PI * 2 + 0.39)])
+  const treeRing: V2[] = Array.from({ length: 13 }, () => [0, 0])
+  // the countryside's hedgerows last: the capped plantings above (yards, courts, gardens) never count them
+  pushAll(treeList, land.hedgerows)
+  const treeLifeBuf: Life = { begun: 0, from: 0, to: 0 }
+  const skipTreeObstacle = (o: { kind: string; id: string }) => {
+    if (o.kind === 'building' || o.kind === 'wall') return false
+    if (o.kind === 'landmark') return OPEN_LANDMARKS.has(landmarkType.get(o.id) ?? 'building')
+    return true
+  }
+  for (let ti = 0; ti < treeList.length; ti++) {
+    const t = treeList[ti]
+    treeRing[0][0] = t.x; treeRing[0][1] = t.z
+    if (wetAt(treeRing[0])) continue
     const cr = canopyRadiusOf(t.kind) * Math.max(0.75, t.s)
-    const ring: V2[] = [[t.x, t.z]]
     const rOuter = cr * 1.05
     const rInner = cr * 0.55
     for (let k = 0; k < 8; k++) {
-      const ang = (k / 8) * Math.PI * 2
-      ring.push([t.x + Math.cos(ang) * rOuter, t.z + Math.sin(ang) * rOuter])
+      treeRing[1 + k][0] = t.x + ringDirOuter[k][0] * rOuter
+      treeRing[1 + k][1] = t.z + ringDirOuter[k][1] * rOuter
     }
     for (let k = 0; k < 4; k++) {
-      const ang = (k / 4) * Math.PI * 2 + 0.39
-      ring.push([t.x + Math.cos(ang) * rInner, t.z + Math.sin(ang) * rInner])
+      treeRing[9 + k][0] = t.x + ringDirInner[k][0] * rInner
+      treeRing[9 + k][1] = t.z + ringDirInner[k][1] * rInner
     }
-    const endObs = obstacles.until(
-      ring,
-      { begun: t.from, from: t.from, to: t.to },
-      o => {
-        if (o.kind === 'building' || o.kind === 'wall') return false
-        if (o.kind === 'landmark') return OPEN_LANDMARKS.has(landmarkType.get(o.id) ?? 'building')
-        return true
-      },
-    )
+    treeLifeBuf.begun = t.from; treeLifeBuf.from = t.from; treeLifeBuf.to = t.to
+    const endObs = obstacles.until(treeRing, treeLifeBuf, skipTreeObstacle)
     if (endObs === null || endObs <= t.from) continue
     let end = Math.min(t.to, endObs)
     // Also guarantee zero wild/countryside/street trees erupt through procedural district houses
@@ -2411,26 +2772,12 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
   }
   const trees = [...byKind.entries()].map(([kind, a]) => ({ kind, data: new Float32Array(a) }))
 
-  const groundData = groundMesh(cover)
   const far = farLand(ground, biome, era, rng, seaLevel, plan.far_terrain, campagna)
-  const reliefChunks = new Map<string, GroundReliefQuad[]>()
-  for (const q of flatQuads) {
-    const xs = q.pts.map(p => p[0]), zs = q.pts.map(p => p[1])
-    const i0 = Math.floor(Math.min(...xs) / CHUNK), i1 = Math.floor(Math.max(...xs) / CHUNK)
-    const j0 = Math.floor(Math.min(...zs) / CHUNK), j1 = Math.floor(Math.max(...zs) / CHUNK)
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-      const key = `${i},${j}`
-      const relief = reliefChunks.get(key)
-      if (relief) relief.push(q)
-      else reliefChunks.set(key, [q])
-    }
-  }
-  const groundRelief = Object.fromEntries(reliefChunks)
   const surfaceReliefChunks = new Set<string>()
-  const groundPaving = [GroundSurface.Basalt, GroundSurface.Cobbles, GroundSurface.Flagstones]
+  const isPavedSurface = (s: number) => s === GroundSurface.Basalt || s === GroundSurface.Cobbles || s === GroundSurface.Flagstones
   for (let k = 0; k < groundData.sBase.length; k++) {
-    if (!groundPaving.includes(groundData.sBase[k]) && !groundPaving.includes(groundData.s1[k]) && !groundPaving.includes(groundData.s2[k])) continue
-    surfaceReliefChunks.add(`${Math.floor(groundData.positions[k * 3] / CHUNK)},${Math.floor(groundData.positions[k * 3 + 2] / CHUNK)}`)
+    if (!isPavedSurface(groundData.sBase[k]) && !isPavedSurface(groundData.s1[k]) && !isPavedSurface(groundData.s2[k])) continue
+    surfaceReliefChunks.add(chunkKeyOf(groundData.positions[k * 3], groundData.positions[k * 3 + 2]))
   }
   const chunkKeys = new Set([...chunks.keys(), ...surfaceReliefChunks])
   const builtChunks = [...chunkKeys].filter(key => {
@@ -2464,7 +2811,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     streetNames: planStreets.map(s => ({ id: s.id, name: s.name ?? '' })),
     sites,
     atlas: urbanAtlas,
-    chunks: builtChunks, chunkSize: CHUNK, ground: groundData, groundRelief, wetAt, waterMask, far, water: waterMesh.build(), lifeTable: lifeTable.done(), trees, props, smoke: new Float32Array(smokeList), ivyWalls: new Float32Array(ivyWallList), nav, pois, homes, gates, gateList, labels,
+    chunks: builtChunks, chunkSize: CHUNK, ground: groundData, groundRelief, wetAt, waterMask, far, water: waterMesh.build(), lifeTable: finalLifeTable, trees, props, smoke: new Float32Array(smokeList), ivyWalls: new Float32Array(ivyWallList), walkSurface: walkSurfaceData, nav, pois, homes, gates, gateList, labels,
     extent, voxel: VOXEL, seaLevel, biome: biomeName,
     stats: {
       buildings: buildingCount, landmarks: landmarkCount, streetsKm: Math.round(streetLen / 100) / 10, triangles,

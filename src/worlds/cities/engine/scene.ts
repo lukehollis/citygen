@@ -1,6 +1,7 @@
 // Pure vanilla Three.js scene builder & simulation controller for Mused historical cities.
 // Replaces the React Three Fiber / Router wrapper (`CityView.tsx`) with a framework-agnostic
 // Three.js `Group` + update/pick/timeline controller compatible with Three 0.187+ and Next.js.
+import { withBasePath } from '../../../lib/appBasePath'
 import {
   AmbientLight,
   BufferAttribute,
@@ -41,10 +42,11 @@ import { validateRomanInterior, type InteriorDestination, type RomanInterior, ty
 import { cityMaterial, cityUniforms, farMaterial, groundMaterial, lifeDepthMaterial, lifeTexture, waterMaterial } from './materials'
 import { paletteFor } from './palette'
 import { houseKind, Places, type LotInfo } from './places'
-import { hydrateLifeTable, MeshBuilder, meshSolid, type Solid } from './solids'
+import { currentLifeTableSize, hydrateLifeTable, MeshBuilder, meshSolid, snapshotLifeTable, type Solid } from './solids'
 import { roomRoleAndStory } from './stories'
 import { PropLayer } from './propLayer'
 import { CityLivingNatureLayer } from './livingNature'
+import { CityNightGlowLayer } from './nightGlow'
 import type { AgentEconomySnapshot, CityEconomySummary, ShopEconomySnapshot } from './livingWorld'
 import { BASELINE_REALITY_ID, RealityEngine } from './realityEngine'
 import type {
@@ -67,6 +69,7 @@ import { eraAt, hasTimeline, populationAt, timelineOf } from './time'
 import { TreeLayer } from './trees'
 import type { CityPlan, Timeline } from './types'
 import { activePhaseAt, resolveAtlasAt, type AtlasClearing, type AtlasPhase, type AtlasStreet, type AtlasZone } from './urbanAtlas'
+import { createEmptyWalkSurfaceData, createWalkSurfaceIndex, type WalkSurfaceIndex } from './walkSurface'
 import {
   WORLD_CLOCK_EPOCH_MS,
   WORLD_DAY_SECONDS,
@@ -169,6 +172,21 @@ export interface ProjectedInteriorRoomLabel {
   occupantCount: number
 }
 
+export interface AtlasLabelProjectionOptions {
+  leftInset?: number
+  rightInset?: number
+  topInset?: number
+  bottomInset?: number
+  avoidBoxes?: { x: number; y: number; hw: number; hh: number }[]
+}
+
+export interface RoomLabelProjectionOptions {
+  leftInset?: number
+  rightInset?: number
+  topInset?: number
+  bottomInset?: number
+}
+
 const INTERIOR_WATER_COLORS = new Set(['#4b91a6', '#669ca0', '#477f9c'])
 
 export interface BuildMusedCitySceneOptions extends GenerateOptions {
@@ -237,13 +255,17 @@ export interface MusedCitySceneController {
   readonly calendar: RomanCalendarDay
   /** Ground elevation at local meters (x east, z south) */
   heightAt: (x: number, z: number) => number
+  /** Canonical baked walkable surface index (slabs, fora, steps, bridge decks, solid obstacles) */
+  readonly walkSurface: WalkSurfaceIndex
+  /** Walkable architectural floor height at local (x, z) for the active year */
+  walkHeightAt: (x: number, z: number, refY?: number) => number
   readonly interior: MusedInteriorView | null
   openInterior: (lotOrSite: number | string, floor?: number) => MusedInteriorView | null
   setInteriorFloor: (floor: number) => void
   closeInterior: () => void
-  projectInteriorRoomLabels: (camera: Camera, width: number, height: number) => ProjectedInteriorRoomLabel[]
+  projectInteriorRoomLabels: (camera: Camera, width: number, height: number, opts?: RoomLabelProjectionOptions) => ProjectedInteriorRoomLabel[]
   /** Project distance-adaptive 3D labels for zones, merging villages, parks, guild quarters, streets, clearings & close-up shops */
-  projectAtlasLabels: (camera: Camera, width: number, height: number) => ProjectedAtlasLabel[]
+  projectAtlasLabels: (camera: Camera, width: number, height: number, opts?: AtlasLabelProjectionOptions) => ProjectedAtlasLabel[]
   /** Inspect the Urban Atlas zone, street, piazza, park or clearing at any local (x, z) ground coordinate */
   selectAtlasPoint: (x: number, z: number) => MusedCitySelection | null
   /** Highlight a selected citizen's 24-hour day-plan route across the city */
@@ -261,6 +283,13 @@ export interface MusedCitySceneController {
   setYear: (year: number) => void
   /** Async era-aware year jump: fetches canonical pre-baked era bundle when crossing an Era boundary */
   setYearAsync: (year: number) => Promise<void>
+  /**
+   * Time control: draw and label the city as it stood in `year` (the buildings' life windows only)
+   * while its people, trade and interiors stay at `year` of the last setYear. Costs one uniform, so
+   * the years can run every frame. Only within the loaded era (returns false otherwise); `null`
+   * and every setYear clear it.
+   */
+  setViewYear: (year: number | null) => boolean
   /** Set time of day [0..24), optionally repositioning the crowd to their scheduled rooms/streets */
   setHour: (hour: number, repositionCrowd?: boolean) => void
   /** Switch between shared live UTC world-clock sync (`'live'`) and local time-travel (`'local'`) */
@@ -317,10 +346,15 @@ const SHADOW_CHUNK = 280
 
 const SUN_HIGH = new Color('#fff1d6')
 const SUN_LOW = new Color('#ff9b50')
-const HEMI_SKY = new Color('#8c8ec8')
+const HEMI_SKY = new Color('#98a7c6')
+// a low sun's sky is hazed warm near the horizon: the fill on paving must not turn the squares lavender
+const HEMI_SKY_LOW = new Color('#c4b5ae')
+const HEMI_SCRATCH = new Color()
 const HEMI_GROUND = new Color('#aa7354')
-const NIGHT_SKY = new Color('#444d8a')
-const NIGHT_GROUND = new Color('#2e2244')
+// Tiny Glade twilight cobalt-teal (G clearly above R so stone & plazas never turn lavender-plum at night)
+const NIGHT_SKY = new Color('#386299')
+const NIGHT_GROUND = new Color('#1c3350')
+const NIGHT_BOUNCE = new Color('#2a4a70')
 const BOUNCE_WARM = new Color('#ffb98a')
 const SMOKE_HAZE_COLOR = new Color('#5a4942')
 const FIRE_SUN_COLOR = new Color('#e87b3a')
@@ -331,8 +365,8 @@ const PROSPERITY_SUN_COLOR = new Color('#fff3d4')
 /** Fetch a `CityPlan` JSON by slug (`rome` -> `/worlds/cities/plans/rome.json`) or full URL. */
 export async function loadMusedCityPlan(slugOrUrl: string): Promise<CityPlan> {
   const url = slugOrUrl.includes('/') || slugOrUrl.endsWith('.json')
-    ? slugOrUrl
-    : `/worlds/cities/plans/${slugOrUrl}.json`
+    ? withBasePath(slugOrUrl)
+    : withBasePath(`/worlds/cities/plans/${slugOrUrl}.json`)
   const res = await fetch(url)
   if (!res.ok) {
     throw new Error(`Failed to load Mused city plan from ${url}: HTTP ${res.status}`)
@@ -563,6 +597,7 @@ interface EraRuntime {
   trees: TreeLayer
   props: PropLayer | null
   livingNature: CityLivingNatureLayer
+  nightGlow: CityNightGlowLayer
   realityVisuals: RealityVisualLayer
   smoke: SmokeLayer
   places: Places
@@ -572,6 +607,7 @@ interface EraRuntime {
   crowd: Crowd
   peakPopInEra: number
   heightAt: (x: number, z: number) => number
+  walkSurface: WalkSurfaceIndex
   flowOverlay: Mesh | null
   flowsRouted: number
   detailMeshesBuilt: number
@@ -588,6 +624,9 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
   const timed = hasTimeline(plan)
   const clampYear = (y: number) => (timed ? Math.max(timeline.start, Math.min(timeline.end, y)) : y)
   let currentYear = clampYear(options.year ?? timeline.default)
+  /** the year the city is drawn and labelled at while the time control runs (see setViewYear) */
+  let viewYearOverride: number | null = null
+  const shownYear = () => viewYearOverride ?? currentYear
   const heroAgentIndices = new Set<number>()
   const engagedAgentIndices = new Set<number>()
   let daySeconds = Math.max(60, options.daySeconds ?? WORLD_DAY_SECONDS)
@@ -636,8 +675,8 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
   let bounceLight: DirectionalLight | null = null
 
   if (includeLights) {
-    hemiLight = new HemisphereLight('#8c8ec8', '#aa7354', 1.25)
-    ambientLight = new AmbientLight('#8589b8', 0.34)
+    hemiLight = new HemisphereLight('#98a7c6', '#aa7354', 1.25)
+    ambientLight = new AmbientLight('#8c9db0', 0.34)
     sunLight = new DirectionalLight('#ff9b50', 2.85)
     sunLight.castShadow = true
     const mapSz = options.shadowMapSize ?? 2048
@@ -771,9 +810,19 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     }
 
     const heightAt = createGroundHeightSampler(city.ground)
+    const walkSurface = createWalkSurfaceIndex({
+      data: city.walkSurface ?? createEmptyWalkSurfaceData(),
+      lifeTable: city.lifeTable,
+      ground: city.ground,
+      groundRelief: city.groundRelief,
+      chunkSize: city.chunkSize,
+      wetAt: city.wetAt,
+      lots: city.lots,
+    })
     const livingNature = new CityLivingNatureLayer(city, heightAt)
+    const nightGlow = new CityNightGlowLayer(city, heightAt, walkSurface)
     const realityVisuals = new RealityVisualLayer(city, heightAt)
-    eraGroup.add(livingNature.group, realityVisuals.group)
+    eraGroup.add(livingNature.group, nightGlow.group, realityVisuals.group)
     const places = new Places(city, plan.name, region, demographics)
     const interiors = new RomanInteriorLibrary(city, heightAt, Math.round(atYear))
     const flowYear = Math.max(city.window[0], Math.min(city.window[1] - 1, Math.round(atYear)))
@@ -809,7 +858,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       timed ? Math.min(1, Math.sqrt(populationAt(timeline, yr) / Math.max(1, peakPopInEra))) : 1
 
     // Start immediately with procedural low-poly crowd figures so there is zero pop-in delay
-    const crowd = new Crowd(city, plan, pal, voxel, maxPeople, [], peakPopInEra, flowYear, society)
+    const crowd = new Crowd(city, plan, pal, voxel, maxPeople, [], peakPopInEra, flowYear, society, walkSurface)
     crowd.setDaySeconds(daySeconds)
     crowd.setCalendarDay(calendarDayIndex)
     crowd.setYear(Math.round(atYear), shareForYear(atYear))
@@ -837,6 +886,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       trees,
       props,
       livingNature,
+      nightGlow,
       realityVisuals,
       smoke,
       places,
@@ -846,6 +896,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       crowd,
       peakPopInEra,
       heightAt,
+      walkSurface,
       flowOverlay: null,
       flowsRouted: 0,
       detailMeshesBuilt: 0,
@@ -870,6 +921,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
         trees.dispose()
         props?.dispose()
         livingNature.dispose()
+        nightGlow.dispose()
         realityVisuals.dispose()
         smoke.dispose()
         rt.crowd.setFootSurfaceSampler(null)
@@ -892,7 +944,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
         eraGroup.remove(rt.crowd.group)
         rt.crowd.setFootSurfaceSampler(null)
         rt.crowd.dispose()
-        const upgraded = new Crowd(city, plan, pal, voxel, maxPeople, assets, peakPopInEra, Math.round(currentYear), rt.society)
+        const upgraded = new Crowd(city, plan, pal, voxel, maxPeople, assets, peakPopInEra, Math.round(currentYear), rt.society, walkSurface)
         upgraded.setDaySeconds(daySeconds)
         upgraded.setCalendarDay(calendarDayIndex)
         upgraded.setYear(Math.round(currentYear), shareForYear(currentYear))
@@ -1021,7 +1073,16 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       const wantsNear = d < nearCut || !twin
       const wantsDetail = wantsNear && d < detailCut
       // Pre-baked canonical chunks stream quantized base mesh + compact canonical solids over HTTP on demand.
-      if (source.bakedDetailUrl && (wantsNear || wantsDetail) && !m.userData.bakedDetailLoading && !m.userData.bakedDetailReady) {
+      const failCount = (m.userData.bakedDetailFails as number | undefined) ?? 0
+      const retryAfter = (m.userData.bakedDetailRetryAfter as number | undefined) ?? 0
+      if (
+        source.bakedDetailUrl &&
+        (wantsNear || wantsDetail) &&
+        !m.userData.bakedDetailLoading &&
+        !m.userData.bakedDetailReady &&
+        failCount < 3 &&
+        performance.now() >= retryAfter
+      ) {
         m.userData.bakedDetailLoading = true
         const targetRuntime = runtime
         const url = source.bakedDetailUrl
@@ -1039,9 +1100,13 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
             if (detailSolids?.length) source.detailSolids = detailSolids
             m.userData.bakedDetailReady = true
             m.userData.bakedDetailLoading = false
+            m.userData.bakedDetailFails = 0
           })
           .catch(err => {
+            const nextFails = failCount + 1
             m.userData.bakedDetailLoading = false
+            m.userData.bakedDetailFails = nextFails
+            m.userData.bakedDetailRetryAfter = performance.now() + Math.min(15000, 1000 * (1 << nextFails))
             console.error('[city] Failed to load canonical baked chunk detail:', url, err)
           })
       }
@@ -1064,6 +1129,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
           runtime.detailGeometries = runtime.detailGeometries.filter(g => g !== previous.geometry)
         }
         const geometry = detailChunkGeometry(source.detailSolids, groundCenter, Math.min(110, 36 + focusDistance * 0.25))
+        syncLifeTexture()
         const detail = new Mesh(geometry, runtime.cityMat)
         detail.customDepthMaterial = runtime.depthMat
         detail.receiveShadow = true
@@ -1093,6 +1159,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
           ground: { height: runtime.heightAt, wet: (x, z) => runtime.city.wetAt([x, z]) },
           surface: { mesh: runtime.city.ground, year: currentYear, center: groundCenter, radius: groundRadius },
         })
+        syncLifeTexture()
         const detail = new Mesh(geometry, runtime.cityMat)
         detail.customDepthMaterial = runtime.depthMat
         detail.receiveShadow = true
@@ -1119,6 +1186,18 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     if (pendingStructure) streamStructure(pendingStructure)
   }
 
+  const syncLifeTexture = () => {
+    const needed = currentLifeTableSize()
+    const currentCap = runtime.lifeTex.image.width * runtime.lifeTex.image.height
+    if (needed <= runtime.city.lifeTable.length / 4 && needed <= currentCap) return
+    const nextTable = snapshotLifeTable()
+    runtime.city.lifeTable = nextTable
+    const prev = runtime.lifeTex
+    runtime.lifeTex = lifeTexture(nextTable)
+    cityUniforms.uLifeTex.value = runtime.lifeTex
+    prev.dispose()
+  }
+
   /** Mesh a chunk's streamed buildings a few milliseconds at a time, then show them in place of their hulls. */
   const STRUCTURE_BUDGET_MS = 9
   const streamStructure = (m: Mesh) => {
@@ -1135,6 +1214,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     }
     m.userData.structureCursor = cursor
     if (cursor < solids.length) return
+    syncLifeTexture()
     const geometry = meshDataToGeometry(builder.build())
     const structure = new Mesh(geometry, runtime.cityMat)
     structure.customDepthMaterial = runtime.depthMat
@@ -1297,13 +1377,22 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     runtime.crowd.setInteriorLocation(activeInterior.plan.key, floor)
   }
 
-  const projectInteriorRoomLabels = (camera: Camera, width: number, height: number): ProjectedInteriorRoomLabel[] => {
+  const projectInteriorRoomLabels = (
+    camera: Camera,
+    width: number,
+    height: number,
+    opts?: RoomLabelProjectionOptions,
+  ): ProjectedInteriorRoomLabel[] => {
     if (!activeInterior || width <= 0 || height <= 0) return []
     const floor = activeInterior.plan.floors.find(f => f.index === activeInterior!.activeFloor)
     if (!floor) return []
     const occupants = runtime.crowd.agentsInInterior(activeInterior.plan.key, floor.index)
+    const leftBound = Math.max(96, (opts?.leftInset ?? 0) + 96)
+    const rightBound = Math.max(leftBound + 80, width - Math.max(96, (opts?.rightInset ?? 0) + 96))
+    const topBound = Math.max(92, opts?.topInset ?? 92)
+    const bottomBound = Math.max(topBound + 80, height - Math.max(130, opts?.bottomInset ?? 130))
     const v = new Vector3()
-    return floor.rooms.map(room => {
+    const projected: ProjectedInteriorRoomLabel[] = floor.rooms.map(room => {
       v.set(room.center[0], floor.y + 1.85, room.center[1]).project(camera)
       const visible = v.z >= -1 && v.z <= 1 && v.x >= -1.05 && v.x <= 1.05 && v.y >= -1.05 && v.y <= 1.05
       const count = occupants.filter(o => o.roomId === room.id || o.room === room.nameShown).length
@@ -1311,8 +1400,8 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       const rs = roomRoleAndStory(room.kind, room.nameShown, room.purpose, floor.index, `${activeInterior!.plan.key}|${room.id}|${Math.round(currentYear)}`, { culture: lotCulture, year: Math.round(currentYear) })
       return {
         id: room.id,
-        x: (v.x * 0.5 + 0.5) * width,
-        y: (-v.y * 0.5 + 0.5) * height,
+        x: Math.max(leftBound, Math.min(rightBound, (v.x * 0.5 + 0.5) * width)),
+        y: Math.max(topBound, Math.min(bottomBound, (-v.y * 0.5 + 0.5) * height)),
         visible,
         nameShown: room.nameShown,
         kind: room.kind,
@@ -1322,6 +1411,32 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
         occupantCount: count,
       }
     })
+    // Iterative 2D screen-space separation so dense multi-room floor plans (insula flats + stairs) NEVER collide!
+    const vis = projected.filter(r => r.visible)
+    const minDx = 158
+    const minDy = 46
+    for (let iter = 0; iter < 6; iter++) {
+      for (let i = 0; i < vis.length; i++) {
+        for (let j = i + 1; j < vis.length; j++) {
+          const a = vis[i], b = vis[j]
+          const dx = b.x - a.x
+          const dy = b.y - a.y
+          if (Math.abs(dx) < minDx && Math.abs(dy) < minDy) {
+            const pushY = (minDy - Math.abs(dy)) * 0.54
+            const dirY = dy >= 0 ? 1 : -1
+            a.y = Math.max(topBound, Math.min(bottomBound, a.y - dirY * pushY))
+            b.y = Math.max(topBound, Math.min(bottomBound, b.y + dirY * pushY))
+            if (Math.abs(dx) < minDx * 0.65) {
+              const pushX = (minDx * 0.65 - Math.abs(dx)) * 0.25
+              const dirX = dx >= 0 ? 1 : -1
+              a.x = Math.max(leftBound, Math.min(rightBound, a.x - dirX * pushX))
+              b.x = Math.max(leftBound, Math.min(rightBound, b.x + dirX * pushX))
+            }
+          }
+        }
+      }
+    }
+    return projected
   }
 
   const clearSelectedRoute = () => {
@@ -1356,7 +1471,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       info.schedule,
       runtime.city.nav.nodes,
       (from, to) => runtime.crowd.route(from, to),
-      runtime.heightAt,
+      (x, z) => runtime.walkSurface.heightAt(x, z, currentYear),
     )
     routeOverlay.updatePersonPosition(info.x, info.y, info.z, currentHour)
     return {
@@ -1395,7 +1510,11 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
 
   const setYear = (year: number) => {
     const clamped = clampYear(year)
-    if (clamped === currentYear) return
+    viewYearOverride = null
+    if (clamped === currentYear) {
+      cityUniforms.uYear.value = currentYear
+      return
+    }
     const prevYear = currentYear
     const prevBucket = interiorEpochBucket(prevYear)
     const reopenTarget = activeInterior ? { ref: activeInterior.targetRef, floor: activeInterior.activeFloor } : null
@@ -1447,7 +1566,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
             info.schedule,
             runtime.city.nav.nodes,
             (from, to) => runtime.crowd.route(from, to),
-            runtime.heightAt,
+            (x, z) => runtime.walkSurface.heightAt(x, z, currentYear),
           )
         }
       }
@@ -1486,6 +1605,19 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       }
     }
     if (!disposed) setYear(clamped)
+  }
+
+  const setViewYear = (year: number | null): boolean => {
+    if (year === null) {
+      viewYearOverride = null
+      cityUniforms.uYear.value = currentYear
+      return true
+    }
+    const clamped = clampYear(year)
+    if (timed && eraAt(timeline, clamped).id !== runtime.city.era.id) return false
+    viewYearOverride = clamped
+    cityUniforms.uYear.value = clamped
+    return true
   }
 
   const setHour = (hour: number, repositionCrowd = false) => {
@@ -1574,7 +1706,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     }
 
     cityUniforms.uLifeTex.value = runtime.lifeTex
-    cityUniforms.uYear.value = currentYear
+    cityUniforms.uYear.value = shownYear()
     cityUniforms.uTime.value += clampedDt
 
     const focusDistance = focusTarget ? camera.position.distanceTo(focusTarget) : 0
@@ -1634,6 +1766,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
 
     const target = focusTarget ?? defaultFocus.set(0, runtime.heightAt(0, 0), 0)
     runtime.livingNature.update(target, currentYear)
+    runtime.nightGlow.update(clampedDt, currentYear, camera, target, runtime.crowd.getActiveLanterns())
     runtime.realityVisuals.update(clampedDt)
     if (skyDome) updateSky(skyDome, skyState)
     if (clouds) {
@@ -1682,9 +1815,9 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       sunLight.target.position.copy(target)
       sunLight.target.updateMatrixWorld()
       const high = Math.max(0, Math.min(1, sunDir.y * 1.9))
-      sunLight.intensity = day > 0.02 ? 0.35 + day * (2.55 + Math.max(0, 1 - high) * 0.75) : 0.65
+      sunLight.intensity = day > 0.02 ? 0.35 + day * (2.55 + Math.max(0, 1 - high) * 0.75) : 0.68
       if (day > 0.02) sunLight.color.copy(SUN_LOW).lerp(SUN_HIGH, high)
-      else sunLight.color.setRGB(0.45, 0.56, 0.88)
+      else sunLight.color.setRGB(0.35, 0.59, 0.86)
       if (rAtmo) {
         if (rAtmo.smokeHaze > 0.01) {
           sunLight.color.lerp(FIRE_SUN_COLOR, Math.min(0.55, rAtmo.smokeHaze * 0.5))
@@ -1715,15 +1848,20 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       bounceLight.target.position.copy(target)
       bounceLight.target.updateMatrixWorld()
       bounceLight.color.copy(BOUNCE_WARM).lerp(SUN_HIGH, 0.25)
-      bounceLight.intensity = (sunLight ? sunLight.intensity : 2.2) * 0.16
+      if (day < 0.35) {
+        bounceLight.color.lerp(NIGHT_BOUNCE, 1 - day / 0.35)
+      }
+      bounceLight.intensity = (sunLight ? sunLight.intensity : 2.2) * (0.09 + 0.07 * Math.min(1, day * 2.5))
     }
     if (hemiLight) {
-      hemiLight.intensity = 0.52 + 0.86 * day
-      hemiLight.color.copy(NIGHT_SKY).lerp(HEMI_SKY, day)
+      hemiLight.intensity = 0.54 + 0.84 * day
+      const lowSun = 1 - Math.max(0, Math.min(1, sunDir.y * 1.9))
+      HEMI_SCRATCH.copy(HEMI_SKY).lerp(HEMI_SKY_LOW, lowSun * 0.6)
+      hemiLight.color.copy(NIGHT_SKY).lerp(HEMI_SCRATCH, day)
       hemiLight.groundColor.copy(NIGHT_GROUND).lerp(HEMI_GROUND, day)
     }
     if (ambientLight) {
-      ambientLight.intensity = 0.12 + 0.24 * day
+      ambientLight.intensity = 0.13 + 0.23 * day
     }
     cityUniforms.uSunDir.value.copy(sunDir)
     cityUniforms.uSunColor.value.copy(sunLight ? sunLight.color : SUN_HIGH)
@@ -1896,14 +2034,24 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     }
   }
 
-  const projectAtlasLabels = (camera: Camera, width: number, height: number): ProjectedAtlasLabel[] => {
+  const projectAtlasLabels = (
+    camera: Camera,
+    width: number,
+    height: number,
+    opts?: AtlasLabelProjectionOptions,
+  ): ProjectedAtlasLabel[] => {
     const atlas = runtime.city.atlas
     if (!atlas || width <= 0 || height <= 0) return []
-    const yr = Math.round(currentYear)
+    const yr = Math.round(shownYear())
     const camPos = camera.position
     const camAlt = Math.max(20, camPos.y - runtime.heightAt(camPos.x, camPos.z))
     const camRadial = Math.hypot(camPos.x, camPos.z)
     const isFarBack = camAlt >= 900 || camRadial > 2200
+    const leftSafe = Math.max(24, opts?.leftInset ?? 0)
+    const rightSafe = Math.max(24, opts?.rightInset ?? 0)
+    const topSafeBase = Math.max(108, opts?.topInset ?? 108)
+    const bottomSafe = Math.max(196, opts?.bottomInset ?? 196)
+    const avoidBoxes = opts?.avoidBoxes ?? []
     const extentLim = runtime.city.extent - 50
     const elevAt = (wx: number, wz: number): number => {
       if (Math.abs(wx) <= extentLim && Math.abs(wz) <= extentLim) return runtime.heightAt(wx, wz)
@@ -1912,13 +2060,13 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     const v = new Vector3()
     const candidates: (ProjectedAtlasLabel & { sortScore: number })[] = []
 
-    const project = (wx: number, wy: number, wz: number, topMin = 108): [number, number] | null => {
+    const project = (wx: number, wy: number, wz: number, topMin = topSafeBase): [number, number] | null => {
       v.set(wx, wy, wz).project(camera)
       if (v.z < -1 || v.z > 1) return null
       const sx = (v.x * 0.5 + 0.5) * width
       const sy = (-v.y * 0.5 + 0.5) * height
-      // Safe HUD frame margins: pill anchors bottom-center (translateY -100%), so top needs >= 94..108px clearance!
-      if (sx < 96 || sx > width - 96 || sy < topMin || sy > height - 196) return null
+      // Safe HUD frame margins: pill anchors bottom-center (translateY -100%), refined with pill half-width below!
+      if (sx < leftSafe + 40 || sx > width - rightSafe - 40 || sy < topMin || sy > height - bottomSafe) return null
       return [sx, sy]
     }
 
@@ -1979,8 +2127,14 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
           .replace(/^Vineyards and convent gardens of the\s+/i, 'Vineyards of the ')
           .replace(/^Vineyards and monasteries of the\s+/i, 'Vineyards of the ')
       }
+      const isVillaEstate = /villa/i.test(zn.id) || /villa/i.test(shortName)
+      const isPortCity = /ostia|portus/i.test(zn.id)
       const subtitle = zn.category === 'nearby_city'
-        ? (ph.stage === 'medieval' ? 'Town · Medieval' : ph.stage === 'contracted' ? 'Town · Ruins' : 'Nearby City')
+        ? (isVillaEstate
+          ? (yr >= 550 ? 'Ruined Imperial Villa' : 'Imperial Villa Estate')
+          : isPortCity
+            ? (ph.stage === 'medieval' ? 'Fortified River Port' : 'Maritime Port City')
+            : ph.stage === 'medieval' ? 'Town · Medieval' : ph.stage === 'contracted' ? 'Town · Ruins' : 'Nearby City')
         : zn.category === 'suburb_village'
           ? (ph.stage === 'medieval' ? 'Extramural Borgo' : ph.stage === 'village' ? 'Outer Hamlet' : 'Suburbium')
           : zn.category === 'forest_region'
@@ -1988,7 +2142,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
             : zn.category === 'farm_region'
               ? (yr < -350 ? 'Pastures & Clearings' : yr >= 540 ? 'Agro Romano' : zn.id.startsWith('orchard-') ? 'Vineyards & Olives' : 'Farmlands')
               : zn.category === 'consular_road'
-                ? 'Consular Road'
+                ? (yr < -312 ? 'Ancient Salt & Trade Track' : yr >= 550 ? 'Pilgrim & Trade Road' : 'Consular Highway')
                 : zn.category === 'river_hill'
                   ? (ph.latinLabel ?? 'Region')
                   : ph.stage === 'village'
@@ -2156,7 +2310,13 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
         if (c.kind === 'region' && counts.region >= 3) continue
         if (c.kind === 'road' && counts.road >= 4) continue
       }
-      const dedupeKey = `${c.kind}:${c.name.toLowerCase()}`
+      // Pill half-width safe clamp against screen edges & open left/right HUD panels (zero edge/panel clipping!)
+      const estHalfW = Math.min(138, 34 + Math.max(c.name.length, c.subtitle.length * 0.78) * 3.9)
+      if (c.x - estHalfW < leftSafe || c.x + estHalfW > width - rightSafe) continue
+      // Avoid overlapping visible Notable figure gold plates!
+      if (avoidBoxes.some(b => Math.abs(b.x - c.x) < b.hw + estHalfW * 0.72 && Math.abs(b.y - c.y) < b.hh + 24)) continue
+      // Deduplicate non-lot labels across ALL kinds so "Sacra Via" (zone vs street) NEVER renders twice!
+      const dedupeKey = c.name.trim().toLowerCase()
       if (c.kind !== 'lot' && seenNames.has(dedupeKey)) continue
       const padX = c.kind === 'road' ? 148 : 196
       const padY = c.kind === 'road' ? 36 : 44
@@ -2260,6 +2420,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     get year() {
       return currentYear
     },
+    setViewYear,
     get hour() {
       return currentHour
     },
@@ -2273,6 +2434,10 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       return romanCalendarFor(currentYear, calendarDayIndex)
     },
     heightAt: (x: number, z: number) => runtime.heightAt(x, z),
+    get walkSurface() {
+      return runtime.walkSurface
+    },
+    walkHeightAt: (x: number, z: number, refY?: number) => runtime.walkSurface.heightAt(x, z, currentYear, refY),
     initialCameraPlacement,
     placeCamera,
     setYear,

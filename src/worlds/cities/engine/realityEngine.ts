@@ -879,6 +879,11 @@ export class RealityEngine {
   /** Convenience helper to fork a scientifically calibrated counterfactual scenario preset. */
   forkPreset(preset: RealityPresetId, options: ForkPresetOptions): RealityBranch {
     const meta = REALITY_PRESET_DESCRIPTIONS[preset]
+    if (!meta) {
+      throw new Error(
+        `Unknown RealityPresetId "${String(preset)}". Valid presets: ${Object.keys(REALITY_PRESET_DESCRIPTIONS).join(', ')}`,
+      )
+    }
     const iv = buildPresetIntervention(preset, options)
     return this.fork({
       id: options.id,

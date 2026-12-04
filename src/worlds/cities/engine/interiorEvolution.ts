@@ -276,7 +276,13 @@ export function evolveDomesticRoom(
   return { kind: active.kind, name: active.name, nameShown: active.nameShown, purpose: active.purpose, history }
 }
 
-/** Evolving monument/site room across historical turning points (391 CE temple closure, 537 CE aqueduct cut, etc.). */
+export function isChristianBasilica(site: { type: string; name?: string; id?: string }): boolean {
+  if (site.type !== 'basilica') return false
+  const text = `${site.name ?? ''} ${site.id ?? ''}`
+  return /\b(st\.?\s|san\b|santa\b|santi\b|sant'|ss\.|lateran|peter|paolo|maria|sabina|croce|cecilia|crisogono|pudenziana|clemente|giovanni|anastasia)/i.test(text)
+}
+
+/** Evolving monument/site room across historical turning points (391 CE temple closure, 312 CE Praetorian disbanding, 537 CE aqueduct cut, etc.). */
 export function evolveSiteRoom(
   siteType: string,
   baseKind: string,
@@ -285,6 +291,7 @@ export function evolveSiteRoom(
   fromYear: number,
   toYear: number,
   year: number,
+  siteName?: string,
 ): RoomEvolutionState {
   const start = Math.max(-900, Math.round(fromYear))
   const end = Math.min(2050, Math.round(toYear))
@@ -293,10 +300,11 @@ export function evolveSiteRoom(
     const lo = Math.max(start, f), hi = Math.min(end, t)
     if (hi > lo) history.push({ from: lo, to: hi, kind, name, nameShown, purpose })
   }
+  const effectiveType = isChristianBasilica({ type: siteType, name: siteName }) ? 'church' : siteType
 
-  if (['temple', 'round_temple', 'shrine', 'altar'].includes(siteType)) {
+  if (['temple', 'round_temple', 'shrine', 'altar'].includes(effectiveType)) {
     // Pantheon (round_temple) was reconsecrated as Santa Maria ad Martyres in 609 CE; earlier Forum temples converted c. 527 CE
-    const churchYear = siteType === 'round_temple' ? 609 : 527
+    const churchYear = effectiveType === 'round_temple' ? 609 : 527
     if (baseKind === 'cella_templi') {
       pushPhase(start, 391, 'cella_templi', 'cella', 'Temple Sanctuary (Cella)', 'Inner sanctuary housing the cult statue, incense brazier, and votive offerings to the gods of Rome')
       pushPhase(391, churchYear, 'cella_templi', 'cella-clausa', 'Shuttered Sanctuary (Templum Clausum)', 'Closed to pagan sacrifice by Theodosius in 391 CE; preserved as a civic marble monument')
@@ -308,13 +316,44 @@ export function evolveSiteRoom(
     } else {
       pushPhase(start, end, baseKind, baseName, baseLabel, ROOM_PURPOSE_DEFAULTS[baseKind] ?? 'Sacred precinct chamber')
     }
-  } else if (['baths', 'thermae', 'gymnasium'].includes(siteType)) {
+  } else if (['baths', 'thermae', 'gymnasium'].includes(effectiveType)) {
     pushPhase(start, 537, baseKind, baseName, baseLabel, ROOM_PURPOSE_DEFAULTS[baseKind] ?? 'Public Roman bath hall fed by the aqueducts')
     pushPhase(537, end, 'store', `${baseName}-sicca`, `Dry Bath Vaults (${baseName})`, 'Aqueducts severed in the 537 CE Gothic siege; vaulted masonry reused for lime-burning, storage, and shelter')
-  } else if (['basilica', 'town_hall'].includes(siteType)) {
+  } else if (['church', 'cathedral', 'monastery', 'synagogue'].includes(effectiveType)) {
+    const churchPurpose = baseKind === 'navis'
+      ? 'Soaring columned congregation nave where the faithful gather beneath clerestory mosaics and timber trusses for liturgy'
+      : ROOM_PURPOSE_DEFAULTS[baseKind] ?? 'Christian basilica sanctuary and liturgical hall'
+    pushPhase(start, end, baseKind, baseName, baseLabel, churchPurpose)
+  } else if (['basilica', 'town_hall'].includes(effectiveType)) {
     pushPhase(start, 476, baseKind, baseName, baseLabel, ROOM_PURPOSE_DEFAULTS[baseKind] ?? 'Civic law court and commercial hall')
     pushPhase(476, end, baseKind, `${baseName}-civica`, `Civic & Notarial Hall (${baseName})`, 'Enduring masonry hall hosting municipal scribes, church courts, and urban trade')
-  } else if (['warehouse', 'granary', 'harbor', 'dock'].includes(siteType)) {
+  } else if (['barracks', 'fortress', 'castle', 'tower', 'gate'].includes(effectiveType)) {
+    const isPraetorianCamp = /praetoria/i.test(siteName ?? '')
+    const medFortPurpose = baseKind === 'principia'
+      ? 'Fortified command hall hung with baronial banners beside a hearth, pay chest, and bridge watch rosters'
+      : baseKind === 'contubernium'
+        ? 'Medieval guardroom and watch quarters for Rione militia and papal men-at-arms between wall patrols'
+        : baseKind === 'armamentarium'
+          ? 'Vaulted medieval armory storing kite shields, steel-prod crossbows, halberds, and bolt chests'
+          : 'Stone-vaulted garrison pantry and rainwater cistern stocked with provision casks and siege rations'
+    if (isPraetorianCamp) {
+      pushPhase(start, 312, baseKind, baseName, baseLabel, ROOM_PURPOSE_DEFAULTS[baseKind] ?? 'Praetorian Guard barracks, standards vault, and watch quarters')
+      pushPhase(312, 550, baseKind, `${baseName}-murus`, `Aurelian Wall Bastion (${baseName})`, 'Praetorian Guard disbanded by Constantine after Milvian Bridge (312 CE); outer ramparts retained as an Aurelian Wall bastion')
+      pushPhase(550, end, 'store', `${baseName}-hortus`, `Walled Ruin & Garrison Yard (${baseName})`, 'Collapsed ancient barracks enclosing medieval watch posts, hay lofts, and vineyard plots')
+    } else if (start < 550 && end > 550) {
+      pushPhase(start, 550, baseKind, baseName, baseLabel, ROOM_PURPOSE_DEFAULTS[baseKind] ?? 'Roman garrison headquarters, armory, and watch quarters')
+      pushPhase(550, end, baseKind, `${baseName}-guardia`,
+        baseKind === 'principia' ? "Captain's Hall (Sala del Capitano)"
+          : baseKind === 'contubernium' ? 'Guardroom & Watch Quarters (Corpo di Guardia)'
+            : baseKind === 'armamentarium' ? "Armory & Crossbow Vault (Camera d'Armi)"
+              : 'Garrison Pantry & Cistern (Dispensa)',
+        medFortPurpose)
+    } else if (start >= 550 || effectiveType === 'castle') {
+      pushPhase(start, end, baseKind, baseName, baseLabel, medFortPurpose)
+    } else {
+      pushPhase(start, end, baseKind, baseName, baseLabel, ROOM_PURPOSE_DEFAULTS[baseKind] ?? 'Fortified garrison and watch chamber')
+    }
+  } else if (['warehouse', 'granary', 'harbor', 'dock'].includes(effectiveType)) {
     pushPhase(start, 476, baseKind, baseName, baseLabel, ROOM_PURPOSE_DEFAULTS[baseKind] ?? 'Imperial annona storage and Tiber port logistics')
     pushPhase(476, end, baseKind, `${baseName}-diaconia`, `Ecclesiastical Grain Vault (${baseName})`, 'Riverfront vaults repurposed as papal diaconia charity granaries and lime yards')
   } else {

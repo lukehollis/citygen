@@ -17,7 +17,7 @@ export interface SkyState {
 // lavender zenith + rose-peach sunset horizon + warm apricot glow at golden hour, and jewel indigo at dusk.
 const ZENITH_DAY = new Color('#4786cc'), MID_DAY = new Color('#72a8db'), HORIZON_DAY = new Color('#c2e2f4')
 const ZENITH_SUNSET = new Color('#5b599c'), HORIZON_SUNSET = new Color('#ee98a2')
-const ZENITH_NIGHT = new Color('#131b42'), HORIZON_NIGHT = new Color('#2e3a70')
+const ZENITH_NIGHT = new Color('#101d40'), HORIZON_NIGHT = new Color('#213b6c')
 const GLOW = new Color('#ff9e58')
 
 /** the color the sky has at the horizon away from the sun: the fog's color */

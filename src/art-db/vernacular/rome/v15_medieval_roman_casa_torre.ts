@@ -10,7 +10,8 @@ import {
   TgCityKit,
 } from "@/art-db/kit/tgCityKit";
 import type { VernacularBlueprint, VernacularBuildCtx } from "@/art-db/types";
-import { FACADE, mix, shade } from "@/worlds/cities/engine/solids";
+import { cellNoise } from "@/worlds/cities/engine/rng";
+import { FACADE, MASONRY, mix, shade, SURF, type Solid, type Surface } from "@/worlds/cities/engine/solids";
 
 interface CasaTorrePalette {
   brickMain: string;
@@ -24,15 +25,23 @@ interface CasaTorrePalette {
   darkOak: string;
   iron: string;
   recess: string;
+  /** opera listata: courses of pale tufelli between the brick (about two towers in five) */
+  banded: boolean;
+  /** how the tower ends: a battlemented gallery with a roofed watch loggia, bare battlements, or a plain tiled cap */
+  crown: "altana" | "merli" | "tetto";
 }
 
 function buildCasaTorrePalette(ctx: VernacularBuildCtx, k: TgCityKit): CasaTorrePalette {
-  const brickMain = mix(
+  // brick robbed from the ruins and laid again, then centuries of weather: a dusty rose-brown, each house its own,
+  // never the orange of a new kiln
+  const kiln = mix(
     TG_ROMAN_PALETTE.opusBrick,
     ctx.rng.chance(0.5) ? TG_ROMAN_PALETTE.opusBrickDark : "#c47552",
     0.32
   );
-  const tufelli = mix(TG_ROMAN_PALETTE.anisTufa, TG_ROMAN_PALETTE.travertineWarm, ctx.rng.range(0.28, 0.58));
+  const brickMain = mix(kiln, ctx.rng.chance(0.5) ? "#9a8068" : "#a88d74", ctx.rng.range(0.36, 0.62));
+  const tufelli = mix(TG_ROMAN_PALETTE.anisTufa, ctx.rng.chance(0.5) ? TG_ROMAN_PALETTE.travertineWarm : "#a89c86", ctx.rng.range(0.28, 0.58));
+  const crownPick = ctx.rng();
   const baseWall = ctx.wallColor.length > 0 ? ctx.wallColor : TG_ROMAN_PALETTE.limewashOchre;
   const baseRoof = ctx.roofColor.length > 0 ? ctx.roofColor : TG_ROMAN_PALETTE.kilnTiles[2];
   return {
@@ -51,6 +60,8 @@ function buildCasaTorrePalette(ctx: VernacularBuildCtx, k: TgCityKit): CasaTorre
     darkOak: TG_ROMAN_PALETTE.darkTimber,
     iron: "#3a393d",
     recess: "#2f2622",
+    banded: ctx.rng.chance(0.42),
+    crown: crownPick < 0.3 ? "altana" : crownPick < 0.68 ? "merli" : "tetto",
   };
 }
 
@@ -101,7 +112,7 @@ function buildBandedTowerShaft(
     const bw = tw - upperStep * 2;
     const bd = td - upperStep * 2;
 
-    if (i % 2 === 1) {
+    if (i % 2 === 1 && pal.banded) {
       k.box(u, v, by, bw, bd, bandH * 0.34, pal.tufelli, TG_SURF.travertineAshlar);
       k.box(u, v, by + bandH * 0.34, bw, bd, bandH * 0.66 + 0.03, shade(pal.brickMain, 0.96 + (i % 3) * 0.03), TG_SURF.opusTestaceum);
     } else {
@@ -186,6 +197,14 @@ function buildMachicolationCrown(
   const galleryW = topW + machProj * 2;
   const galleryD = topD + machProj * 2;
 
+  if (pal.crown === "tetto") {
+    // most towers were never battlemented: a brick cornice and a low tiled cap
+    k.box(u, v, corbelY, topW + 0.2, topD + 0.2, 0.18, shade(pal.brickDeep, 1.06), TG_SURF.opusTestaceum);
+    const capH = Math.max(0.85, Math.min(1.5, Math.min(topW, topD) * 0.28));
+    k.hip(u, v, corbelY + 0.18, topW + 0.4, topD + 0.4, capH, pal.roofTile, TG_SURF.terracottaRoof);
+    return corbelY + 0.18 + capH;
+  }
+
   // Recessed murder-hole throat shadow & three-stepped travertine corbel brackets (beccatelli)
   k.box(u, v, corbelY, topW + 0.08, topD + 0.08, 0.66, pal.recess, undefined, undefined, 0, true);
   const nCorbU = Math.max(3, Math.min(7, Math.round(topW / 0.78)));
@@ -241,6 +260,11 @@ function buildMachicolationCrown(
     }
   }
 
+  if (pal.crown === "merli") {
+    k.mossCushions(u, v + (galleryD / 2 - wallT / 2), merlonY + 0.02, Math.max(0.5, galleryW * 0.55), 0.08, 2, 0.16);
+    return merlonY + 0.66;
+  }
+
   // Recessed timber altana watch-loggia crowned with sagging 6-swatch kiln terracotta roof
   const altW = Math.max(2.0, topW - 0.36);
   const altD = Math.max(2.0, topD - 0.36);
@@ -275,7 +299,7 @@ function buildMachicolationCrown(
 /** External stone profferlo stair with vaulted sottoscala undercroft, spolia portal & tettoia hood. */
 function buildProfferloStair(
   k: TgCityKit, anchorU: number, wallFrontV: number, y: number, landingY: number,
-  spanU: number, proffD: number, dirU: number, fv: number, pal: CasaTorrePalette
+  spanU: number, proffD: number, dirU: number, fv: number, pal: CasaTorrePalette, hood = true
 ): void {
   const stairV = wallFrontV + fv * (proffD / 2);
   const outerV = wallFrontV + fv * (proffD - 0.09);
@@ -324,12 +348,14 @@ function buildProfferloStair(
   k.box(landCenterU, doorV - fv * 0.02, landingY + 0.04, doorW, 0.08, doorH - 0.04, pal.darkOak, TG_SURF.timberGrain, undefined, 0, true);
   k.box(landCenterU, doorV + fv * 0.01, landingY + doorH + 0.22, doorW + 0.36, 0.14, 0.16, pal.brickDeep, TG_SURF.opusTestaceum, undefined, 0, true);
 
-  const canopyY = landingY + doorH + 0.32;
-  for (const s of [-1, 1]) {
-    k.box(landCenterU + s * (landU / 2 - 0.12), outerV, landingY + 0.82, 0.12, 0.12, Math.max(0.45, canopyY - (landingY + 0.82)), pal.oak, TG_SURF.timberGrain, undefined, 0, true);
+  if (hood) {
+    const canopyY = landingY + doorH + 0.32;
+    for (const s of [-1, 1]) {
+      k.box(landCenterU + s * (landU / 2 - 0.12), outerV, landingY + 0.82, 0.12, 0.12, Math.max(0.45, canopyY - (landingY + 0.82)), pal.oak, TG_SURF.timberGrain, undefined, 0, true);
+    }
+    k.box(landCenterU, stairV, canopyY, landU + 0.12, proffD + 0.06, 0.1, pal.oak, TG_SURF.timberGrain, undefined, 0, true);
+    k.gable(landCenterU, stairV, canopyY + 0.1, landU + 0.16, proffD + 0.08, 0.36, pal.roofTile, TG_SURF.terracottaRoof, pal.oak, 0, true);
   }
-  k.box(landCenterU, stairV, canopyY, landU + 0.12, proffD + 0.06, 0.1, pal.oak, TG_SURF.timberGrain, undefined, 0, true);
-  k.gable(landCenterU, stairV, canopyY + 0.1, landU + 0.16, proffD + 0.08, 0.36, pal.roofTile, TG_SURF.terracottaRoof, pal.oak, 0, true);
   k.cyl(landCenterU - dirU * (landU * 0.34), wallFrontV + fv * 0.28, landingY + 0.02, 0.14, 0.42, TG_ROMAN_PALETTE.opusBrick, 8, 0.09, undefined, undefined, true);
   k.mossCushions(footU + dirU * (flightU * 0.35), outerV, y + landH * 0.42 + 0.82, 0.45, 0.1, 2, 0.15);
 }
@@ -433,6 +459,267 @@ function buildRearCortile(
   }
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// Which lots carry a tower, and the ordinary house of the abitato that stands on all the others.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** A lot's own number in [0, 1): the same on the same lot whatever was built before it (never the shared stream). */
+function lotUnit(ctx: VernacularBuildCtx, salt: number): number {
+  return cellNoise(Math.round(ctx.c[0] * 8) + salt * 7919, Math.round(ctx.c[1] * 8) - salt * 104729, salt);
+}
+
+/** Smooth noise over the city (cells of `cell` metres), for things that gather in neighbourhoods. */
+function quarterNoise(x: number, z: number, cell: number, salt: number): number {
+  const gx = x / cell, gz = z / cell;
+  const ix = Math.floor(gx), iz = Math.floor(gz);
+  const fx = gx - ix, fz = gz - iz;
+  const ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
+  const a = cellNoise(ix, iz, salt), b = cellNoise(ix + 1, iz, salt), c = cellNoise(ix, iz + 1, salt), e = cellNoise(ix + 1, iz + 1, salt);
+  return a + (b - a) * ux + (c - a) * uz + (a - b - c + e) * ux * uz;
+}
+
+function fitsMedievalRome(ctx: VernacularBuildCtx): boolean {
+  const biome = ctx.districtCtx.biome;
+  return ctx.culture === "medieval" && (biome === undefined || biome === "mediterranean") &&
+    ctx.use !== "garden" && ctx.use !== "farmland";
+}
+
+/**
+ * A tower house stands on about one lot in twelve, gathered into the barons' enclaves (the Pierleoni by the Theatre of
+ * Marcellus, the Frangipane on the Palatine slope, the Crescenzi at the river): a quarter of towers among rows of
+ * ordinary houses, never a tower on every lot.
+ */
+export function isCasaTorreLot(ctx: VernacularBuildCtx): boolean {
+  if (!fitsMedievalRome(ctx) || ctx.year < 1084 || ctx.year >= 1420) return false;
+  if (ctx.w < 4.2 || ctx.d < 4.2 || ctx.floors < 2 || ctx.wealth < 0.25 || ctx.use === "slum") return false;
+  const enclave = quarterNoise(ctx.c[0], ctx.c[1], 150, 41);
+  const share = enclave > 0.68 ? 0.15 : enclave > 0.52 ? 0.02 : 0.004;
+  return lotUnit(ctx, 3) < share;
+}
+
+const SPOLIA_SHAFTS = [
+  TG_ROMAN_PALETTE.carraraMarble, TG_ROMAN_PALETTE.cipollino, "#9d9a95", TG_ROMAN_PALETTE.gialloAntico,
+  TG_ROMAN_PALETTE.travertineWarm, "#b9aaa0",
+] as const;
+const SPOLIA_ORDERS = ["ionic", "corinthian", "tuscan", "corinthian", "ionic"] as const;
+const TUFELLI_SURF: Surface = { k: SURF.masonry, s: MASONRY.tufelli, a: 0.22, b: 0.36 };
+
+/**
+ * The common house of medieval Rome (domus terrinea, domus solarata): one to three low floors between party walls, of
+ * reused brick, tufelli or worn render, with a portico on spolia columns, an outside stair to the upper floor
+ * (profferlo) or a shop arch at the street, and a low tiled roof (Krautheimer, Rome: Profile of a City, 312-1308;
+ * Hubert, Espace urbain et habitat a Rome du Xe siecle a la fin du XIIIe siecle).
+ */
+function buildMedievalRowHouse(ctx: VernacularBuildCtx): { solids: Solid[]; chimneys: [number, number, number][]; farHull: Solid[] } {
+  const w = Math.max(3.2, ctx.w);
+  const d = Math.max(3.4, ctx.d);
+  const y = ctx.y;
+  const u1 = lotUnit(ctx, 5), u2 = lotUnit(ctx, 6), u3 = lotUnit(ctx, 7), u4 = lotUnit(ctx, 8), u5 = lotUnit(ctx, 9);
+  const want = Math.round(ctx.floors || 2);
+  const floors = want >= 4 ? 3 : want === 3 ? (u1 < 0.55 ? 2 : 3) : want <= 1 ? 1 : u1 < 0.18 ? 1 : 2;
+  const fh = Math.max(2.6, Math.min(3.1, (ctx.floorH || 3.2) * (0.84 + u5 * 0.1)));
+
+  const k = new TgCityKit({ c: ctx.c, L: w, W: d, H: floors * fh, rot: ctx.rot, y }, ctx.rng);
+  const fv = -Math.sin(ctx.rot) * ctx.front[0] + Math.cos(ctx.rot) * ctx.front[1] >= 0 ? 1 : -1;
+  const faceTurn = fv > 0 ? 0 : Math.PI;
+  const pal = buildCasaTorrePalette(ctx, k);
+
+  // the wall: bare tufelli, bare reused brick, or what is left of a lime render over them
+  const wallKind: "tufelli" | "brick" | "render" = u2 < 0.3 ? "tufelli" : u2 < 0.52 ? "brick" : "render";
+  const tufa = mix(pal.tufelli, u4 < 0.5 ? "#9c9079" : "#b3a288", 0.25 + u5 * 0.4);
+  const baseWall = ctx.wallColor.length > 0 ? ctx.wallColor : "#b9a48a";
+  const render = mix(baseWall, k.rng.pick(["#d3bf9c", "#c9ae86", "#d8c6a8", "#c2a783", "#cbb497"]), 0.45 + u4 * 0.35);
+  const wall = wallKind === "tufelli" ? tufa : wallKind === "brick" ? pal.brickMain : render;
+  const footWall = wallKind === "brick" || (wallKind === "render" && u5 < 0.45) ? pal.brickDeep : shade(tufa, 0.94);
+  const footSurf = footWall === pal.brickDeep ? TG_SURF.opusTestaceum : TUFELLI_SURF;
+  const trim = u4 < 0.6 ? pal.travertine : shade(pal.tufelli, 1.04);
+
+  // the lot: party walls nearly meet; a wide lot keeps a walled yard beside the house; the street apron takes the stair
+  const pad = 0.16;
+  const yardW = w > 9.6 ? Math.min(3.6, w - 6.8) : 0;
+  const yardSide = u4 < 0.5 ? -1 : 1;
+  const bw = w - pad * 2 - yardW;
+  const bu = -yardSide * (yardW / 2);
+  // (a shallow lot between two lanes is all house: no room for a stair in front of it)
+  const shallow = d < 6.4;
+  const apron = shallow ? 0.34 : Math.min(1.25, Math.max(0.86, d * 0.11));
+  const backPad = shallow ? 0.16 : 0.3;
+  const bd = Math.min(d - apron - backPad, Math.max(5.6, Math.min(11.5, d * (0.62 + u2 * 0.3))));
+  const vFront = fv * (d / 2 - apron);
+  const bv = vFront - fv * (bd / 2);
+  const gh = Math.max(2.7, Math.min(3.15, fh * 1.04));
+  const upperFloors = floors - 1;
+  const upperFh = fh * 0.94;
+  const uh = upperFloors * upperFh;
+  const upY = y + gh;
+  const wallTop = upY + uh;
+
+  const front: "portico" | "profferlo" | "bottega" =
+    bw >= 5.3 && bd >= 5.2 && u3 < 0.38 && upperFloors >= 1 ? "portico"
+      : upperFloors >= 1 && bw >= 4.5 && apron >= 0.9 && u3 < (ctx.shop ? 0.56 : 0.8) ? "profferlo"
+        : "bottega";
+
+  // --- ground floor ---------------------------------------------------------------------------------------------
+  let stairSide = 0;
+  if (front === "portico") {
+    // the upper floors ride over the footway on reused columns or brick arches; the house door is in the shade behind
+    const pd = Math.min(1.9, Math.max(1.35, bd * 0.2));
+    k.box(bu, bv - fv * (pd / 2), y, bw, bd - pd, gh, shade(footWall, 0.9), footSurf);
+    k.box(bu, vFront - fv * (pd / 2), y, bw, pd, 0.12, shade(TG_ROMAN_PALETTE.peperino, 1.05), TG_SURF.travertineAshlar, TG_SURF.cobbleCourt);
+    const nBays = bw >= 7.4 ? 3 : 2;
+    const baySpan = bw / nBays;
+    if (u5 < 0.5) {
+      const archW = Math.max(0.9, Math.min(baySpan * 0.68, (gh - 0.6) * 1.4));
+      const archH = Math.max(0.65, Math.min(gh - archW / 2 - 0.34, gh * 0.6));
+      k.arcade(bu, vFront - fv * 0.27, y, bw, 0.54, gh, nBays, archW, archH, footWall, 0, footSurf);
+      for (let i = 1; i < nBays; i++) {
+        const cu = bu - bw / 2 + baySpan * i;
+        k.col(cu, vFront + fv * 0.06, y + 0.1, 0.16, Math.max(1.2, archH + 0.05), k.rng.pick(SPOLIA_ORDERS), k.rng.pick(SPOLIA_SHAFTS), undefined, true);
+      }
+    } else {
+      // trabeated: mismatched shafts from the ruins, shorter ones made up on a block, under a marble architrave
+      const beamH = 0.4;
+      for (const s of [-1, 1]) k.box(bu + s * (bw / 2 - 0.27), vFront - fv * 0.27, y, 0.54, 0.54, gh - beamH, footWall, footSurf);
+      for (let i = 1; i < nBays; i++) {
+        const cu = bu - bw / 2 + baySpan * i;
+        const blockH = k.rng.chance(0.5) ? k.rng.range(0.18, 0.46) : 0.1;
+        k.box(cu, vFront - fv * 0.27, y, 0.5, 0.5, blockH, shade(pal.spoliaMarble, 0.95), TG_SURF.grandAshlar);
+        k.col(cu, vFront - fv * 0.27, y + blockH, 0.2, gh - beamH - blockH, k.rng.pick(SPOLIA_ORDERS), k.rng.pick(SPOLIA_SHAFTS));
+      }
+      k.box(bu, vFront - fv * 0.27, y + gh - beamH, bw, 0.56, beamH, pal.spoliaMarble, TG_SURF.grandAshlar);
+    }
+    const doorU = bu + (u1 < 0.5 ? -1 : 1) * bw * 0.22;
+    k.romanOpening(doorU, vFront - fv * pd, y + 0.12, 0.96, Math.min(2.0, gh - 0.72), { turn: faceTurn, door: true, arched: u4 < 0.5, frameColor: trim, frameWidth: 0.12 });
+    if (ctx.shop) {
+      k.box(bu - (doorU - bu), vFront - fv * (pd - 0.32), y + 0.12, Math.min(1.7, bw * 0.3), 0.5, 0.86, shade(footWall, 1.04), footSurf, TG_SURF.marblePaving, 0, true);
+    }
+  } else {
+    k.box(bu, bv, y, bw, bd, gh, footWall, footSurf);
+    if (front === "profferlo") {
+      // the stair climbs along the front to the door of the upper floor; the cellar door is in the arch under its landing
+      stairSide = yardW > 0 ? -yardSide : u1 < 0.5 ? -1 : 1;
+      const proffD = Math.min(0.84, apron - 0.08);
+      const span = Math.min(bw - 0.5, Math.max(2.6, Math.min(4.4, bw * 0.66)));
+      const anchorU = bu + stairSide * (bw / 2 - span / 2 - 0.12);
+      buildProfferloStair(k, anchorU, vFront, y, upY + 0.04, span, proffD, stairSide, fv, pal, upperFh * upperFloors >= 3.05);
+    } else {
+      // a door and, where there is a trade, the wide arch of the bottega with its counter and awning
+      const doorSide = u1 < 0.5 ? -1 : 1;
+      const doorU = bu + doorSide * (bw / 2 - Math.min(1.25, bw * 0.24));
+      k.romanOpening(doorU, vFront, y + 0.1, 0.92, Math.min(2.0, gh - 0.74), { turn: faceTurn, door: true, arched: u4 < 0.6, frameColor: trim, frameWidth: 0.12, relievingColor: pal.brickDeep });
+      const shopW = Math.min(2.3, bw - 2.5);
+      if (shopW >= 1.3) {
+        const shopU = bu - doorSide * (bw / 2 - shopW / 2 - 0.55);
+        if (ctx.shop) {
+          k.romanOpening(shopU, vFront, y + 0.1, shopW, Math.min(gh - 0.5, shopW / 2 + 1.25), { turn: faceTurn, arched: true, frameColor: trim, frameWidth: 0.16, recessColor: pal.recess });
+          k.box(shopU - doorSide * shopW * 0.16, vFront + fv * 0.1, y + 0.1, shopW * 0.62, 0.34, 0.82, shade(footWall, 1.05), footSurf, TG_SURF.marblePaving, 0, true);
+          if (apron >= 0.86) {
+            const awn = k.rng.pick([TG_ROMAN_PALETTE.awningMadder, TG_ROMAN_PALETTE.awningSaffron, TG_ROMAN_PALETTE.awningLinen, TG_ROMAN_PALETTE.awningWoad]);
+            k.box(shopU, vFront + fv * 0.42, y + gh - 0.5, shopW + 0.5, 0.78, 0.08, awn, TG_SURF.linenCloth, undefined, 0, true);
+          }
+        } else {
+          k.romanOpening(shopU, vFront, y + 1.25, 0.56, 0.7, { turn: faceTurn, frameColor: trim, frameWidth: 0.1, shutters: u5 < 0.5 ? "closed" : "half" });
+        }
+      }
+    }
+  }
+
+  // --- upper floors ---------------------------------------------------------------------------------------------
+  if (upperFloors > 0) {
+    const upperSurf = wallKind === "render"
+      ? makeFacadeSurf(FACADE.townhouse, upperFh, upY, Math.max(2.3, bw / Math.max(2, Math.round(bw / 2.7))), false)
+      : wallKind === "brick" ? TG_SURF.opusTestaceum : TUFELLI_SURF;
+    k.box(bu, bv, upY, bw, bd, uh, wall, upperSurf);
+    if (u4 > 0.45) k.box(bu, bv, upY - 0.08, bw + 0.06, bd + 0.06, 0.14, shade(trim, 0.97), TG_SURF.travertineAshlar, undefined, 0, true);
+    if (wallKind !== "render") {
+      // bare masonry: few, small openings, a paired one on the first upper floor of a better house
+      const nWin = bw >= 6.6 ? 3 : bw >= 4.9 ? 2 : 1;
+      for (let f = 0; f < upperFloors; f++) {
+        const wy = upY + f * upperFh + 0.92;
+        for (let i = 0; i < nWin; i++) {
+          const wu = bu - bw / 2 + (bw * (i + 0.5)) / nWin;
+          // the stair's landing has the upper door: no window over it on that floor
+          if (f === 0 && stairSide !== 0 && (wu - bu) * stairSide > bw * 0.12) continue;
+          const paired = f === 0 && i === Math.floor(nWin / 2) && ctx.wealth >= 0.3 && lotUnit(ctx, 11) < 0.45;
+          if (paired) {
+            for (const s of [-1, 1]) {
+              k.romanOpening(wu + s * 0.32, vFront, wy, 0.4, 1.12, { turn: faceTurn, arched: true, frameColor: trim, frameWidth: 0.09, depth: 0.16 });
+            }
+            k.col(wu, vFront + fv * 0.1, wy, 0.06, 0.86, "tuscan", TG_ROMAN_PALETTE.carraraMarble, undefined, true);
+          } else {
+            const tall = lotUnit(ctx, 13 + f * 3 + i) < 0.5;
+            k.romanOpening(wu, vFront, wy + (tall ? 0 : 0.18), 0.58, tall ? 1.08 : 0.78, {
+              turn: faceTurn, arched: tall && u4 < 0.5, frameColor: trim, frameWidth: 0.1, depth: 0.16,
+              relievingColor: wallKind === "tufelli" ? pal.brickDeep : undefined,
+              shutters: lotUnit(ctx, 17 + f * 5 + i) < 0.4 ? "closed" : lotUnit(ctx, 19 + f * 5 + i) < 0.5 ? "half" : "none",
+            });
+          }
+        }
+      }
+      // putlog holes left from the scaffold
+      const nHoles = Math.max(2, Math.min(4, Math.floor(bw / 1.6)));
+      for (let h = 0; h < nHoles; h++) {
+        k.box(bu - bw * 0.36 + (bw * 0.72 * h) / Math.max(1, nHoles - 1), vFront + fv * 0.01, upY + uh - 0.62, 0.13, 0.08, 0.13, pal.recess, undefined, undefined, 0, true);
+      }
+    }
+    if (front !== "profferlo" && bw >= 3.4 && apron >= 0.9 && u5 > 0.72) {
+      k.maenianum(bu, vFront + fv * 0.36, upY + (upperFloors >= 2 ? upperFh + 0.05 : 0.2), Math.min(bw * 0.6, 3.0), 0.72, faceTurn);
+    }
+  }
+
+  // --- roof: low, of mixed tile, the ridge along the street (a narrow house may turn its gable to it) -----------------
+  const gableToStreet = bw < 5.6 && u2 > 0.6;
+  const span = gableToStreet ? bw : bd;
+  const roofH = Math.max(0.85, Math.min(1.9, span * 0.2));
+  const roofColor = mix(pal.roofTile, "#8f6a52", 0.18 + u5 * 0.3);
+  k.saggingGableRoof(bu, bv, wallTop, gableToStreet ? bd : bw, gableToStreet ? bw : bd, roofH, {
+    roofColor,
+    gableWallColor: wall,
+    eaveOverhang: 0.15,
+    sagAmount: Math.min(0.16, roofH * 0.1),
+    segments: 2,
+    antefixes: false,
+    turn: gableToStreet ? Math.PI / 2 : 0,
+  });
+
+  const chimneys: [number, number, number][] = [];
+  if (u1 > 0.42) {
+    const stackBaseY = wallTop + 0.1;
+    chimneys.push(buildSmokingHearthChimney(k, bu + (u3 < 0.5 ? -1 : 1) * bw * 0.22, bv - fv * bd * 0.16, stackBaseY, roofH + 0.78, pal));
+  }
+
+  // --- the yard gate of a wide lot, the court behind a deep one, and what grows on the wall ------------------------
+  if (yardW > 0) {
+    const yu = yardSide * (w / 2 - pad - yardW / 2);
+    k.box(yu, vFront - fv * 0.2, y, yardW, 0.4, 2.3, shade(tufa, 0.96), TUFELLI_SURF);
+    k.box(yu, vFront - fv * 0.2, y + 2.3, yardW + 0.04, 0.5, 0.12, pal.roofTile, TG_SURF.terracottaRoof, undefined, 0, true);
+    k.romanOpening(yu, vFront, y + 0.1, Math.min(1.5, yardW - 1.0), 1.85, { turn: faceTurn, door: true, arched: true, frameColor: trim, frameWidth: 0.14 });
+  }
+  const rearD = d - apron - backPad - bd;
+  if (rearD >= 2.75 && u3 > 0.55) {
+    buildRearCortile(k, bu, vFront - fv * (bd + rearD / 2), y, bw, rearD, fv, pal);
+  }
+  if (u4 > 0.7 && bw >= 3.6) {
+    const ivyU = bu + (stairSide !== 0 ? -stairSide : u1 < 0.5 ? 1 : -1) * (bw / 2 - 0.5);
+    k.climbingIvy(ivyU, vFront, y + 0.5, Math.min(4.6, gh + uh * 0.55), fv > 0 ? Math.PI / 2 : -Math.PI / 2);
+  }
+  if (u5 < 0.5) k.mossCushions(bu, vFront + fv * 0.06, y + 0.3, bw * 0.7, 0.1, 2, 0.15);
+
+  // --- at distance: the same block under the same roof ----------------------------------------------------------
+  const [hx, hz] = k.at(bu, bv);
+  const farWallSurf = wallKind === "render"
+    ? makeFacadeSurf(FACADE.townhouse, upperFloors > 0 ? (gh + uh) / floors : gh, y, 2.9, true)
+    : wallKind === "brick" ? TG_SURF.opusTestaceum : TUFELLI_SURF;
+  const farHull: Solid[] = [
+    { t: "box", x: hx, y, z: hz, w: bw, d: bd, h: gh + uh, rot: ctx.rot, c: wall, surf: farWallSurf, lod: "far" },
+    {
+      t: "gable", x: hx, y: wallTop, z: hz, w: (gableToStreet ? bd : bw) + 0.3, d: span + 0.3, h: roofH,
+      rot: ctx.rot + (gableToStreet ? Math.PI / 2 : 0), c: roofColor, c2: wall, surf: TG_SURF.terracottaRoof, lod: "far",
+    },
+  ];
+  return { solids: k.out, chimneys, farHull };
+}
+
 export const VERNACULAR_SHARD_V15: VernacularBlueprint[] = [
   {
     meta: {
@@ -480,15 +767,7 @@ export const VERNACULAR_SHARD_V15: VernacularBlueprint[] = [
       },
     },
     cultures: ["medieval"],
-    matches: (ctx) =>
-      ctx.culture === "medieval" &&
-      ctx.w >= 4.2 &&
-      ctx.d >= 4.2 &&
-      ctx.floors >= 2 &&
-      ctx.wealth >= 0.25 &&
-      ctx.use !== "garden" &&
-      ctx.use !== "farmland" &&
-      ctx.use !== "slum",
+    matches: (ctx) => isCasaTorreLot(ctx),
     weight: 1.35,
     build(ctx: VernacularBuildCtx) {
       const w = Math.max(4.2, ctx.w);
@@ -522,7 +801,8 @@ export const VERNACULAR_SHARD_V15: VernacularBlueprint[] = [
       const tv = vFront - fv * (td / 2);
 
       const plinthH = Math.min(2.5, Math.max(1.78, fh * 0.62));
-      const towerH = Math.max(baseH + fh * 1.1, Math.min(22.2, Math.max(12.6, baseH * 1.45 + ctx.rng.range(0.6, 2.0))));
+      // no two the same height: a low family tower beside a tall one
+      const towerH = Math.max(baseH + fh * 0.6, Math.min(25.5, Math.max(11.8, baseH * (1.12 + lotUnit(ctx, 21) * 0.75) + ctx.rng.range(0.6, 2.0))));
       const shaftH = Math.max(6.2, towerH - plinthH);
 
       // 1. Reused imperial marble spolia plinth & banded brick-and-tufelli tower shaft
@@ -542,6 +822,7 @@ export const VERNACULAR_SHARD_V15: VernacularBlueprint[] = [
       // 4. Adjoining residential palazzetto wing + smoking Roman hearth chimney + climbing Hedera ivy
       const chimneys: [number, number, number][] = [];
       let builtDepthMax = td;
+      let wingFar: { u: number; v: number; w: number; d: number; h: number } | null = null;
       if (hasWing) {
         const ww = Math.max(2.5, usableW - tw + 0.18);
         const wingRecess = 0.18;
@@ -553,6 +834,7 @@ export const VERNACULAR_SHARD_V15: VernacularBlueprint[] = [
         builtDepthMax = Math.max(td, wd + wingRecess);
 
         const wingRidgeY = buildResidentialWing(k, wu, wv, y, ww, wd, wingH, wingFloors, fh, fv, frontApron + wingRecess, ctx.shop, pal);
+        wingFar = { u: wu, v: wv, w: ww, d: wd, h: wingH };
         const stackBaseY = y + wingH + 0.1;
         chimneys.push(
           buildSmokingHearthChimney(k, wu - uSide * Math.min(0.65, ww * 0.18), wv - fv * Math.min(0.45, wd * 0.16), stackBaseY, Math.max(1.5, wingRidgeY - stackBaseY + 0.82), pal)
@@ -560,10 +842,12 @@ export const VERNACULAR_SHARD_V15: VernacularBlueprint[] = [
         const ivyU = Math.max(-(w / 2 - 1.05), Math.min(w / 2 - 1.05, tu - uSide * (tw / 2 - 0.18)));
         k.climbingIvy(ivyU, vFront, y + plinthH * 0.62, Math.min(5.2, shaftH * 0.45), fv > 0 ? Math.PI / 2 : -Math.PI / 2);
       } else {
-        const stackBaseY = y + towerH + 1.05;
-        chimneys.push(
-          buildSmokingHearthChimney(k, tu - stairDir * Math.min(0.6, tw * 0.18), tv - fv * Math.min(0.48, td * 0.18), stackBaseY, Math.max(1.4, towerRidgeY - stackBaseY + 0.62), pal)
-        );
+        if (pal.crown === "altana") {
+          const stackBaseY = y + towerH + 1.05;
+          chimneys.push(
+            buildSmokingHearthChimney(k, tu - stairDir * Math.min(0.6, tw * 0.18), tv - fv * Math.min(0.48, td * 0.18), stackBaseY, Math.max(1.4, towerRidgeY - stackBaseY + 0.62), pal)
+          );
+        }
         const ivyU = Math.max(-(w / 2 - 1.05), Math.min(w / 2 - 1.05, tu - stairDir * Math.min(0.55, tw * 0.22)));
         k.climbingIvy(ivyU, vFront, y + plinthH * 0.68, Math.min(4.6, shaftH * 0.42), fv > 0 ? Math.PI / 2 : -Math.PI / 2);
       }
@@ -574,7 +858,62 @@ export const VERNACULAR_SHARD_V15: VernacularBlueprint[] = [
         buildRearCortile(k, 0, vFront - fv * (builtDepthMax + rearD / 2), y, usableW, rearD, fv, pal);
       }
 
-      return { solids: k.out, chimneys };
+      // at distance the shaft still stands over the roofs: a house-sized hull would erase the city's skyline
+      const [tx, tz] = k.at(tu, tv);
+      const farHull: Solid[] = [
+        { t: "box", x: tx, y, z: tz, w: tw, d: td, h: towerH, rot: ctx.rot, c: pal.brickMain, surf: TG_SURF.opusTestaceum, lod: "far" },
+      ];
+      if (pal.crown !== "tetto") {
+        farHull.push({ t: "box", x: tx, y: y + towerH, z: tz, w: tw + machProj * 2, d: td + machProj * 2, h: 1.9, rot: ctx.rot, c: pal.brickDeep, surf: TG_SURF.opusTestaceum, lod: "far" });
+      }
+      if (pal.crown !== "merli") {
+        farHull.push({ t: "hip", x: tx, y: y + towerH + (pal.crown === "altana" ? 2.4 : 0.18), z: tz, w: tw + 0.3, d: td + 0.3, h: 1.2, rot: ctx.rot, c: pal.roofTile, surf: TG_SURF.terracottaRoof, lod: "far" });
+      }
+      if (wingFar) {
+        const [wx, wz] = k.at(wingFar.u, wingFar.v);
+        farHull.push(
+          { t: "box", x: wx, y, z: wz, w: wingFar.w, d: wingFar.d, h: wingFar.h, rot: ctx.rot, c: pal.wingPlaster, surf: makeFacadeSurf(FACADE.townhouse, fh * 0.92, y, 2.85, true), lod: "far" },
+          { t: "gable", x: wx, y: y + wingFar.h, z: wz, w: wingFar.w + 0.3, d: wingFar.d + 0.3, h: Math.max(1.2, Math.min(2.35, wingFar.d * 0.3)), rot: ctx.rot, c: pal.roofTile, c2: pal.wingPlaster, surf: TG_SURF.terracottaRoof, lod: "far" },
+        );
+      }
+
+      return { solids: k.out, chimneys, farHull };
     },
+  },
+  {
+    meta: {
+      id: "vernacular:rome:v15-medieval-casa-a-schiera",
+      title: "Medieval Roman Row House",
+      latinName: "Domus Solarata cum Porticu",
+      category: "vernacular",
+      culture: "medieval",
+      eraSpan: [476, 1420],
+      dimensionsM: [6.8, 11.5, 8.6],
+      materials: [
+        "Reused Roman brick laid again, weathered to a dusty rose-brown",
+        "Squared Anio tufelli in small courses",
+        "Worn lime render over brick or tufa",
+        "Mismatched spolia column shafts and a marble architrave from the ruins",
+        "Low roofs of mixed terracotta tile",
+      ],
+      tinyGladeDetails: [
+        "A portico of two or three bays on reused columns of different marbles and orders, shorter shafts made up on a block",
+        "An outside stair (profferlo) along the front to the door of the upper floor, the cellar door in the arch under its landing",
+        "A shop arch with its counter and awning where the lot has a trade",
+        "Few small windows in bare masonry, a paired one on the first upper floor of a better house, putlog holes under the eaves",
+        "A hooded hearth chimney, a yard gate on a wide lot, a walled court with a well behind a deep one",
+      ],
+      historicalSources: [
+        "Richard Krautheimer, Rome: Profile of a City, 312-1308 (Princeton, 1980), ch. 12",
+        "Etienne Hubert, Espace urbain et habitat a Rome du Xe siecle a la fin du XIIIe siecle (CEFR 135, 1990)",
+        "Chris Wickham, Medieval Rome: Stability and Crisis of a City, 900-1150 (Oxford, 2015)",
+        "Riccardo Santangeli Valenzani, Edilizia residenziale in Italia nell'altomedioevo (2011): the Carolingian houses of the Forum of Nerva",
+      ],
+      districtTag: "Abitato (Parione, Ponte, Regola, Campitelli & Trastevere)",
+    },
+    cultures: ["medieval"],
+    matches: (ctx) => fitsMedievalRome(ctx) && ctx.w >= 3.2 && ctx.d >= 3.4 && !isCasaTorreLot(ctx),
+    weight: 1,
+    build: buildMedievalRowHouse,
   },
 ];

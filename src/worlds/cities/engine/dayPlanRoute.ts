@@ -1,7 +1,8 @@
 // Overhead day-plan route visualizer for a selected Roman citizen.
-// Draws elevated, camera-distance-scaled glowing street ribbons with animated directional chevrons,
-// 3D destination beacons (light spires + concentric rings) at every real interior stop, and a live
-// pulsing locator tracking the citizen's moving position — designed to read clearly from high above.
+// Draws the day's way through the streets as one thin ochre line laid on the paving (a few pixels wide
+// at any camera distance, dashed and drifting in the direction of travel; the leg being walked now is
+// solid cream), a slim ring and spire at every real interior stop, and a small cinnabar locator on the
+// citizen's moving position. Quiet enough to leave the city readable underneath it.
 import {
   BufferAttribute,
   BufferGeometry,
@@ -90,8 +91,9 @@ function buildRibbonMesh(legs: RouteLeg[]): Mesh | null {
   for (const leg of legs) {
     const pts = leg.points
     if (pts.length < 2) continue
-    c.set(ACTIVITY_COLORS[leg.activity] ?? '#f3b848').getRGB(rgb, SRGBColorSpace)
-    const halfWidth = 2.35
+    // one colour for the whole day: the stops' own pins say what each visit is for
+    c.set('#d9b062').getRGB(rgb, SRGBColorSpace)
+    const halfWidth = 0.62
     let dist = 0
     const base = pos.length / 3
 
@@ -156,9 +158,9 @@ function buildRibbonMesh(legs: RouteLeg[]): Mesh | null {
       varying float vAcross;
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
-        // Scale width smoothly with camera distance so the entire day-plan route is unmistakable from high above
+        // Keep the line a few pixels wide however far the camera is, so it reads as a drawn line, never a band
         float camDist = distance(cameraPosition, wp.xyz);
-        float k = clamp(camDist / 165.0, 1.0, 14.0);
+        float k = clamp(camDist / 165.0, 1.0, 18.0);
         wp.xyz += side * k;
         vAlong = along;
         vTint = tint;
@@ -179,23 +181,16 @@ function buildRibbonMesh(legs: RouteLeg[]): Mesh | null {
       void main() {
         float absA = abs(vAcross);
         bool isActive = uActiveLeg >= 0.0 && abs(vLeg - uActiveLeg) < 0.5;
-        // Animated directional chevrons indicating chronological travel along the Roman day plan
-        float period = 20.0 * max(1.0, vScale * 0.85);
-        float speed = isActive ? 1.15 : 0.65;
-        float t = fract(vAlong / period - uTime * speed + absA * 0.22);
-        float chevron = smoothstep(0.0, 0.04, t) * (1.0 - smoothstep(0.18, 0.24, t));
-        // Dark ink rim inside a soft luminous outer halo for readability over sunlit roofs and marble
-        float coreMask = 1.0 - smoothstep(0.58, 0.72, absA);
-        float inkRim = smoothstep(0.54, 0.66, absA) * (1.0 - smoothstep(0.74, 0.84, absA));
-        float outerGlow = smoothstep(0.68, 0.80, absA) * (1.0 - smoothstep(0.84, 1.0, absA));
-
-        vec3 coreColor = mix(vTint, vec3(1.0, 0.99, 0.94), chevron * 0.68 + (isActive ? 0.22 : 0.0));
-        vec3 color = coreColor;
-        color = mix(color, vec3(0.11, 0.08, 0.06), inkRim * 0.88);
-        color = mix(color, mix(vTint, vec3(1.0), 0.35), outerGlow);
-
-        float pulse = isActive ? (0.94 + 0.06 * sin(uTime * 4.5)) : 0.86;
-        float alpha = clamp(coreMask * 0.94 + inkRim * 0.92 + outerGlow * 0.45, 0.0, 1.0) * pulse;
+        // Dashes that drift the way the day runs; the leg being walked now is one unbroken line
+        float period = 9.0 * max(1.0, vScale * 0.9);
+        float t = fract(vAlong / period - uTime * (isActive ? 0.0 : 0.22));
+        float dash = isActive ? 1.0 : smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.56, 0.62, t));
+        // A core with a thin dark edge so it holds over pale paving and red roofs alike
+        float core = 1.0 - smoothstep(0.50, 0.62, absA);
+        float edge = smoothstep(0.50, 0.62, absA) * (1.0 - smoothstep(0.90, 1.0, absA));
+        vec3 color = mix(vec3(0.09, 0.045, 0.035), isActive ? vec3(0.957, 0.922, 0.863) : vTint, core);
+        float alpha = (core * (isActive ? 0.96 : 0.86) + edge * 0.6) * dash;
+        if (alpha < 0.01) discard;
         gl_FragColor = vec4(color, alpha);
       }
     `,
@@ -230,12 +225,12 @@ export class DayPlanRouteOverlay {
     this.group.add(this.beaconGroup)
 
     // Live pulsing person beacon (double ring + bright vertical spire)
-    const outerGeo = new RingGeometry(2.8, 4.6, 36)
+    const outerGeo = new RingGeometry(2.3, 2.75, 40)
     outerGeo.rotateX(-Math.PI / 2)
     const outerMat = new MeshBasicMaterial({
-      color: '#fff6d8',
+      color: '#f4ebdc',
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.9,
       depthTest: false,
       depthWrite: false,
       side: DoubleSide,
@@ -244,12 +239,12 @@ export class DayPlanRouteOverlay {
     this.personRingOuter = new Mesh(outerGeo, outerMat)
     this.personRingOuter.renderOrder = 29
 
-    const innerGeo = new RingGeometry(0.9, 2.2, 28)
+    const innerGeo = new RingGeometry(0.02, 1.15, 28)
     innerGeo.rotateX(-Math.PI / 2)
     const innerMat = new MeshBasicMaterial({
-      color: '#ff6d3f',
+      color: '#e0694d',
       transparent: true,
-      opacity: 0.98,
+      opacity: 0.96,
       depthTest: false,
       depthWrite: false,
       side: DoubleSide,
@@ -258,12 +253,12 @@ export class DayPlanRouteOverlay {
     this.personRingInner = new Mesh(innerGeo, innerMat)
     this.personRingInner.renderOrder = 30
 
-    const spireGeo = new CylinderGeometry(0.18, 0.95, 36, 12, 1, true)
-    spireGeo.translate(0, 18, 0)
+    const spireGeo = new CylinderGeometry(0.05, 0.42, 30, 10, 1, true)
+    spireGeo.translate(0, 15, 0)
     const spireMat = new MeshBasicMaterial({
-      color: '#fff2be',
+      color: '#f4ebdc',
       transparent: true,
-      opacity: 0.52,
+      opacity: 0.34,
       depthTest: false,
       depthWrite: false,
       side: DoubleSide,
@@ -351,9 +346,10 @@ export class DayPlanRouteOverlay {
 
       const streetPath = a.node !== b.node ? routeFn(a.node, b.node) : null
       const pts: [number, number, number][] = []
-      const elevOffset = 6.5 + (i % 3) * 0.45
+      // laid just above the paving: successive legs sit a hand's breadth apart where they share a street
+      const elevOffset = 1.1 + (i % 3) * 0.25
 
-      pts.push([ax, Math.max(a.interior.y, heightAt(ax, az)) + 3.2, az])
+      pts.push([ax, Math.max(a.interior.y, heightAt(ax, az)) + 1.1, az])
       if (streetPath && streetPath.length >= 2) {
         for (const n of streetPath) {
           const nx = nodes[n * 3]
@@ -366,7 +362,7 @@ export class DayPlanRouteOverlay {
         // Fallback elevated catenary arc if two street nodes are temporarily disconnected
         const steps = 16
         const dist = Math.hypot(bx - ax, bz - az)
-        const arcHeight = Math.min(28, Math.max(8, dist * 0.08))
+        const arcHeight = Math.min(12, Math.max(3, dist * 0.04))
         for (let k = 1; k < steps; k++) {
           const t = k / steps
           const mx = ax + (bx - ax) * t
@@ -376,7 +372,7 @@ export class DayPlanRouteOverlay {
           touch(mx, my, mz)
         }
       }
-      pts.push([bx, Math.max(b.interior.y, heightAt(bx, bz)) + 3.2, bz])
+      pts.push([bx, Math.max(b.interior.y, heightAt(bx, bz)) + 1.1, bz])
 
       legs.push({
         legIndex: i,
@@ -393,15 +389,16 @@ export class DayPlanRouteOverlay {
     // 3D destination beacons at each unique building stop
     for (const stop of orderedStops) {
       const stopGroup = new Group()
-      stopGroup.position.set(stop.x, stop.y + 4.5, stop.z)
+      // the ring lies on the paving, so it reads as a mark on the ground from the street as well as from above
+      stopGroup.position.set(stop.x, stop.y + 0.25, stop.z)
       stopGroup.userData.stopIndex = stop.index
 
-      const ringGeo = new RingGeometry(3.4, 5.4, 32)
+      const ringGeo = new RingGeometry(2.6, 3.05, 40)
       ringGeo.rotateX(-Math.PI / 2)
       const ringMat = new MeshBasicMaterial({
-        color: stop.color,
+        color: '#d9b062',
         transparent: true,
-        opacity: 0.94,
+        opacity: 0.92,
         depthTest: false,
         depthWrite: false,
         side: DoubleSide,
@@ -410,12 +407,12 @@ export class DayPlanRouteOverlay {
       const ring = new Mesh(ringGeo, ringMat)
       ring.renderOrder = 27
 
-      const darkRingGeo = new RingGeometry(5.2, 6.2, 32)
+      const darkRingGeo = new RingGeometry(3.05, 3.4, 40)
       darkRingGeo.rotateX(-Math.PI / 2)
       const darkRingMat = new MeshBasicMaterial({
-        color: '#1b1410',
+        color: '#170b09',
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.6,
         depthTest: false,
         depthWrite: false,
         side: DoubleSide,
@@ -424,12 +421,12 @@ export class DayPlanRouteOverlay {
       const darkRing = new Mesh(darkRingGeo, darkRingMat)
       darkRing.renderOrder = 26
 
-      const spireGeo = new CylinderGeometry(0.14, 0.85, 26, 10, 1, true)
-      spireGeo.translate(0, 13, 0)
+      const spireGeo = new CylinderGeometry(0.04, 0.34, 20, 10, 1, true)
+      spireGeo.translate(0, 10, 0)
       const spireMat = new MeshBasicMaterial({
-        color: stop.color,
+        color: '#d9b062',
         transparent: true,
-        opacity: 0.44,
+        opacity: 0.3,
         depthTest: false,
         depthWrite: false,
         side: DoubleSide,
@@ -458,7 +455,7 @@ export class DayPlanRouteOverlay {
   updatePersonPosition(x: number, y: number, z: number, hour: number) {
     this.hasPersonPos = true
     this.personPos.set(x, y, z)
-    this.personBeacon.position.set(x, y + 3.2, z)
+    this.personBeacon.position.set(x, y + 0.2, z)
     this.personBeacon.visible = this.group.visible
     const h = ((hour % 24) + 24) % 24
     const idx = this.schedule.findIndex(stop => h >= stop.from && h < stop.to)
@@ -480,6 +477,9 @@ export class DayPlanRouteOverlay {
       const scale = Math.max(0.85, Math.min(6.5, dist / 240))
       const pulse = 1 + 0.08 * Math.sin(this.elapsed * 3.2 + (child.userData.stopIndex as number) * 1.1)
       child.scale.set(scale * pulse, Math.max(1, scale * 0.7), scale * pulse)
+      // the spire is a signal for the high view: it fades out as the camera comes down to the street
+      const spire = child.children[2] as Mesh | undefined
+      if (spire) (spire.material as MeshBasicMaterial).opacity = 0.3 * Math.min(1, Math.max(0, (dist - 30) / 70))
     }
     if (this.hasPersonPos && this.personBeacon.visible) {
       const dist = camPos.distanceTo(this.personPos)
@@ -488,6 +488,7 @@ export class DayPlanRouteOverlay {
       this.personRingOuter.scale.setScalar(scale * pulse)
       this.personRingInner.scale.setScalar(scale)
       this.personSpire.scale.set(scale * 0.85, Math.max(1, scale * 0.85), scale * 0.85)
+      ;(this.personSpire.material as MeshBasicMaterial).opacity = 0.34 * Math.min(1, Math.max(0, (dist - 30) / 70))
     }
   }
 

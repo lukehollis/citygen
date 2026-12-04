@@ -25,6 +25,12 @@ export interface TimeMachineProps {
   onClose: () => void;
   /** commit: the main app rebuilds the full city at this year and closes the time machine */
   onEnterYear: (year: number) => void;
+  /**
+   * Run the years on the real city instead of the reduced model. `show` is called every frame
+   * with the year to show; it returns the name of the age being built while the city is not there
+   * yet (the clock holds until it is), or null once the city shows that year.
+   */
+  live?: { show: (year: number) => string | null };
 }
 
 const SPEEDS = [5, 10, 25, 50, 100] as const;
@@ -47,17 +53,6 @@ const KIND_TONE: Record<string, Tone> = {
 };
 const TONE_HEX: Record<Tone, string> = { bad: "#ee5a2e", build: "#ffcc55", flood: "#4aa8ea", plain: "#fff4dc" };
 const toneOf = (ev: CityEvent): Tone => KIND_TONE[ev.kind] ?? "plain";
-
-const CULTURE_TINT: Partial<Record<Culture, string>> = {
-  prehistoric: "#7f8f58",
-  roman: "#b4533a",
-  byzantine: "#7a5fa0",
-  medieval: "#5f7f96",
-  renaissance: "#c79a45",
-  early_modern: "#a7785a",
-  industrial: "#6f6a72",
-  modern: "#5a7f8a",
-};
 
 const eventKey = (ev: CityEvent) => `${ev.year}:${ev.title}`;
 
@@ -136,10 +131,11 @@ const ICON = {
 };
 
 /**
- * The Time Machine: a timeline of the city's whole life over a reduced model of Rome that rises, burns, shrinks and
- * grows again as the years run forward or backward. Entering a year hands it back to the full city.
+ * The Time Machine: a timeline of the city's whole life. With `live` it lies over the real city, which rises, burns,
+ * shrinks and grows again in place as the years run forward or backward; without it, over a reduced model of Rome,
+ * and entering a year hands it back to the full city.
  */
-export default function TimeMachine({ plan, year, minYear, maxYear, onClose, onEnterYear }: TimeMachineProps) {
+export default function TimeMachine({ plan, year, minYear, maxYear, onClose, onEnterYear, live }: TimeMachineProps) {
   const data = useMemo(() => buildTimelineData(plan, minYear, maxYear), [plan, minYear, maxYear]);
   const span = maxYear - minYear;
   const pct = (y: number) => `${((Math.max(minYear, Math.min(maxYear, y)) - minYear) / span) * 100}%`;
@@ -152,6 +148,10 @@ export default function TimeMachine({ plan, year, minYear, maxYear, onClose, onE
   const yearRef = useRef(Math.max(minYear, Math.min(maxYear, year)));
   const playRef = useRef<{ playing: boolean; dir: 1 | -1; speed: number }>({ playing: false, dir: 1, speed: 25 });
   const draggingRef = useRef(false);
+  /** the real city is being built for another age: the clock waits for it */
+  const holdRef = useRef(false);
+  const buildingRef = useRef<string | null>(null);
+  const [building, setBuilding] = useState<string | null>(null);
 
   const [shown, setShown] = useState(() => Math.round(Math.max(minYear, Math.min(maxYear, year))));
   const [playing, setPlaying] = useState(false);
@@ -224,16 +224,19 @@ export default function TimeMachine({ plan, year, minYear, maxYear, onClose, onE
   useEffect(() => {
     const canvas = canvasRef.current,
       stage = stageRef.current;
-    if (!canvas || !stage) return;
     let view: TimeMachineView | null = null;
-    try {
-      view = createTimeMachineView(canvas, plan, { minYear, maxYear, year: yearRef.current });
-    } catch (error) {
-      console.error("Time machine: the model could not be drawn", error);
-      requestAnimationFrame(() => setFailed(true));
+    let resize: ResizeObserver | null = null;
+    if (!live) {
+      if (!canvas || !stage) return;
+      try {
+        view = createTimeMachineView(canvas, plan, { minYear, maxYear, year: yearRef.current });
+      } catch (error) {
+        console.error("Time machine: the model could not be drawn", error);
+        requestAnimationFrame(() => setFailed(true));
+      }
+      resize = new ResizeObserver(() => view?.resize(stage.clientWidth, stage.clientHeight));
+      resize.observe(stage);
     }
-    const resize = new ResizeObserver(() => view?.resize(stage.clientWidth, stage.clientHeight));
-    resize.observe(stage);
 
     let raf = 0;
     let last = performance.now();
@@ -245,7 +248,7 @@ export default function TimeMachine({ plan, year, minYear, maxYear, onClose, onE
       const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
       last = now;
       const p = playRef.current;
-      if (p.playing && !draggingRef.current) {
+      if (p.playing && !draggingRef.current && !holdRef.current) {
         let y = yearRef.current + p.dir * p.speed * dt;
         if (y >= maxYear || y <= minYear) {
           y = Math.max(minYear, Math.min(maxYear, y));
@@ -271,7 +274,15 @@ export default function TimeMachine({ plan, year, minYear, maxYear, onClose, onE
         prevYear = y;
       }
       if (playheadRef.current) playheadRef.current.style.left = `${((y - minYear) / (maxYear - minYear)) * 100}%`;
-      if (view) {
+      if (live) {
+        // the real city: it follows at once within its age, and is built anew for another
+        const age = live.show(y);
+        holdRef.current = age !== null;
+        if (age !== buildingRef.current) {
+          buildingRef.current = age;
+          setBuilding(age);
+        }
+      } else if (view) {
         // every change stays on screen about a third of a second, however fast the years run
         view.setSpan(p.playing ? Math.max(3, Math.min(30, p.speed * 0.4)) : 4);
         view.setYear(y);
@@ -301,10 +312,10 @@ export default function TimeMachine({ plan, year, minYear, maxYear, onClose, onE
     raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf);
-      resize.disconnect();
+      resize?.disconnect();
       view?.dispose();
     };
-  }, [plan, minYear, maxYear, data]);
+  }, [plan, minYear, maxYear, data, live]);
 
   // keys: Space play/pause, arrows step, brackets jump eras, Escape closes
   useEffect(() => {
@@ -387,12 +398,13 @@ export default function TimeMachine({ plan, year, minYear, maxYear, onClose, onE
   return (
     <div
       ref={rootRef}
-      className="tm-root"
+      className={live ? "tm-root tm-root--live" : "tm-root"}
       role="dialog"
-      aria-modal="true"
+      aria-modal={live ? undefined : "true"}
       aria-label={`Time machine: ${plan.name} through the centuries`}
       tabIndex={-1}
     >
+      {!live && (
       <div ref={stageRef} className="tm-stage">
         <canvas ref={canvasRef} className="tm-canvas" aria-hidden="true" />
         {mapLabels.length > 0 && (
@@ -410,228 +422,199 @@ export default function TimeMachine({ plan, year, minYear, maxYear, onClose, onE
           </div>
         )}
       </div>
-      <div className="tm-vignette" aria-hidden="true" />
+      )}
+      {!live && <div className="tm-vignette" aria-hidden="true" />}
       {failed && (
         <p className="tm-failed" role="alert">
           The model of the city could not be drawn here (WebGL is unavailable). The timeline below still works.
         </p>
       )}
 
-      <div className="tm-readout">
-        <section className="rh-frame" aria-label="The year shown">
-          <div className="tm-inner">
-            <p className="tm-kicker">Time Machine · {plan.name}</p>
-            <h2 className="tm-year rh-title">{formatYear(shown)}</h2>
-            <p className="tm-era-name">{era.name}</p>
-            <p className="tm-people">
-              <strong>c. {population.toLocaleString("en-US")}</strong> people
-            </p>
-            <div className="tm-chips">
-              <span className="rh-chip">
-                <strong>{counts.monuments}</strong> monuments
-              </span>
-              <span className="rh-chip">
-                <strong>{counts.ruins}</strong> in ruins
-              </span>
-              <span className="rh-chip">
-                <strong>{counts.streets}</strong> great streets
-              </span>
-            </div>
-            {era.summary && <p className="tm-era-summary">{era.summary}</p>}
-          </div>
-        </section>
-      </div>
-
-      <div className="tm-chronicle">
-        <aside className="rh-frame" aria-label="Chronicle of events">
-          <div className="tm-inner">
-            <h3 className="tm-chronicle-title rh-title">Chronicle</h3>
-            {chronicle.length === 0 ? (
-              <p className="tm-empty rh-well">Run the years: what happened in the city appears here as it passes.</p>
-            ) : (
-              <ol className="tm-events rh-well">
-                {chronicle.map((ev, i) => (
-                  <li key={eventKey(ev)}>
-                    <button
-                      type="button"
-                      className={`tm-event tm-event--${toneOf(ev)}`}
-                      onClick={() => jumpTo(ev.year)}
-                      title={`Go to ${formatYear(ev.year)}`}
-                    >
-                      <span className="tm-event-year">{formatYear(ev.year)}</span>
-                      <span className="tm-event-title">{ev.title}</span>
-                      {i === 0 && ev.summary && <span className="tm-event-summary">{ev.summary}</span>}
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-        </aside>
-      </div>
-
-      <button type="button" className="rh-btn tm-close" onClick={onClose} aria-label="Close the time machine">
-        <Icon d={ICON.close} />
-      </button>
-
-      <div className="tm-console">
-        <section className="rh-frame" aria-label="Timeline">
-          <div className="tm-inner">
-            <div className="tm-bar">
-              <div className="tm-transport" role="group" aria-label="Playback">
+      {/* The reading, top left: the year, the age, the city in one line, and what has just happened */}
+      <section className="tm-read rh-frame" aria-label="The year shown">
+        <p className="tm-kicker">Time control</p>
+        <h2 className="tm-year">{formatYear(shown)}</h2>
+        <p className="tm-era-name">{era.name}</p>
+        <p className="tm-figures">
+          c. {population.toLocaleString("en-US")} people · {counts.monuments} monuments
+          {counts.ruins > 0 ? ` · ${counts.ruins} in ruins` : ""} · {counts.streets} great streets
+        </p>
+        {building && (
+          <p className="tm-building" role="status">
+            Building the city of {building}…
+          </p>
+        )}
+        {chronicle.length > 0 && (
+          <ol className="tm-events" aria-label="What has just happened">
+            {chronicle.slice(0, 3).map((ev) => (
+              <li key={eventKey(ev)}>
                 <button
                   type="button"
-                  className="rh-btn tm-ibtn"
-                  onClick={() => jumpEra(-1)}
-                  aria-label="Previous era"
-                  title="Previous era ( [ )"
+                  className={`tm-event tm-event--${toneOf(ev)}`}
+                  onClick={() => jumpTo(ev.year)}
+                  title={ev.summary ? `${ev.summary} (go to ${formatYear(ev.year)})` : `Go to ${formatYear(ev.year)}`}
                 >
-                  <Icon d={ICON.era} flip />
+                  <span className="tm-event-year">{formatYear(ev.year)}</span>
+                  <span className="tm-event-title">{ev.title}</span>
                 </button>
-                <button
-                  type="button"
-                  className="rh-btn tm-ibtn"
-                  aria-pressed={playing && dir === -1}
-                  onClick={() => setPlay(true, -1)}
-                  aria-label="Run time backward"
-                  title="Run time backward"
-                >
-                  <Icon d={ICON.fast} flip />
-                </button>
-                <button
-                  type="button"
-                  className="rh-btn rh-btn--primary tm-ibtn tm-ibtn--play"
-                  onClick={() => setPlay(!playing)}
-                  aria-label={playing ? "Pause" : dir === 1 ? "Play forward" : "Play backward"}
-                  title="Play / pause (Space)"
-                >
-                  <Icon d={playing ? ICON.pause : ICON.play} flip={!playing && dir === -1} />
-                </button>
-                <button
-                  type="button"
-                  className="rh-btn tm-ibtn"
-                  aria-pressed={playing && dir === 1}
-                  onClick={() => setPlay(true, 1)}
-                  aria-label="Run time forward"
-                  title="Run time forward"
-                >
-                  <Icon d={ICON.fast} />
-                </button>
-                <button
-                  type="button"
-                  className="rh-btn tm-ibtn"
-                  onClick={() => jumpEra(1)}
-                  aria-label="Next era"
-                  title="Next era ( ] )"
-                >
-                  <Icon d={ICON.era} />
-                </button>
-              </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
 
-              <div className="tm-speeds" role="group" aria-label="Years per second">
-                {SPEEDS.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    className="rh-btn tm-speed"
-                    aria-pressed={speed === s}
-                    onClick={() => chooseSpeed(s)}
-                    aria-label={`${s} years per second`}
-                  >
-                    {s}
-                  </button>
-                ))}
-                <span className="tm-speed-unit">years / s</span>
-              </div>
-
-              <div className="tm-actions">
-                {newEra && <span className="tm-note">new era — the city is rebuilt, about half a minute</span>}
-                <button type="button" className="rh-btn rh-btn--primary tm-enter" onClick={() => onEnterYear(shown)}>
-                  Enter {plan.name} in {formatYear(shown)}
-                </button>
-                <button type="button" className="rh-btn" onClick={onClose}>
-                  Close
-                </button>
-              </div>
-            </div>
-
-            <div
-              ref={trackRef}
-              className="tm-track"
-              onPointerDown={onTrackDown}
-              onPointerMove={onTrackMove}
-              onPointerUp={onTrackUp}
-              onPointerCancel={onTrackUp}
+      {/* The timeline, along the foot: one slab with the controls above the strip of the ages */}
+      <footer className="tm-slab rh-frame" aria-label="Timeline">
+        <div className="tm-top">
+          <div className="tm-transport" role="group" aria-label="Playback">
+            <button
+              type="button"
+              className="rh-btn tm-ibtn"
+              onClick={() => jumpEra(-1)}
+              aria-label="Previous era"
+              title="Previous era ( [ )"
             >
-              <div className="tm-track-bed rh-well" aria-hidden="true" />
-              <div className="tm-eras" aria-hidden="true">
-                {data.eras.map((e) => (
-                  <div
-                    key={e.id}
-                    className={`tm-era-band${e.id === era.id ? " is-now" : ""}`}
-                    title={`${e.name} (${formatYear(e.from)} – ${formatYear(e.to)})`}
-                    style={
-                      {
-                        left: pct(e.from),
-                        width: `${((e.to - e.from) / span) * 100}%`,
-                        "--tm-era": CULTURE_TINT[e.culture] ?? "#8a8480",
-                      } as React.CSSProperties
-                    }
-                  >
-                    <span>{e.name}</span>
-                  </div>
-                ))}
-              </div>
-              <svg className="tm-pop" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-                <path className="tm-pop-area" d={data.popArea} />
-                <path className="tm-pop-line" d={data.popLine} />
-              </svg>
-              <span className="tm-pop-label" aria-hidden="true">
-                population
-              </span>
-              <div className="tm-ticks">
-                {data.events.map((ev) => (
-                  <button
-                    key={eventKey(ev)}
-                    type="button"
-                    className={`tm-tick tm-tick--${toneOf(ev)}`}
-                    style={{ left: pct(ev.year) }}
-                    title={`${formatYear(ev.year)} — ${ev.title}`}
-                    aria-label={`${formatYear(ev.year)}: ${ev.title}`}
-                    onClick={() => jumpTo(ev.year)}
-                  />
-                ))}
-              </div>
-              <div className="tm-here" style={{ left: pct(year) }} title={`The city is showing ${formatYear(year)}`} />
-              <div ref={playheadRef} className="tm-playhead" style={{ left: pct(year) }} aria-hidden="true">
-                <span className="tm-flag">{formatYear(shown)}</span>
-              </div>
-              <input
-                type="range"
-                className="tm-range"
-                min={minYear}
-                max={maxYear}
-                step={1}
-                value={shown}
-                onChange={(e) => jumpTo(Number(e.target.value))}
-                aria-label="Year"
-                aria-valuetext={`${formatYear(shown)}, ${era.name}`}
-              />
-            </div>
-            <div className="tm-axis" aria-hidden="true">
-              {axisYears.map((y) => (
-                <span key={y} style={{ left: pct(y) }}>
-                  {formatYear(y)}
-                </span>
-              ))}
-            </div>
-            <p className="tm-hint">
-              Drag the model to turn it, scroll to zoom · Space plays and pauses · ← → one year (Shift 25) · [ ] eras · Esc
-              closes
-            </p>
+              <Icon d={ICON.era} flip />
+            </button>
+            <button
+              type="button"
+              className="rh-btn tm-ibtn"
+              aria-pressed={playing && dir === -1}
+              onClick={() => setPlay(true, -1)}
+              aria-label="Run time backward"
+              title="Run time backward"
+            >
+              <Icon d={ICON.fast} flip />
+            </button>
+            <button
+              type="button"
+              className="rh-btn rh-btn--primary tm-ibtn"
+              onClick={() => setPlay(!playing)}
+              aria-label={playing ? "Pause" : dir === 1 ? "Play forward" : "Play backward"}
+              title="Play / pause (Space)"
+            >
+              <Icon d={playing ? ICON.pause : ICON.play} flip={!playing && dir === -1} />
+            </button>
+            <button
+              type="button"
+              className="rh-btn tm-ibtn"
+              aria-pressed={playing && dir === 1}
+              onClick={() => setPlay(true, 1)}
+              aria-label="Run time forward"
+              title="Run time forward"
+            >
+              <Icon d={ICON.fast} />
+            </button>
+            <button
+              type="button"
+              className="rh-btn tm-ibtn"
+              onClick={() => jumpEra(1)}
+              aria-label="Next era"
+              title="Next era ( ] )"
+            >
+              <Icon d={ICON.era} />
+            </button>
           </div>
-        </section>
-      </div>
+
+          <div className="tm-speeds" role="group" aria-label="Years per second">
+            {SPEEDS.map((s) => (
+              <button
+                key={s}
+                type="button"
+                className="rh-btn tm-speed"
+                aria-pressed={speed === s}
+                onClick={() => chooseSpeed(s)}
+                aria-label={`${s} years per second`}
+              >
+                {s}
+              </button>
+            ))}
+            <span className="tm-speed-unit">years a second</span>
+          </div>
+
+          <span className="tm-sp" />
+          {newEra && !live && <span className="tm-note">another age: the city is rebuilt, about half a minute</span>}
+          {live && <span className="tm-note">drag the city to look round it · scroll to zoom</span>}
+          <button
+            type="button"
+            className="rh-btn rh-btn--primary tm-enter"
+            disabled={!!building}
+            onClick={() => onEnterYear(shown)}
+          >
+            {live ? `Stay in ${formatYear(shown)}` : `Enter ${plan.name} in ${formatYear(shown)}`}
+          </button>
+          <button
+            type="button"
+            className="rh-btn"
+            onClick={onClose}
+            title={live ? `Leave the time control and return to ${formatYear(Math.round(year))} (Esc)` : "Close (Esc)"}
+          >
+            {live ? `Back to ${formatYear(Math.round(year))}` : "Close"}
+          </button>
+        </div>
+
+        <div
+          ref={trackRef}
+          className="tm-strip"
+          title="Drag along the years. Space plays and pauses, ← → one year (Shift 25), [ ] eras."
+          onPointerDown={onTrackDown}
+          onPointerMove={onTrackMove}
+          onPointerUp={onTrackUp}
+          onPointerCancel={onTrackUp}
+        >
+          <div className="tm-eras" aria-hidden="true">
+            {data.eras.map((e) => (
+              <span
+                key={e.id}
+                className={e.id === era.id ? "is-now" : undefined}
+                title={`${e.name} (${formatYear(e.from)} – ${formatYear(e.to)})`}
+                style={{ left: pct(e.from), width: `${((e.to - e.from) / span) * 100}%` }}
+              >
+                {e.name}
+              </span>
+            ))}
+          </div>
+          <svg className="tm-pop" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+            <path className="tm-pop-area" d={data.popArea} />
+            <path className="tm-pop-line" d={data.popLine} />
+          </svg>
+          <div className="tm-ticks">
+            {data.events.map((ev) => (
+              <button
+                key={eventKey(ev)}
+                type="button"
+                className="tm-tick"
+                style={{ left: pct(ev.year) }}
+                title={`${formatYear(ev.year)} — ${ev.title}`}
+                aria-label={`${formatYear(ev.year)}: ${ev.title}`}
+                onClick={() => jumpTo(ev.year)}
+              />
+            ))}
+          </div>
+          <div className="tm-axis" aria-hidden="true">
+            {axisYears.map((y) => (
+              <span key={y} style={{ left: pct(y) }}>
+                {formatYear(y)}
+              </span>
+            ))}
+          </div>
+          <div className="tm-here" style={{ left: pct(year) }} title={`The city is showing ${formatYear(year)}`} />
+          <div ref={playheadRef} className="tm-hand" style={{ left: pct(year) }} aria-hidden="true">
+            <b>{formatYear(shown)}</b>
+          </div>
+          <input
+            type="range"
+            className="tm-range"
+            min={minYear}
+            max={maxYear}
+            step={1}
+            value={shown}
+            onChange={(e) => jumpTo(Number(e.target.value))}
+            aria-label="Year"
+            aria-valuetext={`${formatYear(shown)}, ${era.name}`}
+          />
+        </div>
+      </footer>
     </div>
   );
 }

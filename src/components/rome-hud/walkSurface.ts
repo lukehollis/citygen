@@ -114,16 +114,31 @@ export class WalkSurface {
       });
     }
     const size = ctrl.city.chunkSize;
-    const near = this.chunks.get(`${Math.floor(x / size)},${Math.floor(z / size)}`);
-    if (!near) return [];
+    const ci = Math.floor(x / size);
+    const cj = Math.floor(z / size);
+    // Large landmarks (e.g. the Forum Romanum straddling all four central chunks around (0,0))
+    // live in the single chunk containing their center, so check adjacent chunks within straddle margin.
+    const margin = 120;
+    const lx = x - ci * size;
+    const lz = z - cj * size;
+    const iMin = lx < margin ? ci - 1 : ci;
+    const iMax = lx > size - margin ? ci + 1 : ci;
+    const jMin = lz < margin ? cj - 1 : cj;
+    const jMax = lz > size - margin ? cj + 1 : cj;
     const out: THREE.Mesh[] = [];
-    for (const candidate of [
-      near,
-      near.userData.structure as THREE.Mesh | undefined,
-      near.userData.detailMesh as THREE.Mesh | undefined,
-      near.userData.groundDetail as THREE.Mesh | undefined,
-    ]) {
-      if (candidate?.isMesh && candidate.geometry && visibleInTree(candidate)) out.push(candidate);
+    for (let gi = iMin; gi <= iMax; gi++) {
+      for (let gj = jMin; gj <= jMax; gj++) {
+        const near = this.chunks.get(`${gi},${gj}`);
+        if (!near) continue;
+        for (const candidate of [
+          near,
+          near.userData.structure as THREE.Mesh | undefined,
+          near.userData.detailMesh as THREE.Mesh | undefined,
+          near.userData.groundDetail as THREE.Mesh | undefined,
+        ]) {
+          if (candidate?.isMesh && candidate.geometry && visibleInTree(candidate)) out.push(candidate);
+        }
+      }
     }
     return out;
   }

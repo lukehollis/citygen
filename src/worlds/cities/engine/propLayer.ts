@@ -4,15 +4,17 @@
 import { BufferAttribute, BufferGeometry, type Camera, Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix3, Matrix4, Mesh, Quaternion, Sphere, Vector3, type Material, type MeshStandardMaterial } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { tinyGladeArtDB } from '@/art-db/registry'
+import { withBasePath } from '../../../lib/appBasePath'
 import { propDepthMaterial, propMaterial } from './materials'
 import { PROP_KINDS } from './props'
 
-const BASE = '/worlds/cities'
+const BASE = withBasePath('/worlds/cities')
 const loader = new GLTFLoader()
 const geometries = new Map<string, Promise<BufferGeometry | null>>()
 
 /** High-detail Blender 5.0 procedurally forged GLB props that take priority over older TS box blueprints */
-const BLENDER_CRAFTED_PROPS = new Set<string>([
+export const BLENDER_CRAFTED_PROPS = new Set<string>([
+  'statue-bronze',
   'stall-linen',
   'fountain',
   'shrine-compitum',
@@ -98,7 +100,13 @@ function glowChannelForMaterial(matName: string | undefined): number {
   if (matName === 'lamp' || matName.startsWith('lamp_')) return 1
   if (matName.startsWith('water_')) return -3
   if (matName.startsWith('moss_')) return -2
-  if (matName.startsWith('foliage_') || matName.startsWith('grass_') || matName.startsWith('crop_') || matName === 'reed') return -1
+  if (
+    matName.startsWith('foliage_') ||
+    matName.startsWith('grass_') ||
+    matName.startsWith('crop_') ||
+    matName === 'reed' ||
+    matName.startsWith('cattail_')
+  ) return -1
   return 0
 }
 
@@ -194,7 +202,7 @@ function matClassForMaterial(matName: string | undefined): number {
 }
 
 /** a prop's model as one non-indexed geometry preserving Blender's crisp/smooth normals, material colors & shader channels */
-function propGeometry(kind: string): Promise<BufferGeometry | null> {
+export function propGeometry(kind: string): Promise<BufferGeometry | null> {
   let g = geometries.get(kind)
   if (g) return g
   const k = PROP_KINDS[kind]

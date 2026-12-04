@@ -11,12 +11,125 @@ import {
 } from "@/art-db";
 import WorldNavPill from "@/components/WorldNavPill";
 import { createRomanCharacterRigFactory } from "@/scene/romanCharacterRig";
-import { cityMaterial, cityUniforms, lifeTexture } from "@/worlds/cities/engine/materials";
+import {
+  cityMaterial,
+  cityUniforms,
+  lifeTexture,
+  propMaterial,
+  setInstanceLife,
+} from "@/worlds/cities/engine/materials";
 import { paletteFor } from "@/worlds/cities/engine/palette";
+import { BLENDER_CRAFTED_PROPS, propGeometry } from "@/worlds/cities/engine/propLayer";
+import { PROP_KINDS } from "@/worlds/cities/engine/props";
 import { makeRng } from "@/worlds/cities/engine/rng";
 import { meshDataToGeometry } from "@/worlds/cities/engine/scene";
 import { beginLifeTable, MeshBuilder, meshSolid, stamp, type Solid } from "@/worlds/cities/engine/solids";
 import { FOREVER } from "@/worlds/cities/engine/time";
+
+const GLB_FLORA_KINDS = new Set<string>([
+  "bush",
+  "bush-dry",
+  "hedge",
+  "tuft",
+  "tuft-meadow",
+  "tuft-dry",
+  "wildflowers",
+  "poppies",
+  "reeds",
+  "moss-cushion",
+  "wall-ivy",
+  "flowers",
+  "planter",
+  "plaza-tree-planter",
+  "roman-garden-bed",
+  "flower-bed-stone",
+]);
+
+function formatKindTitle(kind: string): string {
+  return kind
+    .split("-")
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
+    .join(" ");
+}
+
+function buildGlbPropMetadata(): TinyGladeArtAssetMeta[] {
+  return Object.entries(PROP_KINDS)
+    .filter(([, spec]) => Boolean(spec.file))
+    .map(([kind, spec]) => {
+      const isFlora = GLB_FLORA_KINDS.has(kind);
+      const crafted = BLENDER_CRAFTED_PROPS.has(kind);
+      const from = spec.from ?? -753;
+      const to = spec.to ?? 1450;
+      const footprint = Math.max(0.5, Number(((spec.scale ?? 1) * 1.4).toFixed(2)));
+      return {
+        id: `glb:${kind}`,
+        title: formatKindTitle(kind),
+        latinName: spec.file ?? `${kind}.glb`,
+        category: (isFlora ? "flora" : "prop") as ArtAssetCategory,
+        culture: (from >= 550 ? "medieval" : "roman") as TinyGladeArtAssetMeta["culture"],
+        eraSpan: [from, to] as [number, number],
+        dimensionsM: [footprint, footprint, footprint] as [number, number, number],
+        materials: crafted
+          ? ["Sculpted 3D Asset", "Painted Surface Shader"]
+          : ["Architectural Prop", "Painted Surface Shader"],
+        tinyGladeDetails: [
+          crafted ? "Hand-sculpted 3D historical asset" : "Historical city 3D prop",
+          `Active era ${from}..${to} · view ${spec.view} m`,
+        ],
+        historicalSources: [
+          `public/worlds/cities/props/${spec.file}`,
+        ],
+        districtTag: crafted ? "Sculpted 3D Prop" : "City Prop",
+      };
+    })
+    .sort((a, b) => a.title.localeCompare(b.title));
+}
+
+function buildPropInstancedPreview(sourceGeo: THREE.BufferGeometry, foliage: boolean): THREE.InstancedMesh {
+  const geo = sourceGeo.clone();
+  const vCount = geo.getAttribute("position")?.count ?? 0;
+  if (!geo.getAttribute("normal")) geo.computeVertexNormals();
+  if (!geo.getAttribute("aGlow")) {
+    geo.setAttribute("aGlow", new THREE.BufferAttribute(new Float32Array(vCount), 1));
+  }
+  if (!geo.getAttribute("aMatClass")) {
+    geo.setAttribute("aMatClass", new THREE.BufferAttribute(new Float32Array(vCount), 1));
+  }
+  if (!geo.getAttribute("aPropUv")) {
+    const uvs = new Float32Array(vCount * 2).fill(-100);
+    geo.setAttribute("aPropUv", new THREE.BufferAttribute(uvs, 2));
+  }
+  setInstanceLife(geo, new Float32Array([-100000, 100000]));
+  const mat = propMaterial(false, foliage);
+  const mesh = new THREE.InstancedMesh(geo, mat, 1);
+  mesh.setMatrixAt(0, new THREE.Matrix4());
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.frustumCulled = false;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.userData.previewDispose = () => {
+    geo.dispose();
+    mat.dispose();
+  };
+  return mesh;
+}
+
+interface ArtDbReviewHandle {
+  list: () => string[];
+  select: (id: string) => Promise<{
+    id: string;
+    title: string;
+    tris: number;
+    bounds: { min: number[]; max: number[]; size: number[] };
+  } | null>;
+  setCamera: (yawRad: number, pitchRad: number, distScale?: number) => void;
+}
+
+declare global {
+  interface Window {
+    __artDbReview?: ArtDbReviewHandle;
+  }
+}
 
 const CATEGORY_FILTERS: { id: "all" | ArtAssetCategory; label: string }[] = [
   { id: "all", label: "All" },
@@ -59,7 +172,7 @@ export default function ArtDatabaseApp() {
   const [query, setQuery] = useState("");
   const assets = useMemo<TinyGladeArtAssetMeta[]>(() => {
     registerAllTinyGladeArtShards();
-    return tinyGladeArtDB.getAllMetadata();
+    return [...tinyGladeArtDB.getAllMetadata(), ...buildGlbPropMetadata()];
   }, []);
   const [selectedId, setSelectedId] = useState<string>(() => {
     registerAllTinyGladeArtShards();
@@ -93,13 +206,26 @@ export default function ArtDatabaseApp() {
   );
 
   const previewTargetRef = useRef<{
-    loadAsset: (meta: TinyGladeArtAssetMeta | null) => void;
+    loadAsset: (meta: TinyGladeArtAssetMeta | null) => Promise<{
+      tris: number;
+      bounds: { min: number[]; max: number[]; size: number[] };
+    } | null>;
+    setCamera: (yawRad: number, pitchRad: number, distScale?: number) => void;
   } | null>(null);
   const selectedMetaRef = useRef(selectedMeta);
+  const skipEffectIdRef = useRef<string | null>(null);
+  const assetsRef = useRef(assets);
+  useEffect(() => {
+    assetsRef.current = assets;
+  }, [assets]);
 
   useEffect(() => {
     selectedMetaRef.current = selectedMeta;
-    previewTargetRef.current?.loadAsset(selectedMeta);
+    if (selectedMeta && skipEffectIdRef.current === selectedMeta.id) {
+      skipEffectIdRef.current = null;
+      return;
+    }
+    void previewTargetRef.current?.loadAsset(selectedMeta);
   }, [selectedMeta]);
 
   useEffect(() => {
@@ -109,6 +235,11 @@ export default function ArtDatabaseApp() {
 
     let disposed = false;
     let rafId = 0;
+    let loadSeq = 0;
+    let turntablePaused = false;
+    let framedCenter = new THREE.Vector3();
+    let framedDist = 6;
+    let framedTargetY = 1;
 
     const w = host.clientWidth || 720;
     const h = host.clientHeight || 640;
@@ -128,19 +259,22 @@ export default function ArtDatabaseApp() {
     scene.background = new THREE.Color("#2b222c");
     scene.fog = new THREE.Fog("#2b222c", 180, 720);
 
-    const camera = new THREE.PerspectiveCamera(40, w / h, 0.25, 1200);
+    const camera = new THREE.PerspectiveCamera(40, w / h, 0.08, 1200);
     camera.position.set(36, 26, 42);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.07;
 
-    const hemi = new THREE.HemisphereLight("#ffe8cc", "#5d4758", 1.05);
-    const sun = new THREE.DirectionalLight("#ffd49e", 2.4);
+    const hemi = new THREE.HemisphereLight("#ffe8cc", "#5d4758", 1.15);
+    const sun = new THREE.DirectionalLight("#ffd49e", 2.5);
     sun.position.set(85, 110, 65);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     scene.add(hemi, sun);
+
+    cityUniforms.uYear.value = 120;
+    cityUniforms.uNight.value = 0;
 
     // Cozy diorama turntable plinth
     const plinthGeo = new THREE.CylinderGeometry(28, 30, 1.4, 48);
@@ -169,13 +303,37 @@ export default function ArtDatabaseApp() {
       }
     };
 
-    const loadAsset = (meta: TinyGladeArtAssetMeta | null) => {
+    const setCameraOrbit = (yawRad: number, pitchRad: number, distScale = 1) => {
+      turntablePaused = true;
+      assetRoot.rotation.y = 0;
+      const r = Math.max(0.8, framedDist * distScale);
+      const cp = Math.cos(pitchRad);
+      const sp = Math.sin(pitchRad);
+      controls.target.set(framedCenter.x, framedTargetY, framedCenter.z);
+      camera.position.set(
+        framedCenter.x + Math.sin(yawRad) * cp * r,
+        framedTargetY + sp * r,
+        framedCenter.z + Math.cos(yawRad) * cp * r
+      );
+      controls.update();
+      renderer.render(scene, camera);
+    };
+
+    const loadAsset = async (meta: TinyGladeArtAssetMeta | null) => {
+      const seq = ++loadSeq;
       clearRoot();
-      if (!meta) return;
+      if (!meta) return null;
       const pal = paletteFor("roman");
       const [L, W, H] = meta.dimensionsM;
 
-      if (meta.category === "monument") {
+      if (meta.id.startsWith("glb:")) {
+        const kind = meta.id.slice(4);
+        const geo = await propGeometry(kind);
+        if (disposed || seq !== loadSeq) return null;
+        if (geo) {
+          assetRoot.add(buildPropInstancedPreview(geo, meta.category === "flora"));
+        }
+      } else if (meta.category === "monument") {
         const bp = tinyGladeArtDB.getMonuments().find((m) => m.meta.id === meta.id);
         if (bp) {
           const p = { c: [0, 0] as [number, number], L, W, H, rot: 0, y: 0 };
@@ -245,38 +403,22 @@ export default function ArtDatabaseApp() {
         const bp = tinyGladeArtDB.getProps().find((p) => p.meta.id === meta.id);
         if (bp) {
           const geo = bp.buildGeometry(0);
-          if (!geo.getAttribute("normal")) geo.computeVertexNormals();
-          const mat = new THREE.MeshStandardMaterial({
-            vertexColors: true,
-            roughness: 0.88,
-            metalness: 0.04,
-          });
-          const m = new THREE.Mesh(geo, mat);
-          m.castShadow = true;
-          m.receiveShadow = true;
-          m.userData.previewDispose = () => {
-            geo.dispose();
-            mat.dispose();
-          };
-          assetRoot.add(m);
+          assetRoot.add(buildPropInstancedPreview(geo, false));
+          geo.dispose();
         }
       } else if (meta.category === "flora") {
         const bp = tinyGladeArtDB.getFlora().find((f) => f.meta.id === meta.id);
         if (bp) {
           const geo = bp.buildGeometry(0, 0);
-          if (!geo.getAttribute("normal")) geo.computeVertexNormals();
-          const mat = new THREE.MeshStandardMaterial({
-            vertexColors: true,
-            roughness: 0.91,
-            metalness: 0.0,
-          });
-          const m = new THREE.Mesh(geo, mat);
-          m.castShadow = true;
-          m.userData.previewDispose = () => {
+          assetRoot.add(buildPropInstancedPreview(geo, true));
+          geo.dispose();
+        } else {
+          const propBp = tinyGladeArtDB.getProps().find((p) => p.meta.id === meta.id);
+          if (propBp) {
+            const geo = propBp.buildGeometry(0);
+            assetRoot.add(buildPropInstancedPreview(geo, true));
             geo.dispose();
-            mat.dispose();
-          };
-          assetRoot.add(m);
+          }
         }
       } else if (meta.category === "character") {
         const bp = tinyGladeArtDB.getCharacters().find((c) => c.meta.id === meta.id);
@@ -292,27 +434,76 @@ export default function ArtDatabaseApp() {
         assetRoot.add(actor.root);
       }
 
+      assetRoot.position.set(0, 0, 0);
+      assetRoot.rotation.y = 0;
       assetRoot.updateMatrixWorld(true);
       const bounds = new THREE.Box3().setFromObject(assetRoot);
-      const center = bounds.getCenter(new THREE.Vector3());
-      const size = bounds.getSize(new THREE.Vector3());
-      const span = Math.max(4, size.x, size.z, size.y);
-      const plinthScale = Math.max(0.25, Math.min(4.5, (span * 0.78) / 28));
+      const displayLiftY = !bounds.isEmpty() && bounds.min.y < -0.05 ? -bounds.min.y + 0.01 : 0;
+      if (displayLiftY > 0) {
+        assetRoot.position.y = displayLiftY;
+        assetRoot.updateMatrixWorld(true);
+      }
+      const center = bounds.isEmpty() ? new THREE.Vector3() : bounds.getCenter(new THREE.Vector3());
+      center.y += displayLiftY;
+      const size = bounds.isEmpty() ? new THREE.Vector3(2, 2, 2) : bounds.getSize(new THREE.Vector3());
+      const smallProp = meta.id.startsWith("glb:") || meta.category === "prop" || meta.category === "flora";
+      const span = Math.max(smallProp ? 0.85 : 4, size.x, size.z, size.y);
+      const plinthScale = Math.max(smallProp ? 0.05 : 0.25, Math.min(4.5, (span * 0.76) / 28));
       plinth.scale.set(plinthScale, 1, plinthScale);
       plinth.position.set(center.x, -0.7, center.z);
-      const dist = Math.max(5.5, span * 1.58);
-      const targetY = bounds.min.y + size.y * 0.38;
+      const dist = Math.max(smallProp ? 1.65 : 5.5, span * 1.62);
+      const targetY = bounds.isEmpty() ? 0.5 : bounds.min.y + displayLiftY + size.y * 0.42;
+      framedCenter = center;
+      framedDist = dist;
+      framedTargetY = targetY;
       controls.target.set(center.x, targetY, center.z);
       camera.position.set(
-        center.x + dist * 0.45,
-        targetY + Math.max(2.4, size.y * 0.25 + dist * 0.18),
-        center.z + dist * 1.05
+        center.x + dist * 0.48,
+        targetY + Math.max(smallProp ? 0.55 : 2.4, size.y * 0.24 + dist * 0.22),
+        center.z + dist * 0.98
       );
       controls.update();
+      renderer.render(scene, camera);
+
+      let tris = 0;
+      assetRoot.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.isMesh && mesh.geometry) {
+          const idx = mesh.geometry.index;
+          const pos = mesh.geometry.getAttribute("position");
+          tris += idx ? Math.floor(idx.count / 3) : pos ? Math.floor(pos.count / 3) : 0;
+        }
+      });
+      return {
+        tris,
+        bounds: {
+          min: [bounds.min.x, bounds.min.y, bounds.min.z],
+          max: [bounds.max.x, bounds.max.y, bounds.max.z],
+          size: [size.x, size.y, size.z],
+        },
+      };
     };
 
-    previewTargetRef.current = { loadAsset };
-    loadAsset(selectedMetaRef.current);
+    previewTargetRef.current = { loadAsset, setCamera: setCameraOrbit };
+    void loadAsset(selectedMetaRef.current);
+
+    window.__artDbReview = {
+      list: () => assetsRef.current.map((a) => a.id),
+      select: async (id: string) => {
+        const meta = assetsRef.current.find((a) => a.id === id) ?? null;
+        if (!meta) return null;
+        turntablePaused = true;
+        skipEffectIdRef.current = meta.id;
+        selectedMetaRef.current = meta;
+        setSelectedId(meta.id);
+        const info = await loadAsset(meta);
+        if (!info) return null;
+        return { id: meta.id, title: meta.title, ...info };
+      },
+      setCamera: (yawRad: number, pitchRad: number, distScale = 1) => {
+        setCameraOrbit(yawRad, pitchRad, distScale);
+      },
+    };
 
     const onResize = () => {
       if (!host) return;
@@ -328,7 +519,9 @@ export default function ArtDatabaseApp() {
       if (disposed) return;
       rafId = requestAnimationFrame(tick);
       cityUniforms.uTime.value = now * 0.001;
-      assetRoot.rotation.y = Math.sin(now * 0.00025) * 0.35;
+      if (!turntablePaused) {
+        assetRoot.rotation.y = Math.sin(now * 0.00025) * 0.35;
+      }
       controls.update();
       renderer.render(scene, camera);
     };
@@ -338,6 +531,7 @@ export default function ArtDatabaseApp() {
       disposed = true;
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", onResize);
+      delete window.__artDbReview;
       controls.dispose();
       clearRoot();
       previewTargetRef.current = null;
@@ -352,12 +546,12 @@ export default function ArtDatabaseApp() {
   }, []);
 
   return (
-    <main className="glade-artdb-shell" aria-label="Central Tiny Glade Art Database">
+    <main className="glade-artdb-shell" aria-label="Urbs Aeterna Architectural Archive">
       <WorldNavPill currentPath="/art-db" />
 
       <section className="glade-artdb-sidebar" aria-label="Filterable asset catalog">
         <header className="glade-artdb-header">
-          <h1>Central Tiny Glade Art Database</h1>
+          <h1>Urbs Aeterna Architectural Archive</h1>
           <p>
             {assets.length} Registered Multi-World Assets · Historical Provenance &amp; Critic Audits
           </p>
@@ -441,7 +635,7 @@ export default function ArtDatabaseApp() {
                 <strong>Materials:</strong> {selectedMeta.materials.join(", ")}
               </p>
               <p>
-                <strong>Tiny Glade Craft:</strong> {selectedMeta.tinyGladeDetails.join(" · ")}
+                <strong>Architectural Craft:</strong> {selectedMeta.tinyGladeDetails.join(" · ")}
               </p>
               <p>
                 <strong>Sources:</strong> {selectedMeta.historicalSources.join("; ")}

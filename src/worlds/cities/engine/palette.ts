@@ -78,9 +78,9 @@ const roman: Palette = {
     child: { garment: 'tunic', colors: ['#e8dccb', '#c4572c', '#5f7f9f'], scale: 0.62, haunts: ['forum', 'market'] },
   },
   defaultRoles: [
-    { role: 'plebeian', share: 0.32 }, { role: 'woman', share: 0.24 }, { role: 'citizen', share: 0.1 },
+    { role: 'plebeian', share: 0.305 }, { role: 'woman', share: 0.24 }, { role: 'citizen', share: 0.1 },
     { role: 'slave', share: 0.14 }, { role: 'merchant', share: 0.06 }, { role: 'child', share: 0.08 },
-    { role: 'legionary', share: 0.03 }, { role: 'senator', share: 0.015 }, { role: 'priest', share: 0.015 },
+    { role: 'legionary', share: 0.045 }, { role: 'senator', share: 0.015 }, { role: 'priest', share: 0.015 },
   ],
 }
 

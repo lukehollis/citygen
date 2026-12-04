@@ -8,8 +8,32 @@ import {
   registerAllTinyGladeArtShards,
   tinyGladeArtDB,
 } from "@/art-db";
-import RomeTalkPanel from "@/components/RomeTalkPanel";
+import RomeTalkPanel, { type LiveTalkPayload } from "@/components/RomeTalkPanel";
+import PlaceDetail from "@/components/rome-hud/PlaceDetail";
 import RomeHud from "@/components/rome-hud/RomeHud";
+import {
+  RomeLoadingScreen,
+  type RomeLoadStage,
+} from "@/components/rome-hud/RomeLoadingScreen";
+import DropPin from "@/components/rome-hud/DropPin";
+import { ItemIcon } from "@/components/rome-hud/ItemIcon";
+import {
+  CompanionController,
+  findFreeSpotNear,
+  type CompanionMode,
+  type PlayerSpatialState,
+} from "@/components/rome-hud/companionController";
+import {
+  defaultPlayerEquipment,
+  type ArenaMatchKind,
+  type CharacterCombatLoadout,
+} from "@/components/rome-hud/combatCatalog";
+import {
+  resolveArenaBounds,
+  RomanCombatSystem,
+  type CombatHudSnapshot,
+  type CombatRewardEvent,
+} from "@/components/rome-hud/combatSystem";
 import { hudFontClass } from "@/components/rome-hud/fonts";
 import {
   DEFAULT_HUD_THEME,
@@ -22,12 +46,54 @@ import type {
   GuidedTourData,
   HudApi,
   HudPlace,
+  HudView,
+  PlayerHudContext,
   ViewMode,
 } from "@/components/rome-hud/hudTypes";
+import {
+  defaultOpeningEvent,
+  eventForYear,
+  getHistoricalEvent,
+  HISTORICAL_EVENTS,
+  type HistoricalEventDef,
+} from "@/components/rome-hud/historicalEvents";
+import {
+  HistoricalEventStage,
+  type HistoricalEventSnapshot,
+  type ProjectedSpeechBubble,
+  type StagedActorAuditSample,
+} from "@/components/rome-hud/historicalEventStage";
 import { NotableStage } from "@/components/rome-hud/notableStage";
-import { SOLID_SITE_TYPES, WalkController } from "@/components/rome-hud/walkController";
+import {
+  SOLID_SITE_TYPES,
+  WALK_FOLLOW_FAR,
+  WalkController,
+} from "@/components/rome-hud/walkController";
 import { WalkSurface } from "@/components/rome-hud/walkSurface";
-import type { TalkPersona } from "@/worlds/cities/api/musedClient";
+import {
+  WorldGearCacheLayer,
+  type WorldGearCacheView,
+} from "@/components/rome-hud/worldGearCaches";
+import { withBasePath } from "@/lib/appBasePath";
+import { romeAnalytics } from "@/worlds/cities/api/analytics";
+import {
+  buildEnrichedTalkContext,
+  computeResidentKey,
+  getCharacterMemory,
+  listKnownCharacterMemories,
+  subscribeConversationMemory,
+  syncMusedUserIdentity,
+} from "@/worlds/cities/api/conversationMemory";
+import {
+  clearMusedToken,
+  getMusedMe,
+  getMusedToken,
+  MusedApiError,
+  signInWithMused,
+  type CompanionInteractionMode,
+  type TalkMessage,
+  type TalkPersona,
+} from "@/worlds/cities/api/musedClient";
 import {
   createRomanCharacterRigFactory,
   type CharacterAnimState,
@@ -61,6 +127,8 @@ import {
   type ProjectedAtlasLabel,
   type ProjectedInteriorRoomLabel,
   type ProjectedRouteBadge,
+  type RealityPresetId,
+  type RealityVisualStats,
   type RomanCalendarDay,
   type SharedRumor,
   type WorldClockMode,
@@ -94,12 +162,40 @@ export interface RomeReviewHook {
   openInterior: (lotOrSite: number | string, floor?: number) => boolean;
   closeInterior: () => void;
   openTalk: () => boolean;
+  talkToNotable: (id: string) => boolean;
+  setCompanionMode: (mode: CompanionMode) => void;
+  companionState: () => Record<string, unknown> | null;
   setTheme: (theme: string) => boolean;
   setViewMode: (mode: "aerial" | "walk") => void;
   openTimeMachine: (open?: boolean) => void;
+  /** Internal testing-only counterfactual hooks (no counterfactual UI chrome) */
+  forkRealityPreset: (preset: RealityPresetId, forkYear: number) => string | null;
+  setReality: (branchId: string) => boolean;
+  activeRealityId: () => string;
+  realityVisualStats: () => RealityVisualStats | null;
   /** street-level player: where they and the camera are, or null from the air */
   walkState: () => Record<string, unknown> | null;
   walkTo: (x: number, z: number) => void;
+  /** Roman combat & Colosseum arena verification hooks */
+  enterColosseumBattle: (kind?: ArenaMatchKind, opponentArchetype?: string) => boolean;
+  combatState: () => CombatHudSnapshot | null;
+  equipLoadout: (loadout: Partial<CharacterCombatLoadout>) => void;
+  getPlayerLoadout: () => CharacterCombatLoadout;
+  getGearCaches: () => WorldGearCacheView[];
+  collectNearestCache: () => WorldGearCacheView | null;
+  resetPlayerGear: () => void;
+  attackOnce: () => boolean;
+  auditArmoryGeometries: () => Record<string, number> | null;
+  /** Playable historical events & onboarding guide verification hooks */
+  eventIds: string[];
+  startEvent: (eventId: string, mode?: HudView) => boolean;
+  stopEvent: () => void;
+  eventState: () => HistoricalEventSnapshot | null;
+  jumpEventAct: (actIndex: number) => void;
+  watchVignette: (vignetteId: string | null, mode?: HudView) => void;
+  eventAuditActors: () => StagedActorAuditSample[];
+  eventCostumeDiagnostics: () => { id: string; triangles: number; hasNaN: boolean }[];
+  openOnboarding: (step?: string | null) => void;
   renderInfo: () => {
     calls: number;
     triangles: number;
@@ -281,12 +377,13 @@ export default function RomeTinyGladeApp() {
 
   const [isLoaded, setIsLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [loadStage, setLoadStage] = useState<RomeLoadStage>("plan");
   const [activePresetId, setActivePresetId] = useState("forum");
-  const [year, setYear] = useState(320);
-  const [clockMode, setClockMode] = useState<WorldClockMode>("live");
+  const [year, setYear] = useState(-44);
+  const [clockMode, setClockMode] = useState<WorldClockMode>("local");
   const [activeVisitors, setActiveVisitors] = useState(1);
-  const [, setActiveHourId] = useState("live");
-  const [displayHour, setDisplayHour] = useState(17.35);
+  const [, setActiveHourId] = useState("");
+  const [displayHour, setDisplayHour] = useState(10.25);
   const [timeScale, setTimeScale] = useState(1);
   const [showFlows, setShowFlows] = useState(false);
   const [showLabels, setShowLabels] = useState(true);
@@ -304,7 +401,7 @@ export default function RomeTinyGladeApp() {
     buildings: 0,
     landmarks: 0,
     artDbCount: 0,
-    eraName: "Constantinian Rome",
+    eraName: "Late Republic Rome",
     totalSimulatedRomans: 0,
   });
   const [selection, setSelection] = useState<MusedCitySelection | null>(null);
@@ -312,6 +409,17 @@ export default function RomeTinyGladeApp() {
     persona: TalkPersona;
     who: "resident" | "guide";
     agentIndex?: number;
+    notableId?: string;
+    originX?: number;
+    originZ?: number;
+  } | null>(null);
+  const [companionMode, setCompanionMode] = useState<CompanionMode>("walk_with_me");
+  const [speechBubble, setSpeechBubble] = useState<{
+    x: number;
+    y: number;
+    speaker: string;
+    text: string;
+    thinking: boolean;
   } | null>(null);
   const [interiorView, setInteriorView] = useState<MusedInteriorView | null>(
     null
@@ -331,6 +439,10 @@ export default function RomeTinyGladeApp() {
   const [eraBusy, setEraBusy] = useState<string | null>(null);
   const [eraId, setEraId] = useState("");
   const [cityPlan, setCityPlan] = useState<CityPlan | null>(null);
+  const [activeEvent, setActiveEvent] = useState<HistoricalEventSnapshot | null>(null);
+  const [eventSpeechBubbles, setEventSpeechBubbles] = useState<ProjectedSpeechBubble[]>([]);
+  const [skipAutoOnboarding, setSkipAutoOnboarding] = useState(false);
+  const [forceOnboarding, setForceOnboarding] = useState(false);
 
   const controllerRef = useRef<MusedCitySceneController | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
@@ -341,14 +453,124 @@ export default function RomeTinyGladeApp() {
   const sharedRumorsRef = useRef<SharedRumor[]>([]);
   const shellRef = useRef<HTMLElement | null>(null);
   const walkRef = useRef<WalkController | null>(null);
+  const playerActorRef = useRef<RomanCharacterActor | null>(null);
+  const combatRef = useRef<RomanCombatSystem | null>(null);
+  const gearCachesRef = useRef<WorldGearCacheLayer | null>(null);
+  const rebuildCachesRef = useRef<(() => void) | null>(null);
+  const playerLoadoutRef = useRef<CharacterCombatLoadout>({
+    ...defaultPlayerEquipment(),
+    mainHand: null,
+  });
+  const combatRewardHandlerRef = useRef<((ev: CombatRewardEvent) => void) | null>(null);
+  const pendingArenaSpawnRef = useRef<{
+    x: number;
+    z: number;
+    lookYaw: number;
+  } | null>(null);
+  /** where and how to arrive the next time the view goes down to the street */
+  const pendingWalkRef = useRef<{
+    x?: number;
+    z?: number;
+    /** a point to face on arrival (the thing that was clicked) */
+    face?: { x: number; z: number };
+    /** "far": the camera as far behind the walker as it goes; "eyes": straight into first person */
+    camera?: "follow" | "eyes" | "far";
+    /** keep the view from above remembered before (the time control rose only to show the years) */
+    keepAerialPose?: boolean;
+  } | null>(null);
+  const viewNoticeRef = useRef<((text: string) => void) | null>(null);
+  /** the current setHudView, for the scene's own pointer and wheel handlers */
+  const setHudViewRef = useRef<
+    | ((
+        view: HudView,
+        at?: { x: number; z: number; face?: { x: number; z: number } },
+        camera?: "follow" | "eyes" | "far"
+      ) => void)
+    | null
+  >(null);
+  /** the spot picked from above (a click on the city), offered as a place to go down and walk */
+  const [dropSpot, setDropSpot] = useState<{ x: number; z: number } | null>(null);
+  /** go down to the street at a spot, for the scene's own pointer handlers */
+  const exploreAtRef = useRef<((at: { x: number; z: number }) => void) | null>(null);
+  /** the street camera last used, so going down again arrives the same way: first person to begin with */
+  const groundCamRef = useRef<"follow" | "eyes">("eyes");
+  /** how the city was seen from above before going down, so rising again returns to that view */
+  const aerialPoseRef = useRef<{ distance: number; pitch: number; heading: number } | null>(null);
+  /** the next rise from the street stops close above the walker (it came from zooming out) */
+  const riseNearRef = useRef(false);
+  const pendingAerialSpecRef = useRef<MusedCityCameraSpec | null>(null);
+  const interiorOpenRef = useRef(false);
   const stageRef = useRef<NotableStage | null>(null);
+  const eventStageRef = useRef<HistoricalEventStage | null>(null);
+  const walkSurfaceRef = useRef<WalkSurface | null>(null);
+  const lastSpeechUiKeyRef = useRef("");
+  const pendingEventLaunchRef = useRef<{ eventId: string; mode: HudView } | null>(null);
+  const userEndedEventRef = useRef(false);
+  const introDriftRef = useRef(false);
+  const lastEventUiKeyRef = useRef("");
+  const companionRef = useRef<CompanionController | null>(null);
+  const walkBlockedRef = useRef<((x: number, z: number) => boolean) | null>(null);
+  /** where nobody can be set down from the air: walkBlocked, plus anything solid at body height */
+  const landBlockedRef = useRef<((x: number, z: number) => boolean) | null>(null);
+  const groundAtRef = useRef<((x: number, z: number) => number) | null>(null);
+  const settleAtRef = useRef<((x: number, z: number) => number) | null>(null);
+  const focusChatInputRef = useRef<(() => void) | null>(null);
+  const playerHudCtxRef = useRef<PlayerHudContext>({ carrying: [] });
+  const talkSpeechRef = useRef<{
+    speaker: string;
+    text: string;
+    thinking: boolean;
+    expiresAt: number;
+  } | null>(null);
+  const talkStateRef = useRef(talkState);
+  const companionModeRef = useRef<CompanionMode>(companionMode);
+  const viewModeRef = useRef<ViewMode>(viewMode);
+  const knownCitizenRefsRef = useRef<Set<string>>(new Set());
+  const talkToNotableRef = useRef<((id: string) => boolean) | null>(null);
+  const activateEventNowRef = useRef<((ev: HistoricalEventDef, mode: HudView) => void) | null>(null);
+  const startHistoricalEventRef = useRef<((eventId: string, mode: HudView) => void) | null>(null);
+  const stopHistoricalEventRef = useRef<(() => void) | null>(null);
+  const watchEventVignetteRef = useRef<((vignetteId: string | null, mode?: HudView) => void) | null>(null);
+  const startArenaBattleRef = useRef<
+    | ((opts: {
+        kind: ArenaMatchKind;
+        opponentArchetype?: string;
+        jumpToColosseum?: boolean;
+      }) => void)
+    | null
+  >(null);
   const interactRef = useRef<(() => void) | null>(null);
-  const timeReturnRef = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+  const timeReturnRef = useRef<{
+    pos: THREE.Vector3;
+    target: THREE.Vector3;
+    /** opened on foot: where the walker stood, the way they faced, and through which camera */
+    street?: { x: number; z: number; face: { x: number; z: number }; camera: "follow" | "eyes" };
+  } | null>(null);
+  /** the time control running on the real city: what it is waiting for */
+  const timeLiveRef = useRef<{
+    /** the age being fetched and built (its name), while the clock holds */
+    building: string | null;
+    /** resolves when that age stands */
+    pending: Promise<void> | null;
+    /** the age the playhead rests in while the city still shows another, and since when */
+    wantEra: string | null;
+    wantSince: number;
+    /** an age that could not be loaded: not tried again */
+    failedEra: string | null;
+    /** the staged event that was playing when the control opened, put back if its age is rebuilt */
+    eventId: string | null;
+    /** the control has been closed and the city is being settled */
+    leaving: boolean;
+  } | null>(null);
+  const afterEraRebuiltRef = useRef<(() => void) | null>(null);
+  const leaveTimeControlRef = useRef<((toYear: number | null) => void) | null>(null);
+  const openTimeControlRef = useRef<(() => void) | null>(null);
+  const restageEventRef = useRef<((eventId: string) => void) | null>(null);
 
   const liveRef = useRef({
-    year: 320,
-    initialHour: 17.35,
-    clockMode: "live" as WorldClockMode,
+    year: -44,
+    initialHour: 10.25,
+    clockMode: "local" as WorldClockMode,
     clockOffsetMs: 0,
     isPaused: false,
     showLabels: true,
@@ -360,16 +582,33 @@ export default function RomeTinyGladeApp() {
     desiredPos: new THREE.Vector3(),
     desiredTarget: new THREE.Vector3(),
     animatingCam: false,
-    /** the time control is open: the main scene stops rendering */
+    /** the main scene stops rendering (nothing sets it now that the time control runs on the city itself) */
     suspended: false,
+    /** the time control is open over the city: its years run on the scene, and clicks on the city pick nothing */
+    timeControl: false,
+    /** active left HUD drawer & right inspector panel states for zero-overlap 3D label clamping */
+    leftPanelOpen: false,
+    rightPanelOpen: false,
   });
 
   useEffect(() => {
-    fetch("/worlds/cities/tours/rome.json")
+    fetch(withBasePath("/worlds/cities/tours/rome.json"))
       .then((r) => (r.ok ? r.json() : null))
       .then((d: GuidedTourData | null) => {
         if (d) setTour(d);
       });
+  }, []);
+
+  // Begin Mused City Activity + PostHog/GA analytics session for Rome (cXNFjbGOE44r)
+  useEffect(() => {
+    romeAnalytics.begin(ROME_CITY_ID, {
+      slug: "rome",
+      featured: true,
+      year: Math.round(liveRef.current.year),
+    });
+    return () => {
+      romeAnalytics.end();
+    };
   }, []);
 
   const refreshStats = (ctrl: MusedCitySceneController, yr: number) => {
@@ -383,6 +622,156 @@ export default function RomeTinyGladeApp() {
   };
 
   useEffect(() => {
+    talkStateRef.current = talkState;
+    companionModeRef.current = companionMode;
+    viewModeRef.current = viewMode;
+  }, [talkState, companionMode, viewMode]);
+
+  // Hydrate real Mused account identity on startup (including seamless cookie exchange on mused.com).
+  useEffect(() => {
+    let alive = true;
+    const hydrate = async () => {
+      if (getMusedToken()) {
+        try {
+          const { user } = await getMusedMe();
+          if (alive) {
+            syncMusedUserIdentity(user);
+            romeAnalytics.flush();
+          }
+          return;
+        } catch (err: unknown) {
+          if (err instanceof MusedApiError && err.status === 401) {
+            clearMusedToken();
+          } else {
+            return;
+          }
+        }
+      }
+      const host = window.location.hostname.toLowerCase();
+      if (host === "mused.com" || host === "www.mused.com" || host.endsWith(".mused.com")) {
+        const res = await signInWithMused();
+        if (alive && res.state === "signed-in") {
+          syncMusedUserIdentity(res.user);
+          romeAnalytics.flush();
+        }
+      }
+    };
+    void hydrate();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Keep 3D recognition sets (notables & crowd citizens you've spoken to on civs.mused.com) live.
+  useEffect(() => {
+    const syncKnown = () => {
+      const memories = listKnownCharacterMemories();
+      const refs = new Set<string>();
+      const notableIds: string[] = [];
+      for (const rec of memories) {
+        if (rec.ref) {
+          refs.add(rec.ref);
+          if (rec.ref.startsWith("notable-")) {
+            notableIds.push(rec.ref.slice("notable-".length));
+          }
+        }
+      }
+      knownCitizenRefsRef.current = refs;
+      stageRef.current?.setKnownNotableIds(notableIds);
+    };
+    syncKnown();
+    return subscribeConversationMemory(syncKnown);
+  }, [isLoaded]);
+
+  // Bind the active talking character to the interactive 3D companion / notable controller.
+  useEffect(() => {
+    const walk = walkRef.current;
+    const companion = companionRef.current;
+    const stage = stageRef.current;
+    const ctrl = controllerRef.current;
+    walk?.setChatMode(Boolean(talkState), () => focusChatInputRef.current?.());
+
+    if (!talkState || !isLoaded) {
+      companion?.stop();
+      stage?.setActiveConversation(null);
+      if (walk) walk.lookTarget = null;
+      talkSpeechRef.current = null;
+      rebindHeroesRef.current?.();
+      return;
+    }
+
+    const effectiveMode: CompanionMode =
+      viewMode === "walk"
+        ? companionMode
+        : companionMode === "walk_with_me"
+          ? "wait_here"
+          : companionMode;
+
+    const metBefore = Boolean(getCharacterMemory(ROME_CITY_ID, talkState.persona)?.messageCount);
+    let startX = talkState.originX ?? controlsRef.current?.target.x ?? 0;
+    let startZ = talkState.originZ ?? controlsRef.current?.target.z ?? 0;
+    let startY = ctrl ? ctrl.heightAt(startX, startZ) : 0;
+    let startHeading = 0;
+
+    if (talkState.notableId) {
+      const staged = stage?.find(talkState.notableId);
+      if (staged) {
+        startX = staged.x;
+        startY = staged.y;
+        startZ = staged.z;
+      }
+    } else if (typeof talkState.agentIndex === "number" && ctrl) {
+      const info = ctrl.crowd.agentInfo(talkState.agentIndex);
+      if (info) {
+        startX = info.x;
+        startY = info.y;
+        startZ = info.z;
+        startHeading = info.heading;
+        if ((info.inside || walkBlockedRef.current?.(startX, startZ)) && effectiveMode !== "follow_their_day") {
+          const baseX = walk?.enabled ? walk.position.x + 1.8 : startX;
+          const baseZ = walk?.enabled ? walk.position.z + 1.8 : startZ;
+          const free = findFreeSpotNear(baseX, baseZ, walkBlockedRef.current ?? undefined, 20);
+          startX = free.x;
+          startZ = free.z;
+          startY = groundAtRef.current ? groundAtRef.current(startX, startZ) : ctrl.heightAt(startX, startZ);
+        }
+      }
+    } else if (walk?.enabled) {
+      const free = findFreeSpotNear(
+        walk.position.x + Math.sin(walk.snapshot().facing + 0.55) * 2.1,
+        walk.position.z + Math.cos(walk.snapshot().facing + 0.55) * 2.1,
+        walkBlockedRef.current ?? undefined,
+        16
+      );
+      startX = free.x;
+      startZ = free.z;
+      startY = groundAtRef.current ? groundAtRef.current(startX, startZ) : startY;
+    }
+
+    const key = computeResidentKey(ROME_CITY_ID, talkState.persona);
+    companion?.start(
+      {
+        key,
+        who: talkState.who,
+        agentIndex: talkState.agentIndex,
+        notableId: talkState.notableId,
+        persona: talkState.persona,
+        startX,
+        startY,
+        startZ,
+        startHeading,
+        metBefore,
+      },
+      effectiveMode
+    );
+    rebindHeroesRef.current?.();
+  }, [talkState, companionMode, viewMode, isLoaded]);
+
+  useEffect(() => {
+    liveRef.current.rightPanelOpen = Boolean(selection || interiorView || talkState);
+  }, [selection, interiorView, talkState]);
+
+  useEffect(() => {
     liveRef.current.year = year;
     liveRef.current.clockMode = clockMode;
     liveRef.current.isPaused = isPaused;
@@ -392,6 +781,8 @@ export default function RomeTinyGladeApp() {
     const ctrl = controllerRef.current;
     if (!ctrl) return;
     ctrl.setTimeScale(timeScale);
+    // the time control holds the city's year while it is open, and settles it when it closes
+    if (timeLiveRef.current) return;
     const prevEraId = ctrl.city.era.id;
     const targetEraId = eraAt(ctrl.timeline, year).id;
     const finalizeYearSync = () => {
@@ -419,6 +810,25 @@ export default function RomeTinyGladeApp() {
       if (!ctrl.interior) setRoomLabels([]);
       refreshStats(ctrl, year);
       setEraId(ctrl.city.era.id);
+      if (ctrl.city.era.id !== prevEraId) {
+        rebuildCachesRef.current?.();
+        setTalkState(null);
+        setSelection(null);
+        const pendingEv = pendingEventLaunchRef.current;
+        if (!pendingEv) {
+          eventStageRef.current?.clearStage();
+          setActiveEvent(null);
+          lastEventUiKeyRef.current = "";
+        }
+      }
+      const pendingEv = pendingEventLaunchRef.current;
+      if (pendingEv) {
+        const ev = getHistoricalEvent(pendingEv.eventId);
+        if (ev && eraAt(ctrl.timeline, ev.year).id === ctrl.city.era.id) {
+          pendingEventLaunchRef.current = null;
+          activateEventNowRef.current?.(ev, pendingEv.mode);
+        }
+      }
       setEraBusy(null);
     };
 
@@ -460,17 +870,24 @@ export default function RomeTinyGladeApp() {
     }
     let cancelled = false;
     const engagedAgentIndex =
-      talkState?.who === "resident" && typeof talkState.agentIndex === "number"
+      talkState?.who === "resident" &&
+      typeof talkState.agentIndex === "number" &&
+      companionMode !== "follow_their_day"
         ? talkState.agentIndex
         : null;
     const citizenCode = talkState?.persona.ref;
+    if (controllerRef.current) {
+      controllerRef.current.setEngagedAgents(
+        engagedAgentIndex !== null ? [engagedAgentIndex] : []
+      );
+    }
 
     const pingWorldClock = async () => {
       const ctrl = controllerRef.current;
       if (!ctrl || cancelled) return;
       const sendMs = Date.now();
       try {
-        const res = await fetch("/api/rome/world-clock", {
+        const res = await fetch(withBasePath("/api/rome/world-clock"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           cache: "no-store",
@@ -526,7 +943,7 @@ export default function RomeTinyGladeApp() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [isLoaded, year, talkState]);
+  }, [isLoaded, year, talkState, companionMode]);
 
   useEffect(() => {
     const leaveSession = () => {
@@ -536,7 +953,7 @@ export default function RomeTinyGladeApp() {
         [JSON.stringify({ sessionId: sessionIdRef.current, leave: true })],
         { type: "application/json" }
       );
-      navigator.sendBeacon("/api/rome/world-clock", blob);
+      navigator.sendBeacon(withBasePath("/api/rome/world-clock"), blob);
     };
     window.addEventListener("pagehide", leaveSession);
     return () => {
@@ -998,16 +1415,19 @@ export default function RomeTinyGladeApp() {
     const hourParam = numberParam("hour");
     const freezeParam = params.get("freeze") === "1";
     const clockParam = params.get("clock");
-    if (yearParam !== null)
+    if (yearParam !== null) {
       liveRef.current.year = Math.max(
         MIN_YEAR,
         Math.min(MAX_YEAR, Math.round(yearParam))
       );
+      setYear(liveRef.current.year);
+    }
     if (hourParam !== null)
       liveRef.current.initialHour = ((hourParam % 24) + 24) % 24;
     if (freezeParam) liveRef.current.isPaused = true;
     const startLive =
-      clockParam === "live" || (hourParam === null && !freezeParam && clockParam !== "local");
+      clockParam === "live" ||
+      (hourParam === null && !freezeParam && clockParam !== "local" && yearParam !== null);
     liveRef.current.clockMode = startLive ? "live" : "local";
     const hudRaw = params.get("hud");
     const wantHudHidden = hudRaw === "0" || hudRaw === "false" || hudRaw === "off";
@@ -1036,7 +1456,10 @@ export default function RomeTinyGladeApp() {
         ? storedTheme
         : null;
     if (startTheme) setHudTheme(startTheme);
-    const startWalking = params.get("mode") === "walk";
+    const startWalking = params.get("mode") === "walk" || params.get("mode") === "eyes";
+    const startFirstPerson = params.get("mode") === "eyes";
+    const eventParam = params.get("event");
+    const onboardParam = params.get("onboard");
     const camParam = (params.get("cam") ?? "").split(",").map(Number);
     const camSpec: MusedCityCameraSpec | null =
       camParam.length >= 3 && camParam.every(Number.isFinite)
@@ -1050,6 +1473,26 @@ export default function RomeTinyGladeApp() {
         : null;
     const viewParam =
       ROME_PRESETS.find((preset) => preset.id === params.get("view")) ?? null;
+    const isDirectCapture =
+      wantHudHidden ||
+      freezeParam ||
+      Boolean(camSpec) ||
+      Boolean(viewParam) ||
+      startWalking ||
+      Boolean(eventParam);
+    if (onboardParam === "1") {
+      setForceOnboarding(true);
+    } else if (isDirectCapture || onboardParam === "0") {
+      setSkipAutoOnboarding(true);
+    }
+    if (eventParam) {
+      const requestedEv = getHistoricalEvent(eventParam);
+      if (requestedEv && yearParam === null) {
+        liveRef.current.year = requestedEv.year;
+        liveRef.current.initialHour = requestedEv.hour;
+        liveRef.current.clockMode = "local";
+      }
+    }
     let smoothedFps = 0;
 
     const width = host.clientWidth || window.innerWidth;
@@ -1075,13 +1518,14 @@ export default function RomeTinyGladeApp() {
     const controls = new MapControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.07;
-    controls.minDistance = 20;
+    controls.minDistance = 11;
     controls.maxDistance = Math.min(8800, ROME_PLAN_RADIUS * 1.95);
     controls.maxPolarAngle = Math.PI * 0.475;
     controlsRef.current = controls;
 
     const cancelFly = () => {
       liveRef.current.animatingCam = false;
+      introDriftRef.current = false;
     };
     controls.addEventListener("start", cancelFly);
 
@@ -1114,14 +1558,36 @@ export default function RomeTinyGladeApp() {
     const playerActor = rigFactory.createActor("vilicus", 4242);
     playerActor.root.name = "Rome_Player";
     scene.add(playerActor.root);
+    playerActorRef.current = playerActor;
+
+    const combat = new RomanCombatSystem(rigFactory);
+    scene.add(combat.group);
+    combatRef.current = combat;
+    combat.armory.equipActor(playerActor, playerLoadoutRef.current);
+    combat.setCallbacks({
+      onReward: (ev) => combatRewardHandlerRef.current?.(ev),
+    });
+    const fpViewmodel = combat.armory.createFirstPersonViewmodel();
+    scene.add(fpViewmodel.group);
+    const gearCaches = new WorldGearCacheLayer(combat.armory);
+    scene.add(gearCaches.group);
+    gearCachesRef.current = gearCaches;
+
     const stage = new NotableStage(rigFactory);
     scene.add(stage.group);
     stageRef.current = stage;
+    const eventStage = new HistoricalEventStage(rigFactory, combat.armory);
+    scene.add(eventStage.group);
+    eventStageRef.current = eventStage;
+    const companion = new CompanionController(rigFactory);
+    scene.add(companion.group);
+    companionRef.current = companion;
 
     let cityCtrl: MusedCitySceneController | null = null;
     let pointerDownPos: { x: number; y: number } | null = null;
 
     const walkSurface = new WalkSurface();
+    walkSurfaceRef.current = walkSurface;
     // Bridges are drawn along their paths, not as footprints: remember where they run so the player
     // can cross the river, and how high their decks stand (the engine sets them from the banks).
     let bridgeEra = "";
@@ -1165,27 +1631,29 @@ export default function RomeTinyGladeApp() {
       }
       return null;
     };
-    /** The visible surface under the walker: paving slabs, steps and bridge decks, else the terrain. */
+    /** The visible surface under the walker: baked slabs, steps, bridge decks, and rendered near triangles. */
     const groundAt = (x: number, z: number) => {
       const ctrl = cityCtrl;
       if (!ctrl) return 0;
       const base = ctrl.heightAt(x, z);
-      const feet = walk.grounded ? Math.max(walk.position.y, base) : base;
+      const baked = ctrl.walkHeightAt(x, z, walk.grounded ? walk.position.y : undefined);
+      const feet = walk.grounded ? Math.max(walk.position.y, base) : Math.max(baked, base);
       const deck = bridgeDeckAt(x, z);
-      const ceiling = Math.max(feet + 0.6, deck !== null ? deck + 0.3 : -Infinity);
+      const ceiling = Math.max(feet + 0.6, baked + 0.25, deck !== null ? deck + 0.3 : -Infinity);
       const top = walkSurface.highestBelow(ctrl, x, z, ceiling);
-      if (top !== null) return Math.max(base, top);
-      return deck !== null ? Math.max(base, deck) : base;
+      if (top !== null) return Math.max(base, baked, top);
+      return Math.max(base, baked, deck ?? -Infinity);
     };
-    /** Where to set someone down from the air: the lowest surface that is not under the ground. */
+    /** Where to set someone down from the air: canonical baked walkable floor, refined by rendered near slabs. */
     const settleAt = (x: number, z: number) => {
       const ctrl = cityCtrl;
       if (!ctrl) return 0;
       const base = ctrl.heightAt(x, z);
-      const top = walkSurface.lowestAbove(ctrl, x, z, base - 0.3);
-      if (top !== null) return Math.max(base, top);
+      const baked = ctrl.walkHeightAt(x, z);
+      const top = walkSurface.highestBelow(ctrl, x, z, baked + 0.35);
+      if (top !== null && top >= base - 0.3) return Math.max(base, baked, top);
       const deck = bridgeDeckAt(x, z);
-      return deck !== null ? Math.max(base, deck) : base;
+      return Math.max(base, baked, deck ?? -Infinity);
     };
     // Where the player cannot stand: inside a house, inside a solid monument, or in the river
     // (bridges carry them over). Footprints only: porticoes, arenas and baths stay open.
@@ -1211,13 +1679,40 @@ export default function RomeTinyGladeApp() {
       }
       if (!onBridge && bridgeDeckAt(x, z) !== null) onBridge = true;
       if (onBridge) return false;
-      if (ctrl.city.wetAt([x, z])) return true;
+      if (ctrl.city.wetAt([x, z])) {
+        const ws = ctrl.walkSurface.sample(x, z, yr);
+        if (!ws.walkable || (!ws.onStructure && !ws.onBridge)) return true;
+      }
+      // Baked solid props (noticeboards, stalls, planters, fountains, benches) & low walls/balustrades:
+      // block pedestrian walk-through with a small 0.28 m player radius around the current floor elevation.
+      const refY = walk.grounded ? walk.position.y : undefined;
+      const wsCenter = ctrl.walkSurface.sample(x, z, yr, refY);
+      if (wsCenter.blocked) return true;
+      const pPad = 0.28;
+      for (const [ox, oz] of [[pPad, 0], [-pPad, 0], [0, pPad], [0, -pPad]] as const) {
+        if (ctrl.walkSurface.sample(x + ox, z + oz, yr, refY).blocked) return true;
+      }
       // a platform edge or counter at chest height: walk round to its steps
       return (
         walk.grounded &&
         walkSurface.anyBetween(ctrl, x, z, walk.position.y + 0.6, walk.position.y + 1.9)
       );
     };
+    // Where the player cannot be set down from the air: the same, and anywhere that is not under
+    // open sky. Anything above knee height over the ground there (a pedestal, a column, a wall, a
+    // roof) means arriving inside or under it.
+    const landBlocked = (x: number, z: number) => {
+      if (walkBlocked(x, z)) return true;
+      const ctrl = cityCtrl;
+      if (!ctrl) return false;
+      const floor = settleAt(x, z);
+      // Check human headroom + low overhangs/stalls (4.8 m) without rejecting open-air amphitheatre velaria
+      return walkSurface.anyBetween(ctrl, x, z, floor + 0.6, floor + 4.8);
+    };
+    walkBlockedRef.current = walkBlocked;
+    landBlockedRef.current = landBlocked;
+    groundAtRef.current = groundAt;
+    settleAtRef.current = settleAt;
     const walk: WalkController = new WalkController(
       {
         camera,
@@ -1225,15 +1720,156 @@ export default function RomeTinyGladeApp() {
         heightAt: groundAt,
         spawnHeightAt: settleAt,
         blocked: walkBlocked,
+        spawnBlocked: landBlocked,
       },
       playerActor
     );
     walk.setInteractHandler(() => interactRef.current?.());
+    walk.setCombatCallbacks({
+      onPrimaryAttack: () => {
+        const snap = walk.snapshot();
+        combat.triggerPrimaryAttack({
+          weaponId: playerLoadoutRef.current.mainHand,
+          airborne: snap.airborne,
+          vy: snap.vy,
+          x: snap.x,
+          y: snap.y,
+          z: snap.z,
+          facing: snap.facing,
+        });
+      },
+      onSecondaryChange: (held) => {
+        const snap = walk.snapshot();
+        combat.setSecondaryAction(held, {
+          weaponId: playerLoadoutRef.current.mainHand,
+          offHandId: playerLoadoutRef.current.offHand,
+          x: snap.x,
+          y: snap.y,
+          z: snap.z,
+          aimYaw: snap.aimYaw,
+          aimPitch: snap.aimPitch,
+        });
+      },
+      onDodge: () => {
+        const snap = walk.snapshot();
+        combat.triggerDodgeOrBash({
+          x: snap.x,
+          y: snap.y,
+          z: snap.z,
+          facing: snap.facing,
+          offHandId: playerLoadoutRef.current.offHand,
+          applyPlayerImpulse: (vx, vz) => walk.applyImpulse(vx, vz),
+        });
+      },
+      stepCombat: (ctx) => {
+        const loadout = playerLoadoutRef.current;
+        const out = combat.update({
+          dt: ctx.dt,
+          time: ctx.time,
+          x: ctx.x,
+          y: ctx.y,
+          z: ctx.z,
+          facing: ctx.facing,
+          aimYaw: ctx.aimYaw,
+          aimPitch: ctx.aimPitch,
+          moving: ctx.moving,
+          running: ctx.running,
+          airborne: ctx.airborne,
+          vy: ctx.vy,
+          equipment: loadout,
+          mainHand: loadout.mainHand,
+          heightAt: groundAt,
+          blocked: walkBlocked,
+          applyPlayerImpulse: (vx, vz) => walk.applyImpulse(vx, vz),
+        });
+        fpViewmodel.syncEquipment(loadout.mainHand, loadout.offHand);
+        fpViewmodel.update({
+          camera,
+          visible: walk.enabled && walk.firstPerson,
+          time: ctx.time,
+          moving: ctx.moving,
+          attackProgress: out.attackProgress,
+          attacking: out.attacking,
+          blocking: out.blocking,
+          bowDraw: out.bowDraw,
+        });
+        const bounds = combat.getActiveArenaBounds();
+        return {
+          anim: out.anim,
+          attackProgress: out.attackProgress,
+          shieldRaised: out.shieldRaised,
+          speedMult: out.speedMult,
+          arenaClamp:
+            bounds && bounds.kind !== "open"
+              ? (pos) => {
+                  const dx = pos.x - bounds.cx;
+                  const dz = pos.z - bounds.cz;
+                  const c = Math.cos(-bounds.rot);
+                  const s = Math.sin(-bounds.rot);
+                  const u = dx * c - dz * s;
+                  const v = dx * s + dz * c;
+                  const norm = Math.hypot(
+                    u / Math.max(1, bounds.rx),
+                    v / Math.max(1, bounds.rz)
+                  );
+                  if (norm > 1.0) {
+                    const cu = u / norm;
+                    const cv = v / norm;
+                    const rc = Math.cos(bounds.rot);
+                    const rs = Math.sin(bounds.rot);
+                    pos.x = bounds.cx + cu * rc - cv * rs;
+                    pos.z = bounds.cz + cu * rs + cv * rc;
+                  }
+                }
+              : undefined,
+        };
+      },
+    });
     walkRef.current = walk;
 
     const rebindHeroes = () => {
       if (!cityCtrl) return;
       const heroAgents = new Set<number>();
+      const hiddenCompanionIdx = companion.hiddenCrowdAgentIndex;
+      if (hiddenCompanionIdx !== null) heroAgents.add(hiddenCompanionIdx);
+      for (const combatIdx of combat.getHiddenCrowdAgentIndices()) {
+        heroAgents.add(combatIdx);
+      }
+
+      // During an enclosed Colosseum or Ludus Magnus match, keep stray civilian crowd
+      // pedestrians and hero citizens off the fighting sand (zero change to crowd lockstep!).
+      const activeBounds = combat.getActiveArenaBounds();
+      if (activeBounds && activeBounds.kind !== "open") {
+        const searchR = Math.max(activeBounds.rx, activeBounds.rz) + 14;
+        const c = Math.cos(-activeBounds.rot);
+        const s = Math.sin(-activeBounds.rot);
+        for (let k = 0; k < 28; k++) {
+          const idx = cityCtrl.crowd.nearest(activeBounds.cx, activeBounds.cz, searchR, heroAgents);
+          if (idx < 0) break;
+          const info = cityCtrl.crowd.agentInfo(idx);
+          if (!info) break;
+          const dx = info.x - activeBounds.cx;
+          const dz = info.z - activeBounds.cz;
+          const u = dx * c - dz * s;
+          const v = dx * s + dz * c;
+          const norm = Math.hypot(
+            u / Math.max(1, activeBounds.rx + 4),
+            v / Math.max(1, activeBounds.rz + 4)
+          );
+          if (norm <= 1.05) {
+            heroAgents.add(idx);
+          } else {
+            break;
+          }
+        }
+        heroCitizens.forEach((hero) => {
+          hero.agentIndex = -1;
+          hero.actor.root.visible = false;
+        });
+        cityCtrl.setHeroAgents(heroAgents);
+        return;
+      }
+
       const cx = controls.target.x;
       const cz = controls.target.z;
       heroCitizens.forEach((hero, index) => {
@@ -1249,13 +1885,60 @@ export default function RomeTinyGladeApp() {
     };
     rebindHeroesRef.current = rebindHeroes;
 
+    const rebuildGearCaches = () => {
+      if (!cityCtrl) return;
+      gearCaches.rebuild({
+        ctrl: cityCtrl,
+        year: cityCtrl.year,
+        heightAt: settleAt,
+        blocked: walkBlocked,
+      });
+    };
+    rebuildCachesRef.current = rebuildGearCaches;
+
+    // The ground under the pointer: march down the pointer's ray until it passes under the
+    // ground, then close in on the crossing.
+    const walkRay = new THREE.Raycaster();
+    const walkNdc = new THREE.Vector2();
+    const groundUnder = (clientX: number, clientY: number): { x: number; z: number } | null => {
+      const ctrl = cityCtrl;
+      if (!ctrl) return null;
+      const rect = renderer.domElement.getBoundingClientRect();
+      walkNdc.set(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1
+      );
+      walkRay.setFromCamera(walkNdc, camera);
+      const o = walkRay.ray.origin;
+      const d = walkRay.ray.direction;
+      if (d.y > -1e-3) return null;
+      const under = (t: number) => o.y + d.y * t <= ctrl.heightAt(o.x + d.x * t, o.z + d.z * t);
+      let near = 0;
+      let far = -1;
+      for (let t = 2; t < 60000; t += Math.max(2, t * 0.02)) {
+        if (under(t)) {
+          far = t;
+          break;
+        }
+        near = t;
+      }
+      if (far < 0) return null;
+      for (let i = 0; i < 14; i++) {
+        const mid = (near + far) / 2;
+        if (under(mid)) far = mid;
+        else near = mid;
+      }
+      return { x: o.x + d.x * far, z: o.z + d.z * far };
+    };
+
     const onPointerDown = (e: PointerEvent) => {
       pointerDownPos = { x: e.clientX, y: e.clientY };
     };
     const onPointerUp = (e: PointerEvent) => {
       if (!pointerDownPos || !cityCtrl) return;
-      if (walk.enabled) {
-        // on foot the pointer turns the view; people are met with the interact key
+      if (walk.enabled || liveRef.current.timeControl) {
+        // on foot the pointer turns the view; people are met with the interact key.
+        // Under the time control it only moves the camera: the city is between years.
         pointerDownPos = null;
         return;
       }
@@ -1284,10 +1967,85 @@ export default function RomeTinyGladeApp() {
         liveRef.current.selectedAgentIndex = picked.index;
       }
       setSelection(picked);
+      // mark the spot itself too, with the way down to it (a resident's card has its own)
+      setDropSpot(picked?.kind === "person" ? null : groundUnder(e.clientX, e.clientY));
+      if (picked) {
+        romeAnalytics.track("select", {
+          kind: picked.kind,
+          name:
+            picked.kind === "site"
+              ? picked.site.name
+              : picked.kind === "person"
+                ? picked.person.occupation ?? "resident"
+                : picked.kind === "lot"
+                  ? picked.lot.district ?? "building"
+                  : picked.kind === "atlas"
+                    ? picked.title
+                    : picked.flow.good,
+        });
+      }
       setTalkState(null);
     };
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
     renderer.domElement.addEventListener("pointerup", onPointerUp);
+
+    // One zoom from the whole city down to your own eyes. Zooming in past the closest the map
+    // camera goes sets you down on the street; zooming out past the farthest the street camera
+    // goes lifts you back above. Only a scroll that starts at the limit does it, so a long zoom
+    // never changes view on its own momentum: running into the limit just says what comes next.
+    let zoomLastAt = 0;
+    let zoomStartedAtLimit = false;
+    let zoomPush = 0;
+    let zoomToldAt = 0;
+    const onZoomThrough = (e: WheelEvent) => {
+      const now = performance.now();
+      const fresh = now - zoomLastAt > 260;
+      zoomLastAt = now;
+      if (liveRef.current.suspended || liveRef.current.timeControl || interiorOpenRef.current) return;
+      const delta = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
+      const down = !walk.enabled;
+      const atLimit = down
+        ? delta < 0 && camera.position.distanceTo(controls.target) <= controls.minDistance * 1.05
+        : delta > 0 && walk.cameraDistance >= WALK_FOLLOW_FAR - 0.05;
+      if (fresh) {
+        zoomStartedAtLimit = atLimit;
+        zoomPush = 0;
+      }
+      if (!atLimit) {
+        zoomStartedAtLimit = false;
+        return;
+      }
+      if (!zoomStartedAtLimit) {
+        if (now - zoomToldAt > 6000) {
+          zoomToldAt = now;
+          viewNoticeRef.current?.(
+            down ? "Zoom in once more to step down onto the street" : "Zoom out once more to rise above the city"
+          );
+        }
+        return;
+      }
+      zoomPush += Math.abs(delta);
+      if (zoomPush < 60) return;
+      zoomPush = 0;
+      zoomStartedAtLimit = false;
+      if (down) {
+        setHudViewRef.current?.("foot", undefined, "far");
+      } else {
+        // rise only a little way, so the zoom reads as one continuous move
+        riseNearRef.current = true;
+        setHudViewRef.current?.("above");
+      }
+    };
+
+    // Double-click the city to stand there: on the ground under the pointer, or in front of the
+    // building you clicked (on the camera's side of it), facing it.
+    const onDoubleClick = (e: MouseEvent) => {
+      if (walk.enabled || !cityCtrl || liveRef.current.suspended || liveRef.current.timeControl) return;
+      const spot = groundUnder(e.clientX, e.clientY);
+      if (spot) exploreAtRef.current?.(spot);
+    };
+    renderer.domElement.addEventListener("wheel", onZoomThrough, { passive: true });
+    renderer.domElement.addEventListener("dblclick", onDoubleClick);
 
     Promise.all([loadMusedCityPlan("rome"), fetchBakedWorldState("rome")])
       .then(async ([plan, worldState]) => {
@@ -1297,12 +2055,14 @@ export default function RomeTinyGladeApp() {
         if (liveRef.current.clockMode === "live") {
           liveRef.current.clockOffsetMs = worldState.worldClock.serverNowMs - Date.now();
         }
+        setLoadStage("era");
         const initialCity = await fetchBakedEra(
           worldState.manifest,
           worldState.assetBaseUrl,
           initialEra.id
         );
         if (disposed) return;
+        setLoadStage("scene");
         cityCtrl = buildMusedCityScene(plan, {
           initialCity,
           bakedOnly: true,
@@ -1313,7 +2073,7 @@ export default function RomeTinyGladeApp() {
           clockMode: liveRef.current.clockMode,
           clockOffsetMs: liveRef.current.clockOffsetMs,
           daySeconds: worldState.worldClock.daySeconds,
-          maxPeople: 1600,
+          maxPeople: 6800,
           shadowMapSize: 2048,
         });
         controllerRef.current = cityCtrl;
@@ -1328,17 +2088,19 @@ export default function RomeTinyGladeApp() {
         cityCtrl.placeCamera(
           camera,
           {
-            x: forumSite?.x ?? 0,
-            z: forumSite?.z ?? 0,
-            distance: 215,
-            pitch: -38,
-            heading: 32,
+            x: (forumSite?.x ?? 0) + 12,
+            z: (forumSite?.z ?? 0) + 18,
+            distance: 138,
+            pitch: -33,
+            heading: 28,
           },
           initTarget
         );
         controls.target.copy(initTarget);
         controls.update();
+        introDriftRef.current = !isDirectCapture;
         rebindHeroes();
+        rebuildGearCaches();
 
         const builtCtrl = cityCtrl;
         const jumpTo = (spec: MusedCityCameraSpec, landmarkId?: string) => {
@@ -1375,7 +2137,32 @@ export default function RomeTinyGladeApp() {
         if (wantHudHidden) setHudHidden(true);
         setCityPlan(plan);
         setEraId(cityCtrl.city.era.id);
-        if (startWalking) setViewMode("walk");
+        if (eventParam) {
+          const requestedEv = getHistoricalEvent(eventParam);
+          if (requestedEv) {
+            if (yearParam === null) setYear(requestedEv.year);
+            window.setTimeout(() => {
+              if (!disposed) {
+                startHistoricalEventRef.current?.(
+                  requestedEv.id,
+                  startFirstPerson ? "eyes" : startWalking ? "foot" : "above"
+                );
+              }
+            }, 60);
+          } else if (startWalking) {
+            setViewMode("walk");
+          }
+        } else if (startWalking) {
+          if (startFirstPerson) pendingWalkRef.current = { camera: "eyes" };
+          setViewMode("walk");
+        } else if (!isDirectCapture && yearParam === null) {
+          // Fresh arrival on 13 March, 44 BC: stage all five live Forum Romanum scenes
+          // immediately below the opening aerial camera so the user watches them unfold live!
+          const openingEv = defaultOpeningEvent();
+          const openingSnap = eventStage.loadEvent(openingEv, cityCtrl, walkSurface);
+          setActiveEvent(openingSnap);
+          lastEventUiKeyRef.current = `${openingSnap.eventId}:0:init`;
+        }
 
         window.__tgReview = {
           ready: true,
@@ -1414,10 +2201,13 @@ export default function RomeTinyGladeApp() {
           },
           calendar: () => controllerRef.current?.calendar ?? null,
           cityEconomy: () => controllerRef.current?.cityEconomy() ?? null,
-          setYear: (nextYear) =>
-            setYear(
-              Math.max(MIN_YEAR, Math.min(MAX_YEAR, Math.round(nextYear)))
-            ),
+          setYear: (nextYear) => {
+            const clamped = Math.max(MIN_YEAR, Math.min(MAX_YEAR, Math.round(nextYear)));
+            if (clamped !== Math.round(liveRef.current.year)) {
+              romeAnalytics.track("year", { from: Math.round(liveRef.current.year), to: clamped });
+            }
+            setYear(clamped);
+          },
           setPaused: (paused) => {
             if (paused) {
               liveRef.current.clockMode = "local";
@@ -1520,6 +2310,8 @@ export default function RomeTinyGladeApp() {
             setTalkState({
               who: "resident",
               agentIndex: picked.index,
+              originX: picked.x,
+              originZ: picked.z,
               persona: buildTalkPersona(picked.person, {
                 ref: picked.person.citizen?.code ?? `agent-${picked.index}`,
                 x: picked.x,
@@ -1532,6 +2324,33 @@ export default function RomeTinyGladeApp() {
             });
             return true;
           },
+          talkToNotable: (id) => talkToNotableRef.current?.(id) ?? false,
+          setCompanionMode: (mode) => setCompanionMode(mode),
+          companionState: () => {
+            const activeTalk = talkStateRef.current;
+            if (!activeTalk) return null;
+            if (activeTalk.notableId) {
+              const staged = stage.find(activeTalk.notableId);
+              if (!staged) return null;
+              return {
+                kind: "notable",
+                id: activeTalk.notableId,
+                name: staged.now.name,
+                mode: companionModeRef.current,
+                x: staged.x,
+                y: staged.y,
+                z: staged.z,
+              };
+            }
+            const pose = companion.snapshot();
+            return pose
+              ? {
+                  kind: activeTalk.who,
+                  name: activeTalk.persona.name,
+                  ...pose,
+                }
+              : null;
+          },
           setTheme: (theme) => {
             if (!isHudThemeId(theme)) return false;
             setHudTheme(theme);
@@ -1539,9 +2358,24 @@ export default function RomeTinyGladeApp() {
           },
           setViewMode: (mode) => setViewMode(mode),
           openTimeMachine: (open = true) => {
-            liveRef.current.suspended = open;
-            setTimeMachineOpen(open);
+            if (open) openTimeControlRef.current?.();
+            else leaveTimeControlRef.current?.(null);
           },
+          forkRealityPreset: (preset, forkYear) => {
+            const ctrl = controllerRef.current;
+            if (!ctrl) return null;
+            const branch = ctrl.forkRealityPreset(preset, { forkYear });
+            ctrl.setReality(branch.id);
+            return branch.id;
+          },
+          setReality: (branchId) => {
+            const ctrl = controllerRef.current;
+            if (!ctrl) return false;
+            ctrl.setReality(branchId);
+            return true;
+          },
+          activeRealityId: () => controllerRef.current?.activeRealityId ?? "baseline",
+          realityVisualStats: () => controllerRef.current?.realityVisualStats() ?? null,
           walkState: () =>
             walk.enabled
               ? {
@@ -1553,6 +2387,80 @@ export default function RomeTinyGladeApp() {
                 }
               : null,
           walkTo: (x, z) => walk.teleport(x, z),
+          enterColosseumBattle: (kind = "waves", opponentArchetype = "murmillo") => {
+            startArenaBattleRef.current?.({
+              kind,
+              opponentArchetype,
+              jumpToColosseum: true,
+            });
+            return true;
+          },
+          combatState: () => combat.snapshot(),
+          equipLoadout: (patch) => {
+            const next: CharacterCombatLoadout = {
+              ...playerLoadoutRef.current,
+              ...patch,
+            };
+            playerLoadoutRef.current = next;
+            combat.armory.equipActor(playerActor, next);
+          },
+          getPlayerLoadout: () => ({ ...playerLoadoutRef.current }),
+          getGearCaches: () => gearCaches.getCaches(),
+          collectNearestCache: () => {
+            const origin = walk.enabled
+              ? { x: walk.position.x, z: walk.position.z }
+              : { x: controls.target.x, z: controls.target.z };
+            const near = gearCaches.nearestUncollected(origin.x, origin.z);
+            if (!near) return null;
+            window.dispatchEvent(
+              new CustomEvent("rome-cache-collect", { detail: { cacheId: near.id } })
+            );
+            return near;
+          },
+          resetPlayerGear: () => {
+            const empty: CharacterCombatLoadout = {
+              ...defaultPlayerEquipment(),
+              mainHand: null,
+            };
+            playerLoadoutRef.current = empty;
+            combat.armory.equipActor(playerActor, empty);
+            gearCaches.syncCollected(new Set());
+            window.dispatchEvent(new Event("rome-gear-reset"));
+          },
+          attackOnce: () => {
+            const snap = walk.enabled
+              ? walk.snapshot()
+              : { x: playerActor.root.position.x, y: playerActor.root.position.y, z: playerActor.root.position.z, facing: playerActor.root.rotation.y, airborne: false, vy: 0 };
+            return combat.triggerPrimaryAttack({
+              weaponId: playerLoadoutRef.current.mainHand,
+              airborne: snap.airborne,
+              vy: snap.vy,
+              x: snap.x,
+              y: snap.y,
+              z: snap.z,
+              facing: snap.facing,
+            });
+          },
+          auditArmoryGeometries: () => combat.armory.auditAllGeometries(),
+          eventIds: HISTORICAL_EVENTS.map((ev) => ev.id),
+          startEvent: (eventId, mode = "eyes") => {
+            const ev = getHistoricalEvent(eventId);
+            if (!ev) return false;
+            startHistoricalEventRef.current?.(eventId, mode);
+            return true;
+          },
+          stopEvent: () => stopHistoricalEventRef.current?.(),
+          eventState: () => eventStage.getSnapshot(),
+          jumpEventAct: (actIndex) => eventStage.jumpToAct(actIndex),
+          watchVignette: (vignetteId, mode) =>
+            watchEventVignetteRef.current?.(vignetteId, mode),
+          eventAuditActors: () => eventStage.getAuditActors(),
+          eventCostumeDiagnostics: () => eventStage.getCostumeDiagnostics(),
+          openOnboarding: (step = "welcome") => {
+            window.dispatchEvent(
+              new CustomEvent("rome-guide-open", { detail: { step } })
+            );
+          },
           renderInfo: () => ({
             calls: renderer.info.render.calls,
             triangles: renderer.info.render.triangles,
@@ -1567,10 +2475,21 @@ export default function RomeTinyGladeApp() {
           if (!disposed && cityCtrl) refreshStats(cityCtrl, cityCtrl.year);
         });
         setIsLoaded(true);
+        romeAnalytics.track("ready", {
+          load_ms: Math.round(romeAnalytics.elapsed() * 1000),
+          era: cityCtrl.city.era.id,
+          year: Math.round(cityCtrl.year),
+          buildings: cityCtrl.city.stats.buildings,
+          landmarks: cityCtrl.city.sites.length,
+        });
       })
       .catch((error: unknown) => {
         if (disposed) return;
-        console.error("Unable to load Tiny Glade Rome", error);
+        console.error("Unable to load Historical Rome", error);
+        romeAnalytics.track("error", {
+          stage: "world_load",
+          message: error instanceof Error ? error.message.slice(0, 120) : "load_failed",
+        });
         setLoadFailed(true);
       });
 
@@ -1632,6 +2551,16 @@ export default function RomeTinyGladeApp() {
           controls.target.lerp(pos, Math.min(1, rawDt * 6));
           camera.position.copy(controls.target).add(offset);
         }
+      } else if (introDriftRef.current && dt > 0) {
+        const offset = camera.position.clone().sub(controls.target);
+        const angle = dt * 0.028;
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+        const nx = offset.x * cosA - offset.z * sinA;
+        const nz = offset.x * sinA + offset.z * cosA;
+        offset.x = nx;
+        offset.z = nz;
+        camera.position.copy(controls.target).add(offset);
       }
       if (!walking) controls.update();
 
@@ -1651,16 +2580,138 @@ export default function RomeTinyGladeApp() {
         heroGroup.visible = camDist < 420 && liveRef.current.year <= 600;
         stage.sync(cityCtrl, cityCtrl.year, walkBlocked);
         stage.group.visible = camDist < 900;
-        if (stage.group.visible) stage.update(dt, simElapsed, settleAt);
+        if (eventStage.currentEvent) {
+          eventStage.update(
+            rawDt,
+            walking
+              ? { x: walk.position.x, y: walk.position.y, z: walk.position.z }
+              : null
+          );
+        }
+        gearCaches.group.visible = camDist < 650;
+        if (gearCaches.group.visible) gearCaches.update(now * 0.001);
+
+        const playerSpatial: PlayerSpatialState | null = walking
+          ? (() => {
+              const snap = walk.snapshot();
+              return {
+                x: snap.x,
+                y: snap.y,
+                z: snap.z,
+                facing: snap.facing,
+                moving: snap.moving,
+                running: snap.running,
+              };
+            })()
+          : null;
+
+        const activeTalkNow = talkStateRef.current;
+        const activeModeNow: CompanionMode = walking
+          ? companionModeRef.current
+          : companionModeRef.current === "walk_with_me"
+            ? "wait_here"
+            : companionModeRef.current;
+
+        const crowdSchedulePose =
+          activeTalkNow &&
+          !activeTalkNow.notableId &&
+          typeof activeTalkNow.agentIndex === "number"
+            ? (() => {
+                const inf = cityCtrl.crowd.agentInfo(activeTalkNow.agentIndex);
+                return inf
+                  ? {
+                      x: inf.x,
+                      y: inf.y,
+                      z: inf.z,
+                      heading: inf.heading,
+                      walking: inf.walking,
+                      talking: inf.talking,
+                      inside: Boolean(inf.inside),
+                    }
+                  : null;
+              })()
+            : null;
+
+        const companionPose = companion.update({
+          dt: rawDt,
+          time: now * 0.001,
+          player: playerSpatial,
+          cameraPos: !walking ? camera.position : null,
+          crowdSchedulePose,
+          heightAt: groundAt,
+          blocked: walkBlocked,
+        });
+
+        if (activeTalkNow?.notableId) {
+          const em = companion.getEmoteState();
+          stage.setActiveConversation({
+            notableId: activeTalkNow.notableId,
+            mode: activeModeNow,
+            emote: em.emote,
+            emoteRemaining: em.remaining,
+          });
+        } else {
+          stage.setActiveConversation(null);
+        }
+
+        if (stage.group.visible || activeTalkNow?.notableId) {
+          stage.update(rawDt, activeTalkNow?.notableId ? now * 0.001 : simElapsed, settleAt, {
+            player: playerSpatial,
+            cameraFocus: !walking ? { x: camera.position.x, z: camera.position.z } : null,
+            blocked: walkBlocked,
+          });
+        }
+
         if (walking) {
+          if (activeTalkNow?.notableId) {
+            const st = stage.find(activeTalkNow.notableId);
+            walk.lookTarget = st ? { x: st.x, z: st.z } : null;
+          } else if (companionPose) {
+            walk.lookTarget = { x: companionPose.x, z: companionPose.z };
+          } else {
+            walk.lookTarget = null;
+          }
           // keep the detailed figures gathered round the player as they move through the city
           heroRebindAccum += rawDt;
-          if (heroRebindAccum > 3) {
+          const rebindInterval = combat.getActiveArenaBounds()?.kind !== "open" ? 1.0 : 3.0;
+          if (heroRebindAccum > rebindInterval) {
             heroRebindAccum = 0;
             rebindHeroes();
           }
         }
-        if (heroGroup.visible || stage.group.visible || walking) {
+        if (!walking) {
+          fpViewmodel.group.visible = false;
+          if (combat.getActiveNpcCount() > 0) {
+            const loadout = playerLoadoutRef.current;
+            combat.update({
+              dt: rawDt,
+              time: now * 0.001,
+              x: controls.target.x,
+              y: groundAt(controls.target.x, controls.target.z),
+              z: controls.target.z,
+              facing: 0,
+              aimYaw: 0,
+              aimPitch: 0,
+              moving: false,
+              running: false,
+              airborne: false,
+              vy: 0,
+              equipment: loadout,
+              mainHand: loadout.mainHand,
+              heightAt: groundAt,
+              blocked: walkBlocked,
+              applyPlayerImpulse: () => {},
+            });
+          }
+        }
+        if (
+          heroGroup.visible ||
+          stage.group.visible ||
+          eventStage.currentEvent !== null ||
+          walking ||
+          companion.activeSpec ||
+          combat.getActiveNpcCount() > 0
+        ) {
           rigFactory.sharedUniforms.uSunDir.value.copy(sunDirVec);
           if (cityCtrl.sunLight) {
             rigFactory.sharedUniforms.uSunColor.value.copy(
@@ -1687,37 +2738,160 @@ export default function RomeTinyGladeApp() {
             }
             hc.actor.root.visible = true;
             hc.actor.root.position.set(info.x, info.y, info.z);
-            hc.actor.root.rotation.y = info.heading;
+            let heading = info.heading;
+            let anim: CharacterAnimState = info.walking ? "walk" : info.talking ? "chat" : hc.anim;
+            let lookYaw = Math.sin(heroAnimClock * 0.7 + hc.phase) * 0.22;
+            // Familiar residents you've talked to on civs.mused.com glance over and wave as you pass!
+            if (playerSpatial && info.citizen?.code && knownCitizenRefsRef.current.has(info.citizen.code)) {
+              const dist = Math.hypot(playerSpatial.x - info.x, playerSpatial.z - info.z);
+              if (dist < 6.5) {
+                const toPlayer = Math.atan2(playerSpatial.x - info.x, playerSpatial.z - info.z);
+                const rel = Math.atan2(Math.sin(toPlayer - heading), Math.cos(toPlayer - heading));
+                lookYaw = Math.max(-0.75, Math.min(0.75, rel));
+                if (!info.walking) {
+                  heading = toPlayer;
+                  anim = "wave";
+                }
+              }
+            }
+            hc.actor.root.rotation.y = heading;
             hc.actor.applyPose(dt, {
-              anim: info.walking ? "walk" : info.talking ? "chat" : hc.anim,
+              anim,
               time: heroAnimClock + hc.phase,
               moveSpeed: info.walking ? hc.speed : 0,
-              lookYaw: Math.sin(heroAnimClock * 0.7 + hc.phase) * 0.22,
+              lookYaw,
               lookPitch: 0,
               phase: hc.phase,
             });
           }
         }
 
-        // Project floating overhead route pins & cutaway room labels at ~15Hz for crisp HUD alignment
+        // Project floating overhead route pins, cutaway room labels & live 3D speech bubble at ~15Hz
         uiSyncAccum += rawDt;
         if (uiSyncAccum >= 0.08) {
           uiSyncAccum = 0;
           const cw = host.clientWidth || window.innerWidth;
           const ch = host.clientHeight || window.innerHeight;
           setDisplayHour(curHour);
+
+          const evSnap = eventStage.getSnapshot();
+          const evKey = evSnap && evSnap.eventId
+            ? `${evSnap.eventId}:${evSnap.actIndex}:${evSnap.playing ? 1 : 0}:${Math.round(evSnap.progress * 200)}:${evSnap.playerDistanceM ?? -1}:${evSnap.reachedHeart ? 1 : 0}:${evSnap.completed ? 1 : 0}:${evSnap.actsWitnessed.length}:${evSnap.activeVignetteId ?? ""}`
+            : "";
+          if (evKey !== lastEventUiKeyRef.current) {
+            lastEventUiKeyRef.current = evKey;
+            setActiveEvent(evSnap && evSnap.eventId ? evSnap : null);
+          }
+
+          if (eventStage.currentEvent && !interiorOpenRef.current) {
+            const bubbles = eventStage.getProjectedSpeechBubbles(camera, cw, ch);
+            const speechKey = bubbles
+              .map((b) => `${b.id}@${Math.round(b.screenX / 4)},${Math.round(b.screenY / 4)}`)
+              .join("|");
+            if (speechKey !== lastSpeechUiKeyRef.current) {
+              lastSpeechUiKeyRef.current = speechKey;
+              setEventSpeechBubbles(bubbles);
+            }
+          } else if (lastSpeechUiKeyRef.current !== "") {
+            lastSpeechUiKeyRef.current = "";
+            setEventSpeechBubbles([]);
+          }
+
+          const speech = talkSpeechRef.current;
+          if (speech && activeTalkNow && (speech.thinking || now < speech.expiresAt)) {
+            let bx: number | null = null;
+            let by = 0;
+            let bz = 0;
+            if (activeTalkNow.notableId) {
+              const st = stage.find(activeTalkNow.notableId);
+              if (st) {
+                bx = st.x;
+                by = st.y + 2.25;
+                bz = st.z;
+              }
+            } else if (companionPose) {
+              bx = companionPose.x;
+              by = companionPose.y + 2.25;
+              bz = companionPose.z;
+            } else if (typeof activeTalkNow.agentIndex === "number") {
+              const inf = cityCtrl.crowd.agentInfo(activeTalkNow.agentIndex);
+              if (inf) {
+                bx = inf.x;
+                by = inf.y + 2.25;
+                bz = inf.z;
+              }
+            }
+            if (bx !== null) {
+              const pv = new THREE.Vector3(bx, by, bz).project(camera);
+              if (pv.z >= -1 && pv.z <= 1 && Math.abs(pv.x) <= 0.96 && Math.abs(pv.y) <= 0.92) {
+                setSpeechBubble({
+                  x: (pv.x * 0.5 + 0.5) * cw,
+                  y: (-pv.y * 0.5 + 0.5) * ch,
+                  speaker: speech.speaker,
+                  text: speech.text,
+                  thinking: speech.thinking,
+                });
+              } else {
+                setSpeechBubble((prev) => (prev ? null : prev));
+              }
+            } else {
+              setSpeechBubble((prev) => (prev ? null : prev));
+            }
+          } else {
+            if (speech && !speech.thinking && now >= speech.expiresAt) {
+              talkSpeechRef.current = null;
+            }
+            setSpeechBubble((prev) => (prev ? null : prev));
+          }
           if (liveRef.current.selectedAgentIndex >= 0 && !cityCtrl.interior) {
             setRouteBadges(cityCtrl.projectSelectedRouteBadges(camera, cw, ch));
           } else {
             setRouteBadges((prev) => (prev.length ? [] : prev));
           }
+          const leftInset = liveRef.current.leftPanelOpen ? 410 : 24;
+          const rightInset = liveRef.current.rightPanelOpen ? 390 : 24;
           if (cityCtrl.interior) {
-            setRoomLabels(cityCtrl.projectInteriorRoomLabels(camera, cw, ch));
+            setRoomLabels(
+              cityCtrl.projectInteriorRoomLabels(camera, cw, ch, {
+                leftInset,
+                rightInset,
+              })
+            );
             setAtlasLabels((prev) => (prev.length ? [] : prev));
           } else {
             setRoomLabels((prev) => (prev.length ? [] : prev));
             if (liveRef.current.showLabels && !walking) {
-              setAtlasLabels(cityCtrl.projectAtlasLabels(camera, cw, ch));
+              const avoidBoxes: { x: number; y: number; hw: number; hh: number }[] = [];
+              if (liveRef.current.timeControl) {
+                // the time control's reading and timeline lie over the city: no name sits under them
+                for (const card of document.querySelectorAll(".tm-read, .tm-slab")) {
+                  const r = card.getBoundingClientRect();
+                  avoidBoxes.push({
+                    x: r.left + r.width / 2,
+                    y: r.top + r.height / 2,
+                    hw: r.width / 2 + 8,
+                    hh: r.height / 2 + 8,
+                  });
+                }
+              }
+              if (stage.group.visible) {
+                const pv = new THREE.Vector3();
+                for (const n of stage.list()) {
+                  pv.set(n.x, n.y + 2.1, n.z).project(camera);
+                  if (pv.z >= -1 && pv.z <= 1 && pv.x >= -1 && pv.x <= 1 && pv.y >= -1 && pv.y <= 1) {
+                    const sx = (pv.x * 0.5 + 0.5) * cw;
+                    const sy = (-pv.y * 0.5 + 0.5) * ch;
+                    avoidBoxes.push({ x: sx, y: sy - 16, hw: 112, hh: 26 });
+                  }
+                }
+              }
+              setAtlasLabels(
+                cityCtrl.projectAtlasLabels(camera, cw, ch, {
+                  leftInset,
+                  rightInset,
+                  avoidBoxes,
+                })
+              );
             } else {
               setAtlasLabels((prev) => (prev.length ? [] : prev));
             }
@@ -1745,13 +2919,29 @@ export default function RomeTinyGladeApp() {
       window.removeEventListener("resize", onResize);
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
+      renderer.domElement.removeEventListener("wheel", onZoomThrough);
+      renderer.domElement.removeEventListener("dblclick", onDoubleClick);
       controls.removeEventListener("start", cancelFly);
       controls.dispose();
       walk.dispose();
       walkSurface.reset();
       stage.dispose();
+      eventStage.dispose();
+      companion.dispose();
+      gearCaches.dispose();
+      combat.dispose();
       walkRef.current = null;
+      playerActorRef.current = null;
+      combatRef.current = null;
+      gearCachesRef.current = null;
+      rebuildCachesRef.current = null;
       stageRef.current = null;
+      eventStageRef.current = null;
+      companionRef.current = null;
+      walkBlockedRef.current = null;
+      landBlockedRef.current = null;
+      groundAtRef.current = null;
+      settleAtRef.current = null;
       cityCtrl?.dispose();
       rigFactory.dispose();
       post.dispose();
@@ -1768,6 +2958,7 @@ export default function RomeTinyGladeApp() {
     const clamped = (idx + tour.stops.length) % tour.stops.length;
     setTourStopIdx(clamped);
     const stop = tour.stops[clamped];
+    romeAnalytics.track("tour_step", { stop_index: clamped, stop_id: stop.id });
     if (year !== 320) commitYear(320);
     flyToSpec(
       {
@@ -1796,6 +2987,8 @@ export default function RomeTinyGladeApp() {
     };
     setTalkState({
       who: "guide",
+      originX: stop?.x,
+      originZ: stop?.z,
       persona: buildTalkPersona(guidePerson, {
         ref: "guide",
         x: stop?.x,
@@ -1807,12 +3000,146 @@ export default function RomeTinyGladeApp() {
     });
   };
 
+  /** Resolve live world position & place label for whoever the user is currently talking to. */
+  const resolveTalkLocation = () => {
+    const activeTalk = talkStateRef.current;
+    const ctrl = controllerRef.current;
+    const walk = walkRef.current;
+    let x = activeTalk?.originX ?? controlsRef.current?.target.x ?? 0;
+    let z = activeTalk?.originZ ?? controlsRef.current?.target.z ?? 0;
+    if (activeTalk?.notableId) {
+      const staged = stageRef.current?.find(activeTalk.notableId);
+      if (staged) {
+        x = staged.x;
+        z = staged.z;
+      }
+    } else {
+      const pose = companionRef.current?.snapshot();
+      if (pose) {
+        x = pose.x;
+        z = pose.z;
+      } else if (typeof activeTalk?.agentIndex === "number" && ctrl) {
+        const inf = ctrl.crowd.agentInfo(activeTalk.agentIndex);
+        if (inf) {
+          x = inf.x;
+          z = inf.z;
+        }
+      } else if (walk?.enabled) {
+        x = walk.position.x;
+        z = walk.position.z;
+      }
+    }
+    let currentPlace = playerHudCtxRef.current.placeName;
+    if (ctrl) {
+      const yr = Math.round(ctrl.year);
+      const siteIdx = ctrl.places.siteAt(x, z, yr);
+      if (siteIdx >= 0) {
+        currentPlace = ctrl.city.sites[siteIdx].name.replace(/\s*\(.*\)$/, "");
+      } else {
+        const atlas = ctrl.selectAtlasPoint(x, z);
+        if (atlas?.kind === "atlas") {
+          currentPlace = atlas.street?.name ?? atlas.zone?.name ?? atlas.title;
+        }
+      }
+    }
+    return { x, z, currentPlace };
+  };
+
+  /** Build fresh live persona + visitor identity + civs.mused.com memory + 3D walking state on every turn. */
+  const buildLiveTalkPayload = (messages: TalkMessage[]): LiveTalkPayload => {
+    const activeTalk = talkStateRef.current;
+    if (!activeTalk) {
+      return {
+        persona: { name: "Resident", year, city_name: "Rome" },
+      };
+    }
+    const ctrl = controllerRef.current;
+    const walk = walkRef.current;
+    const yr = ctrl ? Math.round(ctrl.year) : year;
+    const hr = ctrl ? ctrl.hour : displayHour;
+    const { x, z, currentPlace } = resolveTalkLocation();
+
+    const nearby = ctrl
+      ? ctrl.city.sites
+          .filter((s) => yr >= s.from && yr < s.to)
+          .sort(
+            (a, b) =>
+              Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)
+          )
+          .slice(0, 8)
+          .map((s) => `${s.name} (${s.type.replace(/_/g, " ")})`)
+      : activeTalk.persona.nearby;
+
+    const livePersona: TalkPersona = {
+      ...activeTalk.persona,
+      year: yr,
+      clock: formatClock(hr),
+      nearby,
+    };
+
+    const walking = Boolean(walk?.enabled);
+    const snap = walking && walk ? walk.snapshot() : null;
+    const modeNow = companionModeRef.current;
+    const interactionMode: CompanionInteractionMode = !walking
+      ? modeNow === "follow_their_day"
+        ? "strolling"
+        : "aerial"
+      : modeNow === "walk_with_me"
+        ? "walking_together"
+        : modeNow === "follow_their_day"
+          ? "strolling"
+          : "standing_together";
+
+    const distance_m = snap
+      ? Math.round(Math.hypot(snap.x - x, snap.z - z) * 10) / 10
+      : undefined;
+
+    const enriched = buildEnrichedTalkContext({
+      cityId: ROME_CITY_ID,
+      persona: livePersona,
+      messages,
+      runtime: {
+        carrying: playerHudCtxRef.current.carrying,
+        activeErrand: playerHudCtxRef.current.activeErrand,
+        currentPlace,
+      },
+      interaction: {
+        mode: interactionMode,
+        distance_m,
+        player_moving: snap?.moving ?? false,
+        companion_following: walking && modeNow === "walk_with_me",
+        current_place: currentPlace,
+      },
+    });
+
+    return {
+      ...enriched,
+      currentPlace,
+    };
+  };
+
+  /** Drop straight into Walk Mode beside the character you're talking to without closing the chat. */
+  const walkWithActiveCharacter = () => {
+    setCompanionMode("walk_with_me");
+    companionModeRef.current = "walk_with_me";
+    if (viewModeRef.current !== "walk") {
+      closeLotInterior();
+      controllerRef.current?.clearSelectedRoute();
+      liveRef.current.selectedAgentIndex = -1;
+      setFollowSelected(false);
+      setRouteBadges([]);
+      setSelection(null);
+      setViewMode("walk");
+    }
+  };
+
   // --- HUD wiring -----------------------------------------------------------------------------------------
 
   /** Change the year. Crossing into another era fetches its canonical pre-baked world bundle. */
   const commitYear = (nextYear: number) => {
     const clamped = Math.max(MIN_YEAR, Math.min(MAX_YEAR, Math.round(nextYear)));
     if (clamped === year) return;
+    romeAnalytics.track("year", { from: Math.round(year), to: clamped });
     const ctrl = controllerRef.current;
     if (ctrl && eraAt(ctrl.timeline, clamped).id !== ctrl.city.era.id) {
       setEraBusy(`Loading Rome for ${formatYear(clamped)}`);
@@ -1852,16 +3179,259 @@ export default function RomeTinyGladeApp() {
 
   const changeViewMode = (mode: ViewMode) => {
     if (mode === "walk") {
-      // street level starts clean: no dossier, cutaway or followed resident
+      // Street level clears the aerial dossier/cutaway, but keeps an active conversation open
+      // so you can step straight onto the street and walk around with the character!
       closeLotInterior();
       controllerRef.current?.clearSelectedRoute();
       liveRef.current.selectedAgentIndex = -1;
       setFollowSelected(false);
       setRouteBadges([]);
       setSelection(null);
-      setTalkState(null);
+      setDropSpot(null);
+      if (talkStateRef.current) {
+        setCompanionMode("walk_with_me");
+      }
+    } else if (walkRef.current?.enabled) {
+      // rising again: leave the mark where you stood, so one click sets you back down there
+      const stood = walkRef.current.snapshot();
+      setDropSpot({ x: stood.x, z: stood.z });
     }
     setViewMode(mode);
+  };
+
+  const activateEventNow = (ev: HistoricalEventDef, mode: HudView) => {
+    const ctrl = controllerRef.current;
+    const evStage = eventStageRef.current;
+    if (!ctrl || !evStage) return;
+    introDriftRef.current = false;
+    closeLotInterior();
+    setSelection(null);
+    setTalkState(null);
+    applyHourChoice(ev.hour, "");
+    const snap = evStage.loadEvent(ev, ctrl, walkSurfaceRef.current ?? undefined);
+    lastEventUiKeyRef.current = `${snap.eventId}:${snap.actIndex}:init`;
+    setActiveEvent(snap);
+    romeAnalytics.track("historical_event", {
+      event_id: ev.id,
+      year: ev.year,
+      mode,
+    });
+    if (mode === "above") {
+      const spec = evStage.resolveWatchCameraSpec(null);
+      if (spec) {
+        const wasWalking = Boolean(walkRef.current?.enabled);
+        if (wasWalking) {
+          pendingAerialSpecRef.current = spec;
+          changeViewMode("aerial");
+        } else {
+          flyToSpec(spec);
+        }
+      }
+    } else {
+      const clearPose = evStage.resolveFirstPersonSpawn(null);
+      const faceX = snap.vignettes[0]?.x ?? snap.center.x;
+      const faceZ = snap.vignettes[0]?.z ?? snap.center.z;
+      const spawn = clearPose
+        ? { x: clearPose.x, z: clearPose.z, face: { x: faceX, z: faceZ } }
+        : { x: snap.center.x + 8, z: snap.center.z + 8, face: { x: faceX, z: faceZ } };
+      setHudView(mode, spawn);
+    }
+  };
+
+  const startHistoricalEvent = (eventId: string, mode: HudView) => {
+    const ev = getHistoricalEvent(eventId);
+    const ctrl = controllerRef.current;
+    if (!ev || !ctrl) return;
+    userEndedEventRef.current = false;
+    introDriftRef.current = false;
+    const targetEraId = eraAt(ctrl.timeline, ev.year).id;
+    if (targetEraId === ctrl.city.era.id) {
+      pendingEventLaunchRef.current = null;
+      if (Math.round(ctrl.year) !== ev.year) {
+        ctrl.setYear(ev.year);
+      }
+      if (Math.round(year) !== ev.year) {
+        commitYear(ev.year);
+      }
+      activateEventNow(ev, mode);
+    } else {
+      pendingEventLaunchRef.current = { eventId: ev.id, mode };
+      commitYear(ev.year);
+    }
+  };
+
+  const stopHistoricalEvent = () => {
+    userEndedEventRef.current = true;
+    pendingEventLaunchRef.current = null;
+    eventStageRef.current?.clearStage();
+    lastEventUiKeyRef.current = "";
+    lastSpeechUiKeyRef.current = "";
+    setActiveEvent(null);
+    setEventSpeechBubbles([]);
+  };
+
+  const watchEventVignette = (vignetteId: string | null, mode?: HudView) => {
+    const evStage = eventStageRef.current;
+    const ctrl = controllerRef.current;
+    if (!evStage || !ctrl || !evStage.currentEvent) return;
+    introDriftRef.current = false;
+    evStage.setActiveVignette(vignetteId);
+    const snap = evStage.getSnapshot();
+    if (!snap) return;
+    setActiveEvent(snap);
+    const targetMode: HudView =
+      mode ?? (walkRef.current?.enabled ? (walkRef.current.firstPerson ? "eyes" : "foot") : "above");
+    if (targetMode === "above") {
+      const spec = evStage.resolveWatchCameraSpec(vignetteId);
+      if (spec) {
+        if (walkRef.current?.enabled) {
+          pendingAerialSpecRef.current = spec;
+          changeViewMode("aerial");
+        } else {
+          flyToSpec(spec);
+        }
+      }
+      return;
+    }
+    const clearPose = evStage.resolveFirstPersonSpawn(vignetteId);
+    const vig = vignetteId ? snap.vignettes.find((v) => v.id === vignetteId) : snap.vignettes[0];
+    const faceX = vig?.x ?? snap.center.x;
+    const faceZ = vig?.z ?? snap.center.z;
+    const spawn = clearPose
+      ? { x: clearPose.x, z: clearPose.z, face: { x: faceX, z: faceZ } }
+      : { x: faceX + 6, z: faceZ + 6, face: { x: faceX, z: faceZ } };
+    setHudView(targetMode, spawn);
+  };
+
+  const setEventView = (mode: HudView) => {
+    const ctrl = controllerRef.current;
+    const evStage = eventStageRef.current;
+    const ev = evStage?.currentEvent;
+    if (!ctrl || !evStage || !ev) {
+      setHudView(mode);
+      return;
+    }
+    const snap = evStage.getSnapshot();
+    if (!snap) return;
+    if (mode === "above") {
+      const spec = evStage.resolveWatchCameraSpec(snap.activeVignetteId);
+      if (spec) {
+        const wasWalking = Boolean(walkRef.current?.enabled);
+        if (wasWalking) {
+          pendingAerialSpecRef.current = spec;
+          changeViewMode("aerial");
+        } else {
+          flyToSpec(spec);
+        }
+      }
+      return;
+    }
+    if (walkRef.current?.enabled) {
+      walkRef.current.setFirstPerson(mode === "eyes");
+      return;
+    }
+    const clearPose = evStage.resolveFirstPersonSpawn(snap.activeVignetteId);
+    const vig = snap.activeVignetteId
+      ? snap.vignettes.find((v) => v.id === snap.activeVignetteId)
+      : snap.vignettes[0];
+    const faceX = vig?.x ?? snap.center.x;
+    const faceZ = vig?.z ?? snap.center.z;
+    const spawn = clearPose
+      ? { x: clearPose.x, z: clearPose.z, face: { x: faceX, z: faceZ } }
+      : { x: faceX + 6, z: faceZ + 6, face: { x: faceX, z: faceZ } };
+    setHudView(mode, spawn);
+  };
+
+  /**
+   * Every way of changing how the city is seen ends here: the view switch, a double-click on the
+   * city, zooming past the limit, a card's "Walk here". `at` sets you down at that spot (or the
+   * nearest free ground), facing `face`; without it you land under the middle of the view.
+   */
+  const setHudView = (
+    view: HudView,
+    at?: { x: number; z: number; face?: { x: number; z: number } },
+    camera?: "follow" | "eyes" | "far"
+  ) => {
+    introDriftRef.current = false;
+    if (view === "above") {
+      changeViewMode("aerial");
+      return;
+    }
+    const want = camera ?? (view === "eyes" ? "eyes" : "follow");
+    const walk = walkRef.current;
+    if (walk?.enabled) {
+      if (at) walk.teleport(at.x, at.z, at.face);
+      if (want === "far") walk.setCameraDistance(WALK_FOLLOW_FAR);
+      else walk.setFirstPerson(want === "eyes");
+      return;
+    }
+    // First time jumping into the scene from the aerial view (via First Person / On Foot):
+    // immediately immerse the player in the era's live historical date & unfolding event!
+    if (
+      !at &&
+      !eventStageRef.current?.currentEvent &&
+      !userEndedEventRef.current &&
+      !pendingEventLaunchRef.current &&
+      !pendingArenaSpawnRef.current &&
+      !talkStateRef.current &&
+      controllerRef.current
+    ) {
+      const yr = Math.round(controllerRef.current.year);
+      const chosen =
+        yr >= -50 && yr <= -40 ? defaultOpeningEvent() : eventForYear(yr);
+      if (eraAt(controllerRef.current.timeline, chosen.year).id === controllerRef.current.city.era.id) {
+        startHistoricalEvent(chosen.id, view);
+        return;
+      }
+    }
+    let spot = at ? { x: at.x, z: at.z } : null;
+    let face = at?.face;
+    const cam = cameraRef.current;
+    const blocked = landBlockedRef.current;
+    if (spot && cam && blocked?.(spot.x, spot.z)) {
+      // a building or the river was picked: stand in front of it on the camera's side, facing it
+      const dx = cam.position.x - spot.x;
+      const dz = cam.position.z - spot.z;
+      const len = Math.hypot(dx, dz) || 1;
+      for (let back = 2; back <= 160; back += 2) {
+        const px = at!.x + (dx / len) * back;
+        const pz = at!.z + (dz / len) * back;
+        if (!blocked(px, pz)) {
+          spot = { x: px, z: pz };
+          face = face ?? { x: at!.x, z: at!.z };
+          break;
+        }
+      }
+    }
+    pendingWalkRef.current = { x: spot?.x, z: spot?.z, face, camera: want };
+    changeViewMode("walk");
+  };
+
+  /**
+   * Jump in: go down to the street at a spot chosen from above (its pin, a double-click on the
+   * city or on the plan, a card's "Walk here"). You arrive in the street camera you last used,
+   * through your own eyes the first time, and are told the way back out.
+   */
+  const exploreAt = (at: { x: number; z: number }) => {
+    const fromAbove = !walkRef.current?.enabled;
+    setHudView(groundCamRef.current === "eyes" ? "eyes" : "foot", at);
+    if (fromAbove) {
+      viewNoticeRef.current?.("You are on foot. Tab, or Above at the bottom left, lifts you back out.");
+    }
+  };
+
+  /** Where "Walk here" on the open card sets you down. */
+  const selectionSpot = (): { x: number; z: number } | null => {
+    if (!selection) return null;
+    if (selection.kind === "site") return { x: selection.site.x, z: selection.site.z };
+    if (selection.kind === "person" || selection.kind === "lot") {
+      return { x: selection.x, z: selection.z };
+    }
+    // a street, quarter or square of the city itself; not the far country round it
+    if (selection.kind === "atlas" && (selection.street || selection.zone || selection.clearing)) {
+      return { x: selection.x, z: selection.z };
+    }
+    return null;
   };
 
   const hudSelectAgent = (
@@ -1894,11 +3464,16 @@ export default function RomeTinyGladeApp() {
     if (!ctrl) return false;
     const picked = ctrl.selectPerson(index);
     if (!picked || picked.kind !== "person") return false;
-    liveRef.current.selectedAgentIndex = picked.index;
-    setSelection(picked);
+    if (viewModeRef.current !== "walk") {
+      liveRef.current.selectedAgentIndex = picked.index;
+      setSelection(picked);
+    }
+    setCompanionMode(viewModeRef.current === "walk" ? "walk_with_me" : "wait_here");
     setTalkState({
       who: "resident",
       agentIndex: picked.index,
+      originX: picked.x,
+      originZ: picked.z,
       persona: buildTalkPersona(picked.person, {
         ref: picked.person.citizen?.code ?? `agent-${picked.index}`,
         x: picked.x,
@@ -1932,8 +3507,12 @@ export default function RomeTinyGladeApp() {
       z: staged.z,
       activity: staged.now.status.text,
     });
+    setCompanionMode(viewModeRef.current === "walk" ? "walk_with_me" : "wait_here");
     setTalkState({
       who: "resident",
+      notableId: who.id,
+      originX: staged.x,
+      originZ: staged.z,
       persona: {
         ...persona,
         facts: [
@@ -1947,12 +3526,81 @@ export default function RomeTinyGladeApp() {
     return true;
   };
 
+  /**
+   * What must be let go when the scene has been rebuilt for another age outside the year effect
+   * (the time control does it under its own clock): everything that pointed into the old one.
+   */
+  const afterEraRebuilt = () => {
+    rebindHeroesRef.current?.();
+    rebuildCachesRef.current?.();
+    setSelection(null);
+    setInteriorView(null);
+    setRoomLabels([]);
+    setFollowSelected(false);
+    liveRef.current.followAgentIndex = -1;
+    liveRef.current.selectedAgentIndex = -1;
+    setRouteBadges([]);
+    setTalkState(null);
+    eventStageRef.current?.clearStage();
+    lastEventUiKeyRef.current = "";
+    lastSpeechUiKeyRef.current = "";
+    setActiveEvent(null);
+    setEventSpeechBubbles([]);
+  };
+
+  /**
+   * The time control runs on the city itself: the camera pulls back to see it whole, the timeline
+   * lies over it, and the years it shows are drawn on the real streets and buildings.
+   */
   const openTimeMachine = () => {
     const cam = cameraRef.current;
     const controls = controlsRef.current;
-    if (!isLoaded || !cam || !controls || timeMachineOpen) return;
-    if (viewMode === "aerial") {
-      // pull back from the streets first; the time control picks up from the whole-city view
+    const ctrl = controllerRef.current;
+    if (!isLoaded || !cam || !controls || !ctrl || timeMachineOpen) return;
+    romeAnalytics.track("time_machine", { open: true, year: Math.round(year) });
+    introDriftRef.current = false;
+    closeLotInterior();
+    ctrl.clearSelectedRoute();
+    liveRef.current.selectedAgentIndex = -1;
+    setFollowSelected(false);
+    setRouteBadges([]);
+    setSelection(null);
+    setDropSpot(null);
+    setTalkState(null);
+    timeLiveRef.current = {
+      building: null,
+      pending: null,
+      wantEra: null,
+      wantSince: 0,
+      failedEra: null,
+      eventId: userEndedEventRef.current ? null : (eventStageRef.current?.currentEvent?.id ?? null),
+      leaving: false,
+    };
+    liveRef.current.timeControl = true;
+    const walk = walkRef.current;
+    if (walk?.enabled) {
+      // from the street: rise first, and come back down over the same spot afterwards
+      const stood = walk.snapshot();
+      const backCam = cam.clone();
+      const backTarget = new THREE.Vector3();
+      ctrl.placeCamera(
+        backCam,
+        { x: stood.x, z: stood.z, distance: 170, pitch: -36, heading: stood.bearing },
+        backTarget
+      );
+      timeReturnRef.current = {
+        pos: backCam.position.clone(),
+        target: backTarget,
+        street: {
+          x: stood.x,
+          z: stood.z,
+          face: { x: stood.x + Math.sin(stood.aimYaw) * 6, z: stood.z + Math.cos(stood.aimYaw) * 6 },
+          camera: stood.firstPerson ? "eyes" : "follow",
+        },
+      };
+      pendingAerialSpecRef.current = { x: stood.x, z: stood.z, distance: 5200, pitch: -58, heading: 24 };
+      changeViewMode("aerial");
+    } else {
       timeReturnRef.current = {
         pos: cam.position.clone(),
         target: controls.target.clone(),
@@ -1964,31 +3612,203 @@ export default function RomeTinyGladeApp() {
         pitch: -58,
         heading: 24,
       });
-      window.setTimeout(() => {
-        liveRef.current.suspended = true;
-        setTimeMachineOpen(true);
-      }, 700);
-    } else {
-      liveRef.current.suspended = true;
-      setTimeMachineOpen(true);
     }
+    setTimeMachineOpen(true);
   };
 
-  const closeTimeMachine = () => {
-    liveRef.current.suspended = false;
+  /**
+   * Leave the time control: stay in the year it shows (`toYear`), or go back to the year it was
+   * opened from (null). Either way the city's people and trade are settled for that year, and the
+   * camera returns to where it was: opened on foot, you are set down again where you stood.
+   */
+  const leaveTimeControl = (toYear: number | null) => {
+    const live = timeLiveRef.current;
+    if (!live || live.leaving) return;
+    live.leaving = true;
+    liveRef.current.timeControl = false;
     setTimeMachineOpen(false);
     const back = timeReturnRef.current;
     timeReturnRef.current = null;
-    if (back && viewMode === "aerial") {
+    const flyBack = () => {
+      if (!back) return;
       liveRef.current.desiredPos.copy(back.pos);
       liveRef.current.desiredTarget.copy(back.target);
       liveRef.current.animatingCam = true;
+    };
+    const street = back?.street ?? null;
+    // opened on foot: down to the same spot, facing the same way, once the city stands for the year
+    const comeDown = () => {
+      if (!street) return;
+      const setView = setHudViewRef.current;
+      if (!setView) {
+        flyBack();
+        return;
+      }
+      setView(
+        street.camera === "eyes" ? "eyes" : "foot",
+        { x: street.x, z: street.z, face: street.face },
+        street.camera
+      );
+      if (pendingWalkRef.current) pendingWalkRef.current.keepAerialPose = true;
+    };
+    if (!street) flyBack();
+    const target =
+      toYear === null ? year : Math.max(MIN_YEAR, Math.min(MAX_YEAR, Math.round(toYear)));
+    const settle = () => {
+      timeLiveRef.current = null;
+      const ctrl = controllerRef.current;
+      if (!ctrl) return;
+      if (target !== year) {
+        // the year effect settles the city for it (it is already drawn at that year)
+        const standing = eraAt(ctrl.timeline, target).id === ctrl.city.era.id;
+        commitYear(target);
+        // an age that must still be built is waited for from above, under its busy notice
+        if (standing) comeDown();
+        else if (street) flyBack();
+        return;
+      }
+      // the same year as before: put the city itself back
+      if (eraAt(ctrl.timeline, year).id !== ctrl.city.era.id) {
+        setEraBusy(`Returning to ${formatYear(year)}`);
+        ctrl
+          .setYearAsync(year)
+          .then(() => {
+            afterEraRebuiltRef.current?.();
+            if (live.eventId) restageEventRef.current?.(live.eventId);
+            comeDown();
+          })
+          .catch((err: unknown) => {
+            console.error("Failed to return to the canonical Rome era", err);
+            if (street) flyBack();
+            setLoadFailed(true);
+          })
+          .finally(() => setEraBusy(null));
+      } else {
+        ctrl.setYear(year);
+        // the age was left and built again on the way: the scene that was playing goes back on
+        if (live.eventId && !eventStageRef.current?.currentEvent) {
+          restageEventRef.current?.(live.eventId);
+        }
+        comeDown();
+      }
+    };
+    // an age still being built finishes first, or it would arrive after the city was put back
+    if (live.pending) {
+      setEraBusy(`Loading Rome for ${formatYear(target)}`);
+      live.pending.then(() => {
+        setEraBusy(null);
+        settle();
+      });
+    } else {
+      settle();
     }
   };
 
-  const enterYearFromTimeMachine = (nextYear: number) => {
-    closeTimeMachine();
-    commitYear(nextYear);
+  /** Put a staged event back on after its age was rebuilt (its scenes start again from the top). */
+  const restageEvent = (eventId: string) => {
+    const ctrl = controllerRef.current;
+    const evStage = eventStageRef.current;
+    const opening = defaultOpeningEvent();
+    const ev = opening.id === eventId ? opening : getHistoricalEvent(eventId);
+    if (!ctrl || !evStage || !ev || userEndedEventRef.current) return;
+    if (eraAt(ctrl.timeline, ev.year).id !== ctrl.city.era.id) return;
+    const snap = evStage.loadEvent(ev, ctrl, walkSurfaceRef.current ?? undefined);
+    lastEventUiKeyRef.current = `${snap.eventId}:${snap.actIndex}:init`;
+    setActiveEvent(snap);
+  };
+
+  const hudStartArenaBattle = (opts: {
+    kind: ArenaMatchKind;
+    opponentArchetype?: string;
+    jumpToColosseum?: boolean;
+  }) => {
+    const ctrl = controllerRef.current;
+    const combat = combatRef.current;
+    const walk = walkRef.current;
+    if (!ctrl || !combat) return;
+    setTalkState(null);
+
+    const wantLudus = opts.kind === "ludus";
+    const wantColosseum =
+      opts.jumpToColosseum !== false &&
+      (opts.kind === "waves" || opts.kind === "duel" || opts.kind === "skirmish");
+    const bounds = wantLudus
+      ? resolveArenaBounds(ctrl, "ludus", ctrl.year)
+      : wantColosseum
+        ? resolveArenaBounds(ctrl, "colosseum", ctrl.year)
+        : null;
+
+    let spawnX = walk?.enabled ? walk.position.x : controlsRef.current?.target.x ?? 0;
+    let spawnZ = walk?.enabled ? walk.position.z : controlsRef.current?.target.z ?? 0;
+    let lookYaw = 0;
+
+    if (bounds && bounds.available) {
+      // Place player clearly inside the golden Colosseum / Ludus Magnus sand oval facing the center!
+      const u = 0;
+      const v = -Math.min(11, bounds.rz * 0.34);
+      const rc = Math.cos(bounds.rot);
+      const rs = Math.sin(bounds.rot);
+      spawnX = bounds.cx + u * rc - v * rs;
+      spawnZ = bounds.cz + u * rs + v * rc;
+      lookYaw = Math.atan2(bounds.cx - spawnX, bounds.cz - spawnZ);
+    }
+
+    const heightFn = groundAtRef.current ?? ((x: number, z: number) => ctrl.heightAt(x, z));
+    const blockedFn = walkBlockedRef.current ?? undefined;
+
+    if (walk?.enabled) {
+      walk.teleport(spawnX, spawnZ, bounds ? { x: bounds.cx, z: bounds.cz } : undefined);
+    } else {
+      pendingArenaSpawnRef.current = { x: spawnX, z: spawnZ, lookYaw };
+      changeViewMode("walk");
+    }
+
+    combat.startBattle({
+      kind: opts.kind,
+      opponentArchetype: opts.opponentArchetype,
+      playerPos: { x: spawnX, z: spawnZ },
+      bounds: bounds && bounds.available ? bounds : null,
+      heightAt: heightFn,
+      blocked: blockedFn,
+    });
+    romeAnalytics.track("arena_start", {
+      kind: opts.kind,
+      opponent: opts.opponentArchetype ?? "default",
+      year: Math.round(ctrl.year),
+    });
+    rebindHeroesRef.current?.();
+  };
+
+  const hudLeaveArenaBattle = () => {
+    combatRef.current?.clearBattle();
+    romeAnalytics.track("arena_leave", { year: Math.round(liveRef.current.year) });
+    rebindHeroesRef.current?.();
+  };
+
+  const hudChallengeCitizen = (agentIndex: number) => {
+    const ctrl = controllerRef.current;
+    const combat = combatRef.current;
+    const walk = walkRef.current;
+    if (!ctrl || !combat) return false;
+    const info = ctrl.crowd.agentInfo(agentIndex);
+    if (!info || !info.active) return false;
+    const heightFn = groundAtRef.current ?? ((x: number, z: number) => ctrl.heightAt(x, z));
+    const blockedFn = walkBlockedRef.current ?? undefined;
+    const playerPos = walk?.enabled
+      ? { x: walk.position.x, z: walk.position.z }
+      : { x: info.x + 2.5, z: info.z + 2.5 };
+    combat.challengeStreetCitizen({
+      name: (info.citizen?.name ?? info.role).split(",")[0],
+      occupation: info.citizen?.occupation ?? info.work?.occupation ?? info.role,
+      agentIndex,
+      x: info.x,
+      z: info.z,
+      playerPos,
+      heightAt: heightFn,
+      blocked: blockedFn,
+    });
+    rebindHeroesRef.current?.();
+    return true;
   };
 
   // The HUD holds one stable API object and one stable set of handlers; they reach the latest
@@ -2000,6 +3820,7 @@ export default function RomeTinyGladeApp() {
     setPausedFromHud: typeof setPausedFromHud;
     setLocalTimeScale: typeof setLocalTimeScale;
     changeViewMode: typeof changeViewMode;
+    setHudView: typeof setHudView;
     hudSelectAgent: typeof hudSelectAgent;
     hudTalkToAgent: typeof hudTalkToAgent;
     hudTalkToNotable: typeof hudTalkToNotable;
@@ -2008,8 +3829,28 @@ export default function RomeTinyGladeApp() {
     snapToLiveClock: typeof snapToLiveClock;
     goToTourStop: typeof goToTourStop;
     openGuideTalk: typeof openGuideTalk;
+    hudStartArenaBattle: typeof hudStartArenaBattle;
+    hudLeaveArenaBattle: typeof hudLeaveArenaBattle;
+    hudChallengeCitizen: typeof hudChallengeCitizen;
+    activateEventNow: typeof activateEventNow;
+    startHistoricalEvent: typeof startHistoricalEvent;
+    stopHistoricalEvent: typeof stopHistoricalEvent;
+    setEventView: typeof setEventView;
+    watchEventVignette: typeof watchEventVignette;
   } | null>(null);
   useEffect(() => {
+    talkToNotableRef.current = hudTalkToNotable;
+    activateEventNowRef.current = activateEventNow;
+    startHistoricalEventRef.current = startHistoricalEvent;
+    stopHistoricalEventRef.current = stopHistoricalEvent;
+    watchEventVignetteRef.current = watchEventVignette;
+    startArenaBattleRef.current = hudStartArenaBattle;
+    setHudViewRef.current = setHudView;
+    exploreAtRef.current = exploreAt;
+    afterEraRebuiltRef.current = afterEraRebuilt;
+    leaveTimeControlRef.current = leaveTimeControl;
+    openTimeControlRef.current = openTimeMachine;
+    restageEventRef.current = restageEvent;
     hudActions.current = {
       flyToSpec,
       commitYear,
@@ -2017,6 +3858,7 @@ export default function RomeTinyGladeApp() {
       setPausedFromHud,
       setLocalTimeScale,
       changeViewMode,
+      setHudView,
       hudSelectAgent,
       hudTalkToAgent,
       hudTalkToNotable,
@@ -2025,8 +3867,74 @@ export default function RomeTinyGladeApp() {
       snapToLiveClock,
       goToTourStop,
       openGuideTalk,
+      hudStartArenaBattle,
+      hudLeaveArenaBattle,
+      hudChallengeCitizen,
+      activateEventNow,
+      startHistoricalEvent,
+      stopHistoricalEvent,
+      setEventView,
+      watchEventVignette,
     };
   });
+
+  /**
+   * The time control's hold on the real city. Inside the age that stands, the year is drawn at
+   * once (the buildings' life windows: one uniform). In another age the city is held at the near
+   * edge of its own until the playhead has rested there a moment, then that age is fetched and
+   * built, which takes seconds: the name returned is what the clock waits for.
+   */
+  const timeLive = useMemo(
+    () => ({
+      show: (y: number): string | null => {
+        const ctrl = controllerRef.current;
+        const live = timeLiveRef.current;
+        if (!ctrl || !live || live.leaving) return null;
+        if (live.building) return live.building;
+        const standingId = ctrl.city.era.id;
+        const target = eraAt(ctrl.timeline, y);
+        if (target.id === standingId) {
+          live.wantEra = null;
+          ctrl.setViewYear(y);
+          return null;
+        }
+        // held at the near edge of the age that stands, until the other one is built
+        const era = ctrl.timeline.eras.find((e) => e.id === standingId);
+        if (era) ctrl.setViewYear(y < era.from ? era.from : era.to - 0.51);
+        if (live.failedEra === target.id) return null;
+        const now = performance.now();
+        if (live.wantEra !== target.id) {
+          live.wantEra = target.id;
+          live.wantSince = now;
+        }
+        if (now - live.wantSince < 320) return target.name;
+        live.building = target.name;
+        const at = Math.max(target.from, Math.min(target.to - 1, Math.round(y)));
+        live.pending = new Promise<void>((resolve) => {
+          // a moment first, so the line that says what is being built is on screen before the work
+          window.setTimeout(() => {
+            ctrl
+              .setYearAsync(at)
+              .then(() => {
+                if (timeLiveRef.current === live) afterEraRebuiltRef.current?.();
+              })
+              .catch((err: unknown) => {
+                console.error("Time control: the age could not be loaded", err);
+                live.failedEra = target.id;
+              })
+              .finally(() => {
+                live.building = null;
+                live.pending = null;
+                live.wantEra = null;
+                resolve();
+              });
+          }, 90);
+        });
+        return target.name;
+      },
+    }),
+    []
+  );
 
   const hudApi = useMemo<HudApi>(() => {
     const projected = new THREE.Vector3();
@@ -2047,6 +3955,11 @@ export default function RomeTinyGladeApp() {
         };
       },
       flyTo: (spec, landmarkId) => hudActions.current?.flyToSpec(spec, landmarkId),
+      setView: (view, at) => hudActions.current?.setHudView(view, at),
+      exploreAt: (at) => exploreAtRef.current?.(at),
+      setViewNoticeHandler: (handler) => {
+        viewNoticeRef.current = handler;
+      },
       selectAgent: (index, opts) =>
         hudActions.current?.hudSelectAgent(index, opts) ?? false,
       talkToAgent: (index) => hudActions.current?.hudTalkToAgent(index) ?? false,
@@ -2077,6 +3990,54 @@ export default function RomeTinyGladeApp() {
             Math.abs(projected.y) < 1.05,
         };
       },
+      getCombatSnapshot: () => combatRef.current?.snapshot() ?? null,
+      syncPlayerEquipment: (loadout) => {
+        playerLoadoutRef.current = loadout;
+        if (playerActorRef.current && combatRef.current) {
+          combatRef.current.armory.equipActor(playerActorRef.current, loadout);
+        }
+      },
+      startArenaBattle: (opts) => hudActions.current?.hudStartArenaBattle(opts),
+      leaveArenaBattle: () => hudActions.current?.hudLeaveArenaBattle(),
+      challengeCitizen: (agentIndex) =>
+        hudActions.current?.hudChallengeCitizen(agentIndex) ?? false,
+      healPlayer: (amount, label) =>
+        combatRef.current?.healPlayer(amount, label) ?? false,
+      setCombatRewardHandler: (handler) => {
+        combatRewardHandlerRef.current = handler;
+      },
+      getGearCaches: () => gearCachesRef.current?.getCaches() ?? [],
+      collectGearCache: (cacheId) => {
+        const found = gearCachesRef.current?.markCollected(cacheId) ?? null;
+        if (found) {
+          combatRef.current?.spawnDiscoveryBurst(found.x, found.y, found.z, found.name);
+        }
+        return found;
+      },
+      syncCollectedCaches: (collectedIds) => {
+        gearCachesRef.current?.syncCollected(collectedIds);
+      },
+      getEventSnapshot: () => eventStageRef.current?.getSnapshot() ?? null,
+      startHistoricalEvent: (eventId, mode) =>
+        hudActions.current?.startHistoricalEvent(eventId, mode),
+      stopHistoricalEvent: () => hudActions.current?.stopHistoricalEvent(),
+      setEventView: (mode) => hudActions.current?.setEventView(mode),
+      setEventPlaying: (playing) => {
+        eventStageRef.current?.setPlaying(playing);
+        setActiveEvent(eventStageRef.current?.getSnapshot() ?? null);
+      },
+      jumpEventAct: (actIndex) => {
+        eventStageRef.current?.jumpToAct(actIndex);
+        setActiveEvent(eventStageRef.current?.getSnapshot() ?? null);
+      },
+      restartEvent: () => {
+        eventStageRef.current?.restart();
+        setActiveEvent(eventStageRef.current?.getSnapshot() ?? null);
+      },
+      watchEventVignette: (vignetteId, mode) =>
+        hudActions.current?.watchEventVignette(vignetteId, mode),
+      getNearestEventWitness: (x, z, maxDist) =>
+        eventStageRef.current?.nearestWitness(x, z, maxDist) ?? null,
     };
   }, []);
 
@@ -2105,6 +4066,12 @@ export default function RomeTinyGladeApp() {
       onGuideTalk: () => hudActions.current?.openGuideTalk(),
       onOpenTimeMachine: () => hudActions.current?.openTimeMachine(),
       onHideHud: () => setHudHidden(true),
+      onPlayerContextChange: (ctx: PlayerHudContext) => {
+        playerHudCtxRef.current = ctx;
+      },
+      onPanelChange: (p: string | null) => {
+        liveRef.current.leftPanelOpen = p !== null;
+      },
     }),
     []
   );
@@ -2137,29 +4104,168 @@ export default function RomeTinyGladeApp() {
     if (!walk || !controls || !cam || !isLoaded) return;
     if (viewMode === "walk") {
       if (walk.enabled) return;
+      romeAnalytics.track("walk", { on: true, year: Math.round(liveRef.current.year) });
       liveRef.current.animatingCam = false;
       liveRef.current.followAgentIndex = -1;
-      const lookYaw = Math.atan2(
+      let spawnX = controls.target.x;
+      let spawnZ = controls.target.z;
+      let lookYaw = Math.atan2(
         controls.target.x - cam.position.x,
         controls.target.z - cam.position.z
       );
+
+      // If launching straight into a Colosseum / Ludus Magnus battle from aerial view, drop right onto the arena sand!
+      const pendingArena = pendingArenaSpawnRef.current;
+      if (pendingArena) {
+        pendingArenaSpawnRef.current = null;
+        spawnX = pendingArena.x;
+        spawnZ = pendingArena.z;
+        lookYaw = pendingArena.lookYaw;
+      }
+
+      // Asked for a particular spot or camera (double-click, a card's "Walk here", the view switch)
+      const pendingWalk = pendingWalkRef.current;
+      pendingWalkRef.current = null;
+      const landAt =
+        !pendingArena && pendingWalk?.x !== undefined && pendingWalk.z !== undefined
+          ? { x: pendingWalk.x, z: pendingWalk.z }
+          : null;
+      if (landAt) {
+        spawnX = landAt.x;
+        spawnZ = landAt.z;
+        const face = pendingWalk?.face;
+        if (face && Math.hypot(face.x - spawnX, face.z - spawnZ) > 1.5) {
+          lookYaw = Math.atan2(face.x - spawnX, face.z - spawnZ);
+        }
+      }
+
+      // If switching to street level while talking to a character, drop right beside them facing each other!
+      const activeTalk = pendingArena || landAt ? null : talkStateRef.current;
+      if (activeTalk) {
+        const ctrl = controllerRef.current;
+        let charX = activeTalk.originX ?? spawnX;
+        let charZ = activeTalk.originZ ?? spawnZ;
+        if (activeTalk.notableId) {
+          const st = stageRef.current?.find(activeTalk.notableId);
+          if (st) {
+            charX = st.x;
+            charZ = st.z;
+          }
+        } else {
+          const pose = companionRef.current?.snapshot();
+          if (pose) {
+            charX = pose.x;
+            charZ = pose.z;
+          } else if (typeof activeTalk.agentIndex === "number" && ctrl) {
+            const inf = ctrl.crowd.agentInfo(activeTalk.agentIndex);
+            if (inf) {
+              charX = inf.x;
+              charZ = inf.z;
+            }
+          }
+        }
+        const freeChar = findFreeSpotNear(charX, charZ, walkBlockedRef.current ?? undefined, 24);
+        const freePlayer = findFreeSpotNear(
+          freeChar.x + 2.4,
+          freeChar.z + 1.4,
+          walkBlockedRef.current ?? undefined,
+          24
+        );
+        spawnX = freePlayer.x;
+        spawnZ = freePlayer.z;
+        lookYaw = Math.atan2(freeChar.x - spawnX, freeChar.z - spawnZ);
+        if (!activeTalk.notableId && groundAtRef.current) {
+          companionRef.current?.placeBeside(
+            freeChar.x,
+            freeChar.z,
+            groundAtRef.current,
+            walkBlockedRef.current ?? undefined
+          );
+        }
+      }
+
+      // remember how the city was seen from above, so rising again returns to that view
+      const off = cam.position.clone().sub(controls.target);
+      const offLen = off.length();
+      if (offLen > 1 && !pendingWalk?.keepAerialPose) {
+        aerialPoseRef.current = {
+          distance: offLen,
+          pitch: (-Math.asin(Math.min(1, Math.max(-1, off.y / offLen))) * 180) / Math.PI,
+          heading: (Math.atan2(-off.x, off.z) * 180) / Math.PI,
+        };
+      }
+
       controls.enabled = false;
-      walk.enter(controls.target.x, controls.target.z, lookYaw);
+      if (pendingWalk?.camera === "far") walk.setCameraDistance(WALK_FOLLOW_FAR);
+      else if (pendingWalk?.camera) walk.setFirstPerson(pendingWalk.camera === "eyes");
+      // the camera travels down from where it was, so you see where you land
+      walk.enter(spawnX, spawnZ, lookYaw, true);
+      // never land nose to a wall: when the way ahead is shut, turn to the most open way round
+      const shut = landBlockedRef.current;
+      if (shut && !pendingArena && !activeTalk && !(landAt && pendingWalk?.face)) {
+        const px = walk.position.x;
+        const pz = walk.position.z;
+        const open = (yaw: number) => {
+          let d = 1;
+          while (d < 24 && !shut(px + Math.sin(yaw) * d, pz + Math.cos(yaw) * d)) d += 1;
+          return d;
+        };
+        if (open(lookYaw) < 10) {
+          let best = lookYaw;
+          let bestScore = -Infinity;
+          for (let k = 0; k < 16; k++) {
+            const turn = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8);
+            // room ahead to see, a little room behind for the camera, and as small a turn as will do
+            const score =
+              open(lookYaw + turn) +
+              0.5 * Math.min(6, open(lookYaw + turn + Math.PI)) -
+              Math.abs(turn) * 1.6;
+            if (score > bestScore) {
+              bestScore = score;
+              best = lookYaw + turn;
+            }
+          }
+          walk.facePoint(px + Math.sin(best) * 4, pz + Math.cos(best) * 4);
+        }
+      }
       rebindHeroesRef.current?.();
     } else if (walk.enabled) {
       const at = walk.snapshot();
+      groundCamRef.current = at.firstPerson ? "eyes" : "follow";
       walk.exit();
       controls.enabled = true;
       controls.target.copy(walk.position);
-      hudActions.current?.flyToSpec({
-        x: at.x,
-        z: at.z,
-        distance: 170,
-        pitch: -36,
-        heading: at.bearing,
-      });
+      const near = riseNearRef.current;
+      riseNearRef.current = false;
+      const pendingAerial = pendingAerialSpecRef.current;
+      pendingAerialSpecRef.current = null;
+      const pose = aerialPoseRef.current;
+      if (pendingAerial) {
+        hudActions.current?.flyToSpec(pendingAerial);
+      } else if (pose && !near) {
+        // jump back out: the view of the city you came down from, over where you stand now
+        hudActions.current?.flyToSpec({
+          x: at.x,
+          z: at.z,
+          distance: Math.min(controls.maxDistance, Math.max(170, pose.distance)),
+          pitch: Math.min(-24, Math.max(-85, pose.pitch)),
+          heading: pose.heading,
+        });
+      } else {
+        hudActions.current?.flyToSpec({
+          x: at.x,
+          z: at.z,
+          distance: near ? 64 : 170,
+          pitch: near ? -32 : -36,
+          heading: at.bearing,
+        });
+      }
     }
   }, [viewMode, isLoaded]);
+
+  useEffect(() => {
+    interiorOpenRef.current = !!interiorView;
+  }, [interiorView]);
 
   // With the interface hidden, H or Escape brings it back.
   useEffect(() => {
@@ -2212,7 +4318,8 @@ export default function RomeTinyGladeApp() {
       data-hud={hudHidden ? "off" : undefined}
       data-hud-theme={hudTheme}
       data-view-mode={viewMode}
-      aria-label="Urbs Aeterna Tiny Glade 3D Roman City"
+      data-time-control={timeMachineOpen ? "on" : undefined}
+      aria-label="Urbs Aeterna — Interactive 3D Historical Rome"
     >
       <div ref={hostRef} className="glade-viewport" />
 
@@ -2339,33 +4446,29 @@ export default function RomeTinyGladeApp() {
       )}
 
       {!isLoaded && !hudHidden && (
+        <RomeLoadingScreen
+          year={year}
+          stage={loadStage}
+          failed={loadFailed}
+          onRetry={() => window.location.reload()}
+        />
+      )}
+
+      {/* Floating 3D Speech Bubble above the speaking character while walking or conversing */}
+      {!hudHidden && talkState && speechBubble && (
         <div
-          role={loadFailed ? "alert" : "status"}
-          aria-live={loadFailed ? "assertive" : "polite"}
-          className="glade-loader"
+          className={`glade-speech-bubble ${speechBubble.thinking ? "is-thinking" : ""}`}
+          style={{ left: `${speechBubble.x}px`, top: `${speechBubble.y}px` }}
+          role="status"
+          aria-live="polite"
         >
-          <div className="glade-loader-pill">
-            {!loadFailed && <span className="glade-spinner" aria-hidden="true" />}
-            <span>
-              {loadFailed
-                ? "Rome couldn’t be loaded. Check your connection and try again."
-                : "Sculpting Tiny Glade Rome across the Seven Hills…"}
-            </span>
-            {loadFailed && (
-              <button
-                type="button"
-                className="glade-btn glade-btn-accent"
-                onClick={() => window.location.reload()}
-              >
-                Retry
-              </button>
-            )}
-          </div>
+          <strong>{speechBubble.speaker}</strong>
+          <span>{speechBubble.text}</span>
         </div>
       )}
 
-      {/* Selection Dossier Card: shown when not eclipsed by an active Cutaway Interior panel */}
-      {selection && !interiorView && (
+      {/* Selection Dossier Card: shown in aerial view when not eclipsed by an active Cutaway Interior panel */}
+      {selection && !interiorView && viewMode !== "walk" && (
         <aside
           className="glade-inspect-card glade-inspect-card-rich"
           aria-label="Selected Roman feature"
@@ -2413,45 +4516,47 @@ export default function RomeTinyGladeApp() {
                 </small>
               )}
             </div>
-            <button
-              type="button"
-              className="glade-btn"
-              onClick={() => {
-                controllerRef.current?.clearSelectedRoute();
-                liveRef.current.selectedAgentIndex = -1;
-                setFollowSelected(false);
-                setRouteBadges([]);
-                setSelection(null);
-                setTalkState(null);
-              }}
-              aria-label="Close feature card"
-            >
-              Close
-            </button>
+            <div className="glade-popover-actions">
+              {selectionSpot() && (
+                <button
+                  type="button"
+                  className="glade-btn glade-btn-walk"
+                  onClick={() => {
+                    const spot = selectionSpot();
+                    if (spot) exploreAt(spot);
+                  }}
+                  title="Go down and walk here (or double-click the city)"
+                >
+                  Explore here
+                </button>
+              )}
+              <button
+                type="button"
+                className="glade-btn"
+                onClick={() => {
+                  controllerRef.current?.clearSelectedRoute();
+                  liveRef.current.selectedAgentIndex = -1;
+                  setFollowSelected(false);
+                  setRouteBadges([]);
+                  setSelection(null);
+                  setDropSpot(null);
+                  setTalkState(null);
+                }}
+                aria-label="Close feature card"
+              >
+                Close
+              </button>
+            </div>
           </div>
 
           {selection.kind === "site" && (
-            <div className="glade-inspect-body">
-              <p>
-                <strong>{selection.site.type.replace(/_/g, " ")}</strong> (
-                {formatYear(selection.site.built)} –{" "}
-                {selection.site.to > 2050
-                  ? "present"
-                  : formatYear(selection.site.to)}
-                ).{" "}
-                {selection.site.description ??
-                  "Monumental Roman landmark on the Seven Hills."}
-              </p>
-              <div className="glade-action-row">
-                <button
-                  type="button"
-                  className="glade-btn glade-btn-accent"
-                  onClick={() => openSiteInterior(selection.site.id)}
-                >
-                  Explore Labeled Interior
-                </button>
-              </div>
-            </div>
+            <PlaceDetail
+              key={selection.site.id}
+              site={selection.site}
+              plan={cityPlan}
+              year={year}
+              onInterior={() => openSiteInterior(selection.site.id)}
+            />
           )}
 
           {selection.kind === "person" && (
@@ -2545,10 +4650,13 @@ export default function RomeTinyGladeApp() {
                 <button
                   type="button"
                   className="glade-btn glade-btn-accent"
-                  onClick={() =>
+                  onClick={() => {
+                    setCompanionMode(viewModeRef.current === "walk" ? "walk_with_me" : "wait_here");
                     setTalkState({
                       who: "resident",
                       agentIndex: selection.index,
+                      originX: selection.x,
+                      originZ: selection.z,
                       persona: buildTalkPersona(selection.person, {
                         ref:
                           selectedCit?.code ??
@@ -2560,8 +4668,8 @@ export default function RomeTinyGladeApp() {
                         schedule: selection.schedule,
                         economy: selection.economy,
                       }),
-                    })
-                  }
+                    });
+                  }}
                 >
                   Talk (civs)
                 </button>
@@ -2598,7 +4706,8 @@ export default function RomeTinyGladeApp() {
                       {selection.economy.faction && selection.economy.vicus && " · "}
                       {selection.economy.vicus && (
                         <>
-                          Vicus: <strong>{selection.economy.vicus}</strong>
+                          {/^(Pagus|Rione)\b/i.test(selection.economy.vicus) ? "Quarter" : "Vicus"}:{" "}
+                          <strong>{selection.economy.vicus}</strong>
                         </>
                       )}
                     </small>
@@ -2608,8 +4717,10 @@ export default function RomeTinyGladeApp() {
                     <strong>
                       {selection.economy.calendar.seasonLabel} ·{" "}
                       {selection.economy.calendar.dayLabel}
-                    </strong>{" "}
-                    (hora {selection.economy.calendar.dayHoraMinutes}m)
+                    </strong>
+                    {year >= -625 && year < 550 && (
+                      <> (hora {selection.economy.calendar.dayHoraMinutes}m)</>
+                    )}
                   </small>
                   {selection.economy.debtSummary && (
                     <small className="glade-muted-note">
@@ -2633,17 +4744,27 @@ export default function RomeTinyGladeApp() {
                   <ul className="glade-rel-list">
                     {selection.economy.items.map((item) => (
                       <li key={item.id}>
-                        <div>
-                          <span className={`glade-rel-tag glade-inv-tag--${item.category}`}>
-                            {item.category}
-                          </span>{" "}
-                          <strong>
-                            {item.qty > 1 ? `${item.qty}× ` : ""}
-                            {item.name}
-                          </strong>
-                          {item.acquiredAt !== undefined && (
-                            <small> · {formatClock(item.acquiredAt)}</small>
-                          )}
+                        <div className="glade-inv-item-row">
+                          <ItemIcon
+                            itemId={item.id}
+                            name={item.name}
+                            goodId={item.goodId}
+                            year={year}
+                            size={26}
+                            className="glade-inv-item-icon"
+                          />
+                          <div>
+                            <span className={`glade-rel-tag glade-inv-tag--${item.category}`}>
+                              {item.category}
+                            </span>{" "}
+                            <strong>
+                              {item.qty > 1 ? `${item.qty}× ` : ""}
+                              {item.name}
+                            </strong>
+                            {item.acquiredAt !== undefined && (
+                              <small> · {formatClock(item.acquiredAt)}</small>
+                            )}
+                          </div>
                         </div>
                       </li>
                     ))}
@@ -2777,7 +4898,8 @@ export default function RomeTinyGladeApp() {
               {selectedCit && (
                 <details className="glade-genealogy" open>
                   <summary>
-                    Genealogy · Gens {selectedCit.gensName}
+                    Genealogy · {year < -625 ? "Clan" : year >= 550 ? "House" : "Gens"}{" "}
+                    {selectedCit.gensName}
                   </summary>
                   {selectedCit.gensTrait && (
                     <p className="glade-muted-note">{selectedCit.gensTrait}</p>
@@ -2932,7 +5054,10 @@ export default function RomeTinyGladeApp() {
                       {selection.shopEconomy.stock.map((st) => (
                         <li key={st.goodId}>
                           <div className="glade-stock-head">
-                            <span>{st.label}</span>
+                            <span className="glade-stock-label-with-icon">
+                              <ItemIcon goodId={st.goodId} name={st.label} year={year} size={22} />
+                              <span>{st.label}</span>
+                            </span>
                             <small>
                               {st.qty}/{st.capacity} · {st.unitPriceFormatted}
                             </small>
@@ -3114,9 +5239,15 @@ export default function RomeTinyGladeApp() {
                         <button
                           type="button"
                           className="glade-mini-btn"
-                          onClick={() =>
+                          onClick={() => {
+                            const ctrl = controllerRef.current;
+                            const lotAgent = ctrl ? ctrl.crowd.agentForLot(selection.index) : -1;
+                            setCompanionMode(viewModeRef.current === "walk" ? "walk_with_me" : "wait_here");
                             setTalkState({
                               who: "resident",
+                              agentIndex: lotAgent >= 0 ? lotAgent : undefined,
+                              originX: selection.x,
+                              originZ: selection.z,
                               persona: buildTalkPersona(selection.lot.keeper!, {
                                 ref:
                                   selection.lot.keeper!.citizen?.code ??
@@ -3125,8 +5256,8 @@ export default function RomeTinyGladeApp() {
                                 z: selection.z,
                                 activity: `tending ${selection.lot.trade?.label ?? "the shop"}`,
                               }),
-                            })
-                          }
+                            });
+                          }}
                         >
                           Talk
                         </button>
@@ -3148,9 +5279,12 @@ export default function RomeTinyGladeApp() {
                           <button
                             type="button"
                             className="glade-mini-btn"
-                            onClick={() =>
+                            onClick={() => {
+                              setCompanionMode(viewModeRef.current === "walk" ? "walk_with_me" : "wait_here");
                               setTalkState({
                                 who: "resident",
+                                originX: selection.x,
+                                originZ: selection.z,
                                 persona: buildTalkPersona(res, {
                                   ref:
                                     res.citizen?.code ??
@@ -3159,8 +5293,8 @@ export default function RomeTinyGladeApp() {
                                   z: selection.z,
                                   activity: `at home on the ${fl.floor}`,
                                 }),
-                              })
-                            }
+                              });
+                            }}
                           >
                             Talk
                           </button>
@@ -3394,6 +5528,44 @@ export default function RomeTinyGladeApp() {
           cityId={ROME_CITY_ID}
           persona={talkState.persona}
           who={talkState.who}
+          viewMode={viewMode}
+          companionMode={companionMode}
+          isNotable={Boolean(talkState.notableId)}
+          onCompanionModeChange={setCompanionMode}
+          onWalkWithCharacter={walkWithActiveCharacter}
+          getLiveTalkPayload={buildLiveTalkPayload}
+          focusInputRef={focusChatInputRef}
+          onHistoryLoaded={({ metBefore }) => {
+            if (metBefore) {
+              companionRef.current?.triggerGreet();
+            }
+          }}
+          onThinkingChange={(thinking) => {
+            companionRef.current?.setThinking(thinking);
+            const speaker = talkState.persona.called ?? talkState.persona.name.split(",")[0];
+            if (thinking) {
+              walkRef.current?.playTimedEmote("chat", 2.0);
+              talkSpeechRef.current = {
+                speaker,
+                text: "…",
+                thinking: true,
+                expiresAt: performance.now() + 25_000,
+              };
+            } else if (talkSpeechRef.current?.thinking) {
+              talkSpeechRef.current = null;
+            }
+          }}
+          onCharacterReplied={(reply) => {
+            companionRef.current?.triggerReplyReaction(reply);
+            const speaker = talkState.persona.called ?? talkState.persona.name.split(",")[0];
+            const snippet = reply.length > 155 ? `${reply.slice(0, 152).trimEnd()}…` : reply;
+            talkSpeechRef.current = {
+              speaker,
+              text: snippet,
+              thinking: false,
+              expiresAt: performance.now() + 9_500,
+            };
+          }}
           onVisitorSpoke={(topic) => {
             if (!sessionIdRef.current) return;
             const district =
@@ -3401,8 +5573,8 @@ export default function RomeTinyGladeApp() {
                 ? selection.economy?.vicus ?? selection.person.home ?? "Rome"
                 : selection?.kind === "lot"
                   ? selection.lot.district ?? "Rome"
-                  : "Rome";
-            void fetch("/api/rome/world-clock", {
+                  : playerHudCtxRef.current.placeName ?? "Rome";
+            void fetch(withBasePath("/api/rome/world-clock"), {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               cache: "no-store",
@@ -3410,7 +5582,9 @@ export default function RomeTinyGladeApp() {
                 sessionId: sessionIdRef.current,
                 year: Math.round(year),
                 engagedAgentIndex:
-                  talkState.who === "resident" && typeof talkState.agentIndex === "number"
+                  talkState.who === "resident" &&
+                  typeof talkState.agentIndex === "number" &&
+                  companionModeRef.current !== "follow_their_day"
                     ? talkState.agentIndex
                     : null,
                 citizenCode: talkState.persona.ref,
@@ -3456,11 +5630,39 @@ export default function RomeTinyGladeApp() {
           tour={tour}
           tourStop={tourStopIdx}
           talkOpen={!!talkState}
+          onCloseTalk={() => setTalkState(null)}
+          interiorOpen={!!interiorView}
+          onCloseInterior={closeLotInterior}
+          hasSelection={!!selection || (viewMode === "aerial" && !!dropSpot)}
+          onClearSelection={() => {
+            controllerRef.current?.clearSelectedRoute();
+            liveRef.current.selectedAgentIndex = -1;
+            setFollowSelected(false);
+            setRouteBadges([]);
+            setSelection(null);
+            setDropSpot(null);
+            setTalkState(null);
+          }}
+          activeTalkRef={talkState?.persona.ref ?? null}
           selectionSummary={selectionSummary}
+          activeEvent={activeEvent}
+          eventSpeechBubbles={eventSpeechBubbles}
+          skipAutoOnboarding={skipAutoOnboarding}
+          forceOnboarding={forceOnboarding}
         />
       )}
 
-      {/* Time control: a reduced Rome that grows and changes as the years run */}
+      {/* The spot picked from above, marked on the city with the way down to it */}
+      {!hudHidden &&
+        !timeMachineOpen &&
+        isLoaded &&
+        viewMode === "aerial" &&
+        dropSpot &&
+        !interiorView && (
+          <DropPin api={hudApi} spot={dropSpot} onExplore={() => exploreAt(dropSpot)} />
+        )}
+
+      {/* Time control: the years run on the real city, which grows and changes under the timeline */}
       {timeMachineOpen && cityPlan && (
         <Suspense fallback={null}>
           <TimeMachine
@@ -3468,8 +5670,9 @@ export default function RomeTinyGladeApp() {
             year={year}
             minYear={MIN_YEAR}
             maxYear={MAX_YEAR}
-            onClose={closeTimeMachine}
-            onEnterYear={enterYearFromTimeMachine}
+            onClose={() => leaveTimeControl(null)}
+            onEnterYear={(y) => leaveTimeControl(y)}
+            live={timeLive}
           />
         </Suspense>
       )}

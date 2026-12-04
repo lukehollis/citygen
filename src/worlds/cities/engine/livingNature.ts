@@ -30,10 +30,12 @@ import {
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
+  MeshDepthMaterial,
   MeshStandardMaterial,
   Object3D,
   PlaneGeometry,
   Points,
+  RGBADepthPacking,
   ShaderMaterial,
   SRGBColorSpace,
   type Texture,
@@ -56,6 +58,8 @@ const MAX_SHRUB_CARDS = 20000
 
 const OPEN_SITE_TYPES = new Set(['plaza', 'forum', 'agora', 'market', 'park', 'garden', 'cemetery'])
 const PAVED_SITE_TYPES = new Set(['plaza', 'forum', 'agora', 'market'])
+/** cell of the street-quad index the grass carpet consults (metres) */
+const PAVED_CELL = 8
 
 const GLSL_WIND_NOISE = /* glsl */ `
   float gHash2(vec2 p) {
@@ -537,6 +541,8 @@ export class CityLivingNatureLayer {
   private readonly lotGrid = new Map<string, LotEntry[]>()
   private readonly ivyGrid = new Map<string, IvyPanel[]>()
   private readonly siteList: SiteEntry[] = []
+  /** street and square quads by 8 m cell, indexed per chunk the first time grass is wanted there */
+  private readonly pavedCells = new Map<string, Map<number, GeneratedCity['groundRelief'][string]>>()
 
   // GPU meshes
   private readonly grassMesh: InstancedMesh
@@ -829,6 +835,51 @@ export class CityLivingNatureLayer {
     return false
   }
 
+  /** Is (x, z) on a street's or a square's own surface in `year`? The ground mesh is too coarse to say: it calls a
+   * dense quarter 'earth' straight through its lanes, and grass then stands in the carriageway. */
+  private onPaving(x: number, z: number, year: number): boolean {
+    const size = this.city.chunkSize
+    const chunkKey = `${Math.floor(x / size)},${Math.floor(z / size)}`
+    let cells = this.pavedCells.get(chunkKey)
+    if (!cells) {
+      cells = new Map()
+      for (const quad of this.city.groundRelief[chunkKey] ?? []) {
+        let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
+        for (const pt of quad.pts) {
+          if (pt[0] < x0) x0 = pt[0]
+          if (pt[0] > x1) x1 = pt[0]
+          if (pt[1] < z0) z0 = pt[1]
+          if (pt[1] > z1) z1 = pt[1]
+        }
+        for (let cx = Math.floor(x0 / PAVED_CELL); cx <= Math.floor(x1 / PAVED_CELL); cx++) {
+          for (let cz = Math.floor(z0 / PAVED_CELL); cz <= Math.floor(z1 / PAVED_CELL); cz++) {
+            const k = cx * 73856093 + cz * 19349663
+            const list = cells.get(k)
+            if (list) list.push(quad)
+            else cells.set(k, [quad])
+          }
+        }
+      }
+      this.pavedCells.set(chunkKey, cells)
+    }
+    const list = cells.get(Math.floor(x / PAVED_CELL) * 73856093 + Math.floor(z / PAVED_CELL) * 19349663)
+    if (!list) return false
+    for (const quad of list) {
+      if (year < quad.life.begun || year >= quad.life.to) continue
+      // inside a convex quad: on one side of every edge
+      const pts = quad.pts
+      let pos = false, neg = false
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length]
+        const cross = (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0])
+        if (cross > 1e-9) pos = true
+        else if (cross < -1e-9) neg = true
+      }
+      if (!(pos && neg)) return true
+    }
+    return false
+  }
+
   /** Rebuild streamed Villa Rustica grass, flowers, 3D climbing ivy & shrubs when focus or year shifts. */
   update(focus: Vector3, year: number): void {
     this.moteFocusUniform.value.set(focus.x, this.heightAt(focus.x, focus.z), focus.z)
@@ -1074,7 +1125,7 @@ export class CityLivingNatureLayer {
           const r4 = hash2i(cx * 11 + t, cz * 13, 233)
           const gx = (cx + r1) * innerStep
           const gz = (cz + r2) * innerStep
-          if (this.city.wetAt([gx, gz])) continue
+          if (this.city.wetAt([gx, gz]) || this.onPaving(gx, gz, year)) continue
           const gy = this.heightAt(gx, gz)
           const gardenBoost = surf === GroundSurface.Garden ? 1.18 : 1.0
           const scXZ = (1.12 + r3 * 0.65) * gardenBoost
@@ -1086,7 +1137,7 @@ export class CityLivingNatureLayer {
         if (isLush && patch > 0.44 && h0 < 0.42) {
           const flx = (cx + hash2i(cx, cz, 307)) * innerStep
           const flz = (cz + hash2i(cx, cz, 311)) * innerStep
-          pushFloret(flx, this.heightAt(flx, flz), flz, 0.85 + hash2i(cx, cz, 313) * 0.72, h0 * Math.PI * 2, hash2i(cx, cz, 317))
+          if (!this.onPaving(flx, flz, year)) pushFloret(flx, this.heightAt(flx, flz), flz, 0.85 + hash2i(cx, cz, 313) * 0.72, h0 * Math.PI * 2, hash2i(cx, cz, 317))
         }
 
         // Tall swaying lavender/lupine flower drifts in gardens, hill meadows & wildflower verges!
@@ -1094,14 +1145,18 @@ export class CityLivingNatureLayer {
           const sx = (cx + hash2i(cx, cz, 401)) * innerStep
           const sz = (cz + hash2i(cx, cz, 409)) * innerStep
           const sy = this.heightAt(sx, sz)
-          pushSpike(sx, sy, sz, 0.82 + hash2i(cx, cz, 419) * 0.62, h0 * Math.PI * 2, (h0 - 0.5) * 0.14, (patch - 0.5) * 0.14, hash2i(cx, cz, 421))
+          if (!this.onPaving(sx, sz, year)) pushSpike(sx, sy, sz, 0.82 + hash2i(cx, cz, 419) * 0.62, h0 * Math.PI * 2, (h0 - 0.5) * 0.14, (patch - 0.5) * 0.14, hash2i(cx, cz, 421))
         }
 
         // Fluffy Villa Rustica painterly brush-leaf shrubs dotted organically across gardens, forest edges & hillsides!
-        if (isLush && h0 > 0.962 && dist < 140) {
-          const bx = (cx + 0.5) * innerStep
-          const bz = (cz + 0.5) * innerStep
-          const bRad = surf === GroundSurface.Garden ? 0.75 + hash2i(cx, cz, 503) * 0.55 : 0.85 + hash2i(cx, cz, 503) * 0.75
+        // (in thickets with open sward between them: one bush in every few cells, evenly, is a pattern of dots from
+        // above. A slow field says where scrub has taken hold; there the bushes crowd and grow larger.)
+        const thicket = surf === GroundSurface.Garden ? 0.56 : fbm2D(cellX * 0.021, cellZ * 0.021, 59)
+        const bushChance = thicket > 0.6 ? 0.15 : thicket > 0.5 ? 0.03 : 0.003
+        if (isLush && h0 > 1 - bushChance && dist < 140) {
+          const bx = (cx + 0.15 + hash2i(cx, cz, 509) * 0.7) * innerStep
+          const bz = (cz + 0.15 + hash2i(cx, cz, 521) * 0.7) * innerStep
+          const bRad = surf === GroundSurface.Garden ? 0.75 + hash2i(cx, cz, 503) * 0.55 : (0.7 + hash2i(cx, cz, 503) * 0.75) * (thicket > 0.6 ? 1.25 : 0.9)
           pushBrushShrub(bx, this.heightAt(bx, bz), bz, bRad, Math.imul(cx, 92837111) ^ Math.imul(cz, 689287499))
         }
       }
@@ -1126,6 +1181,7 @@ export class CityLivingNatureLayer {
         if (this.insideLot(cellX, cellZ, year, 0.4) || this.insideBlockedSite(cellX, cellZ, year, 0.5, true)) continue
         const r1 = hash2i(cx, cz, 601), r2 = hash2i(cx, cz, 607)
         const gx = (cx + r1) * outerStep, gz = (cz + r2) * outerStep
+        if (this.onPaving(gx, gz, year)) continue
         pushGrass(gx, this.heightAt(gx, gz), gz, 1.55 + r1 * 0.75, 1.20 + r2 * 0.70, r1 * Math.PI * 2, r2, r1)
       }
     }
@@ -1516,6 +1572,7 @@ export class CityLivingNatureLayer {
   private buildPropBrushLeafCanopies(): { canopy: InstancedMesh | null; shadow: InstancedMesh | null } {
     const cards: BrushCardInstance[] = []
     const shadowMatrices: Matrix4[] = []
+    const shadowLives: [number, number][] = []
     const dummy = new Object3D()
 
     const addPuff = (
@@ -1548,6 +1605,7 @@ export class CityLivingNatureLayer {
       dummy.scale.set(rx * 0.80, ry * 0.78, rz * 0.80)
       dummy.updateMatrix()
       shadowMatrices.push(dummy.matrix.clone())
+      shadowLives.push([from, to])
     }
 
     // Bough tip offsets (Three.js Y-up matching `roman_city_ensembles_forge.py` export_yup=True)
@@ -1653,10 +1711,29 @@ export class CityLivingNatureLayer {
     canopy.instanceMatrix.needsUpdate = true
 
     const shadowGeo = new IcosahedronGeometry(1.0, 1)
+    const sLifeArr = new Float32Array(shadowLives.length * 2)
+    for (let i = 0; i < shadowLives.length; i++) {
+      sLifeArr[i * 2] = shadowLives[i][0]
+      sLifeArr[i * 2 + 1] = shadowLives[i][1]
+    }
+    shadowGeo.setAttribute('aLife', new InstancedBufferAttribute(sLifeArr, 2))
     this.ownedGeometries.push(shadowGeo)
     const shadowMat = new MeshBasicMaterial({ colorWrite: false, depthWrite: false })
     this.ownedMaterials.push(shadowMat)
+    // Lifetime-gated depth material so canopy shadow proxies NEVER leak shadows outside [from, to)!
+    const shadowDepthMat = new MeshDepthMaterial({ depthPacking: RGBADepthPacking })
+    shadowDepthMat.onBeforeCompile = (shader) => {
+      shader.uniforms['uYear'] = cityUniforms.uYear
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec2 aLife;\nuniform float uYear;')
+        .replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nfloat sAlive = step(aLife.x, uYear) * (1.0 - step(aLife.y, uYear));\ntransformed *= sAlive;',
+        )
+    }
+    this.ownedMaterials.push(shadowDepthMat)
     const shadow = new InstancedMesh(shadowGeo, shadowMat, shadowMatrices.length)
+    shadow.customDepthMaterial = shadowDepthMat
     shadow.castShadow = true
     shadow.frustumCulled = false
     shadowMatrices.forEach((m, idx) => shadow.setMatrixAt(idx, m))
@@ -2287,6 +2364,12 @@ export class CityLivingNatureLayer {
 
           vec3 col = mix(vColShade, vColMid, smoothstep(0.10, 0.58, lightFactor));
           col = mix(col, vColLit, smoothstep(0.52, 0.94, lightFactor));
+          // gouache greens: the yellow a green carries over its blue moves out of red and into blue, lime to sage
+          // (the same shift as the tree and prop foliage in tinyGladeCityMaterials; blossom and autumn pass untouched)
+          {
+            float leafYellow = max(0.0, min(col.r, col.g) - col.b) * smoothstep(-0.03, 0.05, col.g - col.r);
+            col += vec3(-0.26, -0.08, 0.40) * leafYellow;
+          }
 
           float duskDim = smoothstep(0.35, 2.2, uSunIntensity);
           float dayExposure = mix(0.24, 0.94, duskDim);
@@ -2349,9 +2432,9 @@ export class CityLivingNatureLayer {
           local.z = mod(local.z + cos(uTime * 0.34 + aPhase * 0.7) * 2.2 - uFocus.z + 80.0, 160.0) - 80.0;
           vec3 wp = vec3(uFocus.x + local.x, uFocus.y + local.y + sin(uTime * 0.55 + aPhase * 1.3) * 0.75, uFocus.z + local.z);
           float pulse = clamp(0.5 + 0.5 * sin(uTime * (1.8 + uNight * 1.4) + aPhase * 2.3), 0.0, 1.0);
-          vTwinkle = mix(0.32 + 0.68 * pulse, pow(max(pulse, 1e-4), 2.2), uNight);
+          vTwinkle = mix(0.32 + 0.68 * pulse, pow(max(pulse, 1e-4), 1.85), uNight);
           vec4 mv = modelViewMatrix * vec4(wp, 1.0);
-          gl_PointSize = clamp((28.0 + uNight * 14.0) / max(1.0, -mv.z * 0.45), 1.6, 5.4);
+          gl_PointSize = clamp((28.0 + uNight * 30.0) / max(1.0, -mv.z * 0.42), 1.6, mix(5.4, 9.6, uNight));
           gl_Position = projectionMatrix * mv;
         }
       `,
@@ -2362,8 +2445,10 @@ export class CityLivingNatureLayer {
         void main() {
           float d = length(gl_PointCoord - 0.5);
           if (d >= 0.5) discard;
-          float a = (1.0 - smoothstep(0.08, 0.5, d)) * vTwinkle * mix(0.46, 0.76, uNight);
-          vec3 col = mix(uSunColor * 1.18, vec3(1.0, 0.88, 0.38) * 1.38, uNight);
+          float dayDisc = 1.0 - smoothstep(0.08, 0.5, d);
+          float nightOrb = exp(-d * d * 24.0) * 0.95 + exp(-d * d * 6.0) * 0.44 * (1.0 - smoothstep(0.28, 0.5, d));
+          float a = mix(dayDisc * 0.46, nightOrb * 0.88, uNight) * vTwinkle;
+          vec3 col = mix(uSunColor * 1.18, vec3(1.0, 0.86, 0.36) * 1.65, uNight);
           gl_FragColor = vec4(col, a);
         }
       `,

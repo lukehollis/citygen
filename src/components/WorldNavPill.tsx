@@ -4,14 +4,23 @@ import React from "react";
 import Link from "next/link";
 
 export interface WorldNavPillProps {
-  currentPath: "/" | "/rome" | "/art-db";
+  currentPath: "/" | "/rome" | "/art-db" | "/items";
 }
 
-const NAV_ITEMS: { href: "/" | "/rome" | "/art-db"; label: string }[] = [
-  { href: "/", label: "Villa Rustica" },
-  { href: "/rome", label: "Urbs Aeterna (Rome)" },
-  { href: "/art-db", label: "Art Database" },
-];
+const IS_ROME_ROOT = process.env.NEXT_PUBLIC_ROOT_WORLD === "rome";
+
+const NAV_ITEMS: { href: "/" | "/rome" | "/art-db" | "/items"; label: string }[] = IS_ROME_ROOT
+  ? [
+      { href: "/", label: "Urbs Aeterna (Rome)" },
+      { href: "/art-db", label: "Art Database" },
+      { href: "/items", label: "Roman Items (240)" },
+    ]
+  : [
+      { href: "/", label: "Villa Rustica" },
+      { href: "/rome", label: "Urbs Aeterna (Rome)" },
+      { href: "/art-db", label: "Art Database" },
+      { href: "/items", label: "Roman Items (240)" },
+    ];
 
 /**
  * Compact semantic `<nav aria-label="Primary">` world switcher (`< 12%` viewport height,

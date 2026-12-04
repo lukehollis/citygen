@@ -38,7 +38,7 @@ export const ROOF = { terracotta: 0, slate: 1, thatch: 2, metal: 3, flatTiles: 4
 // paving styles
 export const PAVING = { basalt: 0, marble: 1, cobbles: 2, asphalt: 3, earth: 4, brick: 5, pattern: 6 } as const
 // masonry styles
-export const MASONRY = { ashlar: 0, brick: 1, rustic: 2, reticulate: 3 } as const
+export const MASONRY = { ashlar: 0, brick: 1, rustic: 2, reticulate: 3, tufelli: 4 } as const
 // plaster styles: lime intonaco, a coarser tufa-grey render, and render over a brick ground floor (spalls show brick)
 export const PLASTER = { limewash: 0, tufaRender: 1, overBrick: 2 } as const
 
@@ -129,7 +129,7 @@ class Grow<T extends Float32Array | Uint8Array | Uint32Array> {
   constructor(private make: (n: number) => T, cap: number) { this.arr = make(cap) }
   // (fixed arities rather than a rest parameter: a city writes tens of millions of vertices, and an array per call is
   // most of its garbage)
-  private room(k: number) {
+  room(k: number) {
     if (this.n + k > this.arr.length) {
       const bigger = this.make(Math.max(this.arr.length * 2, this.n + k))
       bigger.set(this.arr)
@@ -173,15 +173,39 @@ export interface MeshData {
 export class LifeTable {
   private data = new Grow(n => new Float32Array(n), 4 * 65536)
   private ids = new Map<string, number>()
+  private lastBegun = NaN
+  private lastFrom = NaN
+  private lastTo = NaN
+  private lastGround = NaN
+  private lastId = 0
   id(life: Life, ground: number): number {
-    const key = `${life.begun}|${life.from}|${life.to}|${ground}`
+    // Canonicalize to Float32 before keying so Float32Array serialization & hydrateLifeTable round-trip bit-for-bit!
+    const b = Math.fround(life.begun), f = Math.fround(life.from), t = Math.fround(life.to), g = Math.fround(ground)
+    if (b === this.lastBegun && f === this.lastFrom && t === this.lastTo && g === this.lastGround) {
+      return this.lastId
+    }
+    const key = `${b}|${f}|${t}|${g}`
     let i = this.ids.get(key)
     if (i === undefined) {
       i = this.data.n / 4
       this.ids.set(key, i)
-      this.data.push4(life.begun, life.from, life.to, ground)
+      this.data.push4(b, f, t, g)
     }
+    this.lastBegun = b
+    this.lastFrom = f
+    this.lastTo = t
+    this.lastGround = g
+    this.lastId = i
     return i
+  }
+  /** Hydrate directly from a pre-baked Float32Array preserving exact 0..N-1 indices without deduplicating or shifting rows. */
+  hydrateExact(table: Float32Array): void {
+    this.data.pushAll(table)
+    for (let i = 0; i < table.length; i += 4) {
+      const idx = i / 4
+      const key = `${table[i]}|${table[i + 1]}|${table[i + 2]}|${table[i + 3]}`
+      if (!this.ids.has(key)) this.ids.set(key, idx)
+    }
   }
   get size() { return this.data.n / 4 }
   done(): Float32Array { return this.data.done() }
@@ -198,14 +222,20 @@ export function beginLifeTable(): LifeTable {
   return lifeTable
 }
 
-/** rehydrate the active life table from a pre-baked era so streamed canonical solids match GPU lifeIds */
+/** rehydrate the active life table from a pre-baked era preserving exact GPU row indices */
 export function hydrateLifeTable(table: Float32Array): LifeTable {
   const next = new LifeTable()
-  for (let i = 0; i < table.length; i += 4) {
-    next.id({ begun: table[i], from: table[i + 1], to: table[i + 2] }, table[i + 3])
-  }
+  next.hydrateExact(table)
   lifeTable = next
   return next
+}
+
+export function currentLifeTableSize(): number {
+  return lifeTable.size
+}
+
+export function snapshotLifeTable(): Float32Array {
+  return lifeTable.done()
 }
 
 /** the angle of a face's horizontal tangent (-n.z, n.x), from three of its corners in order */
@@ -239,33 +269,43 @@ export class MeshBuilder {
   get vertexCount() { return this.pos.n / 3 }
   get triangleCount() { return this.idx.n / 3 }
 
-  private vert(p: number[], c: [number, number, number], dir: number) {
-    const s = this.surface
-    this.pos.push3(p[0], p[1], p[2])
-    this.wdr.push(dir)
-    this.col.push3(c[0], c[1], c[2])
-    const pf = this.plasterFace
-    if (pf) {
-      this.srf.push4(s.k * 10 + (s.s ?? 0), Math.min(255, Math.round(pf.width * 5)), 0, (s.stoneBase ? 1 : 0) | (this.front ? 2 : 0) | pf.corners)
-      this.bas.push(pf.x0)
-    } else {
-      this.srf.push4(s.k * 10 + (s.s ?? 0), Math.min(255, Math.round((s.a ?? 0) * 25)), Math.min(255, Math.round((s.b ?? 0) * 25)), (s.stoneBase ? 1 : 0) | (this.front ? 2 : 0))
-      this.bas.push(s.base ?? 0)
-    }
+  tri(a: number[], b: number[], c: number[], color: [number, number, number]) {
+    const dir = faceDir(a, b, c)
+    const s = this.surface, pf = this.plasterFace
+    const s0 = s.k * 10 + (s.s ?? 0)
+    const s1 = pf ? Math.min(255, Math.round(pf.width * 5)) : Math.min(255, Math.round((s.a ?? 0) * 25))
+    const s2 = pf ? 0 : Math.min(255, Math.round((s.b ?? 0) * 25))
+    const s3 = (s.stoneBase ? 1 : 0) | (this.front ? 2 : 0) | (pf ? pf.corners : 0)
+    const baseVal = pf ? pf.x0 : (s.base ?? 0)
     if (this.life !== this.lastLife || this.ground !== this.lastGround) {
       this.lastId = lifeTable.id(this.life, this.ground)
       this.lastLife = this.life
       this.lastGround = this.ground
     }
-    this.lif.push(this.lastId)
-    return this.pos.n / 3 - 1
-  }
-
-  tri(a: number[], b: number[], c: number[], color: [number, number, number]) {
-    const dir = faceDir(a, b, c)
-    const i = this.vert(a, color, dir)
-    this.vert(b, color, dir)
-    this.vert(c, color, dir)
+    const lid = this.lastId
+    const i = this.pos.n / 3
+    this.pos.room(9); const pa = this.pos.arr; let pn = this.pos.n
+    pa[pn++] = a[0]; pa[pn++] = a[1]; pa[pn++] = a[2]
+    pa[pn++] = b[0]; pa[pn++] = b[1]; pa[pn++] = b[2]
+    pa[pn++] = c[0]; pa[pn++] = c[1]; pa[pn++] = c[2]
+    this.pos.n = pn
+    this.col.room(9); const ca = this.col.arr; let cn = this.col.n
+    const c0 = color[0], c1 = color[1], c2 = color[2]
+    ca[cn++] = c0; ca[cn++] = c1; ca[cn++] = c2
+    ca[cn++] = c0; ca[cn++] = c1; ca[cn++] = c2
+    ca[cn++] = c0; ca[cn++] = c1; ca[cn++] = c2
+    this.col.n = cn
+    this.srf.room(12); const sa = this.srf.arr; let sn = this.srf.n
+    sa[sn++] = s0; sa[sn++] = s1; sa[sn++] = s2; sa[sn++] = s3
+    sa[sn++] = s0; sa[sn++] = s1; sa[sn++] = s2; sa[sn++] = s3
+    sa[sn++] = s0; sa[sn++] = s1; sa[sn++] = s2; sa[sn++] = s3
+    this.srf.n = sn
+    this.wdr.room(3); const wa = this.wdr.arr; const wn = this.wdr.n
+    wa[wn] = dir; wa[wn + 1] = dir; wa[wn + 2] = dir; this.wdr.n = wn + 3
+    this.bas.room(3); const ba = this.bas.arr; const bn = this.bas.n
+    ba[bn] = baseVal; ba[bn + 1] = baseVal; ba[bn + 2] = baseVal; this.bas.n = bn + 3
+    this.lif.room(3); const la = this.lif.arr; const ln = this.lif.n
+    la[ln] = lid; la[ln + 1] = lid; la[ln + 2] = lid; this.lif.n = ln + 3
     this.idx.push3(i, i + 1, i + 2)
   }
 
@@ -273,11 +313,48 @@ export class MeshBuilder {
   quad(a: number[], b: number[], c: number[], d: number[], color: [number, number, number]) {
     // the face's direction from its larger triangle, in case one corner is doubled
     const dir = faceDir(a, b, c) || faceDir(a, c, d)
-    const i = this.vert(a, color, dir)
-    this.vert(b, color, dir)
-    this.vert(c, color, dir)
-    this.vert(d, color, dir)
-    this.idx.push6(i, i + 1, i + 2, i, i + 2, i + 3)
+    const s = this.surface, pf = this.plasterFace
+    const s0 = s.k * 10 + (s.s ?? 0)
+    const s1 = pf ? Math.min(255, Math.round(pf.width * 5)) : Math.min(255, Math.round((s.a ?? 0) * 25))
+    const s2 = pf ? 0 : Math.min(255, Math.round((s.b ?? 0) * 25))
+    const s3 = (s.stoneBase ? 1 : 0) | (this.front ? 2 : 0) | (pf ? pf.corners : 0)
+    const baseVal = pf ? pf.x0 : (s.base ?? 0)
+    if (this.life !== this.lastLife || this.ground !== this.lastGround) {
+      this.lastId = lifeTable.id(this.life, this.ground)
+      this.lastLife = this.life
+      this.lastGround = this.ground
+    }
+    const lid = this.lastId
+    const i = this.pos.n / 3
+    this.pos.room(12); const pa = this.pos.arr; let pn = this.pos.n
+    pa[pn++] = a[0]; pa[pn++] = a[1]; pa[pn++] = a[2]
+    pa[pn++] = b[0]; pa[pn++] = b[1]; pa[pn++] = b[2]
+    pa[pn++] = c[0]; pa[pn++] = c[1]; pa[pn++] = c[2]
+    pa[pn++] = d[0]; pa[pn++] = d[1]; pa[pn++] = d[2]
+    this.pos.n = pn
+    this.col.room(12); const ca = this.col.arr; let cn = this.col.n
+    const c0 = color[0], c1 = color[1], c2 = color[2]
+    ca[cn++] = c0; ca[cn++] = c1; ca[cn++] = c2
+    ca[cn++] = c0; ca[cn++] = c1; ca[cn++] = c2
+    ca[cn++] = c0; ca[cn++] = c1; ca[cn++] = c2
+    ca[cn++] = c0; ca[cn++] = c1; ca[cn++] = c2
+    this.col.n = cn
+    this.srf.room(16); const sa = this.srf.arr; let sn = this.srf.n
+    sa[sn++] = s0; sa[sn++] = s1; sa[sn++] = s2; sa[sn++] = s3
+    sa[sn++] = s0; sa[sn++] = s1; sa[sn++] = s2; sa[sn++] = s3
+    sa[sn++] = s0; sa[sn++] = s1; sa[sn++] = s2; sa[sn++] = s3
+    sa[sn++] = s0; sa[sn++] = s1; sa[sn++] = s2; sa[sn++] = s3
+    this.srf.n = sn
+    this.wdr.room(4); const wa = this.wdr.arr; const wn = this.wdr.n
+    wa[wn] = dir; wa[wn + 1] = dir; wa[wn + 2] = dir; wa[wn + 3] = dir; this.wdr.n = wn + 4
+    this.bas.room(4); const ba = this.bas.arr; const bn = this.bas.n
+    ba[bn] = baseVal; ba[bn + 1] = baseVal; ba[bn + 2] = baseVal; ba[bn + 3] = baseVal; this.bas.n = bn + 4
+    this.lif.room(4); const la = this.lif.arr; const ln = this.lif.n
+    la[ln] = lid; la[ln + 1] = lid; la[ln + 2] = lid; la[ln + 3] = lid; this.lif.n = ln + 4
+    this.idx.room(6); const ia = this.idx.arr; const in0 = this.idx.n
+    ia[in0] = i; ia[in0 + 1] = i + 1; ia[in0 + 2] = i + 2
+    ia[in0 + 3] = i; ia[in0 + 4] = i + 2; ia[in0 + 5] = i + 3
+    this.idx.n = in0 + 6
   }
 
   append(o: MeshData) {

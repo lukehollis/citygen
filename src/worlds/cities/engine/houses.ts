@@ -11,7 +11,7 @@ import type { Ground } from './ground'
 import { footprintOf } from './landmarks'
 import { clearSpan, Obstacles, rectSamples } from './obstacles'
 import type { Palette } from './palette'
-import type { Rng } from './rng'
+import { cellNoise, type Rng } from './rng'
 import { ruinify } from './ruins'
 import { FACADE, MASONRY, PAVING, ROOF, shade, stamp, SURF, type Solid, type Surface } from './solids'
 import { pickTrade, streetTrade, tradesFor, type Trade } from './society'
@@ -68,6 +68,8 @@ export interface HouseInfo {
   trade?: string
   /** Construction year of this particular building, rather than the era's end */
   year?: number
+  /** the last year it stands within the era being generated */
+  until?: number
 }
 
 /** Street-wall traditions whose adjoining lots share party-wall planes and coordinated runs. */
@@ -266,9 +268,8 @@ export function districtHouses(
       const at = infillSuccessorStart(c, w, dd, rot, life)
       if (at === null) return 'blocked'
       if (at > life.begun) {
-        const build = Math.max(1, life.from - life.begun)
         life.begun = at
-        life.from = at + build
+        life.from = at
         if (life.from >= (ctx.until ?? ALWAYS)) return 'no'
       }
     }
@@ -284,9 +285,12 @@ export function districtHouses(
     if (freeSpan === null || laneSpan === null) return 'blocked'
     const free = { begun: Math.max(freeSpan.begun, laneSpan.begun), to: Math.min(freeSpan.to, laneSpan.to) }
     if (free.begun > life.begun) {
-      const build = life.from - life.begun
+      // Houses replacing an expiring ruined monument or cleared obstacle stand immediately at `free.begun`
+      // in lockstep with their cleared street life (`begun === from === free.begun`) so milestone years
+      // (e.g. 1100 CE over Saepta Julia / Portico of Pompey) never expose empty barcode street grids or
+      // zero-height squashed (`rise === 0`) pancake meshes.
       life.begun = free.begun
-      life.from = free.begun + build
+      life.from = free.begun
     }
     const end = free.to
     const lifeNow: Life = { ...life, to: Math.min(life.to, end) }
@@ -327,7 +331,7 @@ export function districtHouses(
     out.lots.push(lot)
     chimneyTops.length = 0
     const romanRun = !!run && (ctx.culture === 'roman' || ctx.culture === 'byzantine')
-    const parts = house(hc, run ? w : w - 0.15, romanRun ? hd : hd - 0.4, rot, front, ctx, ground, rng, { floors, shop: !!trade && !works, terrace: !!run, wall: run?.wall, trade: trade?.id, year: lifeNow.from })
+    const parts = house(hc, run ? w : w - 0.15, romanRun ? hd : hd - 0.4, rot, front, ctx, ground, rng, { floors, shop: !!trade && !works, terrace: !!run, wall: run?.wall, trade: trade?.id, year: lifeNow.from, until: Math.min(lifeNow.to, ctx.until ?? ALWAYS) })
     takeSmoke(lifeNow)
     for (const p of housePlants) out.plants.push({ ...p, life: lifeNow })
     housePlants.length = 0
@@ -350,7 +354,17 @@ export function districtHouses(
     }
     if (ruin && end > ruin.from && ruin.begun < (ctx.until ?? Infinity)) {
       const r: Life = { ...ruin, to: Math.min(ruin.to, end) }
-      out.solids.push(...stamp(ruinify(parts.map(p => ({ ...p })), rng, y, 0.4), r, y))
+      // Ruinify near geometry strictly at near LOD, and emit one compact ruined box hull for far LOD
+      // so collapsed houses never bloat far chunks with hundreds of thousands of dead rubble vertices!
+      const nearParts = parts.filter(p => p.lod !== 'far').map(p => ({ ...p }))
+      const ruinedNear = ruinify(nearParts, rng, y, 0.4)
+      for (const s of ruinedNear) if (!s.detail) s.lod = 'near'
+      out.solids.push(...stamp(ruinedNear, r, y))
+      out.solids.push(...stamp([{
+        t: 'box', x: hc[0], y, z: hc[1], w: w * 0.92, d: hd * 0.92,
+        h: Math.max(1.4, floors * ctx.pal.floorHeight * rng.range(0.22, 0.44)),
+        rot, c: '#8d8576', surf: { k: SURF.masonry, s: MASONRY.rustic, a: 0.35, b: 0.6 }, lod: 'far',
+      }], r, y))
     }
     out.count++
     if (lifeNow.to > (ctx.until ?? ALWAYS)) eraEndLots++
@@ -367,7 +381,7 @@ export function districtHouses(
         const cR: V2 = grow > 1 ? c : hc
         const lotR2: Lot = { ...lotR, c: cR, d: grow > 1 ? lotR.d : hd }
         out.lots[out.lots.length - 1] = lotR2
-        const partsR = house(cR, lotR2.w - 0.15, lotR2.d - 0.4, rot, front, laterCtx, ground, rng, { floors: floorsR, shop: !!trade && !works, year: lifeR.from })
+        const partsR = house(cR, lotR2.w - 0.15, lotR2.d - 0.4, rot, front, laterCtx, ground, rng, { floors: floorsR, shop: !!trade && !works, year: lifeR.from, until: Math.min(lifeR.to, laterCtx.until ?? ALWAYS) })
         takeSmoke(lifeR)
         for (const p of housePlants) out.plants.push({ ...p, life: lifeR })
         housePlants.length = 0
@@ -741,6 +755,61 @@ function yard(out: HouseOutput, c: V2, w: number, d: number, rot: number, front:
 
 const ASHLAR = '#b7b1a6'
 const BEAM = '#7a5a3e'
+
+/** The tabernae of a Roman street front, bay by bay between dressed travertine jamb piers (Ostia, Trajan's Markets):
+ * a worn threshold, a timber lintel, over it the rendered wall of the mezzanine with its small window (the pergula),
+ * and in the opening a masonry counter with a marble top, boarded shutters drawn across, or the open shop. `q` is the
+ * middle of the front, a little proud of the wall; the dark of the shops behind is the caller's. All chance comes
+ * from the bay's place on the map, never the shared stream (later lots must not move). */
+function tabernae(gd: (s: Solid) => void, q: V2, along: V2, front: V2, rot: number, y: number, fh: number, span: number, bays: number, wall: string, stone: string) {
+  const bayW = span / bays, clear = bayW - 0.4
+  const head = fh * 0.6, top = fh * 0.82
+  const at = (u: number, f: number): V2 => [q[0] + along[0] * u + front[0] * f, q[1] + along[1] * u + front[1] * f]
+  for (let i = 0; i <= bays; i++) {
+    const [px, pz] = at(-span / 2 + bayW * i, 0.07)
+    gd({ t: 'box', x: px, y, z: pz, w: 0.36, d: 0.52, h: fh * 0.88, rot, c: shade(stone, 0.98), surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.44, b: 0.72 } })
+    gd({ t: 'box', x: px, y, z: pz, w: 0.46, d: 0.6, h: 0.2, rot, c: shade(stone, 0.9), surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.2, b: 0.6 } })
+    gd({ t: 'box', x: px, y: y + fh * 0.88, z: pz, w: 0.5, d: 0.62, h: 0.13, rot, c: shade(stone, 1.03) })
+  }
+  for (let i = 0; i < bays; i++) {
+    const u = -span / 2 + bayW * (i + 0.5)
+    const [bx, bz] = at(u, 0)
+    const kx = Math.round(bx * 2.3), kz = Math.round(bz * 2.3)
+    const pick = cellNoise(kx, kz, 733), side = cellNoise(kx, kz, 739) < 0.5 ? -1 : 1
+    // the threshold, grooved for the shutter boards, and the lintel beam
+    const [tx, tz] = at(u, 0.16)
+    gd({ t: 'box', x: tx, y, z: tz, w: clear, d: 0.62, h: 0.09, rot, c: shade(stone, 0.92), top: { k: SURF.paving, s: PAVING.marble, a: 0.6 } })
+    const [lx, lz] = at(u, 0.05)
+    gd({ t: 'box', x: lx, y: y + head, z: lz, w: clear + 0.1, d: 0.5, h: 0.2, rot, c: shade(BEAM, 0.9), surf: { k: SURF.wood } })
+    // the mezzanine's wall over the lintel, and its window
+    gd({ t: 'box', x: lx, y: y + head + 0.2, z: lz, w: clear, d: 0.47, h: top - head - 0.2, rot, c: shade(wall, 0.97 + cellNoise(kx, kz, 743) * 0.06), surf: { k: SURF.plaster } })
+    if (top - head > 0.75 && clear > 1.3) {
+      const [wx, wz] = at(u + side * clear * 0.12, 0.08)
+      const wy = y + head + 0.2 + (top - head - 0.2) * 0.26
+      gd({ t: 'box', x: wx, y: wy, z: wz, w: 0.52, d: 0.46, h: 0.44, rot, c: '#2a2422' })
+      gd({ t: 'box', x: wx, y: wy - 0.07, z: wz, w: 0.66, d: 0.52, h: 0.07, rot, c: shade(stone, 0.96) })
+    }
+    if (pick < 0.36) {
+      // a counter across most of the opening, its marble top proud of the masonry, the way in left at one side
+      const cw = clear * 0.6
+      const [cx, cz] = at(u + side * (clear - cw) / 2, 0.3)
+      gd({ t: 'box', x: cx, y, z: cz, w: cw, d: 0.62, h: 0.86, rot, c: shade(wall, 0.9), surf: { k: SURF.masonry, s: MASONRY.brick, a: 0.07, b: 0.3 } })
+      gd({ t: 'box', x: cx, y: y + 0.86, z: cz, w: cw + 0.1, d: 0.72, h: 0.07, rot, c: shade(stone, 1.02) })
+    } else if (pick < 0.74) {
+      // boarded shutters drawn across: all the way when the shop is shut, part of the way when it trades
+      const shut = pick < 0.5 ? 1 : 0.42 + cellNoise(kx, kz, 751) * 0.3
+      const sw = clear * shut
+      // (the dark of the shop behind comes 0.25 m forward of `q`: the boards hang just in front of it)
+      const [sx, sz] = at(u - side * (clear - sw) / 2, 0.29)
+      gd({ t: 'box', x: sx, y: y + 0.09, z: sz, w: sw, d: 0.07, h: head - 0.09, rot, c: shade(BEAM, 0.78 + cellNoise(kx, kz, 757) * 0.3), surf: { k: SURF.wood } })
+      // the boards' joints: a darker batten every two feet
+      for (let b = 1; b * 0.56 < sw - 0.1; b++) {
+        const [jx, jz] = at(u - side * (clear - sw) / 2 - sw / 2 + b * 0.56, 0.335)
+        gd({ t: 'box', x: jx, y: y + 0.09, z: jz, w: 0.035, d: 0.02, h: head - 0.09, rot, c: shade(BEAM, 0.52) })
+      }
+    }
+  }
+}
 const IRON = '#2f3134'
 const PAINT = ['#a8432f', '#b8672e', '#8f3a2a']
 // awnings of undyed linen, madder, ochre, woad and weld: muted, as plant-dyed cloth faded in the sun
@@ -793,9 +862,17 @@ export function house(c: V2, w: number, d: number, rot: number, front: V2, ctx: 
   if (culture === 'prehistoric' || culture === 'native_american') return hut(c, w, d, rot, y, pal, culture, rng, g, out)
 
   const distFromCore = Math.hypot(c[0], c[1])
-  const useCustomVernacular = culture === 'roman' || culture === 'byzantine' ||
+  // (a medieval town of the south is built from its own blueprints throughout: a plain generic block among them reads
+  // as a house from another country)
+  const southernMedieval = culture === 'medieval' && (ctx.biome === undefined || ctx.biome === 'mediterranean')
+  const useCustomVernacular = culture === 'roman' || culture === 'byzantine' || southernMedieval ||
     (distFromCore < 1250 && (Boolean(info.trade) || floors >= 3 || rng() < 0.45))
   if (useCustomVernacular) {
+    const builtYear = info.year ?? ctx.until ?? ctx.d.from ?? 0
+    // A medieval lot is not rebuilt in the plan, but its house was, over six centuries: it is drawn as it stood at the
+    // end of the era being generated (a house of 600 is a tower house in the Commune's era if its lot carries one, and
+    // still a plain house in the Carolingian era before the towers went up).
+    const seenYear = southernMedieval && info.until !== undefined && info.until < ALWAYS ? Math.max(builtYear, info.until - 1) : builtYear
     const vernacularCtx = {
       c,
       w,
@@ -803,7 +880,7 @@ export function house(c: V2, w: number, d: number, rot: number, front: V2, ctx: 
       rot,
       front,
       y,
-      year: info.year ?? ctx.until ?? ctx.d.from ?? 0,
+      year: seenYear,
       floors,
       floorH: fh,
       wealth,
@@ -846,8 +923,13 @@ export function house(c: V2, w: number, d: number, rot: number, front: V2, ctx: 
         out.push(s)
       }
       const hullStyle = facadeStyle(culture, floors, wealth, rng, ctx.biome)
-      for (const s of distantHull(customVernacular.solids, c, w, d, rot, y, floors * fh, wall, roof, facade(hullStyle, fh, y, 3.2, true), culture)) {
+      // a blueprint that is not house-shaped (a tower over a low wing) says what stands for it at distance
+      const hull = customVernacular.farHull?.length
+        ? customVernacular.farHull
+        : distantHull(customVernacular.solids, c, w, d, rot, y, floors * fh, wall, roof, facade(hullStyle, fh, y, 3.2, true), culture)
+      for (const s of hull) {
         s.g = y
+        s.lod = 'far'
         out.push(s)
       }
       if (customVernacular.chimneys) {
@@ -888,13 +970,8 @@ export function house(c: V2, w: number, d: number, rot: number, front: V2, ctx: 
       // the tabernae along the street front: shop bays divided by travertine piers under a tiled pent roof, and balconies above
       const along: V2 = [Math.cos(rot), Math.sin(rot)]
       const q: V2 = [c[0] + front[0] * (d / 2 + 0.22), c[1] + front[1] * (d / 2 + 0.22)]
-      gd({ t: 'box', x: q[0], y, z: q[1], w: w * 0.9, d: 0.45, h: fh * 0.82, rot, c: shade(wall, 0.58) })
-      const nPiers = Math.max(3, Math.round(w / 3.4))
-      for (let i = 0; i <= nPiers; i++) {
-        const u = (-0.45 + (0.9 * i) / nPiers) * w
-        const px = q[0] + along[0] * u + front[0] * 0.08, pz = q[1] + along[1] * u + front[1] * 0.08
-        gd({ t: 'box', x: px, y, z: pz, w: 0.36, d: 0.52, h: fh * 0.88, rot, c: shade(pal.stone, 0.98) })
-      }
+      gd({ t: 'box', x: q[0], y, z: q[1], w: w * 0.9, d: 0.45, h: fh * 0.82, rot, c: shade(wall, 0.34) })
+      tabernae(gd, q, along, front, rot, y, fh, w * 0.9, Math.max(3, Math.round(w / 3.4)), wall, pal.stone)
       const b: V2 = [c[0] + front[0] * (d / 2 + 0.9), c[1] + front[1] * (d / 2 + 0.9)]
       gd({ t: 'box', x: b[0], y: y + fh * 1.02, z: b[1], w: w * 0.92, d: 1.6, h: 0.25, rot, c: BEAM })
       gd({ t: 'gable', x: b[0], y: y + fh * 1.02 + 0.25, z: b[1], w: w * 0.92, d: 1.6, h: 0.38, rot, c: roof, surf: tiles })
@@ -945,11 +1022,7 @@ export function house(c: V2, w: number, d: number, rot: number, front: V2, ctx: 
     const b: V2 = [c[0] + front[0] * (d / 2 + 0.9), c[1] + front[1] * (d / 2 + 0.9)]
     if (culture === 'roman' || culture === 'byzantine') {
       // stone jamb piers between the tabernae and a terracotta pent roof on wooden brackets
-      const nPiers = Math.max(2, Math.round(w / 3.6))
-      for (let i = 0; i <= nPiers; i++) {
-        const u = (-0.45 + (0.9 * i) / nPiers) * w
-        gd({ t: 'box', x: q[0] + along[0] * u + front[0] * 0.06, y, z: q[1] + along[1] * u + front[1] * 0.06, w: 0.32, d: 0.52, h: fh * 0.86, rot, c: shade(pal.stone, 0.98) })
-      }
+      tabernae(gd, q, along, front, rot, y, fh, w * 0.9, Math.max(2, Math.round(w / 3.6)), wall, pal.stone)
       gd({ t: 'box', x: b[0], y: y + fh * 1.02, z: b[1], w: w * 0.9, d: 1.6, h: 0.25, rot, c: BEAM })
       gd({ t: 'gable', x: b[0], y: y + fh * 1.02 + 0.25, z: b[1], w: w * 0.9, d: 1.6, h: 0.35, rot, c: roof, surf: tiles })
     } else {
@@ -1027,7 +1100,7 @@ export function house(c: V2, w: number, d: number, rot: number, front: V2, ctx: 
     } else if (district.roof === 'stepped') {
       steppedGable(g, gd, c, w, d, rot, front, y + H, wall, roof, tiles, rng)
     } else {
-      roofOver(g, c[0], y + H, c[1], w, d, rot, roof, tiles, culture, rng, !info.terrace && culture !== 'medieval' && culture !== 'renaissance' && culture !== 'early_modern', !!info.terrace)
+      roofOver(g, c[0], y + H, c[1], w, d, rot, roof, tiles, culture, rng, !info.terrace && culture !== 'medieval' && culture !== 'renaissance' && culture !== 'early_modern', !!info.terrace, southern)
     }
     if ((culture === 'medieval' || culture === 'early_modern' || culture === 'renaissance') && district.roof !== 'mansard' && district.roof !== 'stepped') chimneys(g, c, w, d, rot, y + H, wall, rng)
   }
@@ -1111,12 +1184,13 @@ function roofStyle(culture: Culture): number {
 type Emit = (s: Solid) => Solid
 
 /** a low tiled roof with eaves: hipped for the ancient and Mediterranean houses, gabled further north */
-function roofOver(g: Emit, x: number, y: number, z: number, w: number, d: number, rot: number, color: string, tiles: Surface, culture: Culture, rng: Rng, hip: boolean, terrace = false) {
+function roofOver(g: Emit, x: number, y: number, z: number, w: number, d: number, rot: number, color: string, tiles: Surface, culture: Culture, rng: Rng, hip: boolean, terrace = false, southern = false) {
   // a terrace house's roof runs along the street from party wall to party wall, so a row reads as one long roof
   const eave = 0.45
   const along = terrace || w >= d
   const span = Math.min(w, d)
-  const pitch = culture === 'medieval' || culture === 'industrial' ? 0.55 : culture === 'east_asian' ? 0.3 : 0.24
+  // (the steep roof is the north's, for rain and snow: a medieval town of the south keeps the low Roman pitch)
+  const pitch = culture === 'industrial' || (culture === 'medieval' && !southern) ? 0.55 : culture === 'east_asian' ? 0.3 : culture === 'medieval' ? 0.3 : 0.24
   // the eave board: a thin course under the tiles, like the Ancient Empire roofs' trim
   const side = terrace ? 0.01 : eave
   g({ t: 'box', x, y: y - 0.05, z, w: w + side * 2, d: d + eave * 2, h: 0.18, rot, c: shade(color, 0.7), surf: { k: SURF.plain }, detail: true })

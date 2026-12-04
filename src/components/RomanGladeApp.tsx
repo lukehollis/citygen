@@ -524,7 +524,7 @@ export default function RomanGladeApp() {
         <div className="glade-loader" aria-live="polite">
           <div className="glade-loader-pill">
             <span className="glade-spinner" aria-hidden="true" />
-            <span>Waking the Roman Villa Glade…</span>
+            <span>Loading Villa Rustica in Silva…</span>
           </div>
         </div>
       )}
@@ -532,7 +532,7 @@ export default function RomanGladeApp() {
       {/* Subtle corner title badge */}
       <div className="glade-badge">
         <h1>Villa Rustica in Silva</h1>
-        <p>Blender 5.0 Kit × Three.js Tiny Glade Shader Engine</p>
+        <p>Roman Woodland Estate · First Century AD</p>
       </div>
 
       <WorldNavPill currentPath="/" />
@@ -823,10 +823,10 @@ export default function RomanGladeApp() {
             aqueduct.
           </li>
           <li>
-            <strong>Tiny Glade Craftsmanship:</strong> Authored in Blender 5.0
-            with plump beveled stone quoins, voussoirs, and individual 3D clay
-            tiles, paired with spherical-normal painterly brushstroke foliage,
-            wall-hugging lavender spikes, and warm-plum contact AO.
+            <strong>Architectural Craftsmanship:</strong> Sculpted with
+            beveled stone quoins, radial voussoirs, and individual 3D clay
+            tiles, paired with painterly foliage, wall-hugging lavender spikes,
+            and warm ambient shadows.
           </li>
         </ul>
       </section>

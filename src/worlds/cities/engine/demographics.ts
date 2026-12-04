@@ -2,6 +2,7 @@
 // Hydrated from the Gemini Flash/Flash-Lite corpus + 250,000+ simulated Roman cohort shards,
 // with deterministic multi-generational family trees that age, marry, pass workshops to children,
 // survive historical crises, and transition cleanly across generations when scrubbing Rome's timeline.
+import { withBasePath } from '../../../lib/appBasePath'
 import type { ArchetypeHoraSlot, LifeStage } from './dayPlan'
 import { makeRng } from './rng'
 import { seedOf, type Person, type Status } from './society'
@@ -194,7 +195,7 @@ function femNomen(nomen: string): string {
 }
 
 function pluralGens(nomen: string): string {
-  if (nomen.endsWith('ius')) return `${nomen.slice(0, -2)}ii`
+  if (nomen.endsWith('ius')) return `${nomen.slice(0, -3)}ii`
   if (nomen.endsWith('us')) return `${nomen.slice(0, -2)}i`
   return nomen
 }
@@ -227,7 +228,19 @@ export class RomanPopulationRegistry {
 
   hydrateCohort(cohort: RomanEraCohort) {
     this.cohorts.set(cohort.era_id, cohort)
-    for (const c of cohort.citizens) this.cohortById.set(c.id, c)
+    for (const c of cohort.citizens) {
+      if (c.name.includes('iii household')) {
+        c.name = c.name.replace(/([A-Za-z]+)iii household\b/g, '$1ii household')
+      }
+      if (c.ev) {
+        for (const ev of c.ev) {
+          if (ev[1].includes('iii household')) {
+            ev[1] = ev[1].replace(/([A-Za-z]+)iii household\b/g, '$1ii household')
+          }
+        }
+      }
+      this.cohortById.set(c.id, c)
+    }
     // Build stable generational family buckets grouped by gens_id (sorted chronologically by birth year)
     const byGens = new Map<string, CompactCohortCitizen[]>()
     for (const c of cohort.citizens) {
@@ -248,7 +261,7 @@ export class RomanPopulationRegistry {
     if (this.summary) return this.summary
     if (this.loadingSummary) return this.loadingSummary
     if (typeof fetch === 'undefined') return null
-    this.loadingSummary = fetch('/worlds/cities/population/rome_demographics_summary.json')
+    this.loadingSummary = fetch(withBasePath('/worlds/cities/population/rome_demographics_summary.json'))
       .then(r => (r.ok ? (r.json() as Promise<RomanPopulationSummary>) : null))
       .then(data => {
         if (data) this.hydrateSummary(data)
@@ -264,7 +277,7 @@ export class RomanPopulationRegistry {
     const inflight = this.loadingCohorts.get(eraId)
     if (inflight) return inflight
     if (typeof fetch === 'undefined') return null
-    const p = fetch(`/worlds/cities/population/cohorts/${encodeURIComponent(eraId)}.json`)
+    const p = fetch(withBasePath(`/worlds/cities/population/cohorts/${encodeURIComponent(eraId)}.json`))
       .then(r => (r.ok ? (r.json() as Promise<RomanEraCohort>) : null))
       .then(data => {
         if (data) this.hydrateCohort(data)
@@ -316,11 +329,13 @@ export class RomanPopulationRegistry {
         })
       const wantEliteRole = opts.role === 'senator' || opts.role === 'noble' || opts.role === 'official'
       const wantLowStatus = opts.role === 'plebeian' || opts.role === 'slave' || opts.role === 'woman'
+      const wantMilitaryRole = opts.role === 'legionary' || opts.role === 'soldier' || opts.role === 'guard' || opts.role === 'warrior'
       const matches = (c: CompactCohortCitizen) => {
         if (yr < c.b || yr >= c.d) return false
         const age = yr - c.b
         if (wantChild) return age >= 5 && age <= 14
         if (age < 14) return false
+        if (wantMilitaryRole && (c.sex !== 'm' || age < 17 || age > 54)) return false
         if (wantSex && c.sex !== wantSex) return false
         // Never house a Roman consul, senator, or curule magistrate in a plebeian tenement flat or shop slot!
         if (!wantEliteRole && /\bconsul\b|\bsenator\b|\bmagistrat|\bpatrician\b/i.test(c.occ)) return false
@@ -708,7 +723,7 @@ export class RomanPopulationRegistry {
     if (ageAtDeath >= 15) {
       lifeEvents.push({
         year: birthYear + (sex === 'm' ? 16 : 14),
-        event: sex === 'm' && (status === 'elite' || status === 'citizen') && birthYear + 16 < 476
+        event: sex === 'm' && (status === 'elite' || status === 'citizen') && birthYear + 16 >= -625 && birthYear + 16 < 476
           ? 'Assumed the toga virilis in the Forum'
           : `Began work as ${opts.occupation ?? arch?.occupation ?? 'artisan'}`,
       })

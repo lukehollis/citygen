@@ -511,7 +511,7 @@ export function buildDailyPlan(input: DayPlanInput): DayPlanStop[] {
     return normalizeDayPlan(mapped, home, yr, cal)
   }
 
-  // 1. Night freight carriers (Lex Iulia Municipalis banned daytime wheeled carts) & Vigiles night watch
+  // 1. Night freight carriers (Lex Iulia Municipalis banned daytime wheeled carts in -45..549 CE) & night watch
   if (input.nightWork) {
     const endShift = rng.range(4.4, 5.8)
     const sleepEnd = rng.range(12.2, 13.8)
@@ -519,18 +519,35 @@ export function buildDailyPlan(input: DayPlanInput): DayPlanStop[] {
     const mealEnd = rng.range(18.2, 19.6)
     const workAct: PlannedActivity = input.patrol?.length ? 'patrol' : 'freight'
     const workPlace = workAct === 'patrol' ? patrol : freight
-    add(0, endShift, workAct, workPlace, workAct === 'patrol'
-      ? `Nocturnal watch checking lanterns and fire buckets at ${workPlace.interior.roomShown}`
-      : `Nighttime carting under the Lex Iulia Municipalis unloading at ${workPlace.interior.roomShown}`)
+    const lexIulia = yr >= -45 && yr < 550
+    const nightWatchNote = isMedieval
+      ? `Night rione curfew watch checking lane chains and lanterns at ${workPlace.interior.roomShown}`
+      : yr < 6
+        ? `Triumviri Nocturni lantern and fire watch around ${workPlace.interior.roomShown}`
+        : `Vigiles nocturnal watch checking lanterns and fire buckets at ${workPlace.interior.roomShown}`
+    const nightFreightNote = lexIulia
+      ? `Nighttime carting under the Lex Iulia Municipalis unloading at ${workPlace.interior.roomShown}`
+      : isMedieval
+        ? `Pre-dawn mule pack train and barrow haulage unloading at ${workPlace.interior.roomShown}`
+        : `Before-dawn ox-cart haulage unloading provisions at ${workPlace.interior.roomShown}`
+    const eveningDutyNote = workAct === 'patrol'
+      ? (isMedieval
+        ? `Evening rione bell muster and gate watch starting at ${workPlace.interior.roomShown}`
+        : `Evening muster and gate watch starting at ${workPlace.interior.roomShown}`)
+      : (isMedieval
+        ? `Evening loading of wine casks and flour sacks at ${workPlace.interior.roomShown}`
+        : `Evening loading of amphorae and grain wagons at ${workPlace.interior.roomShown}`)
+    add(0, endShift, workAct, workPlace, workAct === 'patrol' ? nightWatchNote : nightFreightNote)
     add(endShift, sleepEnd, 'home', home, `Daytime sleep inside ${home.interior.roomShown} after the night shift`)
     add(sleepEnd, bathEnd, hasPublicBaths ? 'gym' : 'leisure', hasPublicBaths ? baths : leisure,
       hasPublicBaths
         ? `Washing off road dust and soot inside ${baths.interior.roomShown}`
         : `Resting and hearing market news near ${leisure.interior.roomShown}`)
-    add(bathEnd, mealEnd, 'meal', secondShop, `Warm stew and watered wine before dusk duty at ${secondShop.interior.roomShown}`)
-    add(mealEnd, 24, workAct, workPlace, workAct === 'patrol'
-      ? `Evening muster and gate watch starting at ${workPlace.interior.roomShown}`
-      : `Evening loading of amphorae and grain wagons at ${workPlace.interior.roomShown}`)
+    add(bathEnd, mealEnd, 'meal', secondShop,
+      isMedieval
+        ? `Warm bean pottage and Castelli wine before curfew watch at ${secondShop.interior.roomShown}`
+        : `Warm stew and watered wine before dusk duty at ${secondShop.interior.roomShown}`)
+    add(mealEnd, 24, workAct, workPlace, eveningDutyNote)
     return normalizeDayPlan(stops, home, yr, cal)
   }
 

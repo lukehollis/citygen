@@ -207,10 +207,10 @@ function buildSmokeClusterGeometry(): BufferGeometry {
   return g
 }
 
-/** Unit 1×1×1 perimeter timber scaffolding cage (poles, ledgers, plank catwalks, diagonal braces). */
+/** Unit 1×1×1 perimeter timber scaffolding cage (skirted poles, ledgers, plank catwalks, diagonal braces). */
 function buildScaffoldingGeometry(): BufferGeometry {
   const parts: BufferGeometry[] = []
-  const poleR = 0.022
+  const poleR = 0.016
   const corners: [number, number][] = [
     [-0.54, -0.54],
     [0.54, -0.54],
@@ -221,41 +221,49 @@ function buildScaffoldingGeometry(): BufferGeometry {
     [-0.54, 0],
     [0.54, 0],
   ]
+  // Extend poles -0.18 below y=0 so downhill corners on Roman hills stay grounded!
   for (const [cx, cz] of corners) {
-    parts.push(addColorAttr(new CylinderGeometry(poleR, poleR * 1.15, 1.06, 5).translate(cx, 0.53, cz), '#8f6943'))
+    parts.push(addColorAttr(new CylinderGeometry(poleR, poleR * 1.12, 1.24, 5).translate(cx, 0.44, cz), '#8f6943'))
   }
   // 3 horizontal timber tiers + wooden plank walkways
   const tiers = [0.32, 0.65, 0.96]
   for (const ty of tiers) {
-    parts.push(addColorAttr(new BoxGeometry(1.12, 0.03, 0.10).translate(0, ty, -0.54), '#b48a5a'))
-    parts.push(addColorAttr(new BoxGeometry(1.12, 0.03, 0.10).translate(0, ty, 0.54), '#b48a5a'))
-    parts.push(addColorAttr(new BoxGeometry(0.10, 0.03, 1.12).translate(-0.54, ty, 0), '#a87d4f'))
-    parts.push(addColorAttr(new BoxGeometry(0.10, 0.03, 1.12).translate(0.54, ty, 0), '#a87d4f'))
+    parts.push(addColorAttr(new BoxGeometry(1.12, 0.024, 0.07).translate(0, ty, -0.54), '#b48a5a'))
+    parts.push(addColorAttr(new BoxGeometry(1.12, 0.024, 0.07).translate(0, ty, 0.54), '#b48a5a'))
+    parts.push(addColorAttr(new BoxGeometry(0.07, 0.024, 1.12).translate(-0.54, ty, 0), '#a87d4f'))
+    parts.push(addColorAttr(new BoxGeometry(0.07, 0.024, 1.12).translate(0.54, ty, 0), '#a87d4f'))
   }
   // Diagonal timber sway braces
-  const braceA = new BoxGeometry(1.25, 0.025, 0.025).rotateZ(0.68).translate(0, 0.52, -0.55)
-  const braceB = new BoxGeometry(1.25, 0.025, 0.025).rotateZ(-0.68).translate(0, 0.52, 0.55)
+  const braceA = new BoxGeometry(1.25, 0.022, 0.022).rotateZ(0.68).translate(0, 0.52, -0.55)
+  const braceB = new BoxGeometry(1.25, 0.022, 0.022).rotateZ(-0.68).translate(0, 0.52, 0.55)
   parts.push(addColorAttr(braceA, '#7d5b39'), addColorAttr(braceB, '#7d5b39'))
   const merged = mergeGeometries(parts, false)
   for (const p of parts) p.dispose()
   return merged
 }
 
-/** Sculpted Roman `polyspastos` timber treadwheel crane with suspended dressed travertine block. */
+/** Sculpted Roman `polyspastos` timber treadwheel crane with converging A-frame, grounded drum & connected rope. */
 function buildCraneGeometry(): BufferGeometry {
   const parts: BufferGeometry[] = []
-  // Timber base sill
-  parts.push(addColorAttr(new BoxGeometry(3.2, 0.28, 2.2).translate(0, 0.14, 0), '#7a5634'))
-  // Twin A-frame inclined masts
-  parts.push(addColorAttr(new BoxGeometry(0.24, 9.6, 0.24).rotateZ(0.16).translate(-0.7, 4.7, 0), '#8f6841'))
-  parts.push(addColorAttr(new BoxGeometry(0.24, 9.6, 0.24).rotateZ(-0.16).translate(0.7, 4.7, 0), '#8f6841'))
-  // Angled jib boom reaching out over the wall
-  parts.push(addColorAttr(new BoxGeometry(0.26, 8.8, 0.26).rotateX(0.52).translate(0, 8.4, 2.1), '#9c7349'))
-  // Wooden treadwheel drum
-  parts.push(addColorAttr(new CylinderGeometry(1.45, 1.45, 0.72, 12).rotateZ(Math.PI / 2).translate(0, 2.0, -0.7), '#a67b4d'))
-  // Pulley rope & suspended cut travertine ashlar block
-  parts.push(addColorAttr(new CylinderGeometry(0.04, 0.04, 5.2, 5).translate(0, 9.1, 4.1), '#d6c3a1'))
-  parts.push(addColorAttr(new BoxGeometry(1.15, 0.85, 0.95).translate(0, 6.2, 4.1), '#e7dcc5'))
+  // Timber base sill (with slight below-grade embed for slopes)
+  parts.push(addColorAttr(new BoxGeometry(3.2, 0.34, 2.4).translate(0, 0.11, 0), '#7a5634'))
+  // Converging A-frame inclined masts (left leans +X via -0.135 rad, right leans -X via +0.135 rad, meeting at apex (0, 9.4, 0)!)
+  parts.push(addColorAttr(new BoxGeometry(0.24, 9.5, 0.24).rotateZ(-0.135).translate(-0.64, 4.78, 0), '#8f6841'))
+  parts.push(addColorAttr(new BoxGeometry(0.24, 9.5, 0.24).rotateZ(0.135).translate(0.64, 4.78, 0), '#8f6841'))
+  // Cross tie beam uniting A-frame
+  parts.push(addColorAttr(new BoxGeometry(1.45, 0.20, 0.22).translate(0, 4.8, 0), '#7a5634'))
+  // Grounded angled jib boom running from sill base through A-frame apex (0, 9.4, 0) out to jib tip (0, 12.15, 4.10)
+  // Vector from (0, 0.30, -0.75) to (0, 12.15, 4.10): dy=11.85, dz=4.85, len=12.80, tilt=+0.388 rad around X
+  parts.push(addColorAttr(new BoxGeometry(0.26, 12.8, 0.26).rotateX(0.388).translate(0, 6.22, 1.675), '#9c7349'))
+  // Grounded twin axle stanchions supporting wooden treadwheel drum cleanly onto base sill!
+  parts.push(addColorAttr(new BoxGeometry(0.16, 2.25, 0.20).translate(-0.52, 1.25, -0.70), '#7a5634'))
+  parts.push(addColorAttr(new BoxGeometry(0.16, 2.25, 0.20).translate(0.52, 1.25, -0.70), '#7a5634'))
+  parts.push(addColorAttr(new CylinderGeometry(0.11, 0.11, 1.25, 8).rotateZ(Math.PI / 2).translate(0, 2.0, -0.70), '#5f4328'))
+  parts.push(addColorAttr(new CylinderGeometry(1.45, 1.45, 0.72, 12).rotateZ(Math.PI / 2).translate(0, 2.0, -0.70), '#a67b4d'))
+  // Pulley block & taut hoist rope anchored directly at jib tip (0, 12.15, 4.10) down to cut travertine ashlar block!
+  parts.push(addColorAttr(new BoxGeometry(0.32, 0.36, 0.32).translate(0, 11.98, 4.10), '#5f4328'))
+  parts.push(addColorAttr(new CylinderGeometry(0.04, 0.04, 5.75, 5).translate(0, 9.10, 4.10), '#d6c3a1'))
+  parts.push(addColorAttr(new BoxGeometry(1.15, 0.85, 0.95).translate(0, 6.05, 4.10), '#e7dcc5'))
   const merged = mergeGeometries(parts, false)
   for (const p of parts) p.dispose()
   return merged
@@ -274,31 +282,42 @@ function buildRubbleGeometry(): BufferGeometry {
   return merged
 }
 
-/** Pillowy wild bramble / ruin-overgrowth scrub clump. */
+/** Multi-frond wild bramble / ruin-overgrowth scrub cluster (zero plastic icosphere blobs!). */
 function buildScrubGeometry(): BufferGeometry {
   const parts: BufferGeometry[] = []
-  parts.push(addColorAttr(new IcosahedronGeometry(0.78, 1).scale(1.18, 0.72, 1.12).translate(0, 0.44, 0), '#4a642c'))
-  parts.push(addColorAttr(new IcosahedronGeometry(0.54, 1).scale(1.1, 0.85, 1.0).translate(0.46, 0.34, 0.28), '#5e7834'))
-  parts.push(addColorAttr(new IcosahedronGeometry(0.48, 1).scale(1.0, 0.78, 1.15).translate(-0.42, 0.30, -0.24), '#3d5424'))
+  const shades = ['#3d5424', '#4a642c', '#5e7834', '#6d843c']
+  // Woody central bramble twigs + 9 radiating tapered foliage fronds
+  for (let k = 0; k < 9; k++) {
+    const ang = (k / 9) * Math.PI * 2 + (k % 2) * 0.18
+    const tilt = 0.35 + (k % 3) * 0.22
+    const r = 0.26 + (k % 3) * 0.09
+    const h = 0.78 + (k % 3) * 0.24
+    const frond = new ConeGeometry(r, h, 4)
+      .scale(1.0, 1.0, 0.42)
+      .rotateX(tilt)
+      .rotateY(ang)
+      .translate(Math.sin(ang) * 0.28, h * 0.42, Math.cos(ang) * 0.28)
+    parts.push(addColorAttr(frond, shades[k % shades.length]))
+  }
   const merged = mergeGeometries(parts, false)
   for (const p of parts) p.dispose()
   return merged
 }
 
-/** Tall banner pole + subdivided fluttering cloth pennant (uv.x = 0 at pole .. 1 at flying tip). */
+/** Tall banner pole + subdivided fluttering cloth pennant (stays cleanly within 1.35m crossbar!). */
 function buildBannerGeometry(): BufferGeometry {
   // We pack pole + pennant into one indexed BufferGeometry with aCloth attribute (0 = wood/iron pole, 1 = cloth)
   const pole = new CylinderGeometry(0.055, 0.07, 5.4, 6).translate(0, 2.7, 0)
   const finial = new ConeGeometry(0.13, 0.34, 6).translate(0, 5.52, 0)
-  const cross = new BoxGeometry(0.07, 0.07, 1.35).translate(0, 4.95, 0.65)
+  const cross = new BoxGeometry(0.07, 0.07, 1.38).translate(0, 4.95, 0.67)
   const poleMerged = mergeGeometries([pole, finial, cross], false)
   pole.dispose()
   finial.dispose()
   cross.dispose()
 
-  const cloth = new PlaneGeometry(1.55, 2.05, 6, 4)
+  const cloth = new PlaneGeometry(1.26, 2.02, 6, 4)
   cloth.rotateY(Math.PI / 2)
-  cloth.translate(0, 3.92, 0.82)
+  cloth.translate(0, 3.92, 0.69)
 
   const pPos = poleMerged.getAttribute('position')
   const cPos = cloth.getAttribute('position')
@@ -321,7 +340,7 @@ function buildBannerGeometry(): BufferGeometry {
   for (let i = 0; i < cPos.count; i++) {
     const v = pPos.count + i
     clothMask[v] = 1
-    clothU[v] = clamp((cPos.getZ(i) - 0.05) / 1.55, 0, 1)
+    clothU[v] = clamp((cPos.getZ(i) - 0.05) / 1.26, 0, 1)
   }
 
   const idx = new Uint16Array(pIdx.count + cIdx.count)
@@ -354,32 +373,46 @@ function buildBarricadeGeometry(): BufferGeometry {
   return merged
 }
 
-/** Pointed canvas siege pavilion tent. */
+/** Classical rectangular pitched Roman military `papilio` leather/canvas campaign tent. */
 function buildTentGeometry(): BufferGeometry {
   const parts: BufferGeometry[] = []
-  parts.push(addColorAttr(new CylinderGeometry(1.55, 1.85, 1.45, 6).translate(0, 0.72, 0), '#7a4b3d'))
-  parts.push(addColorAttr(new ConeGeometry(1.62, 1.45, 6).translate(0, 2.15, 0), '#93362c'))
-  parts.push(addColorAttr(new CylinderGeometry(0.05, 0.05, 3.1, 5).translate(0, 1.55, 0), '#563c27'))
+  // Low vertical leather side walls + gabled end walls + twin pitched roof slopes + ridge pole
+  parts.push(addColorAttr(new BoxGeometry(2.9, 0.78, 2.7).translate(0, 0.39, 0), '#7c4c3a'))
+  parts.push(addColorAttr(new BoxGeometry(3.05, 0.10, 1.95).rotateX(0.66).translate(0, 1.32, 0.72), '#963b2f'))
+  parts.push(addColorAttr(new BoxGeometry(3.05, 0.10, 1.95).rotateX(-0.66).translate(0, 1.32, -0.72), '#8a352a'))
+  parts.push(addColorAttr(new CylinderGeometry(0.055, 0.055, 3.25, 6).rotateZ(Math.PI / 2).translate(0, 1.92, 0), '#563c27'))
+  for (const sx of [-1.42, 1.42]) {
+    parts.push(addColorAttr(new CylinderGeometry(0.05, 0.05, 2.02, 5).translate(sx, 1.01, 0), '#563c27'))
+  }
   const merged = mergeGeometries(parts, false)
   for (const p of parts) p.dispose()
   return merged
 }
 
-/** Plague quarantine warning post + red-ochre cross-beam + bronze fumigation brazier. */
+/** Plague quarantine warning post + non-overlapping red-ochre X-cross + grounded 3-leg bronze fumigation brazier. */
 function buildQuarantineGeometry(): BufferGeometry {
   const parts: BufferGeometry[] = []
   parts.push(addColorAttr(new BoxGeometry(0.14, 2.35, 0.14).translate(0, 1.18, 0), '#5c422c'))
-  parts.push(addColorAttr(new BoxGeometry(1.55, 0.16, 0.10).rotateZ(0.45).translate(0, 1.45, 0.06), '#a83428'))
-  parts.push(addColorAttr(new BoxGeometry(1.55, 0.16, 0.10).rotateZ(-0.45).translate(0, 1.45, 0.06), '#a83428'))
-  // Bronze tripod fumigation brazier beside the post
-  parts.push(addColorAttr(new CylinderGeometry(0.42, 0.22, 0.44, 7).translate(0.95, 0.75, 0.2), '#4e443b'))
-  parts.push(addColorAttr(new CylinderGeometry(0.32, 0.32, 0.12, 7).translate(0.95, 0.98, 0.2), '#d96926'))
+  // Offset cross beams in Z (0.06 vs 0.10) to eliminate coplanar Z-fighting!
+  parts.push(addColorAttr(new BoxGeometry(1.55, 0.15, 0.07).rotateZ(0.45).translate(0, 1.45, 0.06), '#a83428'))
+  parts.push(addColorAttr(new BoxGeometry(1.55, 0.15, 0.07).rotateZ(-0.45).translate(0, 1.45, 0.10), '#9a2d22'))
+  // Bronze tripod fumigation brazier grounded solidly on 3 angled legs (y=0.0..0.72)!
+  for (let k = 0; k < 3; k++) {
+    const ang = (k / 3) * Math.PI * 2 + 0.3
+    const leg = new CylinderGeometry(0.032, 0.038, 0.78, 5)
+      .rotateZ(Math.cos(ang) * 0.24)
+      .rotateX(-Math.sin(ang) * 0.24)
+      .translate(0.95 + Math.cos(ang) * 0.20, 0.38, 0.20 + Math.sin(ang) * 0.20)
+    parts.push(addColorAttr(leg, '#433a33'))
+  }
+  parts.push(addColorAttr(new CylinderGeometry(0.42, 0.22, 0.42, 8).translate(0.95, 0.78, 0.20), '#4e443b'))
+  parts.push(addColorAttr(new CylinderGeometry(0.32, 0.32, 0.12, 8).translate(0.95, 1.00, 0.20), '#ff8630'))
   const merged = mergeGeometries(parts, false)
   for (const p of parts) p.dispose()
   return merged
 }
 
-/** Low-poly armored invader warrior (dark iron cuirass/helm, crimson shield & crest, upright spear). */
+/** Low-poly armored invader warrior with articulated arms holding crimson shield & spear cleanly. */
 function buildInvaderGeometry(): BufferGeometry {
   const parts: BufferGeometry[] = []
   // Legs / greaves
@@ -388,14 +421,17 @@ function buildInvaderGeometry(): BufferGeometry {
   // Dark iron cuirass & crimson war cloak
   parts.push(addColorAttr(new BoxGeometry(0.48, 0.68, 0.30).translate(0, 1.12, 0), '#3b3c42'))
   parts.push(addColorAttr(new BoxGeometry(0.42, 0.72, 0.12).translate(0, 1.02, -0.19), '#8f221d'))
-  // Head + horned/crested iron helm
+  // Armored left & right arms bridging shoulders solidly to spear and shield (zero floating weapons!)
+  parts.push(addColorAttr(new BoxGeometry(0.14, 0.50, 0.16).rotateZ(0.18).translate(-0.29, 1.14, 0.04), '#3b3c42'))
+  parts.push(addColorAttr(new BoxGeometry(0.14, 0.48, 0.16).rotateZ(-0.18).translate(0.28, 1.14, 0.06), '#3b3c42'))
+  // Head + crested iron helm
   parts.push(addColorAttr(new IcosahedronGeometry(0.16, 0).translate(0, 1.62, 0), '#d6b499'))
   parts.push(addColorAttr(new CylinderGeometry(0.16, 0.20, 0.22, 7).translate(0, 1.72, 0), '#47494f'))
   parts.push(addColorAttr(new BoxGeometry(0.06, 0.20, 0.32).translate(0, 1.88, 0), '#b52821'))
-  // Crimson round shield & tall spear
-  parts.push(addColorAttr(new CylinderGeometry(0.36, 0.36, 0.08, 9).rotateZ(Math.PI / 2).translate(0.32, 1.08, 0.12), '#98231e'))
-  parts.push(addColorAttr(new CylinderGeometry(0.03, 0.03, 2.55, 5).translate(-0.34, 1.28, 0.08), '#5f4328'))
-  parts.push(addColorAttr(new ConeGeometry(0.07, 0.30, 5).translate(-0.34, 2.66, 0.08), '#bfc4cc'))
+  // Crimson round shield & tall spear gripped firmly by hands
+  parts.push(addColorAttr(new CylinderGeometry(0.36, 0.36, 0.08, 9).rotateZ(Math.PI / 2).translate(0.33, 1.08, 0.10), '#98231e'))
+  parts.push(addColorAttr(new CylinderGeometry(0.03, 0.03, 2.35, 5).translate(-0.33, 1.18, 0.08), '#5f4328'))
+  parts.push(addColorAttr(new ConeGeometry(0.07, 0.28, 5).translate(-0.33, 2.46, 0.08), '#bfc4cc'))
   const merged = mergeGeometries(parts, false)
   for (const p of parts) p.dispose()
   return merged
@@ -1187,8 +1223,10 @@ export class RealityVisualLayer {
         const bz = z + Math.sin(rot) * off
         const bgy = this.heightAt(bx, bz)
         if (ki % 2 === 0) {
-          // Crimson-obsidian enemy war standard
-          pushBanner(bx, bgy, bz, rot, 0.95 + u1 * 0.28, 0.72, 0.10, 0.08)
+          // Crimson-obsidian enemy war standard offset cleanly +2.2m laterally from the barricade (zero skewering!)
+          const fx = bx - Math.sin(rot) * 2.2
+          const fz = bz + Math.cos(rot) * 2.2
+          pushBanner(fx, this.heightAt(fx, fz), fz, rot, 0.95 + u1 * 0.28, 0.72, 0.10, 0.08)
         }
         if (nBarricades < MAX_BARRICADES) {
           const slot = nBarricades++
@@ -1209,7 +1247,7 @@ export class RealityVisualLayer {
             rz: 2.2 + u2 * 4.2,
             speed: (0.42 + u1 * 0.35) * (ki % 4 === 0 ? 1 : -1),
             phase: u2 * Math.PI * 2,
-            scale: 1.15 + u1 * 0.14,
+            scale: 0.96 + u1 * 0.10,
           })
         }
       } else if (cond === CONDITION_CODE.quarantined) {
@@ -1219,13 +1257,17 @@ export class RealityVisualLayer {
         const qx = x + Math.cos(rot) * off
         const qz = z + Math.sin(rot) * off
         const qgy = this.heightAt(qx, qz)
+        const qs = 0.95 + u1 * 0.2
         if (nQuarantine < MAX_QUARANTINE) {
           const slot = nQuarantine++
-          pushMatrix(this.quarantineMesh, slot, qx, qgy, qz, rot, 0.95 + u1 * 0.2, 0.95 + u1 * 0.2, 0.95 + u1 * 0.2)
+          pushMatrix(this.quarantineMesh, slot, qx, qgy, qz, rot, qs, qs, qs)
         }
-        // Pale sulfur-herb fumigation brazier smoke in quarantined quarters
+        // Pale sulfur-herb fumigation brazier smoke aligned exactly with rotated brazier anchor (0.95, 0.20)!
         if (kp % 4 === 0) {
-          pushSmoke(qx + 0.9, qgy + 1.0, qz, 0.76, 0.77, 0.62, 11 + u2 * 5, 1.85)
+          const cs = Math.cos(rot), sn = Math.sin(rot)
+          const smx = qx + (0.95 * cs + 0.20 * sn) * qs
+          const smz = qz + (-0.95 * sn + 0.20 * cs) * qs
+          pushSmoke(smx, qgy + 1.04 * qs, smz, 0.76, 0.77, 0.62, 11 + u2 * 5, 1.85)
         }
       } else if (cond === CONDITION_CODE.flourishing) {
         if (seenFlourish++ % flourishStride !== 0) continue
@@ -1271,10 +1313,12 @@ export class RealityVisualLayer {
         }
         if (nScaffold < MAX_SCAFFOLDING) {
           const slot = nScaffold++
-          pushMatrix(this.scaffoldingMesh, slot, st.x, gy, st.z, st.rot, Math.min(34, st.L * 0.85), Math.min(22, mh * 0.78), Math.min(34, st.W * 0.85))
+          // Clamp monument scaffolding spans so timber poles never bloat into giant trunks
+          pushMatrix(this.scaffoldingMesh, slot, st.x, gy, st.z, st.rot, Math.min(20, st.L * 0.80), Math.min(18, mh * 0.78), Math.min(20, st.W * 0.80))
         }
       } else if (sState.condition === 'invaded') {
-        pushBanner(st.x, gy + mh * 0.55, st.z, st.rot, 1.45, 0.74, 0.08, 0.07)
+        // Plant war standard proudly atop the monument crest/cornice (clear of roof interior!)
+        pushBanner(st.x, gy + mh * 0.96, st.z, st.rot, 1.45, 0.74, 0.08, 0.07)
       } else if (sState.condition === 'ruined' && nRubble < MAX_RUBBLE) {
         const slot = nRubble++
         pushMatrix(this.rubbleMesh, slot, st.x + st.L * 0.25, gy, st.z, st.rot, 2.6, 2.2, 2.6)

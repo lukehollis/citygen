@@ -22,13 +22,15 @@ export class TgGeoBuilder {
   private normals: number[] = [];
   private colors: number[] = [];
   private glows: number[] = [];
+  private matClasses: number[] = [];
 
   private parseLinear(hex: string, shadeFactor = 1.0): [number, number, number] {
+    // Three.js ColorManagement converts sRGB hex strings into linear RGB inside `tmpColor.set(hex)`;
+    // applying `Math.pow(..., 2.2)` a second time crushed colors by sRGB^4.84 — scale linearly instead!
     tmpColor.set(hex);
-    // Convert sRGB hex to linear RGB for MeshStandardMaterial vertexColors
-    const r = Math.pow(Math.min(1, Math.max(0, tmpColor.r * shadeFactor)), 2.2);
-    const g = Math.pow(Math.min(1, Math.max(0, tmpColor.g * shadeFactor)), 2.2);
-    const b = Math.pow(Math.min(1, Math.max(0, tmpColor.b * shadeFactor)), 2.2);
+    const r = Math.min(1, Math.max(0, tmpColor.r * shadeFactor));
+    const g = Math.min(1, Math.max(0, tmpColor.g * shadeFactor));
+    const b = Math.min(1, Math.max(0, tmpColor.b * shadeFactor));
     return [r, g, b];
   }
 
@@ -44,7 +46,8 @@ export class TgGeoBuilder {
     cz: number,
     hex: string,
     shadeFactor = 1.0,
-    glow = 0.0
+    glow = 0.0,
+    matClass = 0
   ): this {
     vA.set(ax, ay, az);
     vB.set(bx, by, bz);
@@ -53,11 +56,13 @@ export class TgGeoBuilder {
     ab.subVectors(vA, vB);
     cb.cross(ab).normalize();
     const [r, g, b] = this.parseLinear(hex, shadeFactor);
+    const resolvedMatClass = matClass !== 0 ? matClass : glow === -1 ? 8 : glow === -2 ? 5 : glow === -3 ? 9 : glow === 1 ? 10 : 0;
     this.positions.push(ax, ay, az, bx, by, bz, cx, cy, cz);
     for (let i = 0; i < 3; i++) {
       this.normals.push(cb.x, cb.y, cb.z);
       this.colors.push(r, g, b);
       this.glows.push(glow);
+      this.matClasses.push(resolvedMatClass);
     }
     return this;
   }
@@ -69,10 +74,11 @@ export class TgGeoBuilder {
     p3: [number, number, number],
     hex: string,
     shadeFactor = 1.0,
-    glow = 0.0
+    glow = 0.0,
+    matClass = 0
   ): this {
-    this.tri(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], hex, shadeFactor, glow);
-    this.tri(p0[0], p0[1], p0[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2], hex, shadeFactor, glow);
+    this.tri(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], hex, shadeFactor, glow, matClass);
+    this.tri(p0[0], p0[1], p0[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2], hex, shadeFactor, glow, matClass);
     return this;
   }
 
@@ -88,7 +94,8 @@ export class TgGeoBuilder {
     d: number,
     hex: string,
     rotY = 0,
-    glow = 0.0
+    glow = 0.0,
+    matClass = 0
   ): this {
     const c = Math.cos(rotY);
     const s = Math.sin(rotY);
@@ -108,17 +115,17 @@ export class TgGeoBuilder {
     const t2 = pt(hw, h, hd);
     const t3 = pt(-hw, h, hd);
 
-    this.quad(b3, b2, t2, t3, hex, 1.0, glow); // +z front
-    this.quad(b1, b0, t0, t1, hex, 0.92, glow); // -z back
-    this.quad(b2, b1, t1, t2, hex, 0.96, glow); // +x right
-    this.quad(b0, b3, t3, t0, hex, 0.94, glow); // -x left
-    this.quad(t3, t2, t1, t0, hex, 1.06, glow); // +y top
-    this.quad(b0, b1, b2, b3, hex, 0.78, glow); // -y bottom
+    this.quad(b3, b2, t2, t3, hex, 1.0, glow, matClass); // +z front
+    this.quad(b1, b0, t0, t1, hex, 0.92, glow, matClass); // -z back
+    this.quad(b2, b1, t1, t2, hex, 0.96, glow, matClass); // +x right
+    this.quad(b0, b3, t3, t0, hex, 0.94, glow, matClass); // -x left
+    this.quad(t3, t2, t1, t0, hex, 1.06, glow, matClass); // +y top
+    this.quad(b0, b1, b2, b3, hex, 0.78, glow, matClass); // -y bottom
     return this;
   }
 
   /**
-   * Vertical cylinder or tapered frustum/cone with base at `(cx, baseY, cz)`.
+   * Vertical cylinder or tapered frustum/cone with base at `(cx, baseY, cz)` and outward CCW normals.
    */
   cylinder(
     cx: number,
@@ -129,7 +136,8 @@ export class TgGeoBuilder {
     h: number,
     hex: string,
     segs = 12,
-    glow = 0.0
+    glow = 0.0,
+    matClass = 0
   ): this {
     const n = Math.max(4, segs);
     for (let i = 0; i < n; i++) {
@@ -144,14 +152,15 @@ export class TgGeoBuilder {
       const t0: [number, number, number] = [cx + c0 * rTop, baseY + h, cz + s0 * rTop];
       const t1: [number, number, number] = [cx + c1 * rTop, baseY + h, cz + s1 * rTop];
       const sh = 0.94 + 0.08 * Math.cos(a0 - 0.6);
+      // Outward CCW winding around +Y (in right-handed X/Z plane where +a runs +X -> +Z, outward normal points +r!)
       if (rTop > 0.002) {
-        this.quad(b0, b1, t1, t0, hex, sh, glow);
-        this.tri(cx, baseY + h, cz, t0[0], t0[1], t0[2], t1[0], t1[1], t1[2], hex, 1.05, glow);
+        this.quad(b1, b0, t0, t1, hex, sh, glow, matClass);
+        this.tri(cx, baseY + h, cz, t1[0], t1[1], t1[2], t0[0], t0[1], t0[2], hex, 1.05, glow, matClass);
       } else {
-        this.tri(b0[0], b0[1], b0[2], b1[0], b1[1], b1[2], cx, baseY + h, cz, hex, sh, glow);
+        this.tri(b1[0], b1[1], b1[2], b0[0], b0[1], b0[2], cx, baseY + h, cz, hex, sh, glow, matClass);
       }
       if (rBottom > 0.002) {
-        this.tri(cx, baseY, cz, b1[0], b1[1], b1[2], b0[0], b0[1], b0[2], hex, 0.78, glow);
+        this.tri(cx, baseY, cz, b0[0], b0[1], b0[2], b1[0], b1[1], b1[2], hex, 0.78, glow, matClass);
       }
     }
     return this;
@@ -166,7 +175,9 @@ export class TgGeoBuilder {
     r0: number,
     r1: number,
     hex: string,
-    sides = 6
+    sides = 6,
+    glow = 0.0,
+    matClass = 0
   ): this {
     const dir = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     const len = dir.length();
@@ -190,7 +201,7 @@ export class TgGeoBuilder {
     const rB = ring(b, r1);
     for (let i = 0; i < sides; i++) {
       const j = (i + 1) % sides;
-      this.quad(rA[i], rA[j], rB[j], rB[i], hex, 0.94 + (i % 2) * 0.08);
+      this.quad(rA[i], rA[j], rB[j], rB[i], hex, 0.94 + (i % 2) * 0.08, glow, matClass);
     }
     return this;
   }
@@ -279,16 +290,20 @@ export class TgGeoBuilder {
           this.normals.push(v.n[0] / nl, v.n[1] / nl, v.n[2] / nl);
           this.colors.push(cr, cg, cbCol);
           this.glows.push(glow);
+          this.matClasses.push(glow === -1 ? 8 : glow === -2 ? 5 : 0);
         };
-        if (r > 0) {
-          pushVert(a);
-          pushVert(b);
-          pushVert(c);
-        }
+        // Outward-facing CCW triangles (theta runs +X -> +Z, phi runs +Y -> -Y):
+        // At r = 0 (North Pole), a === d so (a, c, b) seals the top cap;
+        // at r = rings - 1 (South Pole), b === c so (a, d, c) seals the bottom cap!
         if (r < rings - 1) {
           pushVert(a);
           pushVert(c);
+          pushVert(b);
+        }
+        if (r > 0) {
+          pushVert(a);
           pushVert(d);
+          pushVert(c);
         }
       }
     }
@@ -350,6 +365,7 @@ export class TgGeoBuilder {
     geo.setAttribute("normal", new BufferAttribute(new Float32Array(this.normals), 3));
     geo.setAttribute("color", new BufferAttribute(new Float32Array(this.colors), 3));
     geo.setAttribute("aGlow", new BufferAttribute(new Float32Array(this.glows), 1));
+    geo.setAttribute("aMatClass", new BufferAttribute(new Float32Array(this.matClasses), 1));
     const uvs = new Float32Array(vCount * 2).fill(-100);
     geo.setAttribute("aPropUv", new BufferAttribute(uvs, 2));
     geo.computeBoundingSphere();

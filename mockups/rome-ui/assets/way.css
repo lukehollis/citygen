@@ -1,0 +1,138 @@
+/* Parts for the Wayfarer ideas (way-*.html): the on-foot explorer screen. Most of these live in the
+   world rather than in a bar: waymarks, a ground trail, sight labels, a time ladder, a conversation,
+   a wheel. The bottom middle holds the nine-slot satchel bar and nothing else. Builds on play2.css
+   and the dark kit (dark.css). */
+.stage[data-view="aerial"] .backdrop { background-image: url(aerial-forum.jpg); }
+.w-tl { position: absolute; left: 16px; top: 14px; display: flex; gap: 12px; align-items: flex-start; }
+.w-tl .seal-btn { width: 44px; height: 44px; }
+.w-tc { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: grid; justify-items: center; gap: 12px; }
+.w-tr { position: absolute; right: 18px; top: 16px; }
+.w-bl { position: absolute; left: 16px; bottom: 16px; }
+.w-bl .tondo { --t: 118px; position: relative; }
+.w-bc { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); }
+.w-br { position: absolute; right: 18px; bottom: 18px; }
+.panel { position: absolute; left: 16px; top: 74px; width: min(430px, calc(100vw - 32px)); max-height: calc(100% - 74px - 164px); z-index: 3 !important; }
+.stage[data-side="open"] .hide-open { display: none !important; }
+.nameplate { left: 50%; top: 46%; }
+.nameplate .keys { margin-top: 5px; }
+.lit { text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, .85); }
+
+.when { padding: 0; border: 0; background: none; text-align: right; line-height: 1.15; cursor: pointer; }
+.when b { display: block; font: 700 18px/1 var(--display); letter-spacing: .08em; }
+.when small { font-style: italic; font-size: 14.5px; }
+.w-place { display: grid; gap: 1px; padding-top: 3px; }
+.w-place b { font: 700 14px/1.2 var(--display); letter-spacing: .1em; text-transform: uppercase; }
+.w-place small { font-style: italic; font-size: 14.5px; }
+.w-stack { display: grid; gap: 12px; }
+
+/* --- waymarks: a name, a distance, a diamond and a stem that touches the place --- */
+.wm { position: absolute; transform: translate(-50%, -100%); display: grid; justify-items: center; gap: 2px; text-align: center; white-space: nowrap; color: var(--d-text); text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, .9); pointer-events: none; }
+.wm b { font: 700 12.5px/1.2 var(--display); letter-spacing: .08em; text-transform: uppercase; }
+.wm small { font: italic 500 13.5px/1.1 var(--body); color: #eadfcb; }
+.wm .d { display: grid; place-items: center; width: 22px; height: 22px; margin-top: 5px; transform: rotate(45deg); border: 1px solid var(--d-gilt); background: var(--d-ground); }
+.wm .d .ico { transform: rotate(-45deg); color: var(--d-gilt); filter: none; }
+.wm::after { content: ""; width: 1px; height: 22px; margin-top: 4px; background: linear-gradient(var(--d-gilt), transparent); }
+.wm.goal .d { border-color: var(--d-red); background: var(--d-red); }
+.wm.goal .d .ico { color: var(--d-on); }
+.wm.goal::after { background: linear-gradient(var(--d-red), transparent); }
+.wm.far { opacity: .85; }
+.wm.unseen b { color: var(--d-dim); }
+.wm.unseen .d { border-style: dashed; }
+.edge { position: absolute; display: flex; align-items: center; gap: 9px; white-space: nowrap; color: var(--d-text); text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, .9); transform: translateY(-50%); }
+.edge > span { display: grid; }
+.edge b { font: 700 12.5px/1.2 var(--display); letter-spacing: .08em; text-transform: uppercase; }
+.edge small { font: italic 500 13.5px/1.1 var(--body); color: #eadfcb; }
+.edge i { width: 0; height: 0; border: 8px solid transparent; filter: drop-shadow(0 1px 2px #000); }
+.edge.r { right: 10px; flex-direction: row-reverse; text-align: right; }
+.edge.r i { border-left-color: var(--d-gilt); }
+.edge.l { left: 10px; }
+.edge.l i { border-right-color: var(--d-gilt); }
+.trail { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(0 0 3px rgba(224, 105, 77, .95)) drop-shadow(0 1px 2px rgba(0, 0, 0, .8)); }
+.trail path { fill: none; stroke: #fff3dc; stroke-width: 6; stroke-linecap: round; stroke-dasharray: .1 17; vector-effect: non-scaling-stroke; }
+
+/* --- eagle sight: the world dims and everything near you is named --- */
+.sight-veil { position: absolute; inset: 0; z-index: 1 !important; pointer-events: none; background: rgba(14, 7, 5, .34); -webkit-backdrop-filter: saturate(.28) brightness(.8); backdrop-filter: saturate(.28) brightness(.8); }
+.stage[data-sight="off"] .sight-only { display: none !important; }
+.stage[data-sight="on"] .sight-off { display: none !important; }
+.lb { --c: #fff; position: absolute; display: flex; align-items: center; gap: 8px; white-space: nowrap; transform: translateY(-50%); color: var(--d-text); text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, .9); }
+.lb::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px rgba(0, 0, 0, .35), 0 0 12px var(--c); }
+.lb > span { display: grid; }
+.lb b { font: 700 12px/1.25 var(--display); letter-spacing: .08em; text-transform: uppercase; }
+.lb small { font: italic 500 13.5px/1.15 var(--body); color: #eadfcb; }
+.lb.door { --c: var(--d-gilt); }
+.lb.goods { --c: #b9ab95; }
+.lb.errand { --c: var(--d-red); }
+.lb.flip { flex-direction: row-reverse; text-align: right; transform: translate(-100%, -50%); }
+.sightbar { display: flex; align-items: center; gap: 16px; padding: 7px 44px; white-space: nowrap; color: var(--d-text);
+  border-top: 1px solid var(--d-edge); border-bottom: 1px solid var(--d-edge); background: linear-gradient(90deg, transparent, rgba(23, 11, 9, .86) 16% 84%, transparent); }
+.sightbar b { font: 700 12px/1 var(--display); letter-spacing: .3em; text-transform: uppercase; color: var(--d-gilt); }
+.sightbar span { --c: #fff; display: inline-flex; align-items: center; gap: 7px; font-size: 14.5px; }
+.sightbar span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.keybtn { padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+
+/* --- viewpoints: a quarter is revealed by climbing; the plan is fogged until then --- */
+.prog { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
+.prog .rb { position: relative; display: grid; place-items: center; width: 46px; height: 46px; }
+.prog svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.prog .rb b { font: 700 12px/1 var(--display); }
+.prog h4 { font: 700 14px/1.2 var(--display); letter-spacing: .1em; }
+.prog small { display: block; font-style: italic; font-size: 14.5px; }
+.fog { position: absolute; inset: 4px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 46% 56%, transparent 0 24%, rgba(23, 11, 9, .9) 44%); }
+.reveal { margin-top: 52px; display: grid; justify-items: center; gap: 3px; padding: 9px 60px 10px; text-align: center; color: var(--d-text);
+  border-top: 1px solid var(--d-edge); border-bottom: 1px solid var(--d-edge); background: linear-gradient(90deg, transparent, rgba(23, 11, 9, .86) 18% 82%, transparent); }
+.reveal small { font: 700 11px/1 var(--display); letter-spacing: .3em; text-transform: uppercase; color: var(--d-gilt); }
+.reveal b { font: 700 22px/1.1 var(--display); letter-spacing: .12em; text-transform: uppercase; }
+.reveal span { font-style: italic; font-size: 14.5px; color: var(--d-dim); }
+
+/* --- echoes: the ages of the spot you are standing on, as a ladder down the right edge --- */
+.ladder { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); width: 300px; color: var(--d-text); text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, .9); }
+.ladder::before { content: ""; position: absolute; inset: -70px -20px -70px -110px; z-index: -1; background: linear-gradient(270deg, rgba(12, 6, 4, .8), rgba(12, 6, 4, .45) 55%, transparent);
+  -webkit-mask-image: linear-gradient(transparent, #000 22% 78%, transparent); mask-image: linear-gradient(transparent, #000 22% 78%, transparent); }
+.ladder h4 { margin: 0 24px 8px 0; text-align: right; font: 700 11px/1.3 var(--display); letter-spacing: .22em; color: var(--d-gilt); }
+.ladder ol { position: relative; margin: 0; padding: 0; list-style: none; }
+.ladder ol::before { content: ""; position: absolute; right: 6px; top: 4px; bottom: 4px; width: 1px; background: linear-gradient(transparent, var(--d-gilt) 10% 90%, transparent); }
+.ladder li { position: relative; display: grid; justify-items: end; padding: 7px 26px 7px 0; text-align: right; opacity: .86; }
+.ladder li::after { content: ""; position: absolute; right: 3px; top: 12px; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--d-gilt); background: var(--d-solid); }
+.ladder li b { font: 700 13px/1.25 var(--display); letter-spacing: .06em; }
+.ladder li span { max-width: 250px; font-size: 14.5px; line-height: 1.25; }
+.ladder li.now { opacity: 1; padding-top: 10px; padding-bottom: 10px; }
+.ladder li.now::after { right: 0; top: 13px; width: 13px; height: 13px; border: 0; background: var(--d-gilt); box-shadow: 0 0 12px var(--d-gilt); }
+.ladder li.now b { font-size: 18px; color: var(--d-gilt); }
+.ladder .keys { margin: 10px 24px 0 0; }
+.ladder p { margin: 8px 24px 0 0; text-align: right; font-style: italic; font-size: 13.5px; color: var(--d-dim); }
+.wm.echo .d { border-radius: 50%; transform: none; }
+.wm.echo .d .ico { transform: none; }
+
+/* --- parley: the conversation happens beside the person, not in a box across the screen --- */
+.talk { position: absolute; left: 50%; top: 45%; width: 0; height: 0; color: var(--d-text); }
+.say { position: absolute; right: 86px; top: -44px; width: 340px; text-align: right; font: italic 500 18px/1.35 var(--body); text-shadow: 0 1px 2px #000, 0 0 10px rgba(0, 0, 0, .95); }
+.say cite { display: block; margin-bottom: 5px; font: 700 11px/1 var(--display); letter-spacing: .2em; text-transform: uppercase; font-style: normal; color: var(--d-gilt); }
+.replies { position: absolute; left: 86px; top: -62px; display: grid; gap: 1px; width: 330px; margin: 0; padding: 0; list-style: none; }
+.replies li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 12px 6px 10px; border-left: 2px solid transparent; font-size: 16.5px; text-shadow: 0 1px 2px #000, 0 0 10px rgba(0, 0, 0, .95); }
+.replies li .ico { color: var(--d-gilt); }
+.replies li small { font-style: italic; font-size: 13.5px; color: #eadfcb; }
+.replies li.on { border-left-color: var(--d-gilt); background: var(--d-ground); text-shadow: none; }
+.replies .hint { display: block; padding: 8px 0 0 12px; font-style: italic; font-size: 13.5px; color: #eadfcb; text-shadow: 0 1px 2px #000, 0 0 10px rgba(0, 0, 0, .95); }
+.persona { display: grid; gap: 1px; padding-top: 1px; }
+.persona small { font: 700 10.5px/1.3 var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--d-gilt); }
+.persona b { font: 700 15px/1.2 var(--display); letter-spacing: .06em; }
+.persona span { display: flex; align-items: center; gap: 8px; font-style: italic; font-size: 14.5px; }
+.pips { display: inline-flex; gap: 4px; }
+.pips i { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--d-gilt); }
+.pips i.on { background: var(--d-gilt); }
+
+/* --- wheel: everything that is not walking, on one held key --- */
+.wheel-veil { position: absolute; inset: 0; z-index: 1 !important; pointer-events: none; background: radial-gradient(circle at 50% 46%, rgba(12, 6, 4, .3), rgba(12, 6, 4, .72) 70%); }
+.wheel { position: absolute; left: 50%; top: 46%; width: 0; height: 0; color: var(--d-text); }
+.wheel .rim { position: absolute; left: -152px; top: -152px; width: 304px; height: 304px; border-radius: 50%; border: 1px solid var(--d-edge); background: radial-gradient(circle, rgba(23, 11, 9, .7) 0 52%, rgba(23, 11, 9, .28) 53% 100%); }
+.wheel button { --a: 0deg; position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 58px; height: 58px; padding: 0; border-radius: 50%; border: 1px solid var(--d-edge); background: var(--d-solid); color: var(--d-gilt);
+  transform: translate(-50%, -50%) rotate(var(--a)) translateY(-152px) rotate(calc(-1 * var(--a))); box-shadow: 0 4px 12px rgba(0, 0, 0, .5); }
+.wheel button i { position: absolute; left: 50%; top: calc(100% + 5px); transform: translateX(-50%); font: 700 11px/1 var(--display); letter-spacing: .12em; text-transform: uppercase; font-style: normal; white-space: nowrap; color: var(--d-text); text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, .9); }
+.wheel button.up i { top: auto; bottom: calc(100% + 5px); }
+.wheel button.on { background: var(--d-gilt); border-color: var(--d-gilt); color: var(--d-on); box-shadow: 0 0 0 5px rgba(217, 176, 98, .22), 0 4px 12px rgba(0, 0, 0, .5); }
+.wheel .hub { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 3px; width: 190px; transform: translate(-50%, -50%); text-align: center; }
+.wheel .hub b { font: 700 19px/1.1 var(--display); letter-spacing: .14em; text-transform: uppercase; }
+.wheel .hub span { font-style: italic; font-size: 14.5px; color: var(--d-dim); }
+.wheel .hub kbd { margin-top: 4px; padding: 3px 8px; border: 1px solid var(--d-edge); border-radius: 2px; font: 700 11.5px/1 var(--display); color: var(--d-gilt); }
+.stage[data-wheel="off"] .wheel-only { display: none !important; }
+.stage[data-wheel="on"] .wheel-off { display: none !important; }

@@ -3,6 +3,7 @@
 // preserving 100% compatibility with Mused's GPU `uLifeTex` / `uYear` timeline rising & culling,
 // `aLife` instanced lifetimes, baked GPU skeletal crowds, and our `gl_FragColor.a` Contact-AO pipeline.
 
+import { withBasePath } from "../../lib/appBasePath";
 import {
   CanvasTexture,
   Color,
@@ -55,7 +56,7 @@ const LIFE_VERTEX = /* glsl */ `
   {
     float rise = life.y > life.x ? clamp((uYear - life.x) / max(0.001, life.y - life.x), 0.0, 1.0) : 1.0;
     transformed.y = life.w + (transformed.y - life.w) * rise;
-    if (uYear < life.x || uYear >= life.z) transformed = vec3(0.0, -100000.0, 0.0);
+    if (uYear < life.x || uYear >= life.z || (life.y > life.x && rise < 0.02)) transformed = vec3(0.0, -100000.0, 0.0);
   }
   vGroundY = life.w;
 `;
@@ -176,12 +177,18 @@ const TG_CITY_SURFACE_GLSL = /* glsl */ `
   // line. bh: the building's own age/tone; dCorner: metres to the nearest building corner on this face.
   vec3 tgPlaster(vec3 c, vec2 Wp, vec2 aa, float footH, float bh, float style, float dCorner, inout float hgt) {
     float age = fract(bh * 7.13);
+    // A wall washed red or orange is earth pigment in lime, chalked by sun and rain: a dusty terracotta rose, never the
+    // orange of fresh paint. Only the red-orange washes are pulled toward their own grey (by how far red stands over
+    // green); creams and ochres are left as they are. A whole front of such a wash in a low sun was the hot orange
+    // the pixel gate is there to catch (art review 2026-12-03).
+    float hotWash = smoothstep(0.38, 0.62, (c.r - c.g) / max(c.r, 1e-3));
+    c = mix(c, vec3(dot(c, vec3(0.30, 0.55, 0.15))) * vec3(1.06, 1.0, 0.93), hotWash * 0.42);
     // the building's own wash: some fronts freshly limed, others dull and greyed; a warm/cool drift between batches
     c *= mix(vec3(1.04, 1.025, 1.0), vec3(0.94, 0.925, 0.905), age * 0.85);
     c *= mix(vec3(1.02, 0.995, 0.97), vec3(0.98, 0.995, 1.02), fract(bh * 3.71));
     if (style == 1.0) c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.0, 0.99, 0.96), 0.32);
     float washA = n21(Wp * vec2(0.55, 0.78) + bh * 13.0) * 0.65 + n21(Wp * vec2(1.3, 1.7) + 3.0) * 0.35;
-    c *= 1.0 + (washA - 0.5) * 0.16;
+    c *= 1.0 + (washA - 0.5) * 0.20;
     // capillary rising damp at the foot (cheap: seen from afar too)
     float tide = 0.58 + (n21(vec2(Wp.x * 1.25, 2.0)) - 0.5) * 0.36 + age * 0.12;
     float damp = 1.0 - smoothstep(tide - 0.38, tide, footH);
@@ -191,7 +198,10 @@ const TG_CITY_SURFACE_GLSL = /* glsl */ `
     if (near < 0.01) return c;
     float washB = n21(Wp * vec2(2.2, 2.9) + 4.1);
     float fine = fadeFine(aa, 0.5);
-    c *= 1.0 + (washB - 0.5) * 0.07 * fine;
+    c *= 1.0 + (washB - 0.5) * 0.10 * fine;
+    // the float's sweeps in the render, long and nearly level
+    float trowel = n21(vec2(Wp.x * 1.3 + n21(Wp * 0.7 + bh) * 2.4, Wp.y * 6.5 + bh * 3.0));
+    c *= 1.0 + (trowel - 0.5) * 0.07 * fine;
     // fresh lime over patched render: soft-edged lighter rectangles
     vec2 cell = vec2(2.4, 1.7);
     vec2 pc = floor(Wp / cell);
@@ -221,27 +231,30 @@ const TG_CITY_SURFACE_GLSL = /* glsl */ `
     float flakeField = n21(Wp * vec2(1.45, 1.85) + 53.0 + bh * 11.0) * 0.58 + n21(Wp * vec2(3.6, 4.1) + 9.0) * 0.42;
     float footBias = (1.0 - smoothstep(0.0, 1.95, footH)) * 0.17;
     float cornerBias = (1.0 - smoothstep(0.05, 1.05, dCorner)) * 0.19;
-    float flakeT = 0.78 - footBias * 0.65 - cornerBias * 0.55 - age * 0.07;
+    // distress gathers where a wall is damp or knocked, in reaches some metres across; the open face stays whole
+    // (an even scatter of blobs over every wall reads as pox, art review 2026-12-02)
+    float distress = smoothstep(0.52, 0.84, n21(Wp * vec2(0.19, 0.15) + bh * 19.0));
+    float flakeT = 0.86 - footBias * 0.95 - cornerBias * 0.75 - age * 0.05 - distress * 0.11;
     float flakeEdge = 0.015 + max(aa.x, aa.y) * 0.28;
     float flake = smoothstep(flakeT, flakeT + flakeEdge, flakeField) * near;
     float flakeRim = clamp(smoothstep(flakeT - 0.042, flakeT, flakeField) * near - flake, 0.0, 1.0);
     if (flake + flakeRim > 0.002) {
       vec3 underCoat = mix(c * vec3(0.84, 0.77, 0.70), lin(vec3(0.76, 0.66, 0.54)), 0.28);
-      c = mix(c, c * vec3(1.11, 1.09, 1.04), flakeRim * 0.82);
+      c = mix(c, c * vec3(1.11, 1.09, 1.04), flakeRim * 0.30);
       c = mix(c, underCoat, flake * 0.76);
       hgt += -flake * 0.005 + flakeRim * 0.002;
     }
 
     // render spalled all the way back to Roman opus testaceum brick: strongest at foot, corners & older walls
     float spallField = n21(Wp * vec2(0.95, 1.15) + 31.0 + bh * 7.0) * 0.62 + n21(Wp * vec2(2.3, 2.6) + 17.0) * 0.38;
-    float spallT = 0.82 - footBias - cornerBias - age * 0.055 - (style == 2.0 ? 0.05 : 0.0);
+    float spallT = 0.885 - footBias * 1.25 - cornerBias * 1.1 - age * 0.045 - distress * 0.085 - (style == 2.0 ? 0.04 : 0.0);
     float edgeW = 0.012 + max(aa.x, aa.y) * 0.25;
     float spall = smoothstep(spallT, spallT + edgeW, spallField) * near;
     float rim = (smoothstep(spallT - 0.05, spallT, spallField) * near - spall);
     if (spall + rim > 0.002) {
       vec3 brick = tgBrickCourses(Wp, aa, bh);
       if (style == 1.0) brick = mix(brick, lin(vec3(0.62, 0.58, 0.50)), 0.55);
-      c = mix(c, c * 1.10, clamp(rim, 0.0, 1.0) * 0.88);
+      c = mix(c, c * 1.10, clamp(rim, 0.0, 1.0) * 0.35);
       c = mix(c, brick, spall);
       hgt += -spall * 0.012 + clamp(rim, 0.0, 1.0) * 0.003;
     }
@@ -454,11 +467,87 @@ export function createTinyGladeCityMaterial(
             c = mix(c, shutterCol, clamp(shut, 0.0, 1.0) * detail);
             c = mix(c, glassDay, max(win * (style == 5.0 ? 0.35 : 1.0), door) * detail);
 
-            // Dusk-only honey-amber interior light remains below the bloom threshold.
-            float lit = step(0.42, h21(cellId * 2.3 + 7.0)) * smoothstep(0.42, 0.92, uNight);
-            emit += vec3(0.62, 0.39, 0.16) * lit * win * detail;
+            // A window is closed by a timber lattice (the Roman transenna, the later leaded quarry), never a blank
+            // pane: dark diamonds on the reveal by day, the lamp shining through them at dusk. Beyond the distance
+            // where a diamond is a pixel the window keeps the lattice's average, so it neither darkens nor flares.
+            float lattice = 0.0;
+            if (style != 5.0) {
+              vec2 latP = (cellP - wc) / 0.21;
+              float latD = max(abs(fract(latP.x + latP.y) - 0.5), abs(fract(latP.x - latP.y) - 0.5));
+              lattice = mix(0.36, smoothstep(0.38, 0.44, latD), fadeFine(aaW, 0.16)) * win;
+              c = mix(c, lin(vec3(0.27, 0.19, 0.13)), lattice * 0.85 * detail);
+            }
+            // Tiny Glade dusk & night interior glow: honey-gold / candle-amber panes through the dark lattice,
+            // preserving crisp dark timber transennae while casting soft warm spill onto frames, sills & shutters!
+            float cellH = h21(cellId * 2.3 + 7.0);
+            float nightOn = smoothstep(0.16, 0.78, uNight);
+            float lit = step(0.46, cellH) * nightOn;
+            if (lit > 0.005) {
+              float warmVar = h21(cellId * 5.1 + 19.0);
+              vec3 winWarm = warmVar < 0.35 ? vec3(1.04, 0.70, 0.24)
+                           : warmVar < 0.72 ? vec3(0.96, 0.60, 0.20)
+                                            : vec3(0.90, 0.49, 0.16);
+              float flick = 0.94 + 0.06 * sin(uTime * 3.4 + warmVar * 47.0 + cellId.x * 2.1);
+              emit += winWarm * flick * lit * win * detail * (1.0 - lattice * 0.90);
+              // Soft warm window-light spill washing over the stone sill, jamb frame & inner shutter edges
+              vec2 wOff = (cellP - wc) / (ws + vec2(0.50, 0.62));
+              wOff.y += 0.14;
+              float spill = exp(-dot(wOff, wOff) * 2.95) * (1.0 - win * 0.88) * lit * detail;
+              float catchMask = 0.10 + 0.22 * max(frame, sillBand) + 0.12 * clamp(shut, 0.0, 1.0);
+              emit += winWarm * vec3(1.0, 0.84, 0.58) * spill * catchMask * flick;
+            }
+            // Ground-floor open shopfronts & doorways glow warmly along twilight streets
+            if (door > 0.005 || (groundFloor && front && nightOn > 0.01)) {
+              float doorLit = step(0.56, h21(cellId * 4.7 + 13.0)) * nightOn;
+              if (doorLit > 0.005) {
+                vec2 dOff = (cellP - vec2(bay * 0.5, 1.25)) / vec2(0.95, 1.25);
+                float dSpill = exp(-dot(dOff, dOff) * 2.6) * doorLit * detail;
+                vec3 shopWarm = vec3(0.96, 0.58, 0.19);
+                emit += shopWarm * (door * 0.62 + dSpill * (0.14 + 0.22 * frame));
+              }
+            }
           } else if (kind == 10.0 && vertical) {
             // (rendered above with the facades)
+          } else if (kind == 6.0 && vertical) {
+            // --- Typed Glass / Transenna Window Panes (SURF.glass): dark diamond lattice by day, warm glow at dusk ---
+            vec2 latP = W / 0.21;
+            float latD = max(abs(fract(latP.x + latP.y) - 0.5), abs(fract(latP.x - latP.y) - 0.5));
+            float lattice = mix(0.36, smoothstep(0.38, 0.44, latD), fadeFine(aaW, 0.16));
+            c = mix(c, lin(vec3(0.27, 0.19, 0.13)), lattice * 0.85);
+            float nightOn = smoothstep(0.16, 0.78, uNight);
+            if (nightOn > 0.005) {
+              float roomN = n21(vec2(W.x * 0.34, footH * 0.32) + floor(vGroundY * 5.0) * 1.9);
+              float lit = smoothstep(0.44, 0.58, roomN) * nightOn;
+              float flick = 0.94 + 0.06 * sin(uTime * 3.6 + roomN * 39.0);
+              emit += vec3(0.98, 0.64, 0.22) * flick * lit * (1.0 - lattice * 0.90);
+            }
+          } else if (kind == 0.0 && uNight > 0.10) {
+            // True 3D vernacular recessed window panes (#302a30 / #302830), hanging arcade oil lanterns
+            // (#e8a849), and bakery oven embers (#dd682d / #e7913e) baked on SURF.plain!
+            vec3 rawC = diffuseColor.rgb;
+            float nightOn = smoothstep(0.16, 0.78, uNight);
+            if (vertical && length(rawC - vec3(0.1882, 0.1610, 0.1882)) < 0.022) {
+              // Dedicated 3D vernacular insula/domus window aperture: diamond timber transenna + warm room light
+              vec2 latP = W / 0.21;
+              float latD = max(abs(fract(latP.x + latP.y) - 0.5), abs(fract(latP.x - latP.y) - 0.5));
+              float lattice = mix(0.36, smoothstep(0.38, 0.44, latD), fadeFine(aaW, 0.16));
+              c = mix(c, lin(vec3(0.24, 0.17, 0.12)), lattice * 0.88 * nightOn);
+              float roomN = n21(vec2(W.x * 0.36, footH * 0.34) + floor(vGroundY * 5.0) * 2.3);
+              float lit = smoothstep(0.45, 0.58, roomN) * nightOn;
+              if (lit > 0.005) {
+                vec3 winWarm = mix(vec3(0.94, 0.58, 0.19), vec3(1.04, 0.70, 0.25), smoothstep(0.58, 0.86, roomN));
+                float flick = 0.94 + 0.06 * sin(uTime * 3.5 + roomN * 43.0);
+                emit += winWarm * flick * lit * (1.0 - lattice * 0.89);
+              }
+            } else if (length(rawC - vec3(0.9098, 0.6588, 0.2863)) < 0.028) {
+              // Hanging arcade oil lantern glass core (#e8a849 in taberna rows & baths)
+              float flick = 0.90 + 0.10 * sin(uTime * 6.4 + P.x * 1.9 + P.z * 2.1);
+              emit += vec3(1.18, 0.74, 0.24) * nightOn * 1.35 * flick;
+            } else if (length(rawC - vec3(0.8667, 0.4078, 0.1765)) < 0.032 || length(rawC - vec3(0.9059, 0.5686, 0.2431)) < 0.032) {
+              // Domed bakery furnus hearth embers (#dd682d / #e7913e)
+              float flick = 0.86 + 0.14 * sin(uTime * 8.2 + P.x * 2.7 + P.z * 2.3);
+              emit += vec3(1.10, 0.50, 0.14) * (0.35 + nightOn * 1.15) * flick;
+            }
           } else if (kind == 2.0) {
             // --- Tiny Glade Kiln-Fired Terracotta / Slate / Lead Roof ---
             vec2 R = vec2(dot(P.xz, t2), P.y / max(0.22, length(N.xz)));
@@ -478,10 +567,29 @@ export function createTinyGladeCityMaterial(
               float rowFade = 1.0 - smoothstep(0.44 * 0.12, 0.44 * 0.33, aaR.y);
               float tileDetail = min(colFade, rowFade);
               // the roof keeps its own clay (per house, per slope from the vertex colour); kilns vary tile by tile
+              // every roof was tiled from its own yard and has weathered its own years: sun-bleached buff, terracotta,
+              // old umber, rose clay. The mesh's clay is saturated; a roofscape is a patchwork of dulled earths.
+              float age = fract(roofKey * 5.31);
+              float fam = fract(roofKey * 11.73);
+              vec3 famTint = fam < 0.26 ? vec3(1.07, 1.06, 0.97)
+                           : fam < 0.58 ? vec3(1.0)
+                           : fam < 0.82 ? vec3(0.85, 0.80, 0.77)
+                                        : vec3(1.02, 0.93, 0.93);
+              float famSat = fam < 0.26 ? 0.62 : fam < 0.58 ? 0.80 : fam < 0.82 ? 0.66 : 0.74;
+              c = mix(vec3(dot(c, vec3(0.30, 0.59, 0.11))), c, famSat - age * 0.10) * famTint;
               vec3 kiln = kilnTileSwatch(tileHash) / lin(vec3(0.761, 0.455, 0.314));
               c *= mix(vec3(1.0), kiln, 0.9 * tileDetail + 0.25 * (1.0 - tileDetail));
+              // firing and wear tile by tile, stronger than the swatch alone: the chequer of a hand-made roof
+              c *= 1.0 + (h21(vec2(col, row) * 1.93 + roofKey * 57.0) - 0.5) * 0.24 * tileDetail;
+              // weather in metre-wide patches that still read from across the city: sooty, bleached, lichen-greyed
+              float patchA = n21(R * vec2(0.31, 0.42) + roofKey * 31.0);
+              float patchB = n21(R * vec2(0.93, 1.21) + roofKey * 7.0);
+              float farPatch = 1.0 - smoothstep(1.4, 4.5, max(aaR.x, aaR.y));
+              c *= 1.0 + ((patchA * 0.65 + patchB * 0.35) - 0.5) * 0.30 * farPatch;
+              float greyed = smoothstep(0.60, 0.86, patchA * 0.7 + patchB * 0.3 + age * 0.12) * farPatch;
+              vec3 greyedCol = mix(lin(vec3(0.56, 0.52, 0.44)), lin(vec3(0.52, 0.55, 0.42)), step(0.5, fract(roofKey * 3.1)));
+              c = mix(c, greyedCol, greyed * (0.22 + 0.20 * age));
               // whole-house age: new russet tiles to old browned clay; each slope weathers on its own
-              float age = fract(roofKey * 5.31);
               c *= mix(vec3(1.08, 1.02, 0.95), vec3(0.95, 0.9, 0.86), age);
               float slopeKey = h21(vec2(length(N.xz) > 0.02 ? floor(atan(N.z, N.x) * 1.27 + 0.5) : 9.0, roofKey * 7.0));
               c *= 0.94 + 0.12 * slopeKey;
@@ -523,7 +631,7 @@ export function createTinyGladeCityMaterial(
                 tgGradW = Tx * slopeX * 0.45 * colRelief + Ty * slopeY * 0.25 * rowRelief;
               }
               // Ringed crustose Xanthoria ochre & Parmelia sage lichens + lush Villa Rustica bryophyte eave moss
-              float lich = smoothstep(0.80, 0.93, n21(R * 0.95 + roofKey * 23.0) * 0.68 + n21(R * 2.4 + 3.0) * 0.32 + age * 0.06 + northness * 0.03) * fadeFine(aaR, 0.9);
+              float lich = smoothstep(0.80, 0.93, n21(R * 0.95 + roofKey * 23.0) * 0.68 + n21(R * 2.4 + 3.0) * 0.32 + age * 0.06 + northness * 0.03) * (1.0 - smoothstep(0.5, 1.6, max(aaR.x, aaR.y)));
               vec3 roofLichCol = mix(lin(vec3(0.78, 0.66, 0.31)), lin(vec3(0.68, 0.72, 0.54)), step(0.55, h21(floor(R * 1.4))));
               c = mix(c, roofLichCol, lich * 0.38);
               float moss = eaves * smoothstep(0.46, 0.80, fbm2(R * 1.55 + 5.0)) * (0.35 + 0.65 * smoothstep(-0.4, 0.7, northness)) * (0.48 + age * 0.85);
@@ -563,12 +671,19 @@ export function createTinyGladeCityMaterial(
                 float d = dot(r, r);
                 if (d < d1) { d2 = d1; d1 = d; bestCell = i + o; } else if (d < d2) d2 = d;
               }
-              float edge = 1.0 - smoothstep(0.0, 0.13, sqrt(d2) - sqrt(d1));
+              float gap = sqrt(d2) - sqrt(d1);
+              float edge = 1.0 - smoothstep(0.035, 0.085, gap);
               float ch = h21(bestCell);
-              // Warm leucititic silex basalt polygons + sandy/mossy crevices
-              vec3 silex = mix(lin(vec3(0.55, 0.52, 0.49)), lin(vec3(0.65, 0.61, 0.55)), ch);
-              vec3 joint = mix(lin(vec3(0.68, 0.62, 0.51)), lin(vec3(0.46, 0.55, 0.32)), smoothstep(0.55, 0.85, n21(G * 0.4)));
-              c = mix(silex, joint, edge * fadeFine(aaG, sz));
+              // Fitted silex: slate to warm grey, a brown stone here and there, each trodden paler toward its middle,
+              // in dark earth joints that moss over where the street stays damp. groundRelief.ts raises the close-up
+              // stones in these same colours: keep the two in step.
+              vec3 silex = mix(lin(vec3(0.36, 0.36, 0.40)), lin(vec3(0.48, 0.46, 0.43)), ch);
+              silex = mix(silex, lin(vec3(0.43, 0.39, 0.35)), step(0.82, h21(bestCell + 5.7)));
+              silex *= 0.94 + 0.12 * smoothstep(0.05, 0.40, gap);
+              vec3 joint = mix(lin(vec3(0.23, 0.21, 0.18)), lin(vec3(0.28, 0.32, 0.18)), smoothstep(0.55, 0.85, n21(G * 0.3)));
+              float stoneDetail = fadeFine(aaG, sz);
+              // beyond the stones the street keeps their average, joints included: it must not lighten with distance
+              c = mix(mix(silex, joint, 0.16), mix(silex, joint, edge), stoneDetail);
               tgRoughMod = -0.06 * (1.0 - edge);
             } else if (style == 2.0) {
               float row = floor(G.y / 0.32);
@@ -585,11 +700,27 @@ export function createTinyGladeCityMaterial(
             } else if (style == 4.0) {
               // Packed earth and gravel of work yards: broad mottling, trodden damp patches, scattered pebbles
               float m1 = n21(G * 0.31), m2 = n21(G * 1.7 + 5.0);
-              c *= 0.9 + 0.13 * m1 + 0.06 * m2;
-              float pebble = step(0.88, h21(floor(G * 5.5))) * fadeFine(aaG, 0.2);
-              c = mix(c, c * vec3(1.16, 1.12, 1.06), pebble * 0.55);
+              c *= 0.88 + 0.15 * m1 + 0.10 * m2;
+              // (a pebble was a whole square cell: now a round one, off-centre in it)
+              vec2 pc = G * 5.5, pid = floor(pc);
+              float pebble = step(0.86, h21(pid)) * (1.0 - smoothstep(0.20, 0.32, length(fract(pc) - 0.5 - (vec2(h21(pid + 3.0), h21(pid + 7.0)) - 0.5) * 0.3))) * fadeFine(aaG, 0.2);
+              c = mix(c, c * vec3(1.18, 1.14, 1.07), pebble * 0.6);
               float trodden = smoothstep(0.6, 0.82, n21(G * 0.11 + 11.0));
               c = mix(c, c * vec3(0.82, 0.79, 0.75), trodden * 0.32);
+              // a lane of beaten earth is never one tan (the ground shader's earth does the same): slops darken it in
+              // patches a pace or two across, fist-sized stones lie trodden in with their shadows, straw drops from carts
+              float dampPatch = smoothstep(0.56, 0.80, fbm2(G / 2.6 + 41.0)) * fadeFine(aaG, 1.6);
+              c = mix(c, c * vec3(0.72, 0.68, 0.62), dampPatch * 0.36);
+              vec2 sc = G * 1.4 + 7.0, sid = floor(sc);
+              vec2 sf = (fract(sc) - 0.5 - (vec2(h21(sid), h21(sid + 5.0)) - 0.5) * 0.5) * vec2(1.0, 1.25);
+              float lies = step(0.84, h21(sid + 11.0)) * fadeFine(aaG, 0.5);
+              float cobble = (1.0 - smoothstep(0.10, 0.16, length(sf))) * lies;
+              float cobbleShade = (1.0 - smoothstep(0.10, 0.22, length(sf - vec2(0.05, 0.055)))) * lies;
+              c *= 1.0 - max(0.0, cobbleShade - cobble) * 0.34;
+              c = mix(c, c * mix(vec3(1.10, 1.08, 1.04), vec3(1.26, 1.22, 1.14), h21(sid + 3.0)), cobble * 0.72);
+              float strawA = smoothstep(0.80, 0.90, n21(vec2(G.x * 13.0 + G.y * 5.0, G.y * 1.7 - G.x * 0.6)));
+              float strawB = smoothstep(0.82, 0.91, n21(vec2(G.y * 12.0 - G.x * 4.0, G.x * 1.5 + G.y * 0.5) + 17.0));
+              c = mix(c, lin(vec3(0.80, 0.72, 0.52)), max(strawA, strawB) * 0.30 * fadeFine(aaG, 0.3));
             } else if (style == 6.0) {
               // Broad staggered travertine slabs, not alternating checkerboard tiles.
               vec2 slabSize = vec2(max(1.35, sz * 1.35), max(0.90, sz * 0.85));
@@ -616,6 +747,24 @@ export function createTinyGladeCityMaterial(
               float band = 1.0 - smoothstep(0.022, 0.042, min(min(pf.x, 1.0 - pf.x), min(pf.y, 1.0 - pf.y)));
               c = mix(c, c * vec3(0.86, 0.81, 0.73), band * fadeFine(aaG, panel * 0.12) * 0.32);
             }
+            // A pavement nobody keeps any more (a ruin's: B says how far gone). Slabs have been robbed out in patches
+            // that spread from where the robbing began, the earth bed showing in each slab's place and going green;
+            // soil lies in the joints of what is left. Beyond the slabs a patch keeps its share of bed.
+            if (B > 0.01) {
+              vec2 rs = vec2(max(sz, 0.7) * 1.5, max(sz, 0.7));
+              float rrow = floor(G.y / rs.y);
+              vec2 rq = vec2(G.x + rrow * rs.x * 0.5, G.y);
+              float reach = smoothstep(0.40, 0.70, n21(G * 0.045 + 13.0) * 0.62 + n21(G * 0.13 + 4.0) * 0.38) * min(B, 1.0) * 0.92;
+              float gone = step(1.0 - reach, h21(floor(rq / rs) + 31.7));
+              float slabFine = fadeFine(aaG, rs.y);
+              // (the bed fills a robbed slab's whole place, so robbed neighbours run together as open ground: a rim
+              // of stone left round each one drew a floor of green tiles at walking distance)
+              vec3 bed = mix(lin(vec3(0.37, 0.32, 0.24)), lin(vec3(0.34, 0.38, 0.22)), smoothstep(0.35, 0.75, n21(G * 0.55 + 2.0)));
+              bed *= 0.86 + 0.2 * n21(G * 2.3) + 0.12 * n21(G * 9.0 + 5.0) * fadeFine(aaG, 0.25);
+              c = mix(c, bed, mix(reach, gone, slabFine) * 0.9);
+              // soil in the joints of the slabs that are left
+              c = mix(c, bed * 0.88, gridLine(rq, rs, 0.045, aaG) * slabFine * (1.0 - gone) * smoothstep(0.15, 0.6, reach) * 0.5);
+            }
           } else if (kind == 4.0 && vertical) {
             // --- Multi-Rock Roman Masonry: Ashlar, Opus Testaceum Brick, Rustic & Opus Reticulatum ---
             if (style == 1.0) {
@@ -624,8 +773,12 @@ export function createTinyGladeCityMaterial(
               float row = floor(W.y / course);
               vec2 q = vec2(W.x + mod(row, 2.0) * len * 0.5, W.y);
               float bh = h21(floor(q / vec2(len, course)));
-              vec3 brickTone = bh < 0.35 ? vec3(1.07, 0.94, 0.85) : bh < 0.75 ? vec3(0.99, 0.89, 0.82) : vec3(0.91, 0.83, 0.77);
-              c *= brickTone * vec3(1.035, 0.985, 0.96);
+              // Old brick is a mix: rose, brown, the odd pale yellow or over-burnt grey one, all dusted by weather. The
+              // earlier tones pushed every brick toward red and away from blue, and a brick wall in a low sun went the
+              // orange of a new kiln (art review 2026-12-03).
+              vec3 brickTone = bh < 0.30 ? vec3(1.04, 0.97, 0.91) : bh < 0.62 ? vec3(0.98, 0.93, 0.89) : bh < 0.86 ? vec3(0.89, 0.86, 0.84) : bh < 0.95 ? vec3(1.10, 1.06, 0.95) : vec3(0.80, 0.81, 0.82);
+              c *= brickTone;
+              c = mix(vec3(dot(c, vec3(0.30, 0.55, 0.15))), c, 0.74);
               c = mix(c, lin(vec3(0.68, 0.60, 0.50)), gridLine(q, vec2(len, course), 0.015, aaW) * fadeFine(aaW, course) * 0.58);
               tgRoughMod = 0.035;
             } else if (style == 3.0) {
@@ -635,6 +788,20 @@ export function createTinyGladeCityMaterial(
               float dh = h21(floor(rotW / szR));
               c *= 0.90 + 0.18 * dh;
               c = mix(c, lin(vec3(0.82, 0.77, 0.68)), gridLine(rotW, vec2(szR), 0.016, aaW) * fadeFine(aaW, szR) * 0.68);
+            } else if (style == 4.0) {
+              // Tufelli (the medieval opus saracinescum): small squared tufa blocks in rough courses, the block length
+              // changing from course to course, a levelling course of reused brick now and then
+              float course = max(A, 0.20), len = max(B, 0.32);
+              float row = floor(W.y / course);
+              float rowH = h21(vec2(row, 7.7));
+              vec2 sz = vec2(len * (0.78 + 0.5 * rowH), course);
+              vec2 q = vec2(W.x + rowH * 3.1, W.y);
+              float bh = h21(floor(q / sz));
+              float fine = fadeFine(aaW, course);
+              c *= mix(0.98, 0.84 + 0.28 * bh, fine);
+              c = mix(c, c * vec3(1.12, 0.84, 0.70), step(0.87, rowH) * 0.5);
+              c = mix(c, lin(vec3(0.70, 0.65, 0.56)), gridLine(q, sz, 0.02, aaW) * fine * 0.62);
+              tgRoughMod = 0.035;
             } else if (style == 2.0) {
               // Bossed rustic Claudian / Servian ashlar
               c = tgAshlar(W, max(A, 0.68), max(B, 1.40), aaW, c) * (0.94 + 0.12 * n21(W * 3.2));
@@ -650,25 +817,26 @@ export function createTinyGladeCityMaterial(
             float baseMoss = (1.0 - smoothstep(0.02, 1.05 + (mossWave - 0.5) * 0.40, footH)) * smoothstep(0.36, 0.74, mossWave);
             vec3 masonryMossCol = mix(lin(vec3(0.20, 0.34, 0.12)), lin(vec3(0.38, 0.54, 0.19)), n21(W * 3.8));
             c = mix(c, masonryMossCol, baseMoss * 0.58);
-            // Concentric ringed crustose lichens (Xanthoria ochre-gold & Parmelia pale sage) on aged stonework
-            float lichFade = fadeFine(aaW, 0.65);
+            // Crustose lichen (Xanthoria ochre, Parmelia sage) in sparse ragged colonies where the wall holds damp:
+            // one metre-cell in eight, the edge broken by noise, soft, no drawn rim. A regular scatter of ringed discs
+            // reads as polka dots (art review 2026-12-02).
+            float lichFade = fadeFine(aaW, 0.9);
             if (lichFade > 0.01) {
-              vec2 lCell = floor(W * 1.85);
-              vec2 lFrac = fract(W * 1.85) - 0.5;
-              if (h21(lCell + 19.3) > 0.72) {
-                vec2 cJit = (vec2(h21(lCell), h21(lCell + 7.1)) - 0.5) * 0.28;
-                float rMax = 0.15 + 0.17 * h21(lCell + 3.3);
-                float dLic = length(lFrac - cJit) + (n21(W * 7.5) - 0.5) * 0.05;
-                float thallus = (1.0 - smoothstep(rMax * 0.80, rMax, dLic)) * lichFade;
+              vec2 lCell = floor(W * 0.62);
+              float lSel = h21(lCell + 19.3);
+              float lDamp = n21(W * vec2(0.17, 0.11) + 41.0);
+              if (lSel > 0.90 - lDamp * 0.10) {
+                vec2 lFrac = fract(W * 0.62) - 0.5;
+                vec2 cJit = (vec2(h21(lCell), h21(lCell + 7.1)) - 0.5) * 0.5;
+                float rMax = 0.10 + 0.20 * h21(lCell + 3.3);
+                float ragged = (n21(W * 5.2 + lSel * 31.0) - 0.5) * 0.16 + (n21(W * 13.0) - 0.5) * 0.06;
+                float dLic = length((lFrac - cJit) * vec2(1.0, 1.35)) + ragged;
+                float thallus = (1.0 - smoothstep(rMax * 0.45, rMax, dLic)) * lichFade;
                 if (thallus > 0.01) {
-                  float uRing = clamp(dLic / max(rMax, 0.01), 0.0, 1.0);
-                  float rim = smoothstep(0.68, 0.92, uRing);
-                  float core = 1.0 - smoothstep(0.0, 0.32, uRing);
-                  vec3 xan = mix(lin(vec3(0.75, 0.56, 0.20)), lin(vec3(0.87, 0.71, 0.29)), rim);
-                  xan = mix(xan, lin(vec3(0.63, 0.42, 0.14)), core * 0.45);
-                  vec3 par = mix(lin(vec3(0.63, 0.67, 0.57)), lin(vec3(0.78, 0.81, 0.72)), rim);
-                  par = mix(par, lin(vec3(0.47, 0.51, 0.41)), core * 0.42);
-                  c = mix(c, mix(par, xan, step(0.48, h21(lCell + 29.1))), thallus * 0.50);
+                  float mott = n21(W * 9.0 + 3.0);
+                  vec3 xan = mix(lin(vec3(0.70, 0.56, 0.26)), lin(vec3(0.80, 0.69, 0.36)), mott);
+                  vec3 par = mix(lin(vec3(0.58, 0.62, 0.52)), lin(vec3(0.72, 0.75, 0.66)), mott);
+                  c = mix(c, mix(par, xan, step(0.62, h21(lCell + 29.1))), thallus * (0.26 + 0.16 * mott));
                 }
               }
             }
@@ -710,10 +878,10 @@ export function createTinyGladeCityMaterial(
             tgAlphaTag = 0.25;
           }
 
-          // Signature Tiny Glade lavender-plum (#3b263e) ground-contact shadow gradient
+          // Ground-contact shade at the foot of every wall: a warm umber, as the references' creases are (never plum)
           float foot = clamp(footH / 1.95, 0.0, 1.0);
           if (kind != 3.0 || vertical) {
-            c = mix(mix(c * 0.68, lin(vec3(0.231, 0.149, 0.243)) * 0.65, 0.24), c, smoothstep(0.0, 1.0, foot));
+            c = mix(mix(c * 0.70, lin(vec3(0.205, 0.160, 0.170)) * 0.65, 0.20), c, smoothstep(0.0, 1.0, foot));
           }
 
           if (uVoxel > 0.0) {
@@ -850,7 +1018,7 @@ export function createTinyGladeCityMaterial(
         gl_FragColor.a = tgAlphaTag;`
       );
   };
-  mat.customProgramCacheKey = () => `tg-city-surface-v8-${voxel}`;
+  mat.customProgramCacheKey = () => `tg-city-surface-v18-${voxel}`;
   return mat;
 }
 
@@ -884,7 +1052,10 @@ export function createTinyGladeGroundMaterial(
         varying vec3 vGroundWorld;
         // flat: an interpolated surface ID passes through the IDs between two surfaces (meadow 0 to field 3 runs
         // through forest and garden), drawing a dark outline round every field (the checkerboard seen from the air)
-        flat varying float vGroundSurface;`
+        flat varying float vGroundSurface;
+        // each vertex's surface as a weight of its own (surfaces 0-3, 4-7, 8-10): interpolated, they say how near the
+        // fragment is to each corner's surface, so the fragment shader can draw the boundary itself
+        varying vec4 vGs0; varying vec4 vGs1; varying vec4 vGs2;`
       )
       .replace(
         "#include <begin_vertex>",
@@ -900,6 +1071,9 @@ export function createTinyGladeGroundMaterial(
           else if (a2) { col = c2; surface = s2; }
           vGround = col;
           vGroundSurface = surface;
+          vGs0 = vec4(1.0) - step(0.5, abs(vec4(surface) - vec4(0.0, 1.0, 2.0, 3.0)));
+          vGs1 = vec4(1.0) - step(0.5, abs(vec4(surface) - vec4(4.0, 5.0, 6.0, 7.0)));
+          vGs2 = vec4(1.0) - step(0.5, abs(vec4(surface) - vec4(8.0, 9.0, 10.0, 11.0)));
         }`
       )
       .replace(
@@ -916,6 +1090,7 @@ export function createTinyGladeGroundMaterial(
         // flat: an interpolated surface ID passes through the IDs between two surfaces (meadow 0 to field 3 runs
         // through forest and garden), drawing a dark outline round every field (the checkerboard seen from the air)
         flat varying float vGroundSurface;
+        varying vec4 vGs0; varying vec4 vGs1; varying vec4 vGs2;
         uniform float uTime;
         uniform float uNight;
         uniform float uRealityActive;
@@ -982,7 +1157,22 @@ export function createTinyGladeGroundMaterial(
           float px = max(aa.x, aa.y);
           float closeDetail = gdetail(aa, 0.8);
           float midDetail = gdetail(aa, 2.4);
-          float surface = floor(vGroundSurface + 0.5);
+          // Each vertex names one surface, and the land's grid is coarse (a vertex every 6 to 20 m). Taking a whole
+          // triangle from one corner drew every edge of paving, earth and field as saw teeth the size of the grid.
+          // Instead the fragment takes the surface of the corner it is nearest, the boundary pushed about by noise,
+          // so an edge wanders through the cell (art review 2026-12-03).
+          float surface = 0.0;
+          {
+            float best = -1.0;
+            for (int k = 0; k < 11; k++) {
+              float w = k < 4 ? vGs0[k] : k < 8 ? vGs1[k - 4] : vGs2[k - 8];
+              if (w < 0.002) continue;
+              float fk = float(k);
+              float wob = (gnoise(g / 6.3 + fk * 17.31) - 0.5) * 0.40 + (gnoise(g / 1.9 + fk * 7.77) - 0.5) * 0.15 * gdetail(aa, 4.0);
+              float score = w + wob * (1.0 - smoothstep(0.90, 0.995, w));
+              if (score > best) { best = score; surface = fk; }
+            }
+          }
           vec3 col = glin(vGround);
           float macro = gfbm(g / 92.0);
           float meso = gfbm(g / 17.0 + 8.3);
@@ -997,11 +1187,28 @@ export function createTinyGladeGroundMaterial(
               vec3 grassLush = vec3(0.22, 0.40, 0.14);
               vec3 grassWarm = vec3(0.35, 0.49, 0.17);
               vec3 tgMeadow = mix(grassLush, grassWarm, smoothstep(0.24, 0.78, patchNoise * 0.65 + meso * 0.35));
-              col = mix(col, tgMeadow, 0.62);
+              // Where the land is painted toward woodland the sward keeps that shade, so a wood fades out across its
+              // margin instead of ending on the line where the forest floor's surface does (a stamp, from the air)
+              float woodShade = 1.0 - smoothstep(0.09, 0.19, dot(col, vec3(0.30, 0.59, 0.11)));
+              col = mix(col, tgMeadow, mix(0.62, 0.16, woodShade));
               col *= 0.94 + fine * 0.10;
+              // From the air a pasture is never one green: grazed, sun-dried reaches go a pale olive straw and damp
+              // hollows a deeper, cooler green, in drifts of a hundred metres and more. These hold at any distance,
+              // where the tussocks below have long since averaged out.
+              float dryReach = smoothstep(0.50, 0.74, gfbm(g / 190.0 + vec2(31.7, 5.2)) * 0.7 + gfbm(g / 58.0 + 9.1) * 0.3);
+              float dampHollow = smoothstep(0.52, 0.76, gfbm(g / 130.0 + vec2(-12.9, 44.0)));
+              col = mix(col, col * vec3(1.22, 1.10, 0.76), dryReach * 0.44 * (1.0 - woodShade));
+              col = mix(col, col * vec3(0.76, 0.90, 0.80), dampHollow * 0.42);
+              // grazed and ungrazed, damp and dry: the sward in patches of ten to twenty metres, tussocks at three
+              col *= 0.90 + 0.20 * gfbm(g / 13.0 + 3.0);
+              // rough grazing: clumps of rush and thistle the beasts leave, some ten paces across, darker and coarser
+              // than the cropped sward between them. They hold to a kilometre: a pasture is never smooth.
+              float roughGrazing = smoothstep(0.50, 0.66, gfbm(g / 27.0 + vec2(7.7, 3.3)) * 0.62 + gnoise(g / 6.5 + 2.1) * 0.38);
+              col = mix(col, col * vec3(0.80, 0.87, 0.70), roughGrazing * 0.46);
+              col *= 1.0 + (gfbm(g / 3.1 + 9.0) - 0.5) * 0.13 * gdetail(aa, 7.0);
               float exposed = smoothstep(0.80, 0.95, gfbm(g / 5.5 + 31.0));
               col = mix(col, col * vec3(0.84, 0.74, 0.58), exposed * 0.28);
-              float flower = step(0.994, gh(floor(g * 1.45))) * closeDetail;
+              float flower = step(0.994, gh(floor(g * 1.45))) * (1.0 - smoothstep(0.10, 0.24, length(fract(g * 1.45) - 0.5))) * closeDetail;
               col = mix(col, glin(vec3(0.90, 0.62, 0.42)), flower * 0.32);
             } else if (surface < 1.5) {
               // Soft dappled Mediterranean woodland floor that blends smoothly with meadow edges (no harsh 20m triangle cliff!)
@@ -1026,6 +1233,9 @@ export function createTinyGladeGroundMaterial(
           } else if (surface < 3.5) {
             // World-space jittered Voronoi polygonal Italian farm patchwork (CONSTANT basis -> ZERO swirl distortion at any distance!)
             vec2 qWarp = (vec2(gfbm(g / 240.0 + 3.1), gfbm(g / 240.0 + 17.7)) - 0.5) * 18.0;
+            // a field boundary is a hedge, a ditch or a balk that wanders: a second, tighter displacement (never a
+            // rotation) takes the ruler out of the plot edges
+            qWarp += (vec2(gnoise(g / 31.0 + 5.1), gnoise(g / 31.0 + 23.9)) - 0.5) * 7.5;
             vec2 fieldBasis = mat2(0.92, -0.39, 0.39, 0.92) * ((g + qWarp) / vec2(155.0, 118.0));
             vec2 plotId, plotRel;
             vec3 vor = gpavingEdgeInfo(fieldBasis, plotId, plotRel);
@@ -1040,21 +1250,54 @@ export function createTinyGladeGroundMaterial(
             plotTint *= 0.92 + pHash2 * 0.16;
             // Soft organic hedgerow/headland edge along polygonal field boundaries
             float hedgeBreak = smoothstep(0.26, 0.72, gnoise(g / 42.0 + 7.4));
-            float borderLine = (1.0 - smoothstep(0.015, 0.075, vor.z)) * hedgeBreak;
-            // Per-cell straight plow furrows rotated strictly around cell-local plotRel (ZERO global phase twist!)
+            // the hedgerow swells and thins along its run, and its bushes clump
+            float hedgeWide = 0.035 + 0.075 * gnoise(g / 13.0 + 61.0);
+            float borderLine = (1.0 - smoothstep(0.012, hedgeWide, vor.z)) * hedgeBreak * (0.62 + 0.38 * gnoise(g / 3.4 + 2.0));
+            // Each plot is worked along its own line, turned strictly about the plot's own site (ZERO global phase twist!)
             float cellAng = pHash2 * 3.14159;
-            float plowCoord = (plotRel.x * cos(cellAng) + plotRel.y * sin(cellAng)) * 125.0;
+            vec2 plowDir = vec2(cos(cellAng), sin(cellAng));
+            float plowCoord = dot(plotRel, plowDir) * 125.0;
+            float alongCoord = dot(plotRel, vec2(-plowDir.y, plowDir.x)) * 125.0;
             float plowBand = 0.5 + 0.5 * sin(plowCoord * 0.52);
             float furrow = 0.5 + 0.5 * sin(plowCoord * 2.2);
+            bool cornPlot = pHash < 0.64, tilledPlot = pHash >= 0.64 && pHash < 0.80;
             float furrowMask = smoothstep(0.22, 0.82, furrow) * gdetail(aa, 3.2);
             float windSwale = gfbm(g / 26.0 + vec2(uTime * 0.055, -uTime * 0.03));
             col = mix(col, plotTint, 0.54);
+            // Lands: a plot is worked in strips of 9 to 16 m, each sown, cut or rested a little apart from the next.
+            // Broad, soft-edged and wandering, so they read from a kilometre and never as a barcode; beyond that they
+            // leave their average.
+            float landW = mix(9.0, 16.0, gh(plotId + 71.3));
+            float landId = floor(plowCoord / landW + (gnoise(vec2(alongCoord, plowCoord) / 23.0) - 0.5) * 0.38);
+            float landHash = gh(vec2(landId, 3.7) + plotId * 1.37);
+            float landFade = gdetail(aa, landW * 1.3);
+            col *= mix(1.0, 0.89 + landHash * 0.22, landFade);
+            float fallow = step(0.82, landHash) * (cornPlot ? 1.0 : 0.0) * landFade;
+            col = mix(col, vec3(0.30, 0.39, 0.16), fallow * 0.46);
             col *= 0.93 + windSwale * 0.12 + (plowBand - 0.5) * 0.07 * gdetail(aa, 12.0);
+            // poppies and weeds drift through the corn in patches some metres across
+            float drift = smoothstep(0.64, 0.86, gfbm(g / 9.0 + plotId * 0.71)) * (cornPlot ? 1.0 : 0.0) * gdetail(aa, 9.0);
+            col = mix(col, col * vec3(1.14, 0.84, 0.76), drift * 0.24);
+            // Shocks of sheaves stand in the cut corn in rows along the lands, each with its shadow
+            if (pHash < 0.38 && pHash2 > 0.42) {
+              vec2 sp = vec2(alongCoord / 7.5, plowCoord / 6.0);
+              vec2 sid = floor(sp);
+              vec2 sf = (fract(sp) - 0.5 - (vec2(gh(sid + plotId), gh(sid + plotId + 5.1)) - 0.5) * 0.4) * vec2(7.5, 6.0);
+              float stands = step(0.32, gh(sid + plotId * 2.3 + 9.0)) * (1.0 - fallow);
+              // (paint, not sheaves: within a stone's throw, where a flat disc would show for what it is, they fade out)
+              float shockFar = smoothstep(0.05, 0.16, px);
+              float shock = (1.0 - smoothstep(0.50, 0.92, length(sf))) * stands * gdetail(aa, 2.2) * shockFar;
+              float shockShade = (1.0 - smoothstep(0.45, 1.35, length(sf - vec2(0.95, 0.7)))) * stands * gdetail(aa, 2.8) * shockFar;
+              col = mix(col, col * vec3(0.60, 0.59, 0.62), shockShade * 0.55 * (1.0 - shock));
+              col = mix(col, vec3(0.60, 0.47, 0.19) * (0.86 + 0.28 * gh(sid + 31.0)), shock * 0.88);
+            }
+            // the crop's own grain: ears, stubble and clods at half a metre, lodged and thin patches at three
+            col *= 1.0 + (gnoise(g * 1.7 + plotId) - 0.5) * 0.13 * gdetail(aa, 1.4) + (gfbm(g / 3.1 + 5.0) - 0.5) * 0.15 * gdetail(aa, 7.0);
             col = mix(col, vec3(0.18, 0.31, 0.11), borderLine * 0.44);
-            col = mix(col, col * vec3(0.86, 0.80, 0.68), furrowMask * 0.18);
+            col = mix(col, col * vec3(0.86, 0.80, 0.68), furrowMask * (tilledPlot ? 0.34 : 0.20));
             float clods = gfbm(g * 1.15 + 7.0) * midDetail;
             col = mix(col, col * vec3(0.84, 0.72, 0.54), smoothstep(0.62, 0.85, clods) * 0.20);
-            float poppy = step(0.994, gh(floor(g * 1.35 + 11.0))) * closeDetail;
+            float poppy = step(0.994, gh(floor(g * 1.35 + 11.0))) * (1.0 - smoothstep(0.10, 0.24, length(fract(g * 1.35 + 11.0) - 0.5))) * closeDetail;
             col = mix(col, glin(vec3(0.84, 0.28, 0.20)), poppy * 0.42);
             float stubble = gpebbles(g * 1.8 + 37.0, 0.14);
             col = mix(col, col * vec3(1.14, 1.07, 0.75), stubble * 0.28);
@@ -1064,13 +1307,25 @@ export function createTinyGladeGroundMaterial(
             vec3 warmRomanSoil = vec3(0.45, 0.34, 0.21);
             col = mix(col, warmRomanSoil, 0.26);
             float clod = gfbm(e * 1.45) * midDetail;
-            col *= 0.92 + clod * 0.16;
+            col *= 0.89 + clod * 0.23;
             float compacted = smoothstep(0.42, 0.78, gfbm(g / 6.0));
             col = mix(col, col * vec3(0.94, 0.88, 0.76), compacted * 0.24);
+            // a street of beaten earth is never one tan: slops and dung darken it in patches a pace or two across
+            float dampPatch = smoothstep(0.56, 0.80, gfbm(g / 2.6 + 41.0)) * midDetail;
+            col = mix(col, col * vec3(0.72, 0.68, 0.62), dampPatch * 0.36);
             vec2 pp = g * 3.6 + 19.0;
             float pebble = gpebbles(pp, 0.18);
             vec3 pebbleColor = col * mix(0.82, 1.15, gh(floor(pp) + 5.0));
             col = mix(col, pebbleColor * vec3(0.98, 0.94, 0.85), pebble * 0.55);
+            // fist-sized stones trodden into it, each with its shadow, and straw dropped from the carts
+            vec2 sp2 = g * 1.4 + 7.0;
+            float cobble = gpebbles(sp2, 0.13);
+            float cobbleShade = max(0.0, gpebbles(sp2 + vec2(0.07, 0.06), 0.13) - cobble);
+            col *= 1.0 - cobbleShade * 0.34;
+            col = mix(col, col * mix(vec3(1.10, 1.08, 1.04), vec3(1.26, 1.22, 1.14), gh(floor(sp2) + 3.0)), cobble * 0.72);
+            float strawA = smoothstep(0.80, 0.90, gnoise(vec2(g.x * 13.0 + g.y * 5.0, g.y * 1.7 - g.x * 0.6)));
+            float strawB = smoothstep(0.82, 0.91, gnoise(vec2(g.y * 12.0 - g.x * 4.0, g.x * 1.5 + g.y * 0.5) + 17.0));
+            col = mix(col, vec3(0.62, 0.52, 0.27), max(strawA, strawB) * 0.30 * closeDetail * (1.0 - compacted * 0.5));
             float untended = smoothstep(0.50, 0.80, gfbm(g / 5.2 + vec2(17.0, 3.0)));
             float dryEdge = smoothstep(0.38, 0.76, gnoise(g / 1.7 + 29.0));
             vec3 verge = mix(vec3(0.24, 0.39, 0.14), vec3(0.42, 0.44, 0.18), dryEdge);
@@ -1103,7 +1358,7 @@ export function createTinyGladeGroundMaterial(
             float worn = smoothstep(0.26, 0.78, gnoise(g * 1.15 + sh * 9.0)) * midDetail;
             col *= 1.0 + worn * 0.035;
             float moss = smoothstep(0.59, 0.84, gnoise(g / 4.2 + 6.0));
-            vec3 jointColor = mix(col * vec3(0.79, 0.75, 0.65), col * vec3(0.62, 0.76, 0.47), moss * 0.48);
+            vec3 jointColor = mix(col * vec3(0.60, 0.56, 0.49), col * vec3(0.55, 0.66, 0.40), moss * 0.48);
             col = mix(col, jointColor, joint * 0.82);
             tgGroundRough = -0.025 * (1.0 - joint);
           } else if (surface < 8.5) {
@@ -1211,7 +1466,7 @@ export function createTinyGladeGroundMaterial(
         gl_FragColor.a = 0.88;`
       );
   };
-  mat.customProgramCacheKey = () => "tg-city-ground-v6";
+  mat.customProgramCacheKey = () => "tg-city-ground-v14";
   return mat;
 }
 
@@ -1277,9 +1532,23 @@ export function createTinyGladeWaterMaterial(
           float rip = r1 * 0.72 + r2 * 0.28;
           vec3 deepJade = pow(vec3(0.19, 0.43, 0.46), vec3(2.2));
           vec3 shallowAqua = pow(vec3(0.28, 0.52, 0.53), vec3(2.2));
-          vec3 col = mix(deepJade, shallowAqua, smoothstep(0.24, 0.80, rip));
+          vec3 nightDeep = pow(vec3(0.07, 0.15, 0.30), vec3(2.2));
+          vec3 nightShallow = pow(vec3(0.11, 0.22, 0.38), vec3(2.2));
+          vec3 col = mix(
+            mix(deepJade, shallowAqua, smoothstep(0.24, 0.80, rip)),
+            mix(nightDeep, nightShallow, smoothstep(0.24, 0.80, rip)),
+            smoothstep(0.15, 0.85, uNight)
+          );
           float glint = smoothstep(0.82, 0.94, rip) * (1.0 - smoothstep(1.2, 4.5, max(fwidth(vWaterWorld.x), fwidth(vWaterWorld.z))));
           col = mix(col, pow(vec3(0.78, 0.90, 0.89), vec3(2.2)), glint * 0.12 * (1.0 - uNight * 0.7));
+          // Shimmering warm golden lantern/window reflections dancing on twilight river & basin water (Tiny Glade official-05)
+          float nightRefl = smoothstep(0.20, 0.82, uNight);
+          if (nightRefl > 0.01) {
+            float urbanNear = 1.0 - smoothstep(750.0, 1850.0, length(vWaterWorld.xz));
+            float reflBand = smoothstep(0.56, 0.88, wn(vWaterWorld.xz * vec2(0.09, 0.26) + vec2(uTime * 0.14, -uTime * 0.18)));
+            float shimmer = smoothstep(0.62, 0.92, r2) * reflBand * urbanNear * nightRefl;
+            totalEmissiveRadiance += vec3(0.95, 0.62, 0.22) * shimmer * 0.34;
+          }
           diffuseColor.rgb = col;
         }`
       )
@@ -1289,7 +1558,7 @@ export function createTinyGladeWaterMaterial(
         gl_FragColor.a = 0.94;`
       );
   };
-  mat.customProgramCacheKey = () => "tg-city-water-v2";
+  mat.customProgramCacheKey = () => "tg-city-water-v3";
   return mat;
 }
 
@@ -1339,8 +1608,14 @@ export function createTinyGladeTreeMaterial(
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
-        // Warm sunlit crown lift + cool olive-plum under-crown depth
-        diffuseColor.rgb *= mix(vec3(0.80, 0.82, 0.88), vec3(1.12, 1.10, 0.96), vCanopyH);`
+        // Warm sunlit crown lift + cool olive under-crown depth; the greens stay sage and mint as in the references,
+        // never lime (a yellow-green crown under a warm sun goes fluorescent, art review 2026-12-02)
+        diffuseColor.rgb *= mix(vec3(0.80, 0.84, 0.90), vec3(1.04, 1.08, 1.02), vCanopyH);
+        {
+          // the yellow a green carries over its blue, moved out of red and into blue: lime to sage, dark greens untouched
+          float tgYellow = max(0.0, min(diffuseColor.r, diffuseColor.g) - diffuseColor.b) * smoothstep(-0.03, 0.05, diffuseColor.g - diffuseColor.r);
+          diffuseColor.rgb += vec3(-0.26, -0.08, 0.40) * tgYellow;
+        }`
       )
       .replace(
         "#include <dithering_fragment>",
@@ -1348,7 +1623,7 @@ export function createTinyGladeTreeMaterial(
         gl_FragColor.a = 0.25;`
       );
   };
-  mat.customProgramCacheKey = () => "tg-city-tree-v2";
+  mat.customProgramCacheKey = () => "tg-city-tree-v4";
   return mat;
 }
 
@@ -1393,7 +1668,7 @@ function ensureCityPropAtlas(): void {
   if (propAtlasRequested || typeof Image === "undefined") return;
   propAtlasRequested = true;
   new TextureLoader().load(
-    "/worlds/cities/supply/library-3c700fc8d983.png",
+    withBasePath("/worlds/cities/supply/library-3c700fc8d983.png"),
     (tex) => {
       tex.flipY = false;
       tex.colorSpace = SRGBColorSpace;
@@ -1567,12 +1842,18 @@ export function createTinyGladeLeafCardMaterial(
 
         vec3 col = mix(vColShade, vColMid, smoothstep(0.08, 0.56, lightFactor));
         col = mix(col, vColLit, smoothstep(0.48, 0.94, lightFactor));
+        // gouache greens: lit dabs lean sage and mint, shaded ones teal, as in the references; a yellow-green dab
+        // under the warm sun reads lime (blossom, autumn and olive crowns have no green excess and pass untouched)
+        {
+          float leafYellow = max(0.0, min(col.r, col.g) - col.b) * smoothstep(-0.03, 0.05, col.g - col.r);
+          col += vec3(-0.26, -0.08, 0.40) * leafYellow;
+        }
 
         float duskDim = smoothstep(0.35, 2.2, uSunIntensity);
         float dayExposure = mix(0.26, 1.06, duskDim);
         vec3 envTint = mix(
           uSkyColor * 0.94,
-          mix(vec3(1.0), uSunColor * 1.14, 0.48),
+          mix(vec3(1.0), uSunColor * 1.10, 0.34),
           smoothstep(0.25, 0.85, lightFactor) * duskDim
         );
         col *= envTint * dayExposure;
@@ -1773,9 +2054,14 @@ export function createTinyGladePropMaterial(
         } else if (mCls == 8 || (vGlow < -0.5 && vGlow > -1.5)) {
           // 8. Living 3D sculpted leaves, grass blades, vines & petals (sunlit gouache vitality!)
           float leafMottle = 0.90 + fMeso * 0.18 + (fFine - 0.5) * 0.08;
-          diffuseColor.rgb *= leafMottle * vec3(1.06, 1.09, 0.96);
+          diffuseColor.rgb *= leafMottle * vec3(1.0, 1.05, 1.0);
           // Warm sunlit upper tips vs deeper inner crown shade
-          diffuseColor.rgb *= mix(vec3(0.86, 0.90, 0.84), vec3(1.10, 1.09, 0.95), clamp(nW.y * 0.5 + 0.5, 0.0, 1.0));
+          diffuseColor.rgb *= mix(vec3(0.86, 0.90, 0.86), vec3(1.06, 1.07, 0.99), clamp(nW.y * 0.5 + 0.5, 0.0, 1.0));
+          // gouache greens: sage and mint, never lime (petals and autumn leaves have no green excess and pass)
+          {
+            float leafYellow = max(0.0, min(diffuseColor.r, diffuseColor.g) - diffuseColor.b) * smoothstep(-0.03, 0.05, diffuseColor.g - diffuseColor.r);
+            diffuseColor.rgb += vec3(-0.26, -0.08, 0.40) * leafYellow;
+          }
           tgPropRoughMod = 0.04;
         } else if (mCls == 1) {
           // 1. Cracked & Flaking Painted Limewash Plaster (craquelure, peeling paint chips exposing clay/brick, rising damp & salt line!)
@@ -1821,26 +2107,23 @@ export function createTinyGladePropMaterial(
           // Pale hand-chiseled arris dust wear on protruding upper/angled stone faces
           float arrisWear = smoothstep(0.35, 0.82, fFine) * (1.0 - abs(nW.y * 2.0 - 1.0)) * 0.42;
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb * 1.18, pLin(vec3(0.93, 0.88, 0.77)), 0.30), arrisWear * propClose);
-          // Concentric ringed crustose lichens (Xanthoria ochre-gold & Parmelia pale sage) on upward stone faces!
+          // Crustose lichen (Xanthoria ochre, Parmelia sage) on upward stone faces: a few ragged soft colonies, never
+          // a scatter of ringed discs (polka dots, art review 2026-12-02)
           float lichenFace = smoothstep(0.32, 0.76, nW.y) * propClose;
           if (lichenFace > 0.01) {
-            vec3 lCell = floor(pCoord * 4.4);
-            vec3 lFrac = fract(pCoord * 4.4) - 0.5;
-            if (ph31(lCell + 19.3) > 0.66) {
-              vec3 cJit = (vec3(ph31(lCell), ph31(lCell + 7.1), ph31(lCell + 13.7)) - 0.5) * 0.24;
-              float rMax = 0.16 + 0.19 * ph31(lCell + 3.3);
-              float dLic = length(lFrac - cJit) + (fFine - 0.5) * 0.06;
-              float thallus = (1.0 - smoothstep(rMax * 0.82, rMax, dLic)) * lichenFace;
+            vec3 lCell = floor(pCoord * 2.1);
+            vec3 lFrac = fract(pCoord * 2.1) - 0.5;
+            float lSel = ph31(lCell + 19.3);
+            if (lSel > 0.84) {
+              vec3 cJit = (vec3(ph31(lCell), ph31(lCell + 7.1), ph31(lCell + 13.7)) - 0.5) * 0.4;
+              float rMax = 0.14 + 0.22 * ph31(lCell + 3.3);
+              float dLic = length(lFrac - cJit) + (fFine - 0.5) * 0.20 + (fMeso - 0.5) * 0.10;
+              float thallus = (1.0 - smoothstep(rMax * 0.45, rMax, dLic)) * lichenFace;
               if (thallus > 0.01) {
-                float uRing = clamp(dLic / max(rMax, 0.01), 0.0, 1.0);
-                float rim = smoothstep(0.68, 0.90, uRing);
-                float core = 1.0 - smoothstep(0.0, 0.30, uRing);
-                vec3 xan = mix(pLin(vec3(0.76, 0.58, 0.20)), pLin(vec3(0.88, 0.72, 0.29)), rim);
-                xan = mix(xan, pLin(vec3(0.64, 0.42, 0.14)), core * 0.45);
-                vec3 par = mix(pLin(vec3(0.63, 0.67, 0.57)), pLin(vec3(0.78, 0.81, 0.72)), rim);
-                par = mix(par, pLin(vec3(0.46, 0.50, 0.41)), core * 0.42);
-                diffuseColor.rgb = mix(diffuseColor.rgb, mix(par, xan, step(0.48, ph31(lCell + 29.1))), thallus * 0.60);
-                tgPropH += thallus * 0.16;
+                vec3 xan = mix(pLin(vec3(0.70, 0.56, 0.26)), pLin(vec3(0.80, 0.69, 0.36)), fFine);
+                vec3 par = mix(pLin(vec3(0.58, 0.62, 0.52)), pLin(vec3(0.72, 0.75, 0.66)), fFine);
+                diffuseColor.rgb = mix(diffuseColor.rgb, mix(par, xan, step(0.62, ph31(lCell + 29.1))), thallus * (0.28 + 0.16 * fFine));
+                tgPropH += thallus * 0.10;
               }
             }
           }
@@ -1947,8 +2230,9 @@ export function createTinyGladePropMaterial(
       .replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
-        float lampFlicker = 0.90 + 0.14 * sin(uTime * 6.5 + vPropWorld.x * 2.1 + vPropWorld.z * 1.7);
-        totalEmissiveRadiance += vec3(1.00, 0.68, 0.26) * max(vGlow, 0.0) * (0.58 + uNight * 3.0) * lampFlicker;
+        float lampFlicker = 0.88 + 0.11 * sin(uTime * 5.8 + vPropWorld.x * 2.1 + vPropWorld.z * 1.7)
+                          + 0.05 * cos(uTime * 11.4 + vPropWorld.x * 3.7 - vPropWorld.z * 2.9);
+        totalEmissiveRadiance += vec3(1.12, 0.74, 0.28) * max(vGlow, 0.0) * (0.62 + uNight * 3.6) * lampFlicker;
         if (vGlow < -0.5 && vGlow > -1.5) {
           vec3 toCamP = cameraPosition - vPropWorld;
           vec3 Vp = length(toCamP) > 1e-4 ? toCamP / length(toCamP) : vec3(0.0, 1.0, 0.0);
@@ -1992,7 +2276,7 @@ export function createTinyGladePropMaterial(
         gl_FragColor.a = (vGlow < -0.5 && vGlow > -2.5) ? 0.25 : 0.88;`
       );
   };
-  mat.customProgramCacheKey = () => `tg-city-prop-v6-${floatOnWater}-${foliage}`;
+  mat.customProgramCacheKey = () => `tg-city-prop-v9-${floatOnWater}-${foliage}`;
   return mat;
 }
 
@@ -2105,6 +2389,15 @@ export function createTinyGladeFarMaterial(uniforms?: CityUniforms): MeshStandar
             float macro = ffbm(g / 1150.0);
             float meso = ffbm(g / 240.0 + 7.1);
 
+            // 0. Match Ground's linear Villa Rustica meadow base where terrain is open pasture/meadow (eliminates ±6075 m Iron Age seam!)
+            float meadowOpen = clamp(1.0 - max(forestW * 1.15, max(cultW * 1.1, waterW * 1.4)), 0.0, 1.0);
+            if (meadowOpen > 0.01) {
+              vec3 grassLush = vec3(0.22, 0.40, 0.14);
+              vec3 grassWarm = vec3(0.35, 0.49, 0.17);
+              vec3 tgMeadow = mix(grassLush, grassWarm, smoothstep(0.24, 0.78, macro * 0.6 + meso * 0.4));
+              col = mix(col, tgMeadow, meadowOpen * 0.56);
+            }
+
             // 1. Constant-basis jittered Voronoi agricultural patchwork (matches Ground seamlessly, ZERO swirl distortion!)
             if (cultW > 0.02) {
               vec2 warp = (vec2(ffbm(g / 520.0 + 3.1), ffbm(g / 520.0 + 19.7)) - 0.5) * 42.0;
@@ -2120,20 +2413,23 @@ export function createTinyGladeFarMaterial(uniforms?: CityUniforms): MeshStandar
               vec3 qCol = h1 < 0.38 ? wheat : h1 < 0.64 ? barley : h1 < 0.80 ? loam : olive;
               qCol *= (0.91 + h2 * 0.18) * mix(vec3(0.94, 0.98, 0.94), vec3(1.04, 1.01, 0.95), impPeak);
               float hedge = (1.0 - smoothstep(0.015, 0.075, edge)) * smoothstep(0.26, 0.72, fn2(g / 110.0));
-              col = mix(col, qCol, cultW * 0.56);
-              col = mix(col, vec3(0.15, 0.27, 0.09), hedge * cultW * 0.42);
+              col = mix(col, qCol, cultW * 0.54);
+              col = mix(col, vec3(0.16, 0.29, 0.10), hedge * cultW * 0.40);
             }
 
-            // 2. Lumpy Mediterranean woodland canopy texture — linear luminance matched directly to Ground's 3D holm-oak/pine canopy!
+            // 2. Lumpy Mediterranean woodland canopy texture — linear luminance matched directly to Ground's Forest + 3D holm-oak canopy!
             if (forestW > 0.02) {
               float crownA = fn2(g / 82.0 + vec2(4.2, -8.1));
               float crownB = fn2(g / 31.0 + vec2(-11.4, 6.7));
               float clump = smoothstep(0.16, 0.86, crownA * 0.58 + crownB * 0.42);
-              vec3 deepWood = flin(vec3(0.18, 0.31, 0.13));
-              vec3 midWood  = flin(vec3(0.25, 0.40, 0.16));
-              vec3 litCrown = flin(vec3(0.35, 0.51, 0.20));
-              vec3 woodCol = mix(deepWood, mix(midWood, litCrown, clump), smoothstep(0.12, 0.88, crownA * 0.5 + crownB * 0.5));
-              float woodMix = smoothstep(0.18, 0.72, forestW) * 0.90;
+              vec3 deepWood = vec3(0.09, 0.185, 0.068);
+              vec3 midWood  = vec3(0.145, 0.265, 0.098);
+              vec3 litCrown = vec3(0.225, 0.365, 0.132);
+              vec3 woodCol = mix(deepWood, mix(midWood, litCrown, clump), smoothstep(0.14, 0.86, crownA * 0.5 + crownB * 0.5));
+              // a wood's edge is ragged, with bays and outliers: the mesh's own edge is a straight line between far
+              // vertices, and a forest drawn to it is a trapezoid
+              float woodEdge = forestW + ((ffbm(g / 430.0 + 31.0) - 0.5) * 0.46 + (fn2(g / 97.0 + 5.0) - 0.5) * 0.20) * smoothstep(0.0, 0.22, forestW);
+              float woodMix = smoothstep(0.26, 0.70, woodEdge) * 0.78;
               col = mix(col, woodCol, woodMix);
             }
 
@@ -2157,6 +2453,10 @@ export function createTinyGladeFarMaterial(uniforms?: CityUniforms): MeshStandar
             }
 
             col *= 0.94 + macro * 0.12;
+            // Match Ground's lowland-to-hilltop topographic tint seamlessly across the ±6075 m border!
+            float topo = smoothstep(6.0, 44.0, vFarWorld.y);
+            float topoFade = 1.0 - smoothstep(140.0, 420.0, vFarWorld.y) * 0.65;
+            col *= mix(vec3(1.0), mix(vec3(0.86, 0.91, 0.97), vec3(1.1, 1.06, 0.94), topo), topoFade * (1.0 - waterW));
           }
 
           // Gentle painterly aerial perspective toward horizon mountains (preserves silhouette & legibility!)
@@ -2179,7 +2479,7 @@ export function createTinyGladeFarMaterial(uniforms?: CityUniforms): MeshStandar
         gl_FragColor.a = (vFarArch > 0.5 && vFarArch < 2.5) ? 0.85 : 0.25;`
       );
   };
-  mat.customProgramCacheKey = () => "tg-city-far-v4";
+  mat.customProgramCacheKey = () => "tg-city-far-v6";
   return mat;
 }
 

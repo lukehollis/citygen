@@ -482,15 +482,19 @@ function buildRomeRegionalRivers(L: (p: LatLng) => V2): RegionalRiver[] {
         [5620, -4080],
       ],
     },
-    // Tiber continuation NORTH from near-ground edge [957, -6415] past Fidenae into Sabine hills
+    // Tiber continuation NORTH from exact near-ground a5-tiber crossing ([1425,-5986]..[957,-6415]) past Fidenae into Sabine hills
     {
       id: 'river-tiber-north',
       name: 'Upper Tiber (Tiberis)',
       kind: 'river',
       width: 115,
       pts: [
-        [957, -5980],
-        [980, -6550],
+        [1425, -5986],
+        [1370, -6070],
+        [1256, -6195],
+        [1110, -6313],
+        [957, -6415],
+        [1040, -6850],
         [1420, -7850],
         [1880, -9450], // Fidenae
         [1650, -11800],
@@ -500,7 +504,7 @@ function buildRomeRegionalRivers(L: (p: LatLng) => V2): RegionalRiver[] {
         [6400, -34000],
       ],
     },
-    // Tiber continuation SOUTH-WEST from near-ground edge [-2252, 5898] to Ostia & Tyrrhenian Sea
+    // Tiber continuation SOUTH-WEST from exact near-ground a5-tiber-downstream crossing ([-2100,5672]..[-2252,5898]) to Ostia & Tyrrhenian Sea
     {
       id: 'river-tiber-south',
       name: 'Lower Tiber to Ostia',
@@ -508,7 +512,8 @@ function buildRomeRegionalRivers(L: (p: LatLng) => V2): RegionalRiver[] {
       width: 125,
       pts: [
         [-2100, 5672],
-        [-2350, 6120],
+        [-2252, 5898],
+        [-2410, 6160],
         [-3850, 7450],
         [-5800, 8800],
         [-8400, 10200],
@@ -1454,6 +1459,8 @@ export interface ExtramuralBuildInput {
   wetAt: (p: V2) => boolean
   /** Paint ground cover yard/road cleanly */
   paintYard: (poly: V2[], hex: string, life: Life, priority: number, surface: number) => void
+  /** Paint soft organic feathered earth/gravel yard disc under extramural village buildings */
+  paintDisc?: (x: number, z: number, r: number, hex: string, life: Life, priority: number, surface: number, strength?: number) => void
   extent: number
   window: [number, number]
   era: Era
@@ -1537,13 +1544,49 @@ function buildRegionalBridge(
   for (let i = 0; i <= spanCount; i++) {
     const t = i / spanCount
     const px = a[0] + dx * t, pz = a[1] + dz * t
+    const pierH = deckY - 0.9 - pierFoot
     solids.push({
       t: 'box', x: px, y: pierFoot, z: pz,
-      w: isStone ? 3.2 : 1.8, d: width + (isStone ? 2.6 : 0.8), h: deckY - 0.9 - pierFoot, rot,
+      w: isStone ? 3.4 : 1.8, d: width + (isStone ? 2.6 : 0.8), h: pierH, rot,
       c: isStone ? trimC : '#6d5034',
       surf: isStone ? { k: SURF.masonry, s: MASONRY.ashlar, a: 0.7, b: 1.4 } : { k: SURF.wood },
       life, g: pierFoot,
     })
+    // Pointed upstream & downstream stone cutwater starlings (rostra) on river piers
+    if (isStone && i > 0 && i < spanCount) {
+      const cutH = Math.max(2.6, pierH * 0.62)
+      for (const side of [-1, 1]) {
+        const cx = px + nx * side * (width * 0.5 + 1.55)
+        const cz = pz + nz * side * (width * 0.5 + 1.55)
+        solids.push({
+          t: 'box', x: cx, y: pierFoot, z: cz,
+          w: 2.3, d: 2.3, h: cutH, rot: rot + Math.PI * 0.25,
+          c: '#c8b698', surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.55, b: 1.2 },
+          life, g: pierFoot,
+        })
+        solids.push({
+          t: 'pyr', x: cx, y: pierFoot + cutH - 0.05, z: cz,
+          w: 2.45, d: 2.45, h: 1.25, rot: rot + Math.PI * 0.25,
+          c: '#dcd0ba', surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.5, b: 1.0 },
+          life, g: pierFoot,
+        })
+      }
+    }
+  }
+  // Grounded stone approach abutments & travertine parapet coping
+  if (isStone) {
+    for (const endSign of [-1, 1]) {
+      const ex = (endSign < 0 ? a[0] : b[0]) + ux * endSign * 4.5
+      const ez = (endSign < 0 ? a[1] : b[1]) + uz * endSign * 4.5
+      const ey = ground.height(ex, ez) - 1.2
+      solids.push({
+        t: 'box', x: ex, y: ey, z: ez,
+        w: 8.5, d: width + 1.8, h: Math.max(1.8, deckY - 0.2 - ey), rot,
+        c: stoneC, surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.7, b: 1.4 },
+        top: { k: SURF.paving, s: 0, a: 1.0 },
+        life, g: ey,
+      })
+    }
   }
   // Medieval fortified bridge gatehouse tower (Ponte Milvio, Ponte Salario, Ponte Nomentano!)
   if (hasTower) {
@@ -1576,9 +1619,11 @@ function addExtramuralBuilding(
   style: 'hut' | 'roman_house' | 'roman_villa' | 'roman_tomb' | 'medieval_house' | 'medieval_tower' | 'barn',
   life: Life,
   rng: Rng,
+  canPlaceWing?: (wx: number, wz: number, wrad: number) => boolean,
 ): void {
   const hw = w * 0.5, hd = d * 0.5
   const cs = Math.cos(rot), sn = Math.sin(rot)
+  const localPt = (u: number, v: number): V2 => [x + u * cs - v * sn, z + u * sn + v * cs]
   const gy = Math.min(
     ground.height(x, z),
     ground.height(x + hw * cs - hd * sn, z + hw * sn + hd * cs),
@@ -1589,15 +1634,25 @@ function addExtramuralBuilding(
 
   if (style === 'hut') {
     const r = Math.max(w, d) * 0.48
+    // Low drystone footing + timber post rim + thatched conical roof + doorway lintel
     solids.push({
-      t: 'cyl', x, y: gy, z, r, h: h * 0.65, seg: 8,
+      t: 'cyl', x, y: gy, z, r: r * 1.04, h: 0.72, seg: 10,
+      c: '#998972', surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.45, b: 0.9 }, life, g: gy,
+    })
+    solids.push({
+      t: 'cyl', x, y: gy + 0.65, z, r, h: h * 0.60, seg: 10,
       c: rng.pick(['#b59874', '#a88b68', '#be9f78']),
       surf: { k: SURF.plaster, s: 1 }, life, g: gy,
     })
     solids.push({
-      t: 'cyl', x, y: gy + h * 0.63, z, r: r * 1.18, r2: 0.25, h: h * 0.62, seg: 8,
+      t: 'cyl', x, y: gy + h * 0.64, z, r: r * 1.22, r2: 0.28, h: h * 0.66, seg: 10,
       c: rng.pick(['#a88c52', '#9b7f48', '#b4985a']),
       surf: { k: SURF.roof, s: ROOF.thatch, a: 0.7 }, life, g: gy,
+    })
+    const [dx, dz] = localPt(0, r * 0.96)
+    solids.push({
+      t: 'box', x: dx, y: gy + 0.55, z: dz, w: 1.35, d: 0.45, h: 1.9, rot,
+      c: '#423022', surf: { k: SURF.wood }, life, g: gy, detail: true,
     })
     return
   }
@@ -1606,12 +1661,14 @@ function addExtramuralBuilding(
     // Classic Appian Way drum mausoleum or square funerary monument
     if (rng.chance(0.45)) {
       const r = Math.min(w, d) * 0.48
-      solids.push({ t: 'box', x, y: gy, z, w: r * 2.2, d: r * 2.2, h: 2.6, rot, c: '#d8cbb4', surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.6, b: 1.3 }, life, g: gy })
-      solids.push({ t: 'cyl', x, y: gy + 2.5, z, r, h: h * 0.85, seg: 12, c: '#dfd3be', surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.6, b: 1.2 }, life, g: gy })
-      solids.push({ t: 'cyl', x, y: gy + 2.5 + h * 0.84, z, r: r * 0.92, r2: 0.4, h: 2.2, seg: 12, c: '#5c7c3e', surf: { k: SURF.foliage }, life, g: gy })
+      solids.push({ t: 'box', x, y: gy, z, w: r * 2.24, d: r * 2.24, h: 2.6, rot, c: '#d8cbb4', surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.6, b: 1.3 }, life, g: gy })
+      solids.push({ t: 'cyl', x, y: gy + 2.5, z, r, h: h * 0.85, seg: 14, c: '#dfd3be', surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.6, b: 1.2 }, life, g: gy })
+      solids.push({ t: 'cyl', x, y: gy + 2.5 + h * 0.84, z, r: r * 1.05, h: 0.48, seg: 14, c: '#cab89b', surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.5, b: 1.1 }, life, g: gy })
+      solids.push({ t: 'cyl', x, y: gy + 2.9 + h * 0.84, z, r: r * 0.90, r2: 0.35, h: 2.3, seg: 12, c: '#5c7c3e', surf: { k: SURF.foliage }, life, g: gy })
     } else {
-      solids.push({ t: 'box', x, y: gy, z, w, d, h, rot, c: rng.pick(['#d6c4a8', '#c9a684', '#dfd2bc']), surf: { k: SURF.masonry, s: MASONRY.brick, a: 0.45, b: 1.1 }, life, g: gy })
-      solids.push({ t: 'pyr', x, y: gy + h - 0.1, z, w: w * 1.06, d: d * 1.06, h: h * 0.38, rot, c: '#c8b498', surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.5, b: 1.1 }, life, g: gy })
+      solids.push({ t: 'box', x, y: gy, z, w: w + 0.6, d: d + 0.6, h: 1.4, rot, c: '#cfc0a6', surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.6, b: 1.2 }, life, g: gy })
+      solids.push({ t: 'box', x, y: gy + 1.35, z, w, d, h: h - 1.3, rot, c: rng.pick(['#d6c4a8', '#c9a684', '#dfd2bc']), surf: { k: SURF.masonry, s: MASONRY.brick, a: 0.45, b: 1.1 }, life, g: gy })
+      solids.push({ t: 'pyr', x, y: gy + h - 0.1, z, w: w * 1.08, d: d * 1.08, h: h * 0.38, rot, c: '#c8b498', surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.5, b: 1.1 }, life, g: gy })
     }
     return
   }
@@ -1619,13 +1676,18 @@ function addExtramuralBuilding(
   if (style === 'medieval_tower') {
     const tw = Math.min(w, 8.5), td = Math.min(d, 8.5)
     solids.push({
-      t: 'box', x, y: gy, z, w: tw, d: td, h, rot,
+      t: 'box', x, y: gy, z, w: tw + 0.5, d: td + 0.5, h: 2.2, rot,
+      c: '#a69378', surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.6, b: 1.3 },
+      life, g: gy,
+    })
+    solids.push({
+      t: 'box', x, y: gy + 2.1, z, w: tw, d: td, h: h - 2.1, rot,
       c: rng.pick(['#b59674', '#a88968', '#bfa382']),
       surf: { k: SURF.facade, s: FACADE.tower, a: 3.4, b: 2.8, base: gy, stoneBase: true },
       life, g: gy,
     })
     solids.push({
-      t: 'box', x, y: gy + h, z, w: tw + 0.7, d: td + 0.7, h: 1.4, rot,
+      t: 'box', x, y: gy + h, z, w: tw + 0.75, d: td + 0.75, h: 1.5, rot,
       c: '#997c5e', surf: { k: SURF.masonry, s: MASONRY.brick, a: 0.45, b: 1.0 },
       life, g: gy,
     })
@@ -1633,58 +1695,166 @@ function addExtramuralBuilding(
   }
 
   const wallCol = style === 'roman_villa'
-    ? rng.pick(['#e8d8bd', '#e2cfa9', '#eadcc4', '#dcbf96'])
+    ? rng.pick(['#eadbc1', '#e3d0ae', '#ece0ca', '#dfc39b'])
     : style === 'medieval_house'
-      ? rng.pick(['#cdb594', '#c1a582', '#d4be9f', '#b99c7a'])
+      ? rng.pick(['#cfb796', '#c4a884', '#d6c1a2', '#bc9e7c'])
       : style === 'barn'
-        ? rng.pick(['#c4a682', '#b99a74', '#cfb38e'])
-        : rng.pick(['#dfcaa8', '#d5ba94', '#e4d3b6', '#cfa984'])
+        ? rng.pick(['#c6a883', '#bb9c76', '#d1b590'])
+        : rng.pick(['#e2cda9', '#d8bd96', '#e7d6ba', '#d2ac87'])
   const roofCol = style === 'barn'
     ? rng.pick(['#a85d3d', '#9b5537', '#b56a46'])
     : rng.pick(['#be613c', '#c96c44', '#b45836', '#d1784e', '#a95132'])
+  const plinthCol = style === 'medieval_house' ? '#a6947c' : '#c6b69a'
+  const trimWood = '#684c35'
+  const shutterCol = style === 'medieval_house' ? '#5f4631' : rng.pick(['#695039', '#5a6344', '#7b4933'])
 
   const facadeStyle = style === 'roman_villa' ? FACADE.domus
     : style === 'medieval_house' ? FACADE.townhouse
       : style === 'barn' ? FACADE.timber : FACADE.insula
 
-  // Main building body
+  // 1. Grounded travertine/tufa ashlar plinth locking the building cleanly into Campagna terrain
+  const plinthH = Math.min(1.5, Math.max(0.95, h * 0.16))
   solids.push({
-    t: 'box', x, y: gy, z, w, d, h, rot,
+    t: 'box', x, y: gy, z, w: w + 0.36, d: d + 0.36, h: plinthH, rot,
+    c: plinthCol,
+    surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.55, b: 1.2 },
+    life, g: gy,
+  })
+  // 2. Main plastered/brick body
+  solids.push({
+    t: 'box', x, y: gy + plinthH - 0.05, z, w, d, h: h - plinthH + 0.05, rot,
     c: wallCol,
     surf: { k: SURF.facade, s: facadeStyle, a: 3.0, b: 2.6, base: gy, stoneBase: true },
     life, g: gy,
   })
-  // Crisp terracotta hip or gable roof
-  const roofH = Math.max(1.8, Math.min(4.6, Math.min(w, d) * 0.28))
+  // 3. Dark aged cedar eave cornice band beneath terracotta eaves (adds sharp silhouette contrast at all zoom levels!)
+  solids.push({
+    t: 'box', x, y: gy + h - 0.42, z, w: w + 0.48, d: d + 0.48, h: 0.36, rot,
+    c: trimWood, surf: { k: SURF.wood }, life, g: gy,
+  })
+  // 4. Crisp terracotta hip or gable roof with generous overhang
+  const roofH = Math.max(1.9, Math.min(4.8, Math.min(w, d) * 0.29))
   solids.push({
     t: style === 'roman_villa' || rng.chance(0.55) ? 'hip' : 'gable',
-    x, y: gy + h - 0.15, z, w: w + 0.9, d: d + 0.9, h: roofH, rot,
+    x, y: gy + h - 0.14, z, w: w + 1.05, d: d + 1.05, h: roofH, rot,
     c: roofCol,
     surf: { k: SURF.roof, s: ROOF.terracotta, a: 0.55 },
     life, g: gy,
   })
 
-  // For Roman villae rusticae, add a flanking courtyard wing + peristyle yard wall!
-  if (style === 'roman_villa' && w >= 15) {
-    const wingW = w * 0.42, wingD = d * 0.72, wingH = h * 0.78
-    const ox = (w * 0.5 - wingW * 0.5) * cs - (d * 0.5 + wingD * 0.42) * sn
-    const oz = (w * 0.5 - wingW * 0.5) * sn + (d * 0.5 + wingD * 0.42) * cs
+  // 5. Real architectural details (`detail: true` so far-mesh stays ultra-lean while close/mid views look handcrafted!):
+  //    framed doorway, timber/linen awning, recessed shuttered upper windows, and terracotta chimney flue
+  const floors = Math.max(1, Math.min(3, Math.round(h / 3.2)))
+  const winCount = Math.max(2, Math.min(5, Math.floor((w - 2.2) / 3.0)))
+  for (const side of [1, -1]) {
+    const faceV = side * (hd + 0.05)
+    // Ground-floor framed door + timber lintel/awning on front face
+    if (side === 1) {
+      const [dx, dz] = localPt(0, faceV)
+      solids.push({
+        t: 'box', x: dx, y: gy + plinthH * 0.65, z: dz, w: 1.85, d: 0.16, h: 2.45, rot,
+        c: '#3c2b20', surf: { k: SURF.wood }, life, g: gy, detail: true,
+      })
+      const [ax, az] = localPt(0, faceV + 0.55)
+      solids.push({
+        t: 'box', x: ax, y: gy + plinthH * 0.65 + 2.38, z: az, w: 2.6, d: 1.25, h: 0.18, rot,
+        c: style === 'roman_house' ? rng.pick(['#b85838', '#c67d46', '#7b5a3c']) : '#7a593a',
+        surf: { k: style === 'roman_house' ? SURF.cloth : SURF.wood }, life, g: gy, detail: true,
+      })
+    }
+    // Shuttered window bays across all storeys
+    for (let fl = 0; fl < floors; fl++) {
+      const wy = gy + plinthH + 0.85 + fl * 2.9
+      if (wy + 1.35 > gy + h - 0.45) continue
+      for (let wi = 0; wi < winCount; wi++) {
+        const u = ((wi + 0.5) / winCount - 0.5) * (w - 2.4)
+        if (side === 1 && fl === 0 && Math.abs(u) < 1.55) continue
+        const [wx, wz] = localPt(u, faceV)
+        solids.push({
+          t: 'box', x: wx, y: wy, z: wz, w: 0.96, d: 0.14, h: 1.22, rot,
+          c: '#30251e', surf: { k: SURF.wood }, life, g: gy, detail: true,
+        })
+        const [sx, sz] = localPt(u, faceV + side * 0.06)
+        solids.push({
+          t: 'box', x: sx, y: wy - 0.08, z: sz, w: 1.22, d: 0.18, h: 0.14, rot,
+          c: '#d8cbb4', surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.4, b: 0.8 }, life, g: gy, detail: true,
+        })
+        if (style !== 'barn') {
+          for (const shSide of [-1, 1]) {
+            const [shx, shz] = localPt(u + shSide * 0.64, faceV + side * 0.04)
+            solids.push({
+              t: 'box', x: shx, y: wy + 0.04, z: shz, w: 0.34, d: 0.10, h: 1.14, rot,
+              c: shutterCol, surf: { k: SURF.wood }, life, g: gy, detail: true,
+            })
+          }
+        }
+      }
+    }
+  }
+  // Rustic stone/brick hearth chimney on houses & villas
+  if (style !== 'barn' && rng.chance(0.68)) {
+    const [cx, cz] = localPt(w * 0.28, -d * 0.18)
     solids.push({
-      t: 'box', x: x + ox, y: gy, z: z + oz, w: wingW, d: wingD, h: wingH, rot,
-      c: shade(wallCol, 0.96),
-      surf: { k: SURF.facade, s: FACADE.domus, a: 2.9, b: 2.5, base: gy, stoneBase: true },
-      life, g: gy,
+      t: 'box', x: cx, y: gy + h + roofH * 0.35, z: cz, w: 0.95, d: 0.95, h: roofH * 0.72 + 0.8, rot,
+      c: '#b58d70', surf: { k: SURF.masonry, s: MASONRY.brick, a: 0.35, b: 0.75 }, life, g: gy, detail: true,
     })
-    solids.push({
-      t: 'hip', x: x + ox, y: gy + wingH - 0.15, z: z + oz, w: wingW + 0.7, d: wingD + 0.7, h: roofH * 0.78, rot,
-      c: shade(roofCol, 0.95), surf: { k: SURF.roof, s: ROOF.terracotta, a: 0.55 },
-      life, g: gy,
-    })
+  }
+
+  // 6. Roman villae rusticae: arched travertine loggia porch + verified-clear courtyard wing & garden wall!
+  if (style === 'roman_villa') {
+    const loggiaD = 2.6
+    const [lx, lz] = localPt(0, hd + loggiaD * 0.5)
+    if (!canPlaceWing || canPlaceWing(lx, lz, Math.max(w * 0.45, 5))) {
+      const loggiaH = Math.min(3.5, h * 0.56)
+      solids.push({
+        t: 'arcade', x: lx, y: gy + 0.35, z: lz, w: w * 0.82, d: loggiaD, h: loggiaH, rot,
+        n: Math.max(3, Math.min(6, Math.round(w / 3.4))), aw: 2.1, ah: loggiaH * 0.68,
+        c: '#e6d8be', surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.55, b: 1.2 },
+        life, g: gy,
+      })
+      solids.push({
+        t: 'box', x: lx, y: gy + 0.35 + loggiaH - 0.1, z: lz, w: w * 0.86, d: loggiaD + 0.45, h: 0.42, rot,
+        c: roofCol, surf: { k: SURF.roof, s: ROOF.terracotta, a: 0.5 },
+        life, g: gy,
+      })
+    }
+    if (w >= 15) {
+      const wingW = w * 0.42, wingD = d * 0.68, wingH = h * 0.78
+      const ox = (w * 0.5 - wingW * 0.5) * cs - (d * 0.5 + wingD * 0.44) * sn
+      const oz = (w * 0.5 - wingW * 0.5) * sn + (d * 0.5 + wingD * 0.44) * cs
+      const wx = x + ox, wz = z + oz
+      const wingRad = Math.hypot(wingW, wingD) * 0.52
+      if (!canPlaceWing || canPlaceWing(wx, wz, wingRad)) {
+        solids.push({
+          t: 'box', x: wx, y: gy, z: wz, w: wingW + 0.3, d: wingD + 0.3, h: plinthH, rot,
+          c: plinthCol, surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.55, b: 1.2 },
+          life, g: gy,
+        })
+        solids.push({
+          t: 'box', x: wx, y: gy + plinthH - 0.05, z: wz, w: wingW, d: wingD, h: wingH - plinthH + 0.05, rot,
+          c: shade(wallCol, 0.96),
+          surf: { k: SURF.facade, s: FACADE.domus, a: 2.9, b: 2.5, base: gy, stoneBase: true },
+          life, g: gy,
+        })
+        solids.push({
+          t: 'hip', x: wx, y: gy + wingH - 0.15, z: wz, w: wingW + 0.8, d: wingD + 0.8, h: roofH * 0.78, rot,
+          c: shade(roofCol, 0.95), surf: { k: SURF.roof, s: ROOF.terracotta, a: 0.55 },
+          life, g: gy,
+        })
+        // Low tufa courtyard garden wall enclosing the villa yard opposite the wing
+        const [gx, gz] = localPt(-w * 0.24, d * 0.5 + wingD * 0.78)
+        solids.push({
+          t: 'box', x: gx, y: gy, z: gz, w: w * 0.52, d: 0.65, h: 1.85, rot,
+          c: '#cbb99d', surf: { k: SURF.masonry, s: MASONRY.ashlar, a: 0.5, b: 1.1 },
+          life, g: gy, detail: true,
+        })
+      }
+    }
   }
 }
 
 export function buildExtramuralFeatures(inp: ExtramuralBuildInput): ExtramuralBuildOutput {
-  const { ctx, ground, obstacles, isUrban, wetAt, paintYard, extent, window: [w0, w1], era, seed, surfaces, pavings } = inp
+  const { ctx, ground, obstacles, isUrban, wetAt, paintYard, paintDisc, extent, window: [w0, w1], era, seed, surfaces, pavings } = inp
   const solids: Solid[] = []
   const trees: ExtramuralTree[] = []
   const roadQuads: ExtramuralRoadQuad[] = []
@@ -1708,11 +1878,13 @@ export function buildExtramuralFeatures(inp: ExtramuralBuildInput): ExtramuralBu
     if (wetAt([x, z])) return false
     if (ground.slope(x, z) > 0.27) return false
     if (isUrban([x, z])) return false
-    // Clear of existing obstacles (walls >= 22m, landmarks, existing streets, water, protected greenery)
+    // Clear of water banks (full 8-point perimeter + 7.5 m riverbank setback) & existing obstacles
     const ring: V2[] = [[x, z]]
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2
-      ring.push([x + Math.cos(a) * (rad + 4), z + Math.sin(a) * (rad + 4)])
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2
+      const pt: V2 = [x + Math.cos(a) * (rad + 4.5), z + Math.sin(a) * (rad + 4.5)]
+      if (wetAt(pt) || wetAt([x + Math.cos(a) * (rad + 8.5), z + Math.sin(a) * (rad + 8.5)])) return false
+      ring.push(pt)
     }
     const obsEnd = obstacles.until(ring, life)
     if (obsEnd === null || obsEnd < life.to) return false
@@ -1939,7 +2111,13 @@ export function buildExtramuralFeatures(inp: ExtramuralBuildInput): ExtramuralBu
             : isMedieval ? (crng.chance(0.14) ? 'medieval_tower' : 'medieval_house')
               : (crng.chance(0.18) ? 'barn' : 'roman_house')
 
-      addExtramuralBuilding(solids, ground, x, z, bw, bd, bh, cl.rot + crng.range(-0.16, 0.16), style, life, crng)
+      const canPlaceWing = (wx: number, wz: number, wrad: number) =>
+        !nearRoad(wx, wz, wrad + 3.0) && canPlace(wx, wz, wrad, life)
+      addExtramuralBuilding(solids, ground, x, z, bw, bd, bh, cl.rot + crng.range(-0.16, 0.16), style, life, crng, canPlaceWing)
+      if (paintDisc) {
+        const yardHex = isPrehistoric ? '#b38f60' : isVilla ? '#d1c09c' : isMedieval ? '#b8a282' : '#c4aa82'
+        paintDisc(x, z, rad + 9.5, yardHex, life, 3, isVilla ? surfaces.gravel : surfaces.earth, isVilla ? 0.62 : 0.56)
+      }
       registerPlacedBuilding(x, z, rad, life, `${cl.id}-b${built}`)
       built++
 
@@ -1986,6 +2164,8 @@ export function buildExtramuralFeatures(inp: ExtramuralBuildInput): ExtramuralBu
     const isPre = era.culture === 'prehistoric' || midYear < -550
     const isMed = midYear >= 600
 
+    const canPlaceFarmWing = (wx: number, wz: number, wrad: number) =>
+      !nearRoad(wx, wz, wrad + 4.0) && canPlace(wx, wz, wrad, lifeEra)
     if (isPre) {
       // Small cluster of 3–4 Iron Age round timber/thatch huts
       const nH = frng.int(3, 5)
@@ -1994,15 +2174,18 @@ export function buildExtramuralFeatures(inp: ExtramuralBuildInput): ExtramuralBu
         const hx = x + Math.cos(ha) * frng.range(6, 13), hz = z + Math.sin(ha) * frng.range(6, 13)
         addExtramuralBuilding(solids, ground, hx, hz, frng.range(5.5, 7.5), frng.range(5.5, 7.5), frng.range(4, 5.2), rot, 'hut', lifeEra, frng)
       }
+      if (paintDisc) paintDisc(x, z, 22, '#b08b5c', lifeEra, 3, surfaces.earth, 0.52)
     } else if (isMed) {
       // Medieval fortified casale: square brick watchtower + main farmhouse + barn
       addExtramuralBuilding(solids, ground, x, z, 15, 11, 7.5, rot, 'medieval_house', lifeEra, frng)
       addExtramuralBuilding(solids, ground, x + Math.cos(rot) * 12, z + Math.sin(rot) * 12, 6.4, 6.4, 14.5, rot, 'medieval_tower', lifeEra, frng)
       addExtramuralBuilding(solids, ground, x - Math.sin(rot) * 13, z + Math.cos(rot) * 13, 12, 8.5, 5.2, rot, 'barn', lifeEra, frng)
+      if (paintDisc) paintDisc(x, z, 25, '#b8a282', lifeEra, 3, surfaces.earth, 0.55)
     } else {
       // Roman Villa Rustica: courtyard villa + granary barn + stone pines/cypresses!
-      addExtramuralBuilding(solids, ground, x, z, frng.range(16, 23), frng.range(12, 16), frng.range(6.0, 8.2), rot, 'roman_villa', lifeEra, frng)
+      addExtramuralBuilding(solids, ground, x, z, frng.range(16, 23), frng.range(12, 16), frng.range(6.0, 8.2), rot, 'roman_villa', lifeEra, frng, canPlaceFarmWing)
       addExtramuralBuilding(solids, ground, x + Math.cos(rot) * 18, z + Math.sin(rot) * 18, 12.5, 8.5, 5.4, rot + 0.1, 'barn', lifeEra, frng)
+      if (paintDisc) paintDisc(x, z, 28, '#cfc09e', lifeEra, 3, surfaces.gravel, 0.58)
     }
     registerPlacedBuilding(x, z, 24, lifeEra, `ext-farm-${placedFarms}`)
     placedFarms++
@@ -2153,8 +2336,17 @@ export function buildFarRoadsAndRiversMesh(
 ): MeshData {
   const m = new MeshBuilder()
 
-  const emitRibbon = (pts: V2[], halfWAt: (p: V2) => number, yLiftAt: (p: V2) => number, col: [number, number, number], baseTag: number, skipInsideNear: boolean) => {
-    const samples = resample(pts, 260)
+  const emitRibbon = (
+    pts: V2[],
+    halfWAt: (p: V2) => number,
+    yLiftAt: (p: V2) => number,
+    col: [number, number, number],
+    baseTag: number,
+    skipInsideNear: boolean,
+    stepM = 260,
+    innerInset = 90,
+  ) => {
+    const samples = resample(pts, stepM)
     if (samples.length < 2) return
     const normals: V2[] = samples.map((s, i) => {
       const d0 = i > 0 ? samples[i - 1].dir : s.dir
@@ -2167,7 +2359,7 @@ export function buildFarRoadsAndRiversMesh(
     for (let i = 1; i < samples.length; i++) {
       const a = samples[i - 1].p, b = samples[i].p
       const midX = (a[0] + b[0]) * 0.5, midZ = (a[1] + b[1]) * 0.5
-      if (skipInsideNear && Math.abs(midX) < innerHalf - 90 && Math.abs(midZ) < innerHalf - 90) continue
+      if (skipInsideNear && Math.abs(midX) < innerHalf - innerInset && Math.abs(midZ) < innerHalf - innerInset) continue
       const na = normals[i - 1], nb = normals[i]
       const hwa = halfWAt(a), hwb = halfWAt(b)
       const la: V2 = [a[0] + na[0] * hwa, a[1] + na[1] * hwa]
@@ -2213,12 +2405,19 @@ export function buildFarRoadsAndRiversMesh(
         rv.pts,
         p => {
           const d = Math.hypot(p[0], p[1])
-          return Math.max(rv.width * 0.55, Math.min(rv.width * 1.15, rv.width * 0.55 + Math.max(0, d - innerHalf) * 0.002))
+          return Math.max(rv.width * 0.52, Math.min(rv.width * 1.12, rv.width * 0.52 + Math.max(0, d - innerHalf) * 0.002))
         },
-        () => 3.5,
+        p => {
+          // Seat seamlessly into near Ground's river surface across the ±6075 m border (zero gap, zero jump!)
+          const edgeExcess = Math.max(Math.abs(p[0]), Math.abs(p[1])) - innerHalf
+          const t = Math.max(0, Math.min(1, (edgeExcess + 160) / 360))
+          return 0.45 + t * 3.05
+        },
         waterCol,
         3.0,
         true,
+        150,
+        240,
       )
     } else if (rv.kind === 'lake' && rv.center && rv.rx && rv.rz) {
       // Smooth 24-segment crater lake disc (Lake Albano, Lake Nemi, Lake Bracciano)

@@ -34,10 +34,13 @@
 .panel { position: absolute; left: 16px; top: 84px; width: min(430px, calc(100vw - 32px)); max-height: calc(100% - 84px - 248px); z-index: 3 !important; }
 .stage[data-side="open"] .tl .rings { display: none; }
 .objective { position: absolute; left: 86px; top: 20px; }
-.prompt { left: 50%; bottom: 160px; transform: translateX(-50%); }
+.prompt { left: 50%; bottom: 96px; transform: translateX(-50%); }
+.rise { position: absolute; left: 190px; bottom: 18px; }
+.rise .medal { --m: 42px; }
 @media (max-width: 1300px) { .tc .res small { display: none; } }
 @media (max-width: 1040px) { .tc .res:nth-child(n+5) { display: none; } }
 </style>
+<link rel="stylesheet" href="assets/dark.css">
 </head>
 <body>
 <nav class="review" id="review" data-page="corners-council" aria-label="Review"></nav>
@@ -57,19 +60,20 @@
   <div class="tr not-time"><button class="tabula marble" id="date" title="Open the time control"></button></div>
 
   <button class="handle not-time" data-side="open" title="What is happening"><span data-ico></span><i>Acta</i><em>5</em></button>
-  <section class="panel mosaic fresco not-time" id="panel" hidden>
-    <header class="panel-head marble"><h2 class="incised" id="panelTitle"></h2><button class="plaque sm" id="panelClose" aria-label="Close"></button></header>
-    <div class="panel-body veil scrolly" id="panelBody"></div>
+  <section class="panel side not-time" id="panel" hidden>
+    <header class="side-head"><h2 id="panelTitle"></h2><button class="side-x" id="panelClose" aria-label="Close"></button></header>
+    <div class="side-body scrolly" id="panelBody"></div>
   </section>
 
-  <div class="prompt mosaic slim street-only"><kbd>E</kbd><span>Talk to <b>Flavia Paulla</b><small>wool-seller</small></span></div>
+  <div class="prompt street-only"><kbd>E</kbd><span>Talk to <b>Flavia Paulla</b><small>wool-seller</small></span></div>
   <div class="bl not-time">
     <div class="lenses" data-part="lenses"></div>
     <div class="tondo"><canvas id="mini"></canvas></div>
   </div>
+  <nav class="rise street-only" data-dock="walk" data-bare data-ico="21" aria-label="Rise to the bird's-eye view"></nav>
   <div class="bc not-time">
-    <ul class="hot tesserae street-only" data-hot aria-label="Satchel"></ul>
-    <nav class="dock" data-dock="status,economy,resources,map,people,|,quests,inventory,|,walk" data-bare data-ico="21" aria-label="Panels and views"></nav>
+    <ul class="hot hot9 street-only" data-part="hot9" aria-label="Satchel, slots 1 to 9"></ul>
+    <nav class="dock aerial-only" data-dock="status,economy,resources,map,people,|,quests,inventory,|,walk" data-bare data-ico="21" aria-label="Panels and views"></nav>
   </div>
   <div class="br not-time"><div class="age" data-part="age"></div></div>
 
@@ -82,6 +86,7 @@
 <script src="assets/mock.js"></script>
 <script src="assets/play.js"></script>
 <script src="assets/play2.js"></script>
+<script src="assets/sidebar.js"></script>
 <script>
   document.querySelectorAll("[data-ico]").forEach(function (el) { el.innerHTML = RomeIcon("scroll", 18); });
   RomePlay.boot({ place: ["Campus Martius", "Campus North"], view: { x: -720, z: -760, bearing: 18, reach: 900 }, sidebar: { aerial: "acta", street: "quests" }, onView: RomeParts.fill });

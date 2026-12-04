@@ -4,7 +4,7 @@
 // gathered by district (wine from the Emporium to the taverns of the Subura), drawn on the goods map,
 // and walked by the porters and carters of the crowd.
 import type { GeneratedCity } from './generate'
-import { nearestNodeFinder } from './streets'
+import { connectedNodeFinder } from './streets'
 import { locale, t, tp } from './i18n'
 import { GOODS, type Trade } from './society'
 import type { Culture } from './types'
@@ -48,10 +48,10 @@ const WATER_TYPES = new Set(['fountain', 'nymphaeum', 'well'])
 function sends(kind: NodeKind, culture: Culture): string[] {
   const ancient = ['roman', 'greek', 'egyptian', 'mesopotamian', 'levantine', 'persian', 'byzantine', 'prehistoric'].includes(culture)
   switch (kind) {
-    case 'harbor': return ancient ? ['grain', 'wine', 'oil', 'fish', 'luxuries', 'metal', 'stone', 'timber'] : culture === 'modern' || culture === 'future' ? ['goods'] : ['grain', 'wine', 'oil', 'fish', 'luxuries', 'metal', 'timber', 'coffee', 'goods']
-    case 'store': return ancient ? ['grain', 'wine', 'oil', 'cloth', 'pottery'] : ['grain', 'wine', 'goods', 'cloth', 'coffee']
+    case 'harbor': return ancient ? ['grain', 'wine', 'oil', 'fish', 'luxuries', 'metal', 'stone', 'timber'] : culture === 'modern' || culture === 'future' ? ['goods'] : ['grain', 'flour', 'wine', 'oil', 'fish', 'luxuries', 'metal', 'timber', 'fuel', 'goods']
+    case 'store': return ancient ? ['grain', 'wine', 'oil', 'cloth', 'pottery'] : ['grain', 'flour', 'wine', 'oil', 'goods', 'cloth']
     case 'market': return ['produce', 'meat', 'fish']
-    case 'gate': return ['produce', 'meat', 'fuel', 'cloth', 'grain']
+    case 'gate': return ancient ? ['produce', 'meat', 'fuel', 'cloth', 'grain'] : ['produce', 'meat', 'fuel', 'cloth', 'grain', 'flour']
     case 'water': return ['water']
     case 'mill': return ['flour']
     case 'station': return ['goods', 'people']
@@ -60,7 +60,7 @@ function sends(kind: NodeKind, culture: Culture): string[] {
 }
 
 export function supplyNodes(city: GeneratedCity, year: number, culture: Culture): SupplyNode[] {
-  const nearest = nearestNodeFinder(city.nav.nodes)
+  const nearest = connectedNodeFinder(city.nav, year)
   const out: SupplyNode[] = []
   for (const s of city.sites) {
     if (year < s.from || year >= s.to || (s.ruin !== undefined && year >= s.ruin)) continue
@@ -111,7 +111,7 @@ function edgeNodes(city: GeneratedCity, n: number): number[] {
  */
 export function buildFlows(city: GeneratedCity, year: number, culture: Culture, tradeOf: (lot: number) => Trade | undefined): Flow[] {
   const nodes = supplyNodes(city, year, culture)
-  const nearest = nearestNodeFinder(city.nav.nodes)
+  const nearest = connectedNodeFinder(city.nav, year)
   const L = city.lots
   const lotCount = L.trade.length
   // shops standing this year, grouped by district and good
@@ -133,7 +133,7 @@ export function buildFlows(city: GeneratedCity, year: number, culture: Culture, 
   }
   const flows: Flow[] = []
   // from Caesar's time the lex Iulia municipalis kept most wagons off Rome's streets for the first ten hours of daylight
-  const nightCarts = culture === 'roman' && year >= -45
+  const nightCarts = culture === 'roman' && year >= -45 && year < 550
   for (const [key, w] of want) {
     const x = w.x / w.lots.length, z = w.z / w.lots.length
     let best: SupplyNode | null = null, bd = Infinity

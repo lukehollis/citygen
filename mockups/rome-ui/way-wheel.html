@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roma · Wayfarer · F Wheel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/roma.css">
+<link rel="stylesheet" href="assets/play.css">
+<link rel="stylesheet" href="assets/play2.css">
+<link rel="stylesheet" href="assets/way.css">
+<style>
+/* Wayfarer F: WHEEL. With only the satchel bar on screen, everything else has to live somewhere.
+   Here it is one held key: a wheel of eight (map, codex, people, city, time, eagle view, errands,
+   satchel). Point and release; the choice opens in the left sidebar or changes the view. Shown with
+   the key held (click the key hint bottom right, or press Q, to let go).
+   Most common task served: reach any panel in one gesture without a dock or tabs on screen. */
+</style>
+<link rel="stylesheet" href="assets/dark.css">
+</head>
+<body>
+<nav class="review" id="review" data-set="way" data-page="way-wheel" aria-label="Review"></nav>
+<div class="stage" id="stage" data-view="street" data-side="closed" data-wheel="on">
+  <div class="backdrop"></div>
+  <div class="wheel-veil wheel-only not-time hide-open"></div>
+  <span class="nameplate shade street-only wheel-off"><b>Flavia Paulla</b><small>wool-seller</small><span class="keys"><span><kbd>E</kbd> Talk</span></span></span>
+  <div class="wheel wheel-only not-time hide-open" role="menu" aria-label="Wheel">
+    <span class="rim"></span>
+    <button style="--a:0deg" class="up" data-cmd="map" data-ico="22" data-i="map:22"><i>Map</i></button>
+    <button style="--a:45deg" class="on up" data-cmd="codex" data-ico="22" data-i="tablet:22"><i>Codex</i></button>
+    <button style="--a:90deg" class="" data-cmd="people" data-ico="22" data-i="people:22"><i>People</i></button>
+    <button style="--a:135deg" class="" data-cmd="status" data-ico="22" data-i="laurel:22"><i>City</i></button>
+    <button style="--a:180deg" class="" data-cmd="time" data-ico="22" data-i="hourglass:22"><i>Time</i></button>
+    <button style="--a:225deg" class="" data-cmd="walk" data-ico="22" data-i="eagle:22"><i>Fly</i></button>
+    <button style="--a:270deg" class="" data-cmd="quests" data-ico="22" data-i="scroll:22"><i>Errands</i></button>
+    <button style="--a:315deg" class="up" data-cmd="inventory" data-ico="22" data-i="satchel:22"><i>Satchel</i></button>
+    <div class="hub"><b>Codex</b><span>what this place is</span><kbd>release Q</kbd></div>
+  </div>
+  <div class="w-tl not-time">
+    <button class="plaque purple seal-btn" id="menu" data-bare title="Menu"></button>
+    <div class="w-stack hide-open"><div class="w-place shade" id="place"></div><div class="objective shade" data-part="objective"></div></div>
+  </div>
+  <div class="w-tc not-time"><div class="cbar" data-part="cbar"></div></div>
+  <button class="when shade w-tr not-time" data-view="time" title="Open the time control"><b>AD 320</b><small>16:40 · hora undecima</small></button>
+
+  <button class="handle not-time" data-side="open" title="Open the codex (J)" data-i="tablet:18"><i>Codex</i></button>
+  <section class="panel side not-time" id="panel" hidden>
+    <header class="side-head"><h2 id="panelTitle"></h2><button class="side-x" id="panelClose" aria-label="Close"></button></header>
+    <div class="side-body scrolly" id="panelBody"></div>
+  </section>
+
+  <div class="w-bl not-time"><div class="tondo"><canvas id="mini"></canvas></div></div>
+  <div class="w-bc not-time"><ul class="hot hot9" data-part="hot9" aria-label="Satchel, slots 1 to 9"></ul></div>
+  <div class="w-br keys shade not-time"><button class="keybtn" data-toggle="wheel" title="Hold for the wheel"><span>Wheel <kbd>Q</kbd></span></button><span class="street-only">Talk <kbd>E</kbd></span></div>
+  <section class="tm-read marble slab time-only" id="tmRead"></section>
+  <footer class="tm-slab marble slab time-only" id="tmSlab"></footer>
+</div>
+<script src="assets/data.js"></script>
+<script src="assets/icons.js"></script>
+<script src="assets/tex.js"></script>
+<script src="assets/mock.js"></script>
+<script src="assets/play.js"></script>
+<script src="assets/play2.js"></script>
+<script src="assets/sidebar.js"></script>
+<script src="assets/way.js"></script>
+<script>
+  RomePlay.boot({ start: "street", place: ["Forum Romanum", "Forum, Capitol and Palatine"], view: { x: 0, z: 0, bearing: 32, reach: 600 }, sidebar: { aerial: "codex", street: "codex" }, onView: RomeParts.fill });
+</script>
+</body>
+</html>

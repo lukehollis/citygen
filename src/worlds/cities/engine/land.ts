@@ -17,6 +17,7 @@ import { cellNoise, type Rng } from './rng'
 import { mix, rgb, shade, SURF, type MeshData, type Solid } from './solids'
 import { ALWAYS, type Life } from './time'
 import type { Biome, CountrysideKind, Era, TreeKind } from './types'
+import { hedgeStrength, plotEdges, plotSite, plotToWorld, toPlotSpace } from './fieldPlots'
 
 // --- colors of the land ---------------------------------------------------------------------------
 
@@ -297,6 +298,9 @@ export class GroundCover {
 export interface TreeInstance { kind: TreeKind; x: number; y: number; z: number; s: number; r: number; from: number; to: number }
 
 export interface Countryside {
+  /** the hedgerow shrubs and trees on the painted plot bounds, kept apart from `trees`: they are added after every
+   * capped planting (yards, courts, gardens), so no other planting loses its share of the tree budget to them */
+  hedgerows: TreeInstance[]
   trees: TreeInstance[]
   /** rows of vines and crops, as solids for the city mesh */
   solids: Solid[]
@@ -382,7 +386,8 @@ export function countryside(inp: CountrysideInput): Countryside {
           const fw = saturate((reg.forest - 0.22) / 0.42)
           const woodTone = mix('#3c5e33', '#4c6d3b', smoothNoise(x / 310, z / 310, 41))
           c = mix(c, woodTone, fw * 0.86)
-          if (reg.forest > 0.34 && reg.forest >= reg.field * 0.92) surface = GroundSurface.Forest
+          // (the floor's own edge is ragged: a ruled threshold reads from the air as the outline of a stamp)
+          if (reg.forest + (smoothNoise(x / 75, z / 75, 43) - 0.5) * 0.22 > 0.36 && reg.forest >= reg.field * 0.92) surface = GroundSurface.Forest
         }
         // Golden arable grain plains & tilled fields (keep Iron Age pastoral clearings understated!)
         const fieldMin = campagna.profile.farming < 0.30 ? 0.34 : 0.24
@@ -468,6 +473,14 @@ export function countryside(inp: CountrysideInput): Countryside {
     wooded: boolean; distR: number; hash: number; forestWeight: number
   }
   const candidates: ParcelCandidate[] = []
+  /** How deep in its wood a forest parcel lies, 0 at the ragged edge to 1 inside (by the region's weight and the
+   * parcel's own hash): the trees thin and the forest floor's paint gives way toward 0, so a named forest never ends on
+   * a parcel's outline or a ruled line. */
+  const woodDepth = (pc: ParcelCandidate): number => {
+    if (pc.kind !== 'forest') return 1
+    const d = saturate((pc.forestWeight + (pc.hash - 0.5) * 0.24 - 0.36) / 0.30)
+    return d * d * (3 - 2 * d)
+  }
 
   for (let u = -lim; u < lim;) {
     const column = size * rng.range(roman ? 0.72 : 0.82, 1.32)
@@ -551,7 +564,7 @@ export function countryside(inp: CountrysideInput): Countryside {
       paintBase(cover, pc.poly, pc.col, parcelSurface(pc.kind), pc.kind, biome, p => riverDistance(p) < 6 + smoothNoise(p[0] / 34, p[1] / 34, 233) * 11)
     } else {
       // Paint soft mossy forest floor under every woodland parcel so forested regions NEVER revert to bright meadow green!
-      paintBase(cover, pc.poly, pc.col, GroundSurface.Forest, 'forest', biome, p => riverDistance(p) < 6)
+      paintBase(cover, pc.poly, pc.col, GroundSurface.Forest, 'forest', biome, p => riverDistance(p) < 6, 0.3 + 0.7 * woodDepth(pc))
     }
   }
 
@@ -590,12 +603,16 @@ export function countryside(inp: CountrysideInput): Countryside {
 
   for (const pc of woodlandParcels) {
     if (trees.length < woodlandCap) {
-      // Softly feather 3D tree density over the outer 280m border so forests dissolve seamlessly into farLand's canopy!
-      const edgeD = Math.max(Math.abs(pc.c[0]), Math.abs(pc.c[1]))
-      const borderFade = edgeD > half - 280
-        ? Math.max(0.22, 1 - ((edgeD - (half - 280)) / 280) * 0.78)
+      // Softly & organically feather 3D tree density over the outer 420m border with noise wobble
+      // so forests (like Grove of Dea Dia) dissolve naturally into farLand's canopy with ZERO square border cliff!
+      const edgeWobble = (smoothNoise(pc.c[0] / 650, pc.c[1] / 650, 419) - 0.5) * 320
+      const edgeD = Math.max(Math.abs(pc.c[0]), Math.abs(pc.c[1])) + edgeWobble
+      const borderFade = edgeD > half - 420
+        ? Math.max(0.08, 1 - Math.min(1, (edgeD - (half - 420)) / 460) * 0.92)
         : 1.0
-      plantWithCap(pc, woodlandCap, woodlandDensityScale * borderFade)
+      // A wood thins toward its edge and breaks up: where the region is only just woodland a parcel carries a fifth of
+      // the trees (by the parcel's own hash, so the edge is ragged), and a named forest never ends on a parcel's outline.
+      plantWithCap(pc, woodlandCap, woodlandDensityScale * borderFade * (0.2 + 0.8 * woodDepth(pc)))
     }
   }
   for (const pc of openParcels) {
@@ -618,10 +635,78 @@ export function countryside(inp: CountrysideInput): Countryside {
     if (!enclosed) parcels.push({ kind: pc.kind, c: pc.c, w: pc.w, d: pc.d, rot: pc.rot, life })
   }
 
-  return { trees, solids, parcels, lifeAt: p => rowLife(inp, p) }
+  // Pass C: hedgerows on the bounds of the arable plots the ground shader paints (after every budgeted planting: the
+  // woods keep their share, the hedges come on top)
+  const hedgerows: TreeInstance[] = []
+  if (era.culture !== 'prehistoric') plotHedgerows(hedgerows, inp, eraTrees)
+
+  return { trees, hedgerows, solids, parcels, lifeAt: p => rowLife(inp, p) }
 }
 
 const MAX_COUNTRYSIDE_SOLIDS = 240000
+/** hedgerow plants in all, the campagna nearest the city first; how far out they go; a plant every so many metres */
+const HEDGE_BUDGET = 11000
+const HEDGE_REACH = 4300
+const HEDGE_STEP = 5.8
+
+/** Hedgerows on the bounds of the arable plots the ground shader paints (fieldPlots.ts mirrors its plot layout): clumps
+ * of shrub with an elm, oak or poplar every so often (the Roman arbustum), broken where the shader breaks the hedge,
+ * never a wall or a clipped box. All chance comes from position hashes: the shared stream is left alone, so nothing
+ * generated after the countryside moves. */
+function plotHedgerows(trees: TreeInstance[], inp: CountrysideInput, eraTrees: TreeKind[]) {
+  const { ground, cover } = inp
+  const half = ground.size / 2, reach = Math.min(half - 40, HEDGE_REACH)
+  const preferred = eraTrees.filter(t => t === 'elm' || t === 'oak' || t === 'holm_oak' || t === 'poplar' || t === 'chestnut' || t === 'plane')
+  const species = preferred.length ? preferred : eraTrees.filter(t => t !== 'shrub')
+  let i0 = Infinity, i1 = -Infinity, j0 = Infinity, j1 = -Infinity
+  for (const cx of [-reach, 0, reach]) for (const cz of [-reach, 0, reach]) {
+    const b = toPlotSpace([cx, cz])
+    i0 = Math.min(i0, b[0]); i1 = Math.max(i1, b[0]); j0 = Math.min(j0, b[1]); j1 = Math.max(j1, b[1])
+  }
+  const cells: { i: number; j: number; r: number }[] = []
+  for (let i = Math.floor(i0) - 1; i <= Math.ceil(i1) + 1; i++) for (let j = Math.floor(j0) - 1; j <= Math.ceil(j1) + 1; j++) {
+    const g = plotToWorld(plotSite(i, j))
+    const r = Math.hypot(g[0], g[1])
+    if (r < reach + 120) cells.push({ i, j, r })
+  }
+  cells.sort((a, b) => a.r - b.r || a.i - b.i || a.j - b.j)
+  const isField = (p: V2) => {
+    const gi = Math.round((p[0] + half) / ground.cell), gj = Math.round((p[1] + half) / ground.cell)
+    if (gi < 0 || gj < 0 || gi >= ground.n || gj >= ground.n) return false
+    return cover.baseSurface(gj * ground.n + gi) === GroundSurface.Field
+  }
+  let planted = 0
+  for (const cell of cells) {
+    for (const edge of plotEdges(cell.i, cell.j)) {
+      // a bound belongs to two plots: the one it is a "forward" neighbour of plants it
+      if (edge.di < 0 || (edge.di === 0 && edge.dj < 0)) continue
+      const wa = plotToWorld(edge.a), wb = plotToWorld(edge.b)
+      const n = Math.floor(Math.hypot(wb[0] - wa[0], wb[1] - wa[1]) / HEDGE_STEP)
+      const key = cell.i * 131 + edge.di * 17 + edge.dj * 5
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.2 + cellNoise(key + k, cell.j, 607) * 0.6) / n
+        // (the painted bound wanders with the shader's displacement: every plant is placed through it, not on the chord)
+        const p = plotToWorld([edge.a[0] + (edge.b[0] - edge.a[0]) * t, edge.a[1] + (edge.b[1] - edge.a[1]) * t])
+        if (Math.hypot(p[0], p[1]) > reach || !isField(p)) continue
+        if (hedgeStrength(p) < 0.22 + cellNoise(key + k, cell.j, 611) * 0.3) continue
+        // a little off the line to either side: a hedge is not a ruled row
+        const q: V2 = [p[0] + (cellNoise(key + k, cell.j, 613) - 0.5) * 1.8, p[1] + (cellNoise(key + k, cell.j, 617) - 0.5) * 1.8]
+        if (ground.wet(q[0], q[1])) continue
+        const life = rowLife(inp, q)
+        if (!life) continue
+        const tall = species.length > 0 && cellNoise(key + k, cell.j, 619) < 0.14
+        const size = cellNoise(key + k, cell.j, 631)
+        trees.push({
+          kind: tall ? species[Math.floor(cellNoise(key, cell.j + k, 623) * species.length)] : 'shrub',
+          x: q[0], y: ground.height(q[0], q[1]), z: q[1],
+          s: tall ? 0.55 + size * 0.4 : 1.25 + size * 1.15,
+          r: cellNoise(key + k, cell.j, 641) * Math.PI * 2, from: -ALWAYS, to: life.to,
+        })
+        if (++planted >= HEDGE_BUDGET) return
+      }
+    }
+  }
+}
 
 /** Soft, organic Mediterranean vineyard trellis rows (broken into natural curved clusters inside the parcel — zero rigid rectangular barcode grids). */
 function rows(solids: Solid[], inp: CountrysideInput, kind: CountrysideKind, poly: V2[], c: V2, rot: number) {
@@ -849,7 +934,7 @@ function addTree(trees: TreeInstance[], inp: CountrysideInput, kind: TreeKind, p
   trees.push({ kind, x: p[0], y: inp.ground.height(p[0], p[1]), z: p[1], s: scale * inp.rng.range(0.8, 1.2), r: inp.rng() * Math.PI * 2, from: -ALWAYS, to: end })
 }
 
-function paintBase(cover: GroundCover, poly: V2[], hex: string, surface: GroundSurface, kind: CountrysideKind, biome: BiomeLook, preserve: (p: V2) => boolean) {
+function paintBase(cover: GroundCover, poly: V2[], hex: string, surface: GroundSurface, kind: CountrysideKind, biome: BiomeLook, preserve: (p: V2) => boolean, reach = 1) {
   const g = cover.ground
   const half = g.size / 2
   let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity
@@ -867,11 +952,12 @@ function paintBase(cover: GroundCover, poly: V2[], hex: string, surface: GroundS
       edge = Math.min(edge, segDist(p, a, b))
     }
     if (!Number.isFinite(edge)) edge = 1e3
-    const wobble = (smoothNoise(p[0] / 26, p[1] / 26, 281) - 0.5) * 9.5
+    // (a wood's floor breaks up in bays some tens of metres across, a field's bound only wavers)
+    const wobble = (smoothNoise(p[0] / 26, p[1] / 26, 281) - 0.5) * 9.5 + (kind === 'forest' ? (smoothNoise(p[0] / 70, p[1] / 70, 287) - 0.5) * 44 : 0)
     const margin = g.cell * (worked ? 1.35 : 0.9) + (worked ? 7.5 : 4.5)
     const feather = saturate((edge + wobble) / margin)
     if (feather < 0.06) continue
-    const blend = feather * feather * (3 - 2 * feather)
+    const blend = feather * feather * (3 - 2 * feather) * reach
     const cur = cover.baseHex(j * g.n + i)
     const targetHex = worked ? mix(biome.grass, hex, 0.90) : kind === 'forest' ? hex : mix(biome.grass, hex, 0.78)
     const local = mix(cur, targetHex, blend * (worked ? 0.86 : kind === 'forest' ? 0.72 : 0.68))
@@ -1054,8 +1140,8 @@ export function farLand(
 
         // Only broad Tyrrhenian Sea uses vertex surf.z (narrow rivers & consular roads use crisp 3D ribbons!)
         const seaW = wMask.isSea ? saturate(wMask.water) : 0
-        forestW = saturate(reg.forest * 1.32 + (y > 220 ? (y - 220) / 380 * 0.45 : 0)) * (1 - seaW)
-        cultW = saturate((reg.field * 1.25 + reg.orchard * 0.72) * (1 - forestW * 0.65)) * (1 - seaW)
+        forestW = saturate(reg.forest * 1.12 + (y > 220 ? (y - 220) / 380 * 0.42 : 0)) * (1 - seaW)
+        cultW = saturate((reg.field * 1.18 + reg.orchard * 0.68) * (1 - forestW * 0.65)) * (1 - seaW)
         waterW = seaW
         roadW = 0
 
@@ -1063,14 +1149,14 @@ export function farLand(
         const cropIdx = Math.min(fieldPalette.length - 1, Math.floor(smoothNoise(x / 850, z / 850, 211) * fieldPalette.length))
         const fieldHex = fieldPalette[cropIdx]
         const oliveHex = mix('#98a25d', '#b8a462', smoothNoise(x / 720, z / 720, 223))
-        const forestHex = mix('#3a5c32', '#4c6e3b', smoothNoise(x / 950, z / 950, 227))
-        const pastureHex = mix(biome.grass, biome.dry, 0.25 + smoothNoise(x / 1800, z / 1800, 149) * 0.25)
+        const forestHex = mix('#3c5e33', '#4c6d3b', smoothNoise(x / 950, z / 950, 227))
+        const pastureHex = mix(biome.grass, biome.dry, 0.22 + smoothNoise(x / 1800, z / 1800, 149) * 0.22)
 
         c = pastureHex
-        c = mix(c, oliveHex, saturate(reg.orchard * 1.25))
-        c = mix(c, fieldHex, saturate(reg.field * 1.45))
-        c = mix(c, biome.marsh, saturate(reg.marsh * 1.15))
-        c = mix(c, forestHex, saturate(forestW * 0.92))
+        c = mix(c, oliveHex, saturate(reg.orchard * 1.15))
+        c = mix(c, fieldHex, saturate(reg.field * 1.25))
+        c = mix(c, biome.marsh, saturate(reg.marsh * 1.05))
+        c = mix(c, forestHex, saturate(Math.max(0, reg.forest - 0.18) * 1.15))
 
         // Pale limestone Apennine crags on steep mountain flanks & high crests
         const rock = saturate((slope - 0.14) * 2.8 + Math.max(0, y - 420) / 480)

@@ -173,10 +173,10 @@ def bm_add_amphora(
         ]
         h_z0, h_z1, h_r0, h_r1, h_out = 0.68, 0.92, 0.14, 0.066, 0.155
     scaled = [(r * scale, z * scale) for r, z in prof]
-    bm_add_lathe(bm, base, scaled, 14, mat_body, rot=rot, smooth=True)
+    bm_add_lathe(bm, base, scaled, 10, mat_body, rot=rot, smooth=True)
     # Clay/resin stopper plug
     stop_z = scaled[-1][1]
-    bm_add_lathe(bm, base, [(0.055 * scale, stop_z - 0.01 * scale), (0.062 * scale, stop_z + 0.032 * scale), (0.042 * scale, stop_z + 0.048 * scale)], 10, mat_stopper, rot=rot, smooth=True)
+    bm_add_lathe(bm, base, [(0.055 * scale, stop_z - 0.01 * scale), (0.062 * scale, stop_z + 0.032 * scale), (0.042 * scale, stop_z + 0.048 * scale)], 8, mat_stopper, rot=rot, smooth=True)
     # Twin curved amphora ear-handles
     rot_m = Euler(rot, "XYZ").to_matrix().to_4x4()
     for side in (-1.0, 1.0):
@@ -186,7 +186,7 @@ def bm_add_amphora(
             base + (rot_m @ Vector((side * h_out * 0.96 * scale, 0.0, (h_z1 + 0.02) * scale))),
             base + (rot_m @ Vector((side * h_r1 * scale, 0.0, h_z1 * scale))),
         ]
-        nf.bm_add_tube(bm, pts, [0.022 * scale, 0.020 * scale, 0.019 * scale, 0.020 * scale], 6, mat_body, cap_top=False)
+        nf.bm_add_tube(bm, pts, [0.022 * scale, 0.020 * scale, 0.019 * scale, 0.020 * scale], 5, mat_body, cap_top=False)
 
 
 def bm_add_barrel(
@@ -209,12 +209,12 @@ def bm_add_barrel(
         (radius * 0.86, hh - 0.03),
         (radius * 0.80, hh),
     ]
-    bm_add_lathe(bm, center, prof, 16, mat_wood, rot=rot, smooth=True)
+    bm_add_lathe(bm, center, prof, 12, mat_wood, rot=rot, smooth=True)
     for hz_frac, hr_frac in ((-0.76, 0.885), (-0.36, 0.985), (0.36, 0.985), (0.76, 0.885)):
         z0 = hz_frac * hh - 0.024
         z1 = hz_frac * hh + 0.024
         r0 = radius * hr_frac + 0.012
-        bm_add_lathe(bm, center, [(r0 - 0.008, z0), (r0, z0), (r0, z1), (r0 - 0.008, z1)], 16, mat_iron, rot=rot, smooth=False, cap_bottom=False, cap_top=False)
+        bm_add_lathe(bm, center, [(r0 - 0.008, z0), (r0, z0), (r0, z1), (r0 - 0.008, z1)], 12, mat_iron, rot=rot, smooth=False, cap_bottom=False, cap_top=False)
 
 
 def bm_add_sack(
@@ -429,10 +429,10 @@ def build_market_stall(col: bpy.types.Collection, pal: dict[str, bpy.types.Mater
         nf.bm_add_tube(bm, [Vector((sx, -0.72, 1.88)), Vector((sx, -0.72, 1.62))], [0.005, 0.005], 4, 14)
         bm_add_lathe(bm, Vector((sx, -0.72, 1.56)), [(0.02, 0.0), (0.095, 0.04), (0.088, 0.05)], 10, 13, smooth=True)
 
-    # Stacked amphorae under & beside stall + rosemary herb bundles hanging from eaves
-    bm_add_amphora(bm, Vector((-1.15, 0.18, 0.0)), 7, 8, rot=(0.08, 0.06, 0.4), style="dressel20", scale=0.88)
-    bm_add_amphora(bm, Vector((-0.68, 0.22, 0.0)), 8, 7, rot=(-0.06, 0.08, 1.1), style="dressel24", scale=0.86)
-    bm_add_amphora(bm, Vector((1.14, 0.22, 0.0)), 7, 8, rot=(0.05, -0.09, -0.5), style="dressel20", scale=0.84)
+    # Stacked amphorae cleanly beside stall ends (clear of lower shelf & upper counter!) + hanging herbs
+    bm_add_amphora(bm, Vector((-1.68, -0.22, 0.0)), 7, 8, rot=(0.06, 0.05, 0.4), style="dressel20", scale=0.86)
+    bm_add_amphora(bm, Vector((-1.64, 0.34, 0.0)), 8, 7, rot=(-0.05, 0.06, 1.1), style="dressel24", scale=0.84)
+    bm_add_amphora(bm, Vector((1.68, -0.18, 0.0)), 7, 8, rot=(0.05, -0.07, -0.5), style="dressel20", scale=0.84)
     for hx in (-1.08, -0.82, 1.08):
         nf.bm_add_tube(bm, [Vector((hx, -0.73, 2.32)), Vector((hx, -0.73, 2.02))], [0.010, 0.010], 5, 14)
         for k in range(6):
@@ -481,7 +481,17 @@ def build_lacus_fountain(col: bpy.types.Collection, pal: dict[str, bpy.types.Mat
     # Carved classical salientes stele rising on back (+Y) edge facing -Y (Three.js +Z front!)
     bm_add_box(bm, Vector((0.0, 1.06, 1.38)), (0.94, 0.42, 0.72), 3, bevel=0.024)
     bm_add_box(bm, Vector((0.0, 1.06, 1.78)), (1.06, 0.48, 0.11), 0, bevel=0.018)
-    # Triangular pediment & carved lion-head medallion + bronze spout + arching water jet
+    # Solid marble triangular tympanum + pediment raking cornices & bronze lion-head spout
+    t_f0 = bm.verts.new(Vector((-0.48, 0.87, 1.82)))
+    t_f1 = bm.verts.new(Vector((0.48, 0.87, 1.82)))
+    t_f2 = bm.verts.new(Vector((0.0, 0.87, 2.00)))
+    t_b0 = bm.verts.new(Vector((-0.48, 1.25, 1.82)))
+    t_b1 = bm.verts.new(Vector((0.48, 1.25, 1.82)))
+    t_b2 = bm.verts.new(Vector((0.0, 1.25, 2.00)))
+    for tri in ((t_f0, t_f1, t_f2), (t_b1, t_b0, t_b2)):
+        ft = bm.faces.new(tri)
+        ft.material_index = 0
+        ft.smooth = False
     bm_add_box(bm, Vector((-0.26, 1.06, 1.92)), (0.58, 0.44, 0.10), 3, rot=(0.0, -0.36, 0.0), bevel=0.015)
     bm_add_box(bm, Vector((0.26, 1.06, 1.92)), (0.58, 0.44, 0.10), 3, rot=(0.0, 0.36, 0.0), bevel=0.015)
     bm_add_lathe(bm, Vector((0.0, 0.85, 1.46)), [(0.18, -0.02), (0.22, 0.03), (0.16, 0.07), (0.06, 0.09)], 12, 5, rot=(math.pi * 0.5, 0.0, 0.0), smooth=True)
@@ -495,10 +505,10 @@ def build_lacus_fountain(col: bpy.types.Collection, pal: dict[str, bpy.types.Mat
     ], [0.022, 0.020, 0.022, 0.034], 8, 6, cap_top=False)
     # Plump 3D bryophyte moss collars hugging damp stone base & spout corners
     for mx, my, mz, rx, ry, rz in (
-        (-1.26, -1.16, 0.16, 0.32, 0.26, 0.11),
-        (1.22, -1.24, 0.16, 0.28, 0.24, 0.10),
-        (-1.28, 0.72, 0.16, 0.30, 0.32, 0.12),
-        (1.24, 0.95, 0.16, 0.34, 0.28, 0.12),
+        (-1.46, -1.36, 0.16, 0.28, 0.24, 0.10),
+        (1.42, -1.42, 0.16, 0.26, 0.22, 0.10),
+        (-1.46, 0.82, 0.16, 0.28, 0.28, 0.11),
+        (1.44, 1.05, 0.16, 0.30, 0.26, 0.11),
         (-0.46, 0.86, 1.18, 0.18, 0.14, 0.08),
         (0.46, 0.86, 1.18, 0.16, 0.14, 0.07),
     ):
@@ -522,24 +532,33 @@ def build_compitum_shrine(col: bpy.types.Collection, pal: dict[str, bpy.types.Ma
         pal["foliage_olive_mid"],     # 7
         pal["foliage_blossom_rose"],  # 8
         pal["moss_mid"],              # 9
+        pal["foliage_blossom_gold"],  # 10 (blossom centers sway in sync with petals!)
     ]
     # Front faces -Y (Three.js +Z, matching frontTurn)
     # 2-stepped travertine podium
     bm_add_box(bm, Vector((0.0, 0.10, 0.11)), (2.46, 2.05, 0.24), 0, bevel=0.025)
     bm_add_box(bm, Vector((0.0, 0.16, 0.32)), (2.12, 1.72, 0.20), 1, bevel=0.022)
-    # Rear stuccoed cella/niche wall
-    bm_add_box(bm, Vector((0.0, 0.72, 1.38)), (1.76, 0.32, 1.94), 2, bevel=0.022)
-    bm_add_box(bm, Vector((-0.78, 0.42, 1.38)), (0.24, 0.62, 1.94), 0, bevel=0.02)
-    bm_add_box(bm, Vector((0.78, 0.42, 1.38)), (0.24, 0.62, 1.94), 0, bevel=0.02)
-    # 4 fluted marble columns with Attic bases & flared capitals
-    for cx, cy in ((-0.78, -0.48), (0.78, -0.48), (-0.78, 0.22), (0.78, 0.22)):
+    # Rear stuccoed cella/niche wall + short side antae behind rear columns (clear of y=0.22 columns!)
+    bm_add_box(bm, Vector((0.0, 0.76, 1.38)), (1.76, 0.30, 1.94), 2, bevel=0.022)
+    bm_add_box(bm, Vector((-0.78, 0.58, 1.38)), (0.24, 0.36, 1.94), 0, bevel=0.02)
+    bm_add_box(bm, Vector((0.78, 0.58, 1.38)), (0.24, 0.36, 1.94), 0, bevel=0.02)
+    # 4 fluted marble columns with Attic bases & flared capitals (standing cleanly free of side walls)
+    for cx, cy in ((-0.78, -0.48), (0.78, -0.48), (-0.78, 0.20), (0.78, 0.20)):
         bm_add_box(bm, Vector((cx, cy, 0.47)), (0.28, 0.28, 0.10), 1, bevel=0.014)
         bm_add_lathe(bm, Vector((cx, cy, 0.52)), [(0.115, 0.0), (0.105, 0.08), (0.095, 1.54), (0.125, 1.66), (0.145, 1.74)], 12, 1, smooth=True)
         bm_add_box(bm, Vector((cx, cy, 2.28)), (0.30, 0.30, 0.08), 1, bevel=0.012)
     # Molded architrave, frieze & cornice
     bm_add_box(bm, Vector((0.0, 0.14, 2.40)), (2.06, 1.62, 0.18), 1, bevel=0.018)
     bm_add_box(bm, Vector((0.0, 0.14, 2.54)), (2.22, 1.78, 0.10), 0, bevel=0.016)
-    # Pitched terracotta tile roof slopes + ridge imbrex + pediment tympanum
+    # Solid front & rear pediment tympanum triangles closing the gable cleanly
+    for ty, flip in ((-0.72, False), (1.00, True)):
+        va = bm.verts.new(Vector((-1.04, ty, 2.57)))
+        vb = bm.verts.new(Vector((1.04, ty, 2.57)))
+        vc = bm.verts.new(Vector((0.0, ty, 3.04)))
+        ft = bm.faces.new((vb, va, vc) if flip else (va, vb, vc))
+        ft.material_index = 2
+        ft.smooth = False
+    # Pitched terracotta tile roof slopes + ridge imbrex
     bm_add_box(bm, Vector((-0.56, 0.14, 2.82)), (1.26, 1.88, 0.12), 3, rot=(0.0, -0.42, 0.0), bevel=0.014)
     bm_add_box(bm, Vector((0.56, 0.14, 2.82)), (1.26, 1.88, 0.12), 3, rot=(0.0, 0.42, 0.0), bevel=0.014)
     bm_add_box(bm, Vector((0.0, 0.14, 3.08)), (0.18, 1.94, 0.14), 4, bevel=0.016)
@@ -553,12 +572,13 @@ def build_compitum_shrine(col: bpy.types.Collection, pal: dict[str, bpy.types.Ma
     for lx in (-0.28, 0.28):
         bm_add_lathe(bm, Vector((lx, 0.46, 0.90)), [(0.08, 0.0), (0.06, 0.10), (0.10, 0.28), (0.07, 0.48), (0.055, 0.58), (0.04, 0.66)], 10, 5, smooth=True)
 
-    # Freestanding carved marble compitum altar in front (-Y) with glowing incense ember dish
-    bm_add_box(bm, Vector((0.0, -0.82, 0.12)), (0.72, 0.58, 0.24), 0, bevel=0.018)
-    bm_add_box(bm, Vector((0.0, -0.82, 0.54)), (0.52, 0.42, 0.62), 1, bevel=0.018)
-    bm_add_box(bm, Vector((0.0, -0.82, 0.89)), (0.64, 0.52, 0.10), 1, bevel=0.014)
-    bm_add_lathe(bm, Vector((0.0, -0.82, 0.94)), [(0.14, 0.0), (0.18, 0.06), (0.15, 0.09)], 12, 5, smooth=True)
-    nf.bm_add_moss_pillow(bm, Vector((0.0, -0.82, 1.00)), 0.11, 0.11, 0.06, 6, rng, subdiv=1)
+    # Freestanding carved marble compitum altar cleanly forward of front podium step (clear of y=-0.925!)
+    altar_y = -1.28
+    bm_add_box(bm, Vector((0.0, altar_y, 0.12)), (0.72, 0.58, 0.24), 0, bevel=0.018)
+    bm_add_box(bm, Vector((0.0, altar_y, 0.54)), (0.52, 0.42, 0.62), 1, bevel=0.018)
+    bm_add_box(bm, Vector((0.0, altar_y, 0.89)), (0.64, 0.52, 0.10), 1, bevel=0.014)
+    bm_add_lathe(bm, Vector((0.0, altar_y, 0.94)), [(0.14, 0.0), (0.18, 0.06), (0.15, 0.09)], 12, 5, smooth=True)
+    nf.bm_add_moss_pillow(bm, Vector((0.0, altar_y, 1.00)), 0.11, 0.11, 0.06, 6, rng, subdiv=1)
 
     # Draped laurel & rose votive garland hanging across front architrave
     for k in range(13):
@@ -568,7 +588,7 @@ def build_compitum_shrine(col: bpy.types.Collection, pal: dict[str, bpy.types.Ma
         for j in range(3):
             nf.bm_add_cordate_leaf(bm, Vector((gx, -0.58, gz)), Vector((rng.uniform(-0.6, 0.6), -0.45, rng.uniform(-0.7, 0.4))), Vector((0.0, -1.0, 0.2)), 0.15, 7, three_lobed=False)
         if k in (2, 6, 10):
-            nf.bm_add_cupped_blossom(bm, Vector((gx, -0.64, gz)), Vector((0.0, -1.0, 0.2)), 0.075, 5, 8, 5, spin=rng.uniform(0.0, math.tau))
+            nf.bm_add_cupped_blossom(bm, Vector((gx, -0.64, gz)), Vector((0.0, -1.0, 0.2)), 0.075, 5, 8, 10, spin=rng.uniform(0.0, math.tau))
     # Basal moss pillows
     for mx, my in ((-1.18, -0.82), (1.16, -0.78), (-1.12, 0.95), (1.14, 0.92)):
         nf.bm_add_moss_pillow(bm, Vector((mx, my, 0.04)), 0.26, 0.22, 0.10, 9, rng, subdiv=1)
@@ -596,8 +616,10 @@ def build_polyspastos_crane(col: bpy.types.Collection, pal: dict[str, bpy.types.
     bm_add_box(bm, Vector((0.1, 1.25, 0.18)), (5.2, 0.34, 0.34), 1, bevel=0.02)
     for bx in (-2.2, -0.4, 1.4, 2.4):
         bm_add_box(bm, Vector((bx, 0.0, 0.20)), (0.34, 2.95, 0.30), 0, bevel=0.02)
+    # Solid oak ballast platform decking supporting all rear counterweight stones (zero floating stones!)
+    bm_add_box(bm, Vector((-1.65, 0.0, 0.34)), (1.56, 2.38, 0.09), 2, bevel=0.012)
     for k in range(5):
-        bm_add_box(bm, Vector((-2.05 + (k % 2) * 0.62, -0.75 + (k // 2) * 0.72, 0.56)), (0.56, 0.62, 0.42), 5 if k % 2 == 0 else 6, bevel=0.03)
+        bm_add_box(bm, Vector((-2.02 + (k % 2) * 0.64, -0.75 + (k // 2) * 0.72, 0.58)), (0.56, 0.62, 0.42), 5 if k % 2 == 0 else 6, bevel=0.03)
 
     # Giant spoked hamster-wheel treadwheel drum (diameter 3.4m, centered at X=-0.55, Z=2.15)
     wheel_c = Vector((-0.55, 0.0, 2.15))
@@ -634,10 +656,11 @@ def build_polyspastos_crane(col: bpy.types.Collection, pal: dict[str, bpy.types.
     # Upper & lower wooden pulley blocks (trispastos) + taut hoist ropes + suspended amphora net sling!
     bm_add_box(bm, Vector((5.72, 0.0, 8.62)), (0.34, 0.28, 0.52), 1, bevel=0.02)
     bm_add_box(bm, Vector((5.72, 0.0, 4.15)), (0.30, 0.26, 0.44), 1, bevel=0.02)
-    # Backstay cables + multi-part hoist fall + winch lead rope
+    # Backstay cables + multi-part hoist fall + winch lead rope routed cleanly outside treadwheel drum
     nf.bm_add_tube(bm, [Vector((-2.1, -1.1, 0.36)), apex + Vector((-0.1, -0.15, 0.0))], [0.028, 0.026], 6, 4)
     nf.bm_add_tube(bm, [Vector((-2.1, 1.1, 0.36)), apex + Vector((-0.1, 0.15, 0.0))], [0.028, 0.026], 6, 4)
-    nf.bm_add_tube(bm, [Vector((-0.55, 0.0, 2.35)), Vector((5.55, 0.0, 8.75))], [0.032, 0.030], 6, 4)
+    # Lead rope winds off the outer starboard drum shaft (y=1.05, clear of tread planks) up to jib block!
+    nf.bm_add_tube(bm, [Vector((-0.55, 1.05, 2.28)), Vector((2.60, 0.55, 5.45)), Vector((5.55, 0.06, 8.72))], [0.030, 0.030, 0.028], 6, 4)
     for dy in (-0.07, 0.0, 0.07):
         nf.bm_add_tube(bm, [Vector((5.72, dy, 8.40)), Vector((5.72, dy, 4.35))], [0.022, 0.022], 5, 4)
     # Iron hook + slung cargo pallet carrying 2 amphorae
@@ -715,10 +738,10 @@ def build_corbita(col: bpy.types.Collection, pal: dict[str, bpy.types.Material])
     nf.bm_add_tube(bm, [Vector((-8.4, 0.0, 1.85)), Vector((-9.0, 0.0, 2.85)), Vector((-8.6, 0.0, 3.65)), Vector((-7.9, 0.0, 3.85))], [0.22, 0.17, 0.13, 0.09], 8, 1)
     nf.bm_add_tube(bm, [Vector((8.4, 0.0, 1.85)), Vector((9.05, 0.0, 2.65)), Vector((9.10, 0.0, 3.25))], [0.22, 0.16, 0.10], 8, 1)
 
-    # Stern deckhouse (tutela) with pitched terracotta tile roof
-    bm_add_box(bm, Vector((-5.5, 0.0, 1.86)), (3.2, 3.4, 1.48), 0, bevel=0.03)
-    bm_add_box(bm, Vector((-5.5, -0.95, 2.74)), (3.55, 2.05, 0.14), 6, rot=(0.24, 0.0, 0.0), bevel=0.02)
-    bm_add_box(bm, Vector((-5.5, 0.95, 2.74)), (3.55, 2.05, 0.14), 6, rot=(-0.24, 0.0, 0.0), bevel=0.02)
+    # Stern deckhouse (tutela) seated solidly into deck shear & narrowed inside tapering stern beam
+    bm_add_box(bm, Vector((-5.2, 0.0, 1.70)), (2.8, 2.65, 1.56), 0, bevel=0.03)
+    bm_add_box(bm, Vector((-5.2, -0.78, 2.62)), (3.15, 1.65, 0.14), 6, rot=(0.24, 0.0, 0.0), bevel=0.02)
+    bm_add_box(bm, Vector((-5.2, 0.78, 2.62)), (3.15, 1.65, 0.14), 6, rot=(-0.24, 0.0, 0.0), bevel=0.02)
 
     # Twin quarter steering oars (gubernacula) on port & starboard stern
     for sy in (-1.0, 1.0):
@@ -784,8 +807,10 @@ def build_rowboat(col: bpy.types.Collection, pal: dict[str, bpy.types.Material])
             f = bm.faces.new((ra[k], rb[k], rb[k + 1], ra[k + 1]))
             f.material_index = 1 if (k == 0 or k == 3) else 0
             f.smooth = True
-    # Floorboards, 3 plank thwarts & resting ash oars
-    bm_add_box(bm, Vector((0.0, 0.0, -0.14)), (3.8, 1.28, 0.06), 2, bevel=0.01)
+    # Tapered hull-fitting floorboards (zero side poke-through!), 3 plank thwarts & resting ash oars
+    bm_add_box(bm, Vector((0.0, 0.0, -0.14)), (1.76, 1.18, 0.06), 2, bevel=0.01)
+    bm_add_box(bm, Vector((-1.32, 0.0, -0.11)), (0.94, 0.68, 0.05), 2, bevel=0.01)
+    bm_add_box(bm, Vector((1.32, 0.0, -0.11)), (0.94, 0.68, 0.05), 2, bevel=0.01)
     for tx, tw in ((-1.35, 1.65), (0.0, 2.04), (1.35, 1.65)):
         bm_add_box(bm, Vector((tx, 0.0, 0.38)), (0.34, tw, 0.06), 2, bevel=0.01)
     for sy in (-0.52, 0.52):
@@ -819,8 +844,9 @@ def build_ox_cart(col: bpy.types.Collection, pal: dict[str, bpy.types.Material])
         for sz in (1.08, 1.28, 1.44):
             bm_add_box(bm, Vector((0.02, sy, sz)), (2.52, 0.05, 0.08), 0, bevel=0.008)
     bm_add_box(bm, Vector((1.26, 0.0, 1.16)), (0.07, 1.46, 0.48), 0, bevel=0.01)
-    # Cargo load: oak wine barrel + slumped grain sacks + nested Dressel-20 amphorae
-    bm_add_barrel(bm, Vector((-0.62, -0.22, 1.24)), 0.31, 0.76, 0, 3, rot=(0.0, math.pi * 0.5, 0.12))
+    # Cargo load: slumped grain sacks + nested Dressel-20 & Dressel-2/4 amphorae (authentic from -600 BCE onward, zero anachronistic barrels!)
+    bm_add_amphora(bm, Vector((-0.68, -0.26, 0.92)), 7, 8, rot=(0.06, -0.05, 0.3), style="dressel20", scale=0.84)
+    bm_add_amphora(bm, Vector((-0.24, -0.22, 0.92)), 8, 7, rot=(-0.05, 0.06, 1.4), style="dressel24", scale=0.82)
     bm_add_sack(bm, Vector((0.52, -0.26, 0.92)), 0.46, 0.34, 0.42, 5, 6, rng, upright=False, yaw=0.2)
     bm_add_sack(bm, Vector((0.46, 0.28, 0.92)), 0.44, 0.32, 0.40, 5, 6, rng, upright=False, yaw=-0.3)
     bm_add_sack(bm, Vector((0.48, 0.02, 1.24)), 0.42, 0.32, 0.38, 5, 6, rng, upright=False, yaw=0.1)
@@ -839,7 +865,7 @@ def build_handcart(col: bpy.types.Collection, pal: dict[str, bpy.types.Material]
     # Slatted tray + flared sides + twin pull handles (+X) + folding kickstand (-X)
     bm_add_box(bm, Vector((-0.08, 0.0, 0.56)), (1.46, 1.06, 0.06), 2, bevel=0.01)
     for sy in (-0.52, 0.52):
-        bm_add_box(bm, Vector((-0.08, sy, 0.78)), (1.46, 0.05, 0.38), 0, rot=(0.12 * (1 if sy > 0 else -1), 0.0, 0.0), bevel=0.008)
+        bm_add_box(bm, Vector((-0.08, sy, 0.78)), (1.46, 0.05, 0.38), 0, rot=(-0.12 * (1 if sy > 0 else -1), 0.0, 0.0), bevel=0.008)
         nf.bm_add_tube(bm, [Vector((0.64, sy * 0.82, 0.58)), Vector((1.34, sy * 0.72, 0.84))], [0.036, 0.028], 6, 1)
     bm_add_box(bm, Vector((-0.80, 0.0, 0.78)), (0.05, 1.06, 0.38), 0, bevel=0.008)
     bm_add_box(bm, Vector((0.64, 0.0, 0.78)), (0.05, 1.06, 0.38), 0, bevel=0.008)
@@ -873,30 +899,31 @@ def build_amphorae(col: bpy.types.Collection, pal: dict[str, bpy.types.Material]
         (-0.18, 0.24, 0.12, "dressel20", 0.96, (-0.05, 0.02, 2.6), 0),
         (0.42, 0.28, 0.12, "dressel20", 0.90, (0.04, -0.06, 0.4), 3),
         (0.92, 0.26, 0.12, "dressel24", 0.84, (-0.08, 0.04, 1.5), 2),
-        # 2 resting horizontally across front corner
-        (-0.56, -0.05, 0.62, "dressel24", 0.82, (1.42, 0.18, 0.5), 1),
-        (0.62, -0.04, 0.58, "dressel24", 0.80, (1.45, -0.15, -0.4), 0),
+        # 2 resting horizontally cleanly in front of upright stack (zero interpenetration!)
+        (-0.54, -0.82, 0.16, "dressel24", 0.80, (0.0, math.pi * 0.48, 0.22), 1),
+        (0.56, -0.82, 0.16, "dressel24", 0.78, (0.0, -math.pi * 0.48, -0.18), 0),
     ]
     for x, y, z, st, sc, rot, mi in spots:
         bm_add_amphora(bm, Vector((x, y, z)), mi, 3 if mi != 3 else 7, rot=rot, style=st, scale=sc)
-    bm_add_sack(bm, Vector((0.02, -0.78, 0.02)), 0.36, 0.26, 0.34, 6, 7, rng, upright=False, yaw=0.18)
+    bm_add_sack(bm, Vector((0.02, 0.78, 0.02)), 0.36, 0.26, 0.34, 6, 7, rng, upright=False, yaw=0.18)
     nf.link_bm("Amphorae_Emporium_Roman", bm, mats, col)
 
 
 def build_barrels(col: bpy.types.Collection, pal: dict[str, bpy.types.Material]) -> None:
-    """Cluster of 4 iron-hooped Gallic oak Roman wine barrels (cupae) on timber chocks."""
+    """Cluster of 4 iron-hooped Gallic oak Roman wine barrels (cupae) centered cleanly on timber chocks."""
     rng = random.Random(328)
     bm = bmesh.new()
     mats = [pal["timber_oak"], pal["timber_dark"], pal["iron_forged"], pal["bronze_aged"], pal["clay_amphora"]]
-    bm_add_barrel(bm, Vector((0.02, 0.02, 0.48)), 0.33, 0.96, 0, 2)
-    bm_add_barrel(bm, Vector((0.72, 0.18, 0.44)), 0.31, 0.88, 1, 2)
-    bm_add_barrel(bm, Vector((0.26, 0.68, 0.46)), 0.32, 0.92, 0, 2)
-    # Horizontal barrel resting on timber chocks with brass tap spigot
-    for cx in (0.48, 0.88):
-        bm_add_box(bm, Vector((cx, -0.14, 0.06)), (0.10, 0.52, 0.12), 1, bevel=0.01)
-    bm_add_barrel(bm, Vector((0.68, -0.14, 0.34)), 0.28, 0.78, 0, 2, rot=(0.0, math.pi * 0.5, 0.18))
-    nf.bm_add_tube(bm, [Vector((1.06, -0.12, 0.28)), Vector((1.16, -0.12, 0.26)), Vector((1.16, -0.12, 0.20))], [0.018, 0.015, 0.012], 6, 3)
-    bm_add_amphora(bm, Vector((0.02, 0.02, 0.96)), 4, 1, style="dressel24", scale=0.38)
+    # 3 upright barrels cleanly separated around centered origin (zero barrel-barrel overlap!)
+    bm_add_barrel(bm, Vector((-0.44, -0.34, 0.48)), 0.32, 0.96, 0, 2)
+    bm_add_barrel(bm, Vector((0.36, -0.36, 0.44)), 0.30, 0.88, 1, 2)
+    bm_add_barrel(bm, Vector((-0.38, 0.40, 0.46)), 0.31, 0.92, 0, 2)
+    # Horizontal barrel resting cleanly on timber chocks at (+0.42, +0.44) with brass tap spigot
+    for cx in (0.24, 0.60):
+        bm_add_box(bm, Vector((cx, 0.44, 0.06)), (0.10, 0.50, 0.12), 1, bevel=0.01)
+    bm_add_barrel(bm, Vector((0.42, 0.44, 0.34)), 0.27, 0.76, 0, 2, rot=(0.0, math.pi * 0.5, 0.06))
+    nf.bm_add_tube(bm, [Vector((0.80, 0.46, 0.28)), Vector((0.90, 0.46, 0.26)), Vector((0.90, 0.46, 0.20))], [0.018, 0.015, 0.012], 6, 3)
+    bm_add_amphora(bm, Vector((-0.44, -0.34, 0.96)), 4, 1, style="dressel24", scale=0.38)
     nf.link_bm("Barrels_Cupae_Roman", bm, mats, col)
 
 
@@ -1036,9 +1063,11 @@ def build_period_well(col: bpy.types.Collection, pal: dict[str, bpy.types.Materi
     # Windlass roller, iron crank, coiled rope & hanging oak bucket
     nf.bm_add_tube(bm, [Vector((-1.15, 0.0, 2.38)), Vector((1.15, 0.0, 2.38))], [0.14, 0.14], 10, 2)
     bm_add_lathe(bm, Vector((0.0, 0.0, 2.38)), [(0.16, -0.45), (0.18, 0.0), (0.16, 0.45)], 12, 7, rot=(0.0, math.pi * 0.5, 0.0), smooth=True)
-    nf.bm_add_tube(bm, [Vector((0.0, 0.0, 2.25)), Vector((0.0, 0.0, 1.56))], [0.025, 0.025], 6, 7)
-    bm_add_lathe(bm, Vector((0.0, 0.0, 1.15)), [(0.18, 0.0), (0.24, 0.36), (0.22, 0.38)], 12, 2, smooth=True)
-    bm_add_lathe(bm, Vector((0.0, 0.0, 1.24)), [(0.21, 0.0), (0.21, 0.04)], 12, 6, smooth=False)
+    nf.bm_add_tube(bm, [Vector((0.0, 0.0, 2.25)), Vector((0.0, 0.0, 1.66))], [0.025, 0.025], 6, 7)
+    # Open hollow oak bucket + open iron hoop + forged iron bail arch joining rope solidly
+    bm_add_lathe(bm, Vector((0.0, 0.0, 1.15)), [(0.18, 0.0), (0.24, 0.36), (0.22, 0.38), (0.20, 0.36), (0.16, 0.06)], 12, 2, smooth=True, cap_top=False)
+    bm_add_lathe(bm, Vector((0.0, 0.0, 1.24)), [(0.21, 0.0), (0.22, 0.0), (0.22, 0.04), (0.21, 0.04)], 12, 6, smooth=False, cap_bottom=False, cap_top=False)
+    nf.bm_add_tube(bm, [Vector((-0.22, 0.0, 1.50)), Vector((-0.14, 0.0, 1.64)), Vector((0.0, 0.0, 1.68)), Vector((0.14, 0.0, 1.64)), Vector((0.22, 0.0, 1.50))], [0.014] * 5, 5, 6)
     for k in range(5):
         ang = (k / 5) * math.tau + 0.4
         nf.bm_add_moss_pillow(bm, Vector((math.cos(ang) * 1.48, math.sin(ang) * 1.48, 0.22)), 0.34, 0.28, 0.12, 9, rng, subdiv=1)
@@ -1056,6 +1085,10 @@ def build_trough(col: bpy.types.Collection, pal: dict[str, bpy.types.Material]) 
     bm_add_box(bm, Vector((-1.18, 0.0, 0.38)), (0.16, 0.56, 0.44), 0, bevel=0.022)
     bm_add_box(bm, Vector((1.18, 0.0, 0.38)), (0.16, 0.56, 0.44), 0, bevel=0.022)
     bm_add_box(bm, Vector((0.0, 0.0, 0.48)), (2.18, 0.52, 0.05), 2, bevel=0.0, smooth=True)
+    # Forged iron hitching tie-ring on front stone wall
+    bm_add_box(bm, Vector((0.0, -0.44, 0.44)), (0.10, 0.06, 0.10), 3, bevel=0.01)
+    ring_pts = [Vector((math.cos(a) * 0.075, -0.48, 0.37 + math.sin(a) * 0.075)) for a in [i * math.tau / 10.0 for i in range(11)]]
+    nf.bm_add_tube(bm, ring_pts, [0.014] * len(ring_pts), 5, 3, cap_top=False)
     nf.bm_add_moss_pillow(bm, Vector((-1.26, -0.34, 0.04)), 0.24, 0.18, 0.09, 4, rng, subdiv=1)
     nf.bm_add_moss_pillow(bm, Vector((1.12, 0.38, 0.04)), 0.26, 0.18, 0.09, 4, rng, subdiv=1)
     nf.link_bm("Trough_Stone_Roman", bm, mats, col)
@@ -1067,8 +1100,9 @@ def build_beehives(col: bpy.types.Collection, pal: dict[str, bpy.types.Material]
     bm = bmesh.new()
     mats = [pal["timber_oak"], pal["timber_dark"], pal["wicker_gold"], pal["clay_terra"], pal["foliage_blossom_lavender"], pal["foliage_grass_mid"]]
     for sx in (-1.15, 1.15):
-        for sy in (-0.26, 0.26):
-            bm_add_box(bm, Vector((sx, sy, 0.54)), (0.09, 0.09, 1.08), 1, bevel=0.01)
+        # Match front (-Y lower) & back (+Y higher) post heights to 0.24 rad terracotta hood slope!
+        bm_add_box(bm, Vector((sx, -0.26, 0.51)), (0.09, 0.09, 1.02), 1, bevel=0.01)
+        bm_add_box(bm, Vector((sx, 0.26, 0.575)), (0.09, 0.09, 1.15), 1, bevel=0.01)
     bm_add_box(bm, Vector((0.0, 0.0, 0.44)), (2.52, 0.62, 0.07), 0, bevel=0.01)
     bm_add_box(bm, Vector((0.0, 0.0, 1.10)), (2.64, 0.84, 0.09), 3, rot=(0.24, 0.0, 0.0), bevel=0.014)
     skep_prof = [(0.19, 0.0), (0.21, 0.08), (0.20, 0.18), (0.18, 0.28), (0.15, 0.38), (0.10, 0.46), (0.04, 0.50)]

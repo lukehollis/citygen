@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roma · Wayfarer · E Parley</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/roma.css">
+<link rel="stylesheet" href="assets/play.css">
+<link rel="stylesheet" href="assets/play2.css">
+<link rel="stylesheet" href="assets/way.css">
+<style>
+/* Wayfarer E: PARLEY. Talking to people is half the game, so it gets the screen while it happens
+   without taking the screen away: what she says sits to the left of her, what you can say sits to
+   the right, and the street stays visible. Replies that do something say what they do (mark the
+   way, add to the codex, cost 8 nummi). Top left says who you are in this age and how well this
+   quarter knows you.
+   Most common task served: talk, ask the way, buy, and learn who someone is. */
+.nameplate { top: 36%; }
+</style>
+<link rel="stylesheet" href="assets/dark.css">
+</head>
+<body>
+<nav class="review" id="review" data-set="way" data-page="way-parley" aria-label="Review"></nav>
+<div class="stage" id="stage" data-view="street" data-side="closed">
+  <div class="backdrop"></div>
+  <span class="nameplate shade street-only"><b>Flavia Paulla</b><small>wool-seller · selling cloth in the Argiletum</small></span>
+  <div class="talk street-only hide-open">
+    <p class="say">“Salve. Good wool, fresh from the fuller. You’re carrying water? The shops of the Campus will be glad of it.”</p>
+    <ul class="replies">
+      <li class="on"><span data-i="talk:15"></span><span>“What do you sell?”</span></li>
+      <li><span data-i="pin:15"></span><span>“Which way to the Campus?”</span><small>marks the way</small></li>
+      <li><span data-i="house:15"></span><span>“Who lives in that block?”</span><small>adds to codex</small></li>
+      <li><span data-i="coins:15"></span><span>Buy a wool cloak</span><small>8 nummi</small></li>
+      <li><span data-i="back:15"></span><span>“Vale.”</span><small>leave</small></li>
+    </ul>
+  </div>
+  <span class="wm aerial-only" style="left:47.3%;top:50%"><b>Titus Licinius Priscus</b><small>artisan · of your patron’s house</small><span class="d" data-i="people:13"></span></span>
+  <div class="prompt aerial-only" style="left:50%;bottom:96px;transform:translateX(-50%)"><kbd>Tab</kbd><span>Descend to talk with <b>Titus Licinius Priscus</b></span></div>
+  <div class="w-tl not-time">
+    <button class="plaque purple seal-btn" id="menu" data-bare title="Menu"></button>
+    <div class="persona shade hide-open"><small>You, in AD 320</small><b>Lucius Licinius Felix</b><span>freedman of the Licinii</span><span>Known in the Subura <span class="pips"><i class="on"></i><i class="on"></i><i></i><i></i></span></span></div>
+  </div>
+
+  <button class="when shade w-tr not-time" data-view="time" title="Open the time control"><b>AD 320</b><small>16:40 · hora undecima</small></button>
+
+  <button class="handle not-time" data-side="open" title="Open the codex (J)" data-i="tablet:18"><i>Codex</i></button>
+  <section class="panel side not-time" id="panel" hidden>
+    <header class="side-head"><h2 id="panelTitle"></h2><button class="side-x" id="panelClose" aria-label="Close"></button></header>
+    <div class="side-body scrolly" id="panelBody"></div>
+  </section>
+
+  <div class="w-bl not-time"><div class="tondo"><canvas id="mini"></canvas></div></div>
+  <div class="w-bc not-time"><ul class="hot hot9" data-part="hot9" aria-label="Satchel, slots 1 to 9"></ul></div>
+  <div class="w-br keys shade not-time street-only"><span>Choose <kbd>↑ ↓</kbd></span><span>Say <kbd>E</kbd></span><span>Leave <kbd>Esc</kbd></span></div>
+  <div class="w-br keys shade not-time aerial-only" data-part="keys"></div>
+  <section class="tm-read marble slab time-only" id="tmRead"></section>
+  <footer class="tm-slab marble slab time-only" id="tmSlab"></footer>
+</div>
+<script src="assets/data.js"></script>
+<script src="assets/icons.js"></script>
+<script src="assets/tex.js"></script>
+<script src="assets/mock.js"></script>
+<script src="assets/play.js"></script>
+<script src="assets/play2.js"></script>
+<script src="assets/sidebar.js"></script>
+<script src="assets/way.js"></script>
+<script>
+  RomePlay.boot({ start: "street", place: ["Forum Romanum", "Forum, Capitol and Palatine"], view: { x: 0, z: 0, bearing: 32, reach: 600 }, sidebar: { aerial: "codex", street: "codex" }, onView: RomeParts.fill });
+</script>
+</body>
+</html>

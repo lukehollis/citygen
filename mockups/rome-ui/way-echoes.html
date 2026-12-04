@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roma · Wayfarer · D Echoes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/roma.css">
+<link rel="stylesheet" href="assets/play.css">
+<link rel="stylesheet" href="assets/play2.css">
+<link rel="stylesheet" href="assets/way.css">
+<style>
+/* Wayfarer D: ECHOES. The timeline is explored from where you stand. A ladder down the right edge
+   lists the ages of this very spot, later above and earlier below, with "now" as the lit rung; two
+   keys step up or down it. Places with a past carry an echo mark in the world. The full time
+   control is still one key away, but the common move (see this street in another year) never
+   leaves the street.
+   Most common task served: stand somewhere and ask "what was here before, what comes after?" */
+</style>
+<link rel="stylesheet" href="assets/dark.css">
+</head>
+<body>
+<nav class="review" id="review" data-set="way" data-page="way-echoes" aria-label="Review"></nav>
+<div class="stage" id="stage" data-view="street" data-side="closed">
+  <div class="backdrop"></div>
+  <span class="wm echo street-only" style="left:61%;top:33%"><b>Echo · 2 BC</b><small>Augustus’s firewall goes up at the end of this street</small><span class="d" data-i="hourglass:13"></span></span>
+  <span class="nameplate shade street-only"><b>Flavia Paulla</b><small>wool-seller</small><span class="keys"><span><kbd>E</kbd> Talk</span></span></span>
+  <span class="wm echo aerial-only" style="left:47%;top:63%"><b>Echo · 46 BC</b><small>Caesar builds the Basilica Julia</small><span class="d" data-i="hourglass:13"></span></span>
+  <span class="wm echo aerial-only" style="left:40%;top:41%"><b>Echo · AD 283</b><small>the fire of Carinus</small><span class="d" data-i="hourglass:13"></span></span>
+  <aside class="ladder street-only not-time" aria-label="This street through time">
+    <h4>This street through time</h4>
+    <ol>
+      <li><b>1203</b><span>The Torre dei Conti rises at the lower end of the Subura</span></li>
+      <li class="now"><b>AD 320</b><span>You are here · 16:40</span></li>
+      <li><b>AD 97</b><span>Nerva’s forum is built over the Argiletum</span></li>
+      <li><b>2 BC</b><span>Augustus’s forum and its firewall are finished</span></li>
+      <li><b>before 63 BC</b><span>Julius Caesar’s household lives in the Subura</span></li>
+      <li><b>625 BC</b><span>The valley is first settled</span></li>
+    </ol>
+    <div class="keys"><span>Later <kbd>]</kbd></span><span>Earlier <kbd>[</kbd></span><span>All the ages <kbd>T</kbd></span></div>
+    <p>Stepping to another age rebuilds the city: about a minute.</p>
+  </aside>
+  <aside class="ladder aerial-only not-time" aria-label="The Forum through time">
+    <h4>The Forum through time</h4>
+    <ol>
+      <li><b>after AD 600</b><span>Abandoned; the square silts up into a cow pasture</span></li>
+      <li class="now"><b>AD 320</b><span>You are here · 16:40</span></li>
+      <li><b>AD 283</b><span>The fire of Carinus</span></li>
+      <li><b>AD 64</b><span>The Great Fire of Rome</span></li>
+      <li><b>46 BC</b><span>Caesar builds the Basilica Julia</span></li>
+      <li><b>390 BC</b><span>The Gauls sack Rome</span></li>
+      <li><b>625 BC</b><span>The valley is drained and paved</span></li>
+    </ol>
+    <div class="keys"><span>Later <kbd>]</kbd></span><span>Earlier <kbd>[</kbd></span><span>All the ages <kbd>T</kbd></span></div>
+    <p>Stepping to another age rebuilds the city: about a minute.</p>
+  </aside>
+  <div class="w-tl not-time">
+    <button class="plaque purple seal-btn" id="menu" data-bare title="Menu"></button>
+    <div class="w-stack hide-open"><div class="w-place shade" id="place"></div><div class="objective shade" data-part="objective"></div></div>
+  </div>
+
+  <button class="when shade w-tr not-time" data-view="time" title="Open the time control"><b>AD 320</b><small>16:40 · hora undecima</small></button>
+
+  <button class="handle not-time" data-side="open" title="Open the codex (J)" data-i="tablet:18"><i>Codex</i></button>
+  <section class="panel side not-time" id="panel" hidden>
+    <header class="side-head"><h2 id="panelTitle"></h2><button class="side-x" id="panelClose" aria-label="Close"></button></header>
+    <div class="side-body scrolly" id="panelBody"></div>
+  </section>
+
+  <div class="w-bl not-time"><div class="tondo"><canvas id="mini"></canvas></div></div>
+  <div class="w-bc not-time"><ul class="hot hot9" data-part="hot9" aria-label="Satchel, slots 1 to 9"></ul></div>
+
+  <section class="tm-read marble slab time-only" id="tmRead"></section>
+  <footer class="tm-slab marble slab time-only" id="tmSlab"></footer>
+</div>
+<script src="assets/data.js"></script>
+<script src="assets/icons.js"></script>
+<script src="assets/tex.js"></script>
+<script src="assets/mock.js"></script>
+<script src="assets/play.js"></script>
+<script src="assets/play2.js"></script>
+<script src="assets/sidebar.js"></script>
+<script src="assets/way.js"></script>
+<script>
+  RomePlay.boot({ start: "street", place: ["Forum Romanum", "Forum, Capitol and Palatine"], view: { x: 0, z: 0, bearing: 32, reach: 600 }, sidebar: { aerial: "codex", street: "codex" }, onView: RomeParts.fill });
+</script>
+</body>
+</html>

@@ -34,20 +34,33 @@ bun scripts/verify_<slug>_network_sync.ts
 # 6. Canonical offline bake integrity & production build
 bun scripts/bake_city_worlds.ts --city <slug> --verify
 pnpm build
+
+# 7. Art gate: headless surface & assemblage audit, 22 review stations, pixel gate + reference sheets
+bun .agents/skills/tiny-glade-city-art-direction/scripts/art_surface_audit.ts --city <slug> --years <founding>,<peak>,<medieval>
+bun .agents/skills/tiny-glade-city-art-direction/scripts/capture_art_stations.ts --out scratch/art-review/<date>
+uv run --with pillow --with numpy python \
+  .agents/skills/tiny-glade-city-art-direction/scripts/art_frame_gate.py scratch/art-review/<date> --sheets
 ```
+
+Step 7 belongs to `tiny-glade-city-art-direction`: read "The bar" in its skill first, then the limits (set from the reference frames), the dated debts (`open` entries) and the scored reference review that follows the pixel gate. A browser audit that only looks from above has not audited the look: capture each era at walking distance and at dusk as well, open every frame at full size, and name the three worst things in each. The era shards below check that the city is whole and correct; the art stations check that it looks right. For staged historical events, living district vignettes (such as the 13 March 44 BC Forum Romanum scenes), bespoke event costumes, and gameplay onboarding, ALSO read `.agents/skills/tiny-glade-cinematic-scenes-and-onboarding/SKILL.md`, run `bun scripts/verify_historical_events.ts` against real baked eras, and complete multi-round close-up action & line-of-sight visual inspection (`0 P0`, `0 P1`).
 
 ## Stage 2 — Parallel Sharded Multi-Era Browser Audit
 
 ### Required Deterministic Review Hooks
-Every city page must expose URL query parameters (`?year=&view=&hour=&labels=`) and `window.__tgReview` (`ready`, `view(presetId)`, `goto(spec)`, `setYear(year)`, `setHour(hour)`, `setLabels(bool)`, `selectAtlasPoint(x, z)`, `selectLotAt(x, z)`, `openInterior(lotOrSite, floor)`, `closeInterior()`, `renderInfo()`).
+Every city page must expose URL query parameters (`?year=&view=&hour=&labels=`) and `window.__tgReview` (`ready`, `view(presetId)`, `goto(spec)`, `setYear(year)`, `setHour(hour)`, `setLabels(bool)`, `setViewMode(mode)`, `selectAtlasPoint(x, z)`, `selectLotAt(x, z)`, `openInterior(lotOrSite, floor)`, `closeInterior()`, `openTimeMachine(open)`, `cityEconomy()`, `calendar()`, `renderInfo()`, and testing-only counterfactual hooks `forkRealityPreset`, `setReality`, `activeRealityId`, `realityVisualStats`).
+Similarly, `/art-db` must expose `window.__artDbReview` (`list()`, `select(id)`, `setCamera(yaw, pitch, distScale)`) with all city `glb:<kind>` props registered alongside procedural flora (falling back from `getFlora()` to `getProps()` so `u17` urban planting shards never render blank!) and lifting overhanging sill/slope assets (`minY < -0.05`) cleanly above the turntable disc for display while reporting raw unmodified `bounds.min[1]`.
 
-### Sharding Strategy (Cost-Effective & Fast)
-1. Start the built app once as a daemon (`pnpm start`, wait until listening on `http://localhost:3000`).
-2. Launch **3–4 parallel `browser` subagents** using **`Model: "flash"`**, assigning each subagent one era cohort so every era gets deep, unhurried coverage in parallel:
+### Sharding Strategy & Headless Metal WebGL Fallback
+1. Start the built app once as a daemon (`pnpm start`, wait until listening on `http://localhost:3000` or a dedicated port).
+2. Launch **3–4 parallel `browser` subagents** using **`Model: "flash"`**, assigning each subagent one era cohort + an **Individual Props Gallery (`/art-db`)** audit so every prop is reviewed **both individually AND as arranged**:
+   - **Shard 0 — Individual Props Gallery (`/art-db`)**: Inspect representative trade stalls, military/civic props, ensembles/hero props, flora/fauna, legacy GLBs, and procedural `u17` planters via `window.__artDbReview`. Assert `tris > 0`, verify `minY ≈ 0` grounding, zero floating canopies/stems, outward normals, and accurate real-world proportions.
    - **Shard A — Founding / Prehistoric Era** (e.g., `-700` BCE): hilltop/river villages, meadow ground bases, marshes, village tracks, hut hearth interiors, zero classical/medieval anachronisms.
-   - **Shard B — Classical / Early Peak Era** (e.g., `-146` BCE or `117` CE): emerging monuments, merging urban quarters, harbour/quays, dense shop streets, ground-floor trade/room sync.
-   - **Shard C — Imperial Peak Era** (e.g., `320` CE): whole-city overview, oblique horizon, Aurelian/outer wall silhouette, suburban villa belt, *Horti* pleasure estates + reflecting pools, protected mausoleum park, multi-storey cutaway floors, label decluttering.
-   - **Shard D — Post-Collapse / Medieval Era** (e.g., `1100–1200` CE): contracted *Abitato* core vs green *Disabitato* outer hills (no anachronistic imperial villas), ruined baths/temples, medieval tower houses/alleys/trades (zero classical *"Insula"* labels).
+   - **Shard B — Classical / Early Peak Era** (e.g., `-146` BCE or `117` CE): emerging monuments, merging urban quarters, harbour/quays, dense shop streets, ground-floor trade/room sync, street-level Walk mode, and Governance/Military + Economy + Map HUD panels (always verify current `RomeHud.tsx` `DOCK` button labels before clicking).
+   - **Shard C — Imperial Peak & Late Antique Era** (e.g., `320` / `360` CE): whole-city overview, oblique horizon, Subura insulae streaming solidity (catches `LifeTable` index shifts immediately!), Forum dusk/night glow, Christian basilica cutaway (*Old St. Peter's*), testing-only counterfactual 3D states (verifying `0` counterfactual controls in user-facing DOM!), and label decluttering.
+   - **Shard D — Post-Collapse / Medieval Era** (e.g., `1100–1200` CE): contracted *Abitato* core vs green *Disabitato* outer hills (no anachronistic imperial villas), ruined baths/temples, clean Tiber Emporium (zero ghost classical cranes), medieval tower houses/alleys/trades (zero classical *"Insula"* labels), medieval fortress (*Castel Sant'Angelo*) & multi-floor bedroom cutaways (zero wall-clipping beds), and Time Machine.
+3. **Headless Metal WebGL Fallback & Full Interactive Gameplay Audit:** When `browser` subagent reports `BLOCKED / BROWSER_UNAVAILABLE` or when `window.__tgReview` / `window.__artDbReview` evaluation is needed, run a deterministic Playwright script via `uv run --with playwright --with pillow` (ABSOLUTE ZERO `try`/`except` in Python!) launching real Chrome with `--enable-webgl --ignore-gpu-blocklist --use-gl=angle --use-angle=metal`, assembling labeled `/art-db` prop contact sheets + multi-era + **full interactive gameplay playtest** screenshots (exercising every Aerial dock button/panel, Menu, Display & Clock, Guided Tour, People Named/Residents/Other ages, Armory & Satchel, Colosseum & Arena, Walk mode WASD + Radial Wheel `Q` + Sight `F`, live `E` parley with both historical notables and 3 street NPCs, completing real quests and verifying purse/item rewards & `"done"` persistence across `Tab` toggles, Time Machine controls, and cross-era Satchel adaptation).
+   - **Zero-size anchor containers in Playwright:** `.rh-wheel` and `.rh-parley` are intentionally `0×0` positioned anchors whose children overflow radially/beside the NPC; assert visibility on `button[role='menuitem']` and `p.rh-say` rather than the `0×0` wrapper.
+   - **HUD overlay hygiene checks:** Verify `.rh-toast` clears the Walk-mode combat weapon/hearts bar (`bottom: 162px`), non-weapon satchel items never show `"· Right-Click to Block / Parry"`, active errand/parley notable targets suppress duplicate `.rh-plate` tags, quest briefs strip raw parenthetical district tags (`shortName`), and assert `consoleErrors === 0 && pageErrors === 0 && httpErrors === 0`, visually inspecting EVERY screenshot via `read_file`.
 
 Keep the browser tab **visible** during animated verification (hidden tabs throttle `requestAnimationFrame`).
 

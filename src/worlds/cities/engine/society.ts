@@ -361,7 +361,7 @@ const ROMAN_TRADES: Trade[] = [
   { id: 'navicularius', label: mark('river boatbuilder & rope-maker (navalia & restio)'), sells: ['timber', 'cloth'], needs: ['timber', 'cloth'], weight: 1.3, worker: mark('boatbuilder & rope-maker'), near: 'port' },
 ]
 const MEDIEVAL_TRADES: Trade[] = [
-  { id: 'fornaio', label: mark('bakery (forno)'), sells: ['bread'], needs: ['flour', 'fuel'], weight: 6, worker: mark('baker') },
+  { id: 'fornaio', label: mark('bakery (forno)'), sells: ['bread'], needs: ['grain', 'flour', 'fuel'], weight: 6, worker: mark('baker') },
   { id: 'osteria', label: mark('tavern (osteria)'), sells: ['wine'], needs: ['wine'], weight: 5, worker: mark('innkeeper') },
   { id: 'macellaio', label: mark("butcher's shop (macelleria)"), sells: ['meat'], needs: ['meat'], weight: 3, worker: mark('butcher'), near: 'market' },
   { id: 'pescivendolo', label: mark('fish stall (pescheria)'), sells: ['fish'], needs: ['fish'], weight: 2, worker: mark('fishmonger'), near: 'market' },

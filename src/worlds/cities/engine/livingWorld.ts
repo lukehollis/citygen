@@ -65,6 +65,9 @@ export type EconomicEventKind =
   | 'sale'
   | 'delivery'
   | 'wage'
+  | 'stipendium'
+  | 'bank_service'
+  | 'grooming'
   | 'bath_fee'
   | 'offering'
   | 'rent'
@@ -181,6 +184,38 @@ export interface ShopEconomySnapshot {
   recentEvents: EconomicEvent[]
 }
 
+export interface RomanMilitaryProfile {
+  corpsId: string
+  corpsName: string
+  unitName: string
+  rankTitle: string
+  occupation: string
+  equipmentName: string
+  dailyStipendiumBase: number
+  treasuryName: string
+  nightDutyBias: number
+}
+
+export interface CityMilitaryCorpsCount {
+  corpsId: string
+  corpsName: string
+  agents: number
+  estimatedStrength: number
+  payTier: string
+}
+
+export interface CityGovernanceMilitaryOverview {
+  regimeLabel: string
+  commanderTitle: string
+  treasuryName: string
+  customsTaxLabel: string
+  annonaOfficeName: string | null
+  estimatedGarrisonStrength: number
+  garrisonAgents: number
+  corpsBreakdown: CityMilitaryCorpsCount[]
+  doctrineNote: string
+}
+
 export interface CityEconomySummary {
   year: number
   hour: number
@@ -199,6 +234,20 @@ export interface CityEconomySummary {
   totalTradeVolumeFormatted: string
   priceIndexPct: number
   topGoods: { goodId: string; label: string; sales: number; unitPriceFormatted: string }[]
+  /** Fiscal & state administration pulse */
+  treasuryName: string
+  customsTaxLabel: string
+  customsRevenueTodayBase: number
+  customsRevenueTodayFormatted: string
+  militaryPayrollTodayBase: number
+  militaryPayrollTodayFormatted: string
+  bankingVolumeTodayBase: number
+  bankingVolumeTodayFormatted: string
+  annonaOfficeName: string | null
+  annonaRationsToday: number
+  garrisonCount: number
+  corpsBreakdown: CityMilitaryCorpsCount[]
+  governance: CityGovernanceMilitaryOverview
 }
 
 export interface LivingWorldAgentInput {
@@ -560,7 +609,384 @@ function areRivalFactions(a: string | undefined, b: string | undefined): boolean
   )
 }
 
+export function annonaOfficeForYear(year: number): string | null {
+  if (year < -123 || year >= 537) return null
+  if (year < -27) return 'Horrea Sempronia (Lex Frumentaria)'
+  if (year < 330) return 'Porticus Minucia Frumentaria'
+  return 'Gradus Panis (Imperial Bread Steps)'
+}
+
+export function treasuryNameForYear(year: number): string {
+  if (year < -625) return 'Hill-Clan Hearth Stock'
+  if (year < -509) return 'Regal Treasury'
+  if (year < -27) return 'Aerarium Saturni'
+  if (year < 284) return 'Fiscus Caesaris & Aerarium Militare'
+  if (year < 550) return 'Sacrae Largitiones'
+  if (year < 1143) return 'Camera Apostolica & Ducal Chest'
+  return 'Camera Urbis (Capitol Treasury)'
+}
+
+export function customsTaxLabelForYear(year: number): string {
+  if (year < -625) return 'Tiber Ford Salt Tribute'
+  if (year < 550) return 'Portoria (2.5% Quadragesima Gate & Quay Toll)'
+  return 'Gabella (Medieval Gate & Tiber Wharf Duty)'
+}
+
+/**
+ * Deterministic, strictly non-anachronistic Roman military & urban watch unit assignment.
+ * Models Iron Age hill-clan levies, Servian centuries, Republican legions & Triumviri Nocturni,
+ * Imperial Praetorians (23..311 CE), Equites Singulares (98..311 CE), Urban Cohorts, 7 Vigiles
+ * fire-brigade cohorts, Castra Peregrina frumentarii, Late Antique post-Milvian Bridge Aurelian
+ * Wall garrisons, and Medieval Rione Militias (Caporioni/Bandere) & Baronial Masnadieri.
+ */
+export function militaryProfileFor(year: number, seed: number): RomanMilitaryProfile {
+  const u = hashUnit(seed, 643)
+  const cohortNum = (hashU32(seed, 647) % 7) + 1
+  const romanNum = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV']
+  const treasuryName = treasuryNameForYear(year)
+
+  // 1. Iron Age Hill Villages (< -625 BCE)
+  if (year < -625) {
+    const curia = ['Curia Palatina', 'Curia Quirinalis', 'Curia Velia', 'Curia Caelia'][hashU32(seed, 651) % 4]
+    return {
+      corpsId: 'hill_levy',
+      corpsName: 'Populus Quiritium (Hill-Clan Levy)',
+      unitName: `${curia} Watch`,
+      rankTitle: u < 0.2 ? 'clan spear-leader' : 'hill-clan spearman',
+      occupation: u < 0.2 ? 'hill-clan watch leader' : 'hill-clan spearman',
+      equipmentName: 'Ash-shaft bronze spear & boiled-hide buckler',
+      dailyStipendiumBase: 0,
+      treasuryName,
+      nightDutyBias: 0.35,
+    }
+  }
+
+  // 2. Regal & Servian Rome (-625 .. -510 BCE)
+  if (year < -509) {
+    const isRoyal = u < 0.24
+    return {
+      corpsId: isRoyal ? 'celeres' : 'servian_classis',
+      corpsName: isRoyal ? 'Celeres (Royal Bodyguard)' : 'Exercitus Servianus (Centuriate Levy)',
+      unitName: isRoyal ? 'Celeres Escort Squadron' : `Centuria ${romanNum[(hashU32(seed, 653) % 10)]} (Prima Classis)`,
+      rankTitle: isRoyal ? 'celer guardsman' : u < 0.4 ? 'servian centurion' : 'hoplite militiaman',
+      occupation: isRoyal ? 'royal guard (celer)' : 'Servian hoplite & gate watchman',
+      equipmentName: 'Bronze helmet, round clipeus shield & iron spear',
+      dailyStipendiumBase: isRoyal ? 14 : 8,
+      treasuryName,
+      nightDutyBias: 0.3,
+    }
+  }
+
+  // 3. Roman Republic (-509 .. -28 BCE): no standing Praetorians or Augustan Vigiles!
+  if (year < -27) {
+    const basePay = year >= -46 ? 20 : 12 // Julius Caesar doubled legionary stipendium in 46 BCE
+    if (u < 0.34) {
+      return {
+        corpsId: 'triumviri_nocturni',
+        corpsName: 'Triumviri Nocturni (Republican Night Watch)',
+        unitName: 'Servian Gate & Fire Watch',
+        rankTitle: 'night watchman',
+        occupation: 'night watchman (Triumviri Nocturni)',
+        equipmentName: 'Bronze lantern, pitched fire-bucket & iron cudgel',
+        dailyStipendiumBase: Math.round(basePay * 0.9),
+        treasuryName,
+        nightDutyBias: 0.82,
+      }
+    }
+    if (u < 0.50) {
+      return {
+        corpsId: 'lictores',
+        corpsName: 'Lictores & Consular Attendants',
+        unitName: 'Decuria Lictorum (Forum Escort)',
+        rankTitle: 'lictor',
+        occupation: 'consular lictor',
+        equipmentName: 'Bound birch fasces & ceremonial magistrate staff',
+        dailyStipendiumBase: Math.round(basePay * 1.25),
+        treasuryName,
+        nightDutyBias: 0.1,
+      }
+    }
+    const legNum = romanNum[hashU32(seed, 659) % 4]
+    const isOfficer = u > 0.88
+    return {
+      corpsId: 'republican_legion',
+      corpsName: 'Exercitus Romanus (Republican Citizen Levy)',
+      unitName: `Legio ${legNum} Urbana (Campus Martius Muster)`,
+      rankTitle: isOfficer ? 'centurion' : 'miles legionarius',
+      occupation: isOfficer ? 'Republican centurion' : 'Republican legionary (miles)',
+      equipmentName: 'Lorica hamata mail, iron pilum, gladius & oval scutum',
+      dailyStipendiumBase: isOfficer ? Math.round(basePay * 2.2) : basePay,
+      treasuryName,
+      nightDutyBias: 0.22,
+    }
+  }
+
+  // 4. Principate & High Empire (-27 .. 311 CE): Full multi-corps Roman urban garrison!
+  if (year < 312) {
+    const hasCastraPraetoria = year >= 23
+    const hasEquitesSingulares = year >= 98
+    const hasVigiles = year >= 6
+    const hasPeregrina = year >= 100
+    const payScale = year >= 212 ? 1.55 : year >= 84 ? 1.25 : 1.0 // Domitian & Caracalla pay raises
+
+    if (u < 0.28) {
+      const praetCoh = romanNum[hashU32(seed, 661) % 9]
+      const isOptio = u < 0.05
+      return {
+        corpsId: 'praetorian_guard',
+        corpsName: 'Cohortes Praetoriae (Praetorian Guard)',
+        unitName: hasCastraPraetoria ? `Cohors ${praetCoh} Praetoria (Castra Praetoria)` : `Cohors ${praetCoh} Praetoria`,
+        rankTitle: isOptio ? 'Praetorian optio' : 'Praetorian guardsman',
+        occupation: isOptio ? 'Praetorian optio' : 'Praetorian guardsman',
+        equipmentName: 'Plumed Attic helm, curved scutum, gladius & belted cingulum',
+        dailyStipendiumBase: Math.round((isOptio ? 78 : 60) * payScale),
+        treasuryName,
+        nightDutyBias: 0.32,
+      }
+    }
+    if (hasEquitesSingulares && u < 0.38) {
+      return {
+        corpsId: 'equites_singulares',
+        corpsName: 'Equites Singulares Augusti (Imperial Horse Guard)',
+        unitName: 'Turma III (Castra Nova Lateranensia)',
+        rankTitle: 'eques singularis',
+        occupation: 'imperial horse guard (Eques Singularis)',
+        equipmentName: 'Cavalry spatha, oval parma shield & silvered bridle',
+        dailyStipendiumBase: Math.round(48 * payScale),
+        treasuryName,
+        nightDutyBias: 0.18,
+      }
+    }
+    if (u < 0.64) {
+      const urbCoh = romanNum[9 + (hashU32(seed, 663) % 4)] // Cohortes X–XIII Urbanae
+      return {
+        corpsId: 'urban_cohorts',
+        corpsName: 'Cohortes Urbanae (City Prefect’s Garrison)',
+        unitName: `Cohors ${urbCoh} Urbana (Praefectus Urbi)`,
+        rankTitle: u < 0.44 ? 'urban centurion' : 'urbanicianus',
+        occupation: u < 0.44 ? 'Urban Cohort centurion' : 'Urban Cohort soldier (urbanicianus)',
+        equipmentName: 'Bronze-trimmed galea, hasta spear, pugio & Prefect warrant',
+        dailyStipendiumBase: Math.round(32 * payScale),
+        treasuryName,
+        nightDutyBias: 0.35,
+      }
+    }
+    if (hasPeregrina && u >= 0.92) {
+      return {
+        corpsId: 'frumentarii',
+        corpsName: 'Castra Peregrina (Frumentarii & Supply Couriers)',
+        unitName: 'Castra Peregrina (Caelian Hill)',
+        rankTitle: 'frumentarius',
+        occupation: 'imperial courier (frumentarius)',
+        equipmentName: 'Sealed imperial dispatch case, bronze ring & riding cloak',
+        dailyStipendiumBase: Math.round(28 * payScale),
+        treasuryName,
+        nightDutyBias: 0.25,
+      }
+    }
+    return {
+      corpsId: 'vigiles',
+      corpsName: hasVigiles ? 'Cohortes Vigilum (Fire Brigade & Night Watch)' : 'Servian Fire Watch',
+      unitName: hasVigiles ? `Cohors ${romanNum[cohortNum - 1]} Vigilum (Excubitorium)` : 'Night Fire Watch',
+      rankTitle: u > 0.84 ? 'siphonarius (pump engineer)' : 'vigil fire-watchman',
+      occupation: u > 0.84 ? 'Vigiles fire-pump engineer' : 'Vigiles night watchman',
+      equipmentName: 'Iron dolabra fire-axe, pitched hama bucket, rope & bronze lantern',
+      dailyStipendiumBase: Math.round(20 * payScale),
+      treasuryName,
+      nightDutyBias: 0.78,
+    }
+  }
+
+  // 5. Late Antiquity (312 .. 549 CE): Post-Milvian Bridge (Praetorians disbanded by Constantine in 312 CE!)
+  if (year < 550) {
+    if (u < 0.42) {
+      return {
+        corpsId: 'aurelian_garrison',
+        corpsName: year >= 536 ? 'Exercitus Belisarii (Aurelian Wall Defense)' : 'Limitanei & Aurelian Gate Garrison',
+        unitName: year >= 536 ? 'Porta Pinciana & Aurelian Wall Bastion' : 'Aurelian Wall Gate Garrison',
+        rankTitle: 'wall garrison soldier',
+        occupation: year >= 536 ? 'Aurelian Wall defender (miles)' : 'Aurelian Wall gate soldier',
+        equipmentName: 'Iron spangenhelm, oval chi-rho shield, plumbata darts & spatha',
+        dailyStipendiumBase: 28,
+        treasuryName,
+        nightDutyBias: 0.45,
+      }
+    }
+    if (u < 0.72) {
+      return {
+        corpsId: 'urban_cohorts',
+        corpsName: 'Cohortes Urbanae (Praefectus Urbi)',
+        unitName: 'Officium Praefecti Urbi',
+        rankTitle: 'urbanicianus',
+        occupation: 'Urban Cohort guard (urbanicianus)',
+        equipmentName: 'Ridge helmet, spear, red military cloak & city warrant',
+        dailyStipendiumBase: 26,
+        treasuryName,
+        nightDutyBias: 0.35,
+      }
+    }
+    return {
+      corpsId: 'vigiles',
+      corpsName: 'Cohortes Vigilum (Civic Fire Watch)',
+      unitName: `Cohors ${romanNum[cohortNum - 1]} Vigilum`,
+      rankTitle: 'vigil fire-watchman',
+      occupation: 'Vigiles night watchman',
+      equipmentName: 'Iron fire-axe, horn lantern & pitched water bucket',
+      dailyStipendiumBase: 18,
+      treasuryName,
+      nightDutyBias: 0.75,
+    }
+  }
+
+  // 6. Medieval Rome (550 .. 1419 CE)
+  if (year < 754) {
+    return {
+      corpsId: 'byzantine_exercitus',
+      corpsName: 'Exercitus Romanus (Byzantine Ducatus)',
+      unitName: 'Schola Militiae & Castel Sant’Angelo Garrison',
+      rankTitle: 'miles Romanus',
+      occupation: 'Byzantine wall garrison soldier',
+      equipmentName: 'Scale corselet, oval shield, iron spear & helm',
+      dailyStipendiumBase: 22,
+      treasuryName,
+      nightDutyBias: 0.45,
+    }
+  }
+  if (year < 1143) {
+    const isPapal = u < 0.46
+    return {
+      corpsId: isPapal ? 'papal_scholae' : 'militia_urbis',
+      corpsName: isPapal ? 'Scholae Peregrinorum & Papal Guard' : 'Militia Urbis Romae',
+      unitName: isPapal ? 'Leonine Wall & Borgo Watch' : 'Castel Sant’Angelo & River Gate Watch',
+      rankTitle: isPapal ? 'Leonine watchman' : 'civic militiaman',
+      occupation: isPapal ? 'Papal Borgo watchman' : 'Roman city militiaman',
+      equipmentName: 'Mail hauberk, kite shield, iron spear & horn lantern',
+      dailyStipendiumBase: 22,
+      treasuryName,
+      nightDutyBias: 0.50,
+    }
+  }
+  // Roman Commune & Baronial Age (1143 .. 1419 CE)
+  if (u < 0.56) {
+    const rioni = ['Rione Monti', 'Rione Parione', 'Rione Ponte', 'Rione Regola', 'Rione Trastevere', 'Rione Borgo']
+    const rione = rioni[hashU32(seed, 673) % rioni.length]
+    const isCap = u < 0.12
+    return {
+      corpsId: 'milizia_rioni',
+      corpsName: 'Milizia dei Rioni (Caporioni & Bandere)',
+      unitName: `Bandera di ${rione}`,
+      rankTitle: isCap ? 'Caporione captain' : 'rione crossbowman',
+      occupation: isCap ? `Rione watch captain (${rione})` : `Rione militia crossbowman (${rione})`,
+      equipmentName: 'Iron kettle helm, crossbow, billhook & rione banner badge',
+      dailyStipendiumBase: isCap ? 34 : 22,
+      treasuryName,
+      nightDutyBias: 0.52,
+    }
+  }
+  const house = u < 0.78 ? 'Colonna' : 'Orsini'
+  return {
+    corpsId: 'baronial_masnadieri',
+    corpsName: 'Baronial Masnadieri (Tower Retainers)',
+    unitName: `Casa-Torre ${house} Garrison`,
+    rankTitle: 'man-at-arms (masnadiero)',
+    occupation: `House ${house} tower man-at-arms`,
+    equipmentName: 'Brigandine coat, steel sallet, halberd & house badge',
+    dailyStipendiumBase: 28,
+    treasuryName,
+    nightDutyBias: 0.42,
+  }
+}
+
+export function cityGovernanceAndMilitary(
+  year: number,
+  corpsCounts: Map<string, { corpsName: string; agents: number; paySum: number }>,
+): CityGovernanceMilitaryOverview {
+  const treasuryName = treasuryNameForYear(year)
+  const customsTaxLabel = customsTaxLabelForYear(year)
+  const annonaOfficeName = annonaOfficeForYear(year)
+  let garrisonAgents = 0
+  for (const v of corpsCounts.values()) garrisonAgents += v.agents
+
+  let regimeLabel: string
+  let commanderTitle: string
+  let estimatedGarrisonStrength: number
+  let doctrineNote: string
+
+  if (year < -625) {
+    regimeLabel = 'Iron Age Hill-Clan Federation (Septimontium)'
+    commanderTitle = 'Hill-Clan Elders & War-Leaders'
+    estimatedGarrisonStrength = 450
+    doctrineNote = 'No professional army: armed pastoralists muster by curia along the Palatine and Quirinal palisades.'
+  } else if (year < -509) {
+    regimeLabel = 'Roman Kingdom (Servian Constitution)'
+    commanderTitle = 'Rex & Magister Equitum'
+    estimatedGarrisonStrength = 3200
+    doctrineNote = 'Citizen hoplite centuries organized by wealth class defend the Servian agger and Tiber crossings.'
+  } else if (year < -27) {
+    regimeLabel = 'Senatus Populusque Romanus (Roman Republic)'
+    commanderTitle = 'Consuls & Triumviri Nocturni'
+    estimatedGarrisonStrength = year < -200 ? 4500 : 8500
+    doctrineNote = 'Sacred pomerium bars armed legions inside the walls; citizen levies muster on the Campus Martius while Triumviri Nocturni patrol fires by night.'
+  } else if (year < 312) {
+    regimeLabel = 'Principate & Roman Empire'
+    commanderTitle = 'Praefectus Praetorio, Praefectus Urbi & Praefectus Vigilum'
+    estimatedGarrisonStrength = year >= 23 ? (year >= 193 ? 28000 : 19500) : 12000
+    doctrineNote = year >= 23
+      ? 'Praetorian Cohorts at Castra Praetoria (3× pay), Imperial Horse Guard, Urban Cohorts, and 7 Vigiles fire-brigade cohorts keep order across all 14 Augustan Regiones.'
+      : 'Augustus established the Praetorian Guard, Urban Cohorts, and 7 Vigiles fire cohorts to police and protect the imperial capital.'
+  } else if (year < 550) {
+    regimeLabel = year >= 476 ? 'Ostrogothic & Byzantine Prefecture of Rome' : 'Late Roman Empire (Post-Milvian Bridge)'
+    commanderTitle = year >= 536 ? 'Magister Militum (Belisarius) & Praefectus Urbi' : 'Praefectus Urbi & Tribunus Vigilum'
+    estimatedGarrisonStrength = year >= 536 ? 5000 : year >= 410 ? 6500 : 11000
+    doctrineNote = 'Constantine disbanded the Praetorians in 312 CE; defense centers on the 19 km Aurelian Walls, fortified gates, and civic Urban Cohorts.'
+  } else if (year < 1143) {
+    regimeLabel = year < 754 ? 'Byzantine Duchy of Rome' : 'Papal Rome & Leonine City'
+    commanderTitle = year < 754 ? 'Dux Romae' : 'Papal Prefect & Militia Captains'
+    estimatedGarrisonStrength = 2600
+    doctrineNote = 'Defense pivots to Castel Sant’Angelo, the Leonine Wall protecting St. Peter’s, and regional scholae guarding the gates.'
+  } else {
+    regimeLabel = 'Roman Commune (Senato del Popolo) & Papacy'
+    commanderTitle = 'Senator of Rome & 13 Rione Caporioni'
+    estimatedGarrisonStrength = 4200
+    doctrineNote = 'Civic Milizia dei Rioni musters under 13 neighborhood Caporioni banners alongside rival Colonna and Orsini casa-torre retainers.'
+  }
+
+  const totalSim = Math.max(1, garrisonAgents)
+  const corpsBreakdown: CityMilitaryCorpsCount[] = Array.from(corpsCounts.entries())
+    .sort((a, b) => b[1].agents - a[1].agents || a[0].localeCompare(b[0]))
+    .map(([corpsId, info]) => {
+      const avgPay = info.agents > 0 ? Math.round(info.paySum / info.agents) : 0
+      const payTier = year < -625 ? 'Hearth levy' : avgPay >= 55 ? '3× elite stipendium' : avgPay >= 30 ? '1.5×–2.5× pay' : 'Standard stipendium'
+      return {
+        corpsId,
+        corpsName: info.corpsName,
+        agents: info.agents,
+        estimatedStrength: Math.max(50, Math.round((info.agents / totalSim) * estimatedGarrisonStrength)),
+        payTier,
+      }
+    })
+
+  return {
+    regimeLabel,
+    commanderTitle,
+    treasuryName,
+    customsTaxLabel,
+    annonaOfficeName,
+    estimatedGarrisonStrength,
+    garrisonAgents,
+    corpsBreakdown,
+    doctrineNote,
+  }
+}
+
+export function isMilitaryRole(role: string): boolean {
+  return role === 'legionary' || role === 'soldier' || role === 'guard' || role === 'warrior'
+}
+
 function collegiumFor(agent: LivingWorldAgentInput, tradeId: string | undefined, year: number): string | undefined {
+  if (isMilitaryRole(agent.role)) {
+    return militaryProfileFor(year, agent.seed).corpsName
+  }
   if (year < -625) {
     const curiae = ['Curia Palatina', 'Curia Quirinalis', 'Curia Velia', 'Curia Caelia']
     return agent.flow >= 0 ? 'Tiber Ford Salt-Carriers' : curiae[hashU32(agent.seed, 631) % curiae.length]
@@ -571,9 +997,6 @@ function collegiumFor(agent: LivingWorldAgentInput, tradeId: string | undefined,
   }
   if (agent.citizen?.status === 'clergy' || agent.role === 'priest' || agent.role === 'monk' || agent.role === 'clergy') {
     return year >= 313 ? 'Clerus Romanus (Diocesan Clergy)' : 'Collegium Pontificum & Temple Attendants'
-  }
-  if (agent.role === 'legionary' || agent.role === 'soldier' || agent.role === 'guard') {
-    return year < 476 ? 'Cohortes Vigilum / Urbaniciani' : 'Militia Urbis Romae'
   }
   if (agent.flow >= 0) {
     return medieval ? 'Arte dei Barcaioli e Carrettieri' : 'Collegium Naviculariorum & Saccarii'
@@ -633,7 +1056,7 @@ function baseGearFor(agent: LivingWorldAgentInput, tradeId: string | undefined, 
     })
     items.push({
       id: 'iron-tool',
-      name: agent.role === 'legionary' || agent.role === 'soldier' || agent.role === 'guard'
+      name: isMilitaryRole(agent.role)
         ? 'Ash-shaft bronze spear & boiled-hide buckler'
         : agent.flow >= 0
           ? 'Woven reed salt-pannier & hemp shoulder yoke'
@@ -728,11 +1151,12 @@ function baseGearFor(agent: LivingWorldAgentInput, tradeId: string | undefined, 
     })
   }
 
-  // 4. Trade tools matching actual occupation
-  if (agent.role === 'legionary' || agent.role === 'soldier' || agent.role === 'guard') {
+  // 4. Trade & military tools matching actual corps/occupation
+  if (isMilitaryRole(agent.role)) {
+    const mil = militaryProfileFor(year, agent.seed)
     items.push({
       id: 'watch-gear',
-      name: medieval ? 'Iron billhook, horn lantern & rione watch key' : 'Iron lantern, wooden cudgel & watch tally',
+      name: mil.equipmentName,
       category: 'tool',
       qty: 1,
     })
@@ -869,7 +1293,8 @@ export class LivingRomanWorld {
   private outdoorClustersByAgent = new Map<number, OutdoorEncounterCluster[]>()
   private totalEdgeCount = 0
   private outdoorClusterPairCount = 0
-  private allTxHours: { hour: number; kind: EconomicEventKind; absBase: number; goodId?: string; stockout?: boolean }[] = []
+  private corpsCounts = new Map<string, { corpsName: string; agents: number; paySum: number }>()
+  private allTxHours: { hour: number; kind: EconomicEventKind; absBase: number; goodId?: string; stockout?: boolean; customsBase?: number; rations?: number }[] = []
   private allEncounterHours: number[] = []
 
   constructor(
@@ -929,10 +1354,21 @@ export class LivingRomanWorld {
       this.shopStockEvents.set(sh.lot, [])
     }
 
-    // 2. Initialize compiled agents with era-accurate factions, vici, collegia & base gear
+    // 2. Initialize compiled agents with era-accurate factions, vici, collegia, military corps & base gear
     for (const a of activeAgents) {
+      const isSoldier = isMilitaryRole(a.role)
+      const mil = isSoldier ? militaryProfileFor(this.year, a.seed) : undefined
+      if (mil) {
+        const entry = this.corpsCounts.get(mil.corpsId)
+        if (entry) {
+          entry.agents++
+          entry.paySum += mil.dailyStipendiumBase
+        } else {
+          this.corpsCounts.set(mil.corpsId, { corpsName: mil.corpsName, agents: 1, paySum: mil.dailyStipendiumBase })
+        }
+      }
       const name = a.citizen?.name ?? `${a.role} #${a.index + 1}`
-      const occupation = a.citizen?.occupation ?? a.work?.occupation ?? a.role
+      const occupation = mil ? mil.occupation : (a.citizen?.occupation ?? a.work?.occupation ?? a.role)
       const status: Status = a.citizen?.status ?? (
         a.role === 'senator' || a.role === 'noble' ? 'elite'
           : a.role === 'slave' ? 'enslaved'
@@ -999,8 +1435,12 @@ export class LivingRomanWorld {
     const ca = this.agents.get(idxA)
     const cb = this.agents.get(idxB)
     if (!ca || !cb) return
+    // Never link two agents who share the same cohort record or identical full name (prevents clone kin links)
+    if (ca.name === cb.name) return
+    if (ca.input.citizen?.id && ca.input.citizen.id === cb.input.citizen?.id) return
     if (ca.edges.length >= 9 || cb.edges.length >= 9) return
-    if (ca.edges.some(e => e.targetIndex === idxB)) return
+    if (ca.edges.some(e => e.targetIndex === idxB || e.targetName === cb.name)) return
+    if (cb.edges.some(e => e.targetIndex === idxA || e.targetName === ca.name)) return
     // Faction loyalty subtly shifts social affinity
     const facDelta =
       ca.faction && cb.faction
@@ -1362,7 +1802,7 @@ export class LivingRomanWorld {
   private compileDailyLedger(activeAgents: LivingWorldAgentInput[], flows: Flow[], daySeconds: number) {
     interface RawMarketAction {
       hour: number
-      kind: 'delivery' | 'purchase' | 'meal' | 'wage' | 'sportula' | 'dole' | 'bath_fee' | 'offering' | 'rent'
+      kind: 'delivery' | 'purchase' | 'meal' | 'wage' | 'stipendium' | 'bank_service' | 'grooming' | 'sportula' | 'dole' | 'bath_fee' | 'offering' | 'rent'
       actorIndex: number
       counterpartyIndex?: number
       lotIndex?: number
@@ -1371,6 +1811,7 @@ export class LivingRomanWorld {
       amountBase: number
       placeLabel: string
       itemName?: string
+      customsBase?: number
     }
 
     const actions: RawMarketAction[] = []
@@ -1409,6 +1850,9 @@ export class LivingRomanWorld {
         }
         const offsetH = ((d + 0.35 + hashUnit(a.seed, 900 + d) * 0.45) / deliveriesCount) * shiftHours
         const hour = (f.hours[0] + offsetH) % 24
+        const portoriumBase = !isIronAge && (f.from.kind === 'harbor' || f.from.kind === 'gate' || f.from.kind === 'store')
+          ? Math.max(1, Math.round(wholesaleCost * 0.025))
+          : 0
         actions.push({
           hour,
           kind: 'delivery',
@@ -1418,13 +1862,20 @@ export class LivingRomanWorld {
           qty: batchQty,
           amountBase: wholesaleCost,
           placeLabel: shop.input.label,
+          customsBase: portoriumBase,
         })
       }
     }
 
-    // B. Schedule-driven purchases, barter, meals, sportula, annona dole, wages, baths, offerings & rent
+    // B. Schedule-driven purchases, barter, meals, banking, barbershop, sportula, annona dole, wages/stipendium, baths, offerings & rent
+    const annonaOffice = annonaOfficeForYear(this.year)
+    const priceScaleMod = this.realityMod ? this.realityMod.priceMultiplier : 1.0
+    const wealthScaleMod = this.realityMod ? this.realityMod.wealthMultiplier : 1.0
+
     for (const a of activeAgents) {
       const ca = this.agents.get(a.index)!
+      const isSoldier = isMilitaryRole(a.role)
+      const mil = isSoldier ? militaryProfileFor(this.year, a.seed) : undefined
 
       // Morning sportula / baronial retainer stipend (NEVER Iron Age)
       const patronEdge = !isIronAge ? ca.edges.find(e => e.relation === 'patron') : undefined
@@ -1433,18 +1884,19 @@ export class LivingRomanWorld {
         const sportulaHour = sal
           ? Math.min(23.5, sal.fromHour + 0.25 + hashUnit(a.seed, 911) * 0.6)
           : scaleRomanHora(6.5 + hashUnit(a.seed, 911) * 1.8, this.calendar)
+        const rawSportula = isMedieval ? 18 : 25
         actions.push({
           hour: sportulaHour,
           kind: 'sportula',
           actorIndex: a.index,
           counterpartyIndex: patronEdge.targetIndex,
-          amountBase: isMedieval ? 18 : 25,
+          amountBase: this.realityMod ? Math.max(2, Math.round(rawSportula * wealthScaleMod)) : rawSportula,
           placeLabel: isMedieval ? 'Baronial Casa-Torre' : 'Morning Salutatio',
         })
       }
 
       // Annona state grain-dole collection (strictly 123 BCE .. 536 CE token holders)
-      if (ca.baseGear.some(item => item.id === 'annona-token')) {
+      if (annonaOffice && ca.baseGear.some(item => item.id === 'annona-token')) {
         const doleHour = scaleRomanHora(7.2 + hashUnit(a.seed, 912) * 2.1, this.calendar)
         actions.push({
           hour: doleHour,
@@ -1453,9 +1905,30 @@ export class LivingRomanWorld {
           goodId: 'bread',
           qty: 2,
           amountBase: 0,
-          placeLabel: 'Porticus Minucia / Annona Distribution',
-          itemName: 'Annona state bread & grain ration',
+          placeLabel: annonaOffice,
+          itemName: this.year >= 330 ? 'Annona state baked loaves (panis gradilis)' : 'Annona state grain & bread ration',
         })
+      }
+
+      // Banker / money-changer interest & coin-assay settlement (so argentarii & cambiavalute benches have live ledgers!)
+      const creditorEdge = !isIronAge ? ca.edges.find(e => e.relation === 'creditor' && e.debtBase) : undefined
+      if (creditorEdge && hashUnit(a.seed, 915) < 0.65) {
+        const bankerAgent = this.agents.get(creditorEdge.targetIndex)
+        const bankLot = bankerAgent?.input.work && bankerAgent.input.work.lot >= 0 ? bankerAgent.input.work.lot : undefined
+        if (bankLot !== undefined && this.shops.has(bankLot)) {
+          const bankHour = scaleRomanHora(9.2 + hashUnit(a.seed, 916) * 4.5, this.calendar)
+          const rawFee = Math.max(2, Math.round((creditorEdge.debtBase ?? 40) * 0.06))
+          actions.push({
+            hour: bankHour,
+            kind: 'bank_service',
+            actorIndex: a.index,
+            counterpartyIndex: creditorEdge.targetIndex,
+            lotIndex: bankLot,
+            amountBase: this.realityMod ? Math.max(1, Math.round(rawFee * priceScaleMod)) : rawFee,
+            placeLabel: this.shops.get(bankLot)!.input.label,
+            itemName: isMedieval ? 'coin assay & florin exchange fee' : 'monthly interest & denarius assay',
+          })
+        }
       }
 
       let earnedWageToday = false
@@ -1467,7 +1940,29 @@ export class LivingRomanWorld {
 
         if (stop.activity === 'market' && stop.interior.lot !== undefined) {
           const shop = this.shops.get(stop.interior.lot)
-          if (shop && shop.input.sells.length) {
+          if (shop && (shop.input.tradeId === 'argentarius' || shop.input.tradeId === 'cambiavalute') && !isIronAge) {
+            const feeBase = Math.max(2, Math.round((isMedieval ? 4 : 5) * priceScaleMod))
+            actions.push({
+              hour: txHour,
+              kind: 'bank_service',
+              actorIndex: a.index,
+              lotIndex: shop.input.lot,
+              amountBase: feeBase,
+              placeLabel: shop.input.label,
+              itemName: isMedieval ? 'bill of exchange & coin weighing' : 'coin assay & deposit ledger entry',
+            })
+          } else if (shop && shop.input.tradeId === 'tonsor' && !isIronAge && a.body === 'male') {
+            const shaveBase = Math.max(1, Math.round(2 * priceScaleMod))
+            actions.push({
+              hour: txHour,
+              kind: 'grooming',
+              actorIndex: a.index,
+              lotIndex: shop.input.lot,
+              amountBase: shaveBase,
+              placeLabel: shop.input.label,
+              itemName: 'razor shave, trim & street gossip',
+            })
+          } else if (shop && shop.input.sells.length) {
             const goodId = shop.input.sells[hashU32(a.seed, 920 + sIdx) % shop.input.sells.length]
             const stockEntry = shop.initialStock.get(goodId)
             const unitPrice = stockEntry?.unitPrice ?? unitPriceBaseFor(goodId, this.year, this.coinage, this.calendar, shop.input.lot, this.realityMod)
@@ -1524,40 +2019,53 @@ export class LivingRomanWorld {
             hour: txHour,
             kind: 'bath_fee',
             actorIndex: a.index,
-            amountBase: 1,
+            amountBase: this.realityMod ? Math.max(1, Math.round(1 * priceScaleMod)) : 1,
             placeLabel: stop.labelShown,
           })
         } else if (stop.activity === 'worship' && a.body !== 'child') {
+          const rawOff = isIronAge ? 2 : ca.status === 'elite' ? 6 : 2
           actions.push({
             hour: txHour,
             kind: 'offering',
             actorIndex: a.index,
-            amountBase: isIronAge ? 2 : ca.status === 'elite' ? 6 : 2,
+            amountBase: this.realityMod ? Math.max(1, Math.round(rawOff * priceScaleMod)) : rawOff,
             placeLabel: stop.labelShown,
           })
         } else if ((stop.activity === 'work' || stop.activity === 'patrol' || stop.activity === 'freight') && !earnedWageToday) {
           earnedWageToday = true
           const payHour = Math.min(23.85, stop.to - 0.15)
-          const skilled = ca.tradeId !== undefined || ca.status === 'citizen' || ca.status === 'clergy'
-          const wageRaw = isIronAge ? (skilled ? 10 : 6) : ca.status === 'enslaved' ? 3 : skilled ? 26 : 15
           const wageMult = this.realityMod
             ? this.realityMod.wageMultiplier
             : this.coinage.crisisLabel?.includes('Plague') || this.coinage.crisisLabel?.includes('Black Death') ? 1.45 : 1.0
-          const wageBase = Math.max(2, Math.round(wageRaw * wageMult * (0.85 + hashUnit(a.seed, 941) * 0.35)))
-          actions.push({
-            hour: payHour,
-            kind: 'wage',
-            actorIndex: a.index,
-            lotIndex: a.work && a.work.lot >= 0 ? a.work.lot : undefined,
-            amountBase: wageBase,
-            placeLabel: stop.labelShown,
-          })
+          if (mil && !isIronAge && mil.dailyStipendiumBase > 0) {
+            const stipBase = Math.max(4, Math.round(mil.dailyStipendiumBase * wageMult))
+            actions.push({
+              hour: payHour,
+              kind: 'stipendium',
+              actorIndex: a.index,
+              amountBase: stipBase,
+              placeLabel: `${mil.unitName} (${mil.treasuryName})`,
+            })
+          } else {
+            const skilled = ca.tradeId !== undefined || ca.status === 'citizen' || ca.status === 'clergy'
+            const wageRaw = isIronAge ? (skilled ? 10 : 6) : ca.status === 'enslaved' ? 3 : skilled ? 26 : 15
+            const wageBase = Math.max(2, Math.round(wageRaw * wageMult * (0.85 + hashUnit(a.seed, 941) * 0.35)))
+            actions.push({
+              hour: payHour,
+              kind: 'wage',
+              actorIndex: a.index,
+              lotIndex: a.work && a.work.lot >= 0 ? a.work.lot : undefined,
+              amountBase: wageBase,
+              placeLabel: stop.labelShown,
+            })
+          }
         }
       }
 
       // Daily insula/house rent accrual for non-elite adult tenants (NEVER Iron Age clan huts!)
       if (!isIronAge && a.body !== 'child' && ca.status !== 'elite' && ca.status !== 'enslaved') {
-        const rentBase = Math.round((ca.status === 'citizen' ? 10 : 6) * (this.coinage.crisisLabel?.includes('Fire') ? 1.6 : 1.0))
+        const rawRent = (ca.status === 'citizen' ? 10 : 6) * (this.coinage.crisisLabel?.includes('Fire') ? 1.6 : 1.0)
+        const rentBase = Math.max(2, Math.round(rawRent * (this.realityMod ? priceScaleMod : 1.0)))
         actions.push({
           hour: Math.min(23.7, scaleRomanHora(20.4, this.calendar) + hashUnit(a.seed, 951) * 0.7),
           kind: 'rent',
@@ -1628,7 +2136,7 @@ export class LivingRomanWorld {
           kind: 'delivery',
           event: evShop,
         })
-        this.allTxHours.push({ hour: act.hour, kind: 'delivery', absBase: act.amountBase, goodId: act.goodId })
+        this.allTxHours.push({ hour: act.hour, kind: 'delivery', absBase: act.amountBase, goodId: act.goodId, customsBase: act.customsBase ?? 0 })
         continue
       }
 
@@ -1758,6 +2266,97 @@ export class LivingRomanWorld {
           qty: act.qty ?? 2,
         })
         actor.carryWindows.push({ from: act.hour, to: Math.min(23.9, act.hour + 2.5), prop: 'basket' })
+        this.allTxHours.push({ hour: act.hour, kind: 'dole', absBase: 0, rations: act.qty ?? 2 })
+        continue
+      }
+
+      if (act.kind === 'bank_service' && act.lotIndex !== undefined) {
+        const shop = this.shops.get(act.lotIndex)
+        if (!shop) continue
+        const keeperIdx = act.counterpartyIndex ?? shop.staff[0]
+        const keeper = keeperIdx !== undefined ? this.agents.get(keeperIdx) : undefined
+        const evClient: EconomicEvent = {
+          hour: act.hour,
+          kind: 'bank_service',
+          deltaBase: -act.amountBase,
+          formattedAmount: `-${fmt(act.amountBase)}`,
+          summary: `Settled ${act.itemName ?? 'bank assay'} at ${act.placeLabel}`,
+          counterpartyIndex: keeperIdx,
+          counterpartyName: keeper?.name,
+          lotIndex: act.lotIndex,
+        }
+        const evBank: EconomicEvent = {
+          hour: act.hour,
+          kind: 'sale',
+          deltaBase: act.amountBase,
+          formattedAmount: `+${fmt(act.amountBase)}`,
+          summary: `Collected ${act.itemName ?? 'bank fee'} from ${actor.name}`,
+          counterpartyIndex: actor.input.index,
+          counterpartyName: actor.name,
+          lotIndex: act.lotIndex,
+        }
+        actor.events.push(evClient)
+        shop.events.push(evBank)
+        this.shopStockEvents.get(act.lotIndex)!.push({
+          hour: act.hour,
+          goodId: '',
+          deltaQty: 0,
+          deltaTreasury: act.amountBase,
+          kind: 'sale',
+          event: evBank,
+        })
+        this.allTxHours.push({ hour: act.hour, kind: 'bank_service', absBase: act.amountBase })
+        continue
+      }
+
+      if (act.kind === 'grooming' && act.lotIndex !== undefined) {
+        const shop = this.shops.get(act.lotIndex)
+        if (!shop) continue
+        const keeperIdx = shop.staff[0]
+        const keeper = keeperIdx !== undefined ? this.agents.get(keeperIdx) : undefined
+        const evCust: EconomicEvent = {
+          hour: act.hour,
+          kind: 'grooming',
+          deltaBase: -act.amountBase,
+          formattedAmount: `-${fmt(act.amountBase)}`,
+          summary: `Paid barber for ${act.itemName ?? 'shave & trim'} at ${act.placeLabel}`,
+          counterpartyIndex: keeperIdx,
+          counterpartyName: keeper?.name,
+          lotIndex: act.lotIndex,
+        }
+        const evBarber: EconomicEvent = {
+          hour: act.hour,
+          kind: 'sale',
+          deltaBase: act.amountBase,
+          formattedAmount: `+${fmt(act.amountBase)}`,
+          summary: `Shaved & trimmed ${actor.name}`,
+          counterpartyIndex: actor.input.index,
+          counterpartyName: actor.name,
+          lotIndex: act.lotIndex,
+        }
+        actor.events.push(evCust)
+        shop.events.push(evBarber)
+        this.shopStockEvents.get(act.lotIndex)!.push({
+          hour: act.hour,
+          goodId: '',
+          deltaQty: 0,
+          deltaTreasury: act.amountBase,
+          kind: 'sale',
+          event: evBarber,
+        })
+        this.allTxHours.push({ hour: act.hour, kind: 'grooming', absBase: act.amountBase })
+        continue
+      }
+
+      if (act.kind === 'stipendium') {
+        actor.events.push({
+          hour: act.hour,
+          kind: 'stipendium',
+          deltaBase: act.amountBase,
+          formattedAmount: `+${fmt(act.amountBase)}`,
+          summary: `Drew military stipendium as ${actor.occupation} — ${act.placeLabel}`,
+        })
+        this.allTxHours.push({ hour: act.hour, kind: 'stipendium', absBase: act.amountBase })
         continue
       }
 
@@ -2013,19 +2612,58 @@ export class LivingRomanWorld {
     return null
   }
 
-  /** Fast O(1) deterministic 3D carried-prop resolver for visible outdoor agents. */
-  carriedPropAt(agentIndex: number, hour: number, carryingGood: string | null): CarriedPropKind {
+  /**
+   * Fast O(1) deterministic 3D carried-prop resolver for visible outdoor agents.
+   * At night, lanterns are restrained and historically grounded — never handed to the whole crowd:
+   * night watchmen (Triumviri Nocturni / Vigiles) and escort retainers (*servi lanternarii*)
+   * commonly carry light, while only a small minority of lone walking citizens (and very few
+   * standing plaza-goers, at most one partner in a conversation pair, and zero children or
+   * escorted patrons) carry a handheld lantern.
+   */
+  carriedPropAt(agentIndex: number, hour: number, carryingGood: string | null, walking = true): CarriedPropKind {
     const ca = this.agents.get(agentIndex)
     if (!ca) return 'none'
     const h = ((hour % 24) + 24) % 24
-    // Warm glowing oil lanterns after dusk or before dawn
-    const isDark = h < this.calendar.dawnHour - 0.15 || h >= this.calendar.duskHour + 0.75
-    if (isDark) {
-      if (ca.input.role === 'legionary' || ca.input.role === 'soldier' || ca.input.role === 'guard' || ca.input.flow >= 0) {
-        return 'lantern'
+    const isEarlyTwilight =
+      (h >= this.calendar.duskHour + 0.55 && h < this.calendar.duskHour + 1.45) ||
+      (h >= this.calendar.dawnHour - 0.55 && h < this.calendar.dawnHour - 0.15)
+    const isDeepNight = h >= this.calendar.duskHour + 1.45 || h < this.calendar.dawnHour - 0.55
+    if (isEarlyTwilight || isDeepNight) {
+      const isIronAge = this.year < -625
+      if (ca.input.body !== 'child' && !this.escortedPatrons.has(agentIndex)) {
+        const roll = hashUnit(ca.input.seed, 991)
+        const cluster = this.activeOutdoorCluster(agentIndex, h)
+        if (cluster) {
+          // At most one person in a conversing pair holds a lantern — never both
+          const pairChance = isIronAge ? 0.05 : isDeepNight ? 0.12 : 0.08
+          if (cluster.side === -1 && hashUnit(ca.input.seed, 993) < pairChance) {
+            return 'lantern'
+          }
+        } else if (this.escortByRetainer.has(agentIndex)) {
+          // Retainer (*servus lanternarius*) lights the way for their empty-handed patron
+          const escortChance = isIronAge ? 0.20 : isDeepNight ? 0.55 : 0.42
+          if (roll < escortChance) return 'lantern'
+        } else if (isMilitaryRole(ca.input.role)) {
+          const mil = militaryProfileFor(this.year, ca.input.seed)
+          const watchChance = mil.nightDutyBias >= 0.7
+            ? (isDeepNight ? 0.60 : 0.45)
+            : (isIronAge ? 0.14 : isDeepNight ? 0.22 : 0.14)
+          if (roll < watchChance) return 'lantern'
+        } else if (ca.input.flow >= 0) {
+          // Night supply porters mostly keep carrying their cargo; only lead carriers hold a lantern
+          const carrierChance = carryingGood
+            ? (isIronAge ? 0.05 : isDeepNight ? 0.10 : 0.07)
+            : (isIronAge ? 0.07 : isDeepNight ? 0.15 : 0.10)
+          if (roll < carrierChance) return 'lantern'
+        } else if (walking) {
+          const walkChance = isIronAge ? 0.06 : isDeepNight ? 0.11 : 0.05
+          if (roll < walkChance) return 'lantern'
+        } else {
+          // Standing / gathering in lit squares, shrines, or assemblies rarely hold handheld lanterns
+          const standChance = isIronAge ? 0.015 : isDeepNight ? 0.035 : 0.02
+          if (roll < standChance) return 'lantern'
+        }
       }
-      // Residents out walking after dusk carry a small terracotta lantern
-      if (hashUnit(ca.input.seed, 991) < 0.78) return 'lantern'
     }
     if (carryingGood) return propForGood(carryingGood)
     for (let i = 0; i < ca.carryWindows.length; i++) {
@@ -2217,17 +2855,32 @@ export class LivingRomanWorld {
     let deliveriesToday = 0
     let stockoutsToday = 0
     let totalVolBase = 0
+    let customsRevenueTodayBase = 0
+    let militaryPayrollTodayBase = 0
+    let bankingVolumeTodayBase = 0
+    let annonaRationsToday = 0
     const salesByGood = new Map<string, number>()
 
     for (const tx of this.allTxHours) {
       if (tx.hour > h) break
+      if (tx.kind === 'dole') {
+        annonaRationsToday += tx.rations ?? 2
+        continue
+      }
       if (tx.stockout) {
         stockoutsToday++
         continue
       }
       transactionsToday++
       totalVolBase += tx.absBase
-      if (tx.kind === 'delivery') deliveriesToday++
+      if (tx.kind === 'delivery') {
+        deliveriesToday++
+        customsRevenueTodayBase += tx.customsBase ?? 0
+      } else if (tx.kind === 'stipendium') {
+        militaryPayrollTodayBase += tx.absBase
+      } else if (tx.kind === 'bank_service') {
+        bankingVolumeTodayBase += tx.absBase
+      }
       if ((tx.kind === 'purchase' || tx.kind === 'meal') && tx.goodId) {
         salesByGood.set(tx.goodId, (salesByGood.get(tx.goodId) ?? 0) + 1)
       }
@@ -2248,6 +2901,8 @@ export class LivingRomanWorld {
         unitPriceFormatted: formatPeriodMoney(unitPriceBaseFor(goodId, this.year, this.coinage, this.calendar, 0, this.realityMod), this.coinage),
       }))
 
+    const governance = cityGovernanceAndMilitary(this.year, this.corpsCounts)
+
     return {
       year: this.year,
       hour: h,
@@ -2266,6 +2921,19 @@ export class LivingRomanWorld {
       totalTradeVolumeFormatted: formatPeriodMoney(totalVolBase, this.coinage),
       priceIndexPct: Math.round(this.coinage.crisisMultiplier * 100),
       topGoods,
+      treasuryName: governance.treasuryName,
+      customsTaxLabel: governance.customsTaxLabel,
+      customsRevenueTodayBase,
+      customsRevenueTodayFormatted: formatPeriodMoney(customsRevenueTodayBase, this.coinage),
+      militaryPayrollTodayBase,
+      militaryPayrollTodayFormatted: formatPeriodMoney(militaryPayrollTodayBase, this.coinage),
+      bankingVolumeTodayBase,
+      bankingVolumeTodayFormatted: formatPeriodMoney(bankingVolumeTodayBase, this.coinage),
+      annonaOfficeName: governance.annonaOfficeName,
+      annonaRationsToday,
+      garrisonCount: governance.garrisonAgents,
+      corpsBreakdown: governance.corpsBreakdown,
+      governance,
     }
   }
 }

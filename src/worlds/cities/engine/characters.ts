@@ -6,6 +6,7 @@ import {
   AnimationMixer, BufferGeometry, DataTexture, FloatType, InstancedBufferAttribute, InstancedMesh, Matrix4,
   MeshStandardMaterial, NearestFilter, Object3D, RGBAFormat, SkinnedMesh, SRGBColorSpace, Texture, TextureLoader,
 } from 'three'
+import { withBasePath } from '../../../lib/appBasePath'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 export const ANIMS = ['Walk', 'Idle', 'Sit', 'Cheer', 'Talk'] as const
@@ -55,7 +56,7 @@ export interface CharacterAsset extends CharacterInfo {
   clips: Record<string, { row: number; frames: number }>
 }
 
-export const MUSED_CITY_ASSET_BASE = '/worlds/cities'
+export const MUSED_CITY_ASSET_BASE = withBasePath('/worlds/cities')
 const BASE = MUSED_CITY_ASSET_BASE
 export const characterUrl = (id: string) => `${BASE}/characters/${id}.glb`
 

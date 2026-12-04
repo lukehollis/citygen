@@ -172,6 +172,9 @@ export interface VernacularBlueprint {
   build: (ctx: VernacularBuildCtx) => {
     solids: Solid[];
     chimneys?: [number, number, number][];
+    /** What stands for the building at distance (`lod: 'far'` solids). Without it the house generator draws one
+     * house-sized block under the main roof, which is wrong for anything that is not house-shaped (a tower). */
+    farHull?: Solid[];
   };
 }
 

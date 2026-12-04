@@ -166,20 +166,37 @@ class Kit {
       if (pilaster) this.col(p0[0] * 1.012, p0[1] * 1.012, y + h * 0.04, pilaster.r, h * 0.9, pilaster.order, pilaster.c)
     }
   }
-  /** a statue on a pedestal: a standing figure, or a rider */
+  /** a statue on a pedestal: a sculpted standing figure or classical equestrian rider */
   statue(u: number, v: number, y: number, h: number, c = BRONZE, mounted = false, pedestal = true) {
     let base = y
-    if (pedestal) { this.box(u, v, y, h * 0.5, h * 0.5, h * 0.55, '#ece6da', ASHLAR); base = y + h * 0.55 }
+    if (pedestal) {
+      this.box(u, v, y, h * 0.54, h * 0.54, h * 0.14, '#e5dfd2', ASHLAR).detail = true
+      this.box(u, v, y + h * 0.14, h * 0.46, h * 0.46, h * 0.35, '#ece6da', ASHLAR).detail = true
+      this.box(u, v, y + h * 0.49, h * 0.54, h * 0.54, h * 0.07, '#f1ece2', ASHLAR).detail = true
+      base = y + h * 0.56
+    }
+    const accent = shade(c, 1.08), dark = shade(c, 0.86)
     if (mounted) {
-      this.box(u, v, base + h * 0.25, h * 0.6, h * 0.2, h * 0.24, c)
-      for (const du of [-0.22, 0.22]) for (const dv of [-0.06, 0.06]) this.box(u + du * h, v + dv * h, base, h * 0.06, h * 0.06, h * 0.27, c)
-      this.box(u + h * 0.33, v, base + h * 0.4, h * 0.12, h * 0.1, h * 0.25, c)
-      this.cyl(u, v, base + h * 0.49, h * 0.08, h * 0.32, c, 6)
-      this.dome(u, v, base + h * 0.81, h * 0.06, h * 0.1, c, 6)
+      this.box(u, v, base, h * 0.54, h * 0.2, h * 0.035, dark).detail = true
+      const b0 = base + h * 0.03
+      this.box(u, v, b0 + h * 0.24, h * 0.44, h * 0.17, h * 0.18, c).detail = true
+      this.dome(u + h * 0.16, v, b0 + h * 0.24, h * 0.11, h * 0.19, accent, 8).detail = true
+      this.dome(u - h * 0.16, v, b0 + h * 0.24, h * 0.11, h * 0.18, c, 8).detail = true
+      this.cyl(u - h * 0.19, v - h * 0.055, b0, h * 0.026, h * 0.27, dark, 7, h * 0.035).detail = true
+      this.cyl(u - h * 0.19, v + h * 0.055, b0, h * 0.026, h * 0.27, dark, 7, h * 0.035).detail = true
+      this.cyl(u + h * 0.19, v - h * 0.055, b0, h * 0.025, h * 0.27, dark, 7, h * 0.034).detail = true
+      this.cyl(u + h * 0.21, v + h * 0.055, b0 + h * 0.14, h * 0.028, h * 0.14, c, 7, h * 0.033).detail = true
+      this.box(u + h * 0.27, v + h * 0.055, b0 + h * 0.13, h * 0.12, h * 0.045, h * 0.045, dark).detail = true
+      this.cyl(u - h * 0.26, v, b0 + h * 0.11, h * 0.03, h * 0.24, dark, 7, h * 0.018).detail = true
+      this.frustum(u + h * 0.23, v, b0 + h * 0.34, h * 0.13, h * 0.1, h * 0.19, h * 0.085, h * 0.07, c).detail = true
+      this.box(u + h * 0.29, v, b0 + h * 0.47, h * 0.14, h * 0.075, h * 0.08, accent).detail = true
+      this.cyl(u, v, b0 + h * 0.42, h * 0.072, h * 0.29, accent, 8, h * 0.086).detail = true
+      this.dome(u + h * 0.01, v, b0 + h * 0.71, h * 0.058, h * 0.095, accent, 8).detail = true
     } else {
-      this.cyl(u, v, base, h * 0.14, h * 0.62, c, 6, h * 0.1)
-      this.dome(u, v, base + h * 0.62, h * 0.07, h * 0.14, c, 6)
-      this.box(u + h * 0.08, v, base + h * 0.38, h * 0.06, h * 0.06, h * 0.3, c)
+      this.cyl(u, v, base, h * 0.125, h * 0.6, c, 8, h * 0.095).detail = true
+      this.box(u - h * 0.02, v, base + h * 0.38, h * 0.2, h * 0.13, h * 0.22, accent).detail = true
+      this.dome(u, v, base + h * 0.6, h * 0.068, h * 0.125, accent, 8).detail = true
+      this.box(u + h * 0.09, v, base + h * 0.45, h * 0.13, h * 0.055, h * 0.06, c).detail = true
     }
   }
   /** merlons along a wall top from (u0,v0) to (u1,v1) */

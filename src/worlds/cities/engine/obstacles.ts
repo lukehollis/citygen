@@ -61,6 +61,31 @@ export class Obstacles {
       }
       return
     }
+    if (o.line && (i1 - i0 + 1) * (j1 - j0 + 1) > 16) {
+      const brush = Math.max(1, Math.ceil(pad / CELL))
+      const visited = new Set<number>()
+      for (let e = 1; e < o.line.length; e++) {
+        const a = o.line[e - 1], b = o.line[e]
+        const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (CELL * 0.5)))
+        for (let t = 0; t <= steps; t++) {
+          const x = a[0] + ((b[0] - a[0]) * t) / steps, z = a[1] + ((b[1] - a[1]) * t) / steps
+          const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL)
+          for (let di = -brush; di <= brush; di++) {
+            const ni = ci + di
+            if (ni < i0 || ni > i1) continue
+            for (let dj = -brush; dj <= brush; dj++) {
+              const nj = cj + dj
+              if (nj < j0 || nj > j1) continue
+              const k = this.key(ni, nj)
+              if (visited.has(k)) continue
+              visited.add(k)
+              this.push(this.cells, k, ob)
+            }
+          }
+        }
+      }
+      return
+    }
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) this.push(this.cells, this.key(i, j), ob)
   }
 
@@ -73,10 +98,16 @@ export class Obstacles {
   /** obstacles whose shape covers the point */
   at(p: V2): Obstacle[] {
     const k = this.key(Math.floor(p[0] / CELL), Math.floor(p[1] / CELL))
-    const out: Obstacle[] = [...(this.full.get(k) ?? [])]
-    for (const o of this.cells.get(k) ?? []) {
-      if (p[0] < o.minX || p[0] > o.maxX || p[1] < o.minZ || p[1] > o.maxZ) continue
-      if (covers(o, p)) out.push(o)
+    const fulls = this.full.get(k)
+    const list = this.cells.get(k)
+    if (!fulls && !list) return []
+    const out: Obstacle[] = fulls ? fulls.slice() : []
+    if (list) {
+      for (let i = 0; i < list.length; i++) {
+        const o = list[i]
+        if (p[0] < o.minX || p[0] > o.maxX || p[1] < o.minZ || p[1] > o.maxZ) continue
+        if (covers(o, p)) out.push(o)
+      }
     }
     return out
   }
@@ -92,15 +123,21 @@ export class Obstacles {
     }
     const seen = new Set<Obstacle>()
     const out: Obstacle[] = []
+    const testList = (list: Obstacle[] | undefined) => {
+      if (!list) return
+      for (let idx = 0; idx < list.length; idx++) {
+        const o = list[idx]
+        if (seen.has(o) || (skip && skip(o))) continue
+        seen.add(o)
+        if (maxX < o.minX || minX > o.maxX || maxZ < o.minZ || minZ > o.maxZ) continue
+        if (lineIntersectsObstacle(line, width, o)) out.push(o)
+      }
+    }
     for (let i = Math.floor(minX / CELL); i <= Math.floor(maxX / CELL); i++) {
       for (let j = Math.floor(minZ / CELL); j <= Math.floor(maxZ / CELL); j++) {
         const k = this.key(i, j)
-        for (const o of [...(this.full.get(k) ?? []), ...(this.cells.get(k) ?? [])]) {
-          if (seen.has(o) || (skip && skip(o))) continue
-          seen.add(o)
-          if (maxX < o.minX || minX > o.maxX || maxZ < o.minZ || minZ > o.maxZ) continue
-          if (lineIntersectsObstacle(line, width, o)) out.push(o)
-        }
+        testList(this.full.get(k))
+        testList(this.cells.get(k))
       }
     }
     return out
@@ -116,16 +153,22 @@ export class Obstacles {
     }
     const seen = new Set<Obstacle>()
     const out: Obstacle[] = []
+    const testList = (list: Obstacle[] | undefined) => {
+      if (!list) return
+      for (let idx = 0; idx < list.length; idx++) {
+        const o = list[idx]
+        if (seen.has(o) || (skip && skip(o))) continue
+        seen.add(o)
+        if (maxX < o.minX || minX > o.maxX || maxZ < o.minZ || minZ > o.maxZ) continue
+        if (o.poly && polygonsIntersect(poly, o.poly)) out.push(o)
+        else if (o.line && lineIntersectsPolygon(o.line, (o.width ?? 0) / 2, poly)) out.push(o)
+      }
+    }
     for (let i = Math.floor(minX / CELL); i <= Math.floor(maxX / CELL); i++) {
       for (let j = Math.floor(minZ / CELL); j <= Math.floor(maxZ / CELL); j++) {
         const k = this.key(i, j)
-        for (const o of [...(this.full.get(k) ?? []), ...(this.cells.get(k) ?? [])]) {
-          if (seen.has(o) || (skip && skip(o))) continue
-          seen.add(o)
-          if (maxX < o.minX || minX > o.maxX || maxZ < o.minZ || minZ > o.maxZ) continue
-          if (o.poly && polygonsIntersect(poly, o.poly)) out.push(o)
-          else if (o.line && lineIntersectsPolygon(o.line, (o.width ?? 0) / 2, poly)) out.push(o)
-        }
+        testList(this.full.get(k))
+        testList(this.cells.get(k))
       }
     }
     return out
@@ -151,14 +194,28 @@ export class Obstacles {
     const seen = new Set<Obstacle>()
     for (const p of pts) {
       const k = this.key(Math.floor(p[0] / CELL), Math.floor(p[1] / CELL))
-      const fulls = this.full.get(k) ?? []
-      for (const o of [...fulls, ...(this.cells.get(k) ?? [])]) {
-        if (seen.has(o) || (skip && skip(o))) continue
-        if (!fulls.includes(o) && (p[0] < o.minX || p[0] > o.maxX || p[1] < o.minZ || p[1] > o.maxZ || !covers(o, p))) continue
-        seen.add(o)
-        if (o.life.to <= life.begun) continue // gone before it was built
-        if (o.life.begun <= life.begun) return null // there already
-        end = Math.min(end, o.life.begun) // cleared away for it
+      const fulls = this.full.get(k)
+      if (fulls) {
+        for (let i = 0; i < fulls.length; i++) {
+          const o = fulls[i]
+          if (seen.has(o) || (skip && skip(o))) continue
+          seen.add(o)
+          if (o.life.to <= life.begun) continue
+          if (o.life.begun <= life.begun) return null
+          if (o.life.begun < end) end = o.life.begun
+        }
+      }
+      const list = this.cells.get(k)
+      if (list) {
+        for (let i = 0; i < list.length; i++) {
+          const o = list[i]
+          if (seen.has(o) || (skip && skip(o))) continue
+          if (p[0] < o.minX || p[0] > o.maxX || p[1] < o.minZ || p[1] > o.maxZ || !covers(o, p)) continue
+          seen.add(o)
+          if (o.life.to <= life.begun) continue // gone before it was built
+          if (o.life.begun <= life.begun) return null // there already
+          if (o.life.begun < end) end = o.life.begun // cleared away for it
+        }
       }
     }
     return end > life.from ? end : null

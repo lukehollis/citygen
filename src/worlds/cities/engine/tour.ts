@@ -1,5 +1,6 @@
 // Guided tours for Mused historical cities: loads `/worlds/cities/tours/<slug>.json` for featured cities,
 // or synthesizes a period-accurate resident tour directly from any `CityPlan`.
+import { withBasePath } from '../../../lib/appBasePath'
 import { lang, t } from './i18n'
 import { personFor, regionOf, seedOf } from './society'
 import { eraAt, formatYear, hasTimeline, timelineOf } from './time'
@@ -27,7 +28,7 @@ export type FeaturedTourSlug = (typeof FEATURED_TOUR_SLUGS)[number]
 /** Load a featured city's curated tour JSON from `/worlds/cities/tours/<slug>.json`, falling back to `genericTour(plan)`. */
 export async function loadTour(slug: string | null | undefined, plan: CityPlan): Promise<CityTour | null> {
   if (slug && (FEATURED_TOUR_SLUGS as readonly string[]).includes(slug) && typeof fetch !== 'undefined') {
-    const res = await fetch(`/worlds/cities/tours/${slug}.json`)
+    const res = await fetch(withBasePath(`/worlds/cities/tours/${slug}.json`))
     if (res.ok) {
       const tour = (await res.json()) as CityTour
       if (tour?.stops?.length) return tour

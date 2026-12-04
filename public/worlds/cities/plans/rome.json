@@ -2350,7 +2350,7 @@
         ]
       ],
       "dating": "documented",
-      "dating_note": "Sixtus V's long straight street from Trinit\u00e0 dei Monti over the Quattro Fontane to Santa Maria Maggiore and on toward Santa Croce, 1585-1588",
+      "dating_note": "Sixtus V's long straight street from Trinità dei Monti over the Quattro Fontane to Santa Maria Maggiore and on toward Santa Croce, 1585-1588",
       "surface": "cobble",
       "paved": true,
       "from": 1588
@@ -3578,7 +3578,7 @@
       "paved": true,
       "begun": 1867,
       "dating": "documented",
-      "dating_note": "the first street of the new capital, begun by Monsignor de M\u00e9rode in 1867 and carried down to Piazza Venezia in the 1870s-1880s",
+      "dating_note": "the first street of the new capital, begun by Monsignor de Mérode in 1867 and carried down to Piazza Venezia in the 1870s-1880s",
       "from": 1880
     },
     {
@@ -3644,7 +3644,7 @@
       "paved": true,
       "begun": 1883,
       "dating": "documented",
-      "dating_note": "cut through the Renaissance city from Piazza del Ges\u00f9 to the Tiber in 1883-1890, demolishing hundreds of houses",
+      "dating_note": "cut through the Renaissance city from Piazza del Gesù to the Tiber in 1883-1890, demolishing hundreds of houses",
       "from": 1890
     },
     {
@@ -4165,8 +4165,8 @@
           12.48021
         ],
         [
-          41.89244,
-          12.48162
+          41.892283,
+          12.480932
         ],
         [
           41.89372,
@@ -4531,7 +4531,7 @@
       "material": "tufa",
       "begun": -378,
       "ruin": -80,
-      "to": 300,
+      "to": 100,
       "dating": "documented",
       "dating_note": "ascribed to King Servius Tullius, but the surviving wall of Grotta Oscura tufa was built after the Gallic sack: contracts let by the censors in 378 BC (Livy 6.32.1), repaired 353 and 217 BC; on the Esquiline plateau an earth rampart (agger) with a ditch; obsolete by the late Republic and built over under the Empire, though stretches survive at Termini, on the Aventine and in Piazza Albania; course after Platner's 1911 map",
       "gates": [
@@ -4942,36 +4942,36 @@
           12.50384
         ],
         [
-          41.90799,
-          12.50432
+          41.90806,
+          12.504101
         ],
         [
-          41.90398,
-          12.50715
+          41.908874,
+          12.504101
         ],
         [
-          41.90441,
-          12.50715
+          41.909001,
+          12.507927
         ],
         [
-          41.90486,
-          12.50928
+          41.908874,
+          12.508928
         ],
         [
           41.90531,
-          12.50996
+          12.509966
         ],
         [
-          41.90899,
-          12.50812
+          41.904803,
+          12.509278
         ],
         [
-          41.909,
-          12.50793
+          41.904414,
+          12.507154
         ],
         [
-          41.90809,
-          12.50477
+          41.90398,
+          12.507154
         ],
         [
           41.90263,
@@ -5158,24 +5158,24 @@
           12.51622
         ],
         [
-          41.88759,
-          12.51554
+          41.887543,
+          12.515662
         ],
         [
-          41.8874,
-          12.51536
+          41.887289,
+          12.515517
         ],
         [
-          41.88734,
-          12.51518
+          41.887181,
+          12.515131
         ],
         [
-          41.8874,
-          12.51485
+          41.887271,
+          12.514697
         ],
         [
-          41.88759,
-          12.51469
+          41.887524,
+          12.514504
         ],
         [
           41.88735,
@@ -5814,8 +5814,8 @@
         {
           "name": "Porta Praenestina (Maggiore)",
           "at": [
-            41.891435,
-            12.515186
+            41.891514,
+            12.515276
           ],
           "begun": 271,
           "dating": "documented",
@@ -5881,6 +5881,13 @@
           "begun": 271,
           "dating": "documented",
           "from": 280
+        },
+        {
+          "name": "Porta Labicana (Maggiore)",
+          "at": [
+            41.891378,
+            12.515155
+          ]
         }
       ],
       "cite": [
@@ -6073,7 +6080,23 @@
         "a2-procopius-wars",
         "a5-dey"
       ],
-      "from": 280
+      "from": 280,
+      "gates": [
+        {
+          "name": "Porta Cornelia (Pons Aelius)",
+          "at": [
+            41.901456,
+            12.466475
+          ]
+        },
+        {
+          "name": "Porta Triumphalis (Pons Neronianus)",
+          "at": [
+            41.900814,
+            12.464725
+          ]
+        }
+      ]
     },
     {
       "id": "m1-leonine-wall",
@@ -8633,7 +8656,7 @@
       "trees": 0.05,
       "begun": 1560,
       "dating": "approximate",
-      "dating_note": "the quarter laid out by Pius IV north of the Borgo inside his new walls, 1560s (the 'Citt\u00e0 Pia')",
+      "dating_note": "the quarter laid out by Pius IV north of the Borgo inside his new walls, 1560s (the 'Città Pia')",
       "from": 1565
     },
     {
@@ -8706,7 +8729,7 @@
       "culture": "early_modern",
       "street_pattern": "organic",
       "street_spacing_m": 10,
-      "trees": 0.0,
+      "trees": 0,
       "to": 1888,
       "dating": "approximate",
       "dating_note": "the Jews of Rome were walled into this low, flood-prone corner of the city by Paul IV in 1555; up to 5,000 people lived in its tall, narrow houses until it was abolished in 1870 and demolished 1885-1888 for the embankment and the synagogue",
@@ -16404,7 +16427,7 @@
     },
     {
       "id": "n1-coppede-all-0",
-      "name": "Quartiere Copped\u00e8",
+      "name": "Quartiere Coppedè",
       "points": [
         [
           41.917906,
@@ -45962,7 +45985,7 @@
     },
     {
       "id": "n1-univ-all-0",
-      "name": "Citt\u00e0 universitaria (Sapienza)",
+      "name": "Città universitaria (Sapienza)",
       "points": [
         [
           41.905632,
@@ -47239,7 +47262,7 @@
       "from": 141,
       "dating": "documented",
       "dating_note": "dedicated to the deified Faustina the Elder in 141 and to Antoninus Pius in 161 (CIL VI.1005); church of San Lorenzo in Miranda by the 11th century; rebuilt inside the ancient walls in 1602",
-      "description": "Built by Antoninus Pius for his deified wife Faustina and rededicated to both after his death. It survives almost whole because it became the church of San Lorenzo in Miranda: the Baroque fa\u00e7ade of 1602 stands behind the ancient porch of cipollino columns, still raised above the medieval ground level.",
+      "description": "Built by Antoninus Pius for his deified wife Faustina and rededicated to both after his death. It survives almost whole because it became the church of San Lorenzo in Miranda: the Baroque façade of 1602 stands behind the ancient porch of cipollino columns, still raised above the medieval ground level.",
       "cite": [
         "a-osm",
         "a-platner"
@@ -49475,7 +49498,7 @@
         12.479777
       ],
       "length_m": 62.5,
-      "width_m": 36.0,
+      "width_m": 36,
       "rotation_deg": 45,
       "wikidata": "Q592244",
       "style": "early christian basilica",
@@ -49484,7 +49507,7 @@
       "roof": "gable",
       "begun": 422,
       "dating": "documented",
-      "dating_note": "built by the priest Peter of Illyria under Celestine I (422-432), as the mosaic inscription over the door says; the Dominicans' church from 1219; restored to its early Christian form by Mu\u00f1oz 1914-1919 and Berthier 1936-1937",
+      "dating_note": "built by the priest Peter of Illyria under Celestine I (422-432), as the mosaic inscription over the door says; the Dominicans' church from 1219; restored to its early Christian form by Muñoz 1914-1919 and Berthier 1936-1937",
       "description": "The most perfectly preserved early Christian basilica in Rome, its nave lined with 24 fluted marble columns from an older building and lit by tall windows. Its carved cypress-wood doors include one of the earliest pictures of the Crucifixion.",
       "cite": [
         "a-osm",
@@ -49589,7 +49612,7 @@
       "color": "#8f8b62",
       "begun": -20,
       "dating": "documented",
-      "dating_note": "a dump of an estimated 53 million olive-oil amphorae, mostly from Baetica in Spain, broken and stacked here from the Augustan age to about 260 (Rodr\u00edguez Almeida 1984); about 35 m high, 1 km round",
+      "dating_note": "a dump of an estimated 53 million olive-oil amphorae, mostly from Baetica in Spain, broken and stacked here from the Augustan age to about 260 (Rodríguez Almeida 1984); about 35 m high, 1 km round",
       "description": "An artificial hill made entirely of broken pottery: the oil jars emptied at the river port, which could not be reused, smashed and stacked in neat terraces for 250 years. Grass and trees grew over it; in the Middle Ages it was the scene of the Carnival games.",
       "cite": [
         "a-osm",
@@ -50076,7 +50099,7 @@
       "ruin": 600,
       "to": 1606,
       "dating": "documented",
-      "dating_note": "dedicated with the forum in 97; still nearly whole in the 16th century (Du P\u00e9rac's views) and demolished by Paul V in 1606 for marble for the fountain of the Acqua Paola on the Janiculum",
+      "dating_note": "dedicated with the forum in 97; still nearly whole in the 16th century (Du Pérac's views) and demolished by Paul V in 1606 for marble for the fountain of the Acqua Paola on the Janiculum",
       "description": "Domitian's temple to his patron goddess Minerva at the head of the Forum of Nerva. It survived almost intact until 1606, when Pope Paul V had it pulled down for the marble of his new fountain on the Janiculum.",
       "cite": [
         "a-lanciani-destruction",
@@ -51187,7 +51210,7 @@
         41.908078,
         12.496897
       ],
-      "length_m": 72.0,
+      "length_m": 72,
       "width_m": 64.1,
       "wikidata": "Q1241278",
       "height_m": 16,
@@ -51863,7 +51886,7 @@
       "roof": "gable",
       "to": 110,
       "dating": "approximate",
-      "dating_note": "built by Agrippa in 27-25 BC (Dio 53.27.1; the inscription M\u00b7AGRIPPA\u00b7L\u00b7F\u00b7COS\u00b7TERTIVM\u00b7FECIT was copied onto Hadrian's building); burned 80, restored by Domitian, struck by lightning and burned again in 110 (Jerome, Chron.); its form, and whether it faced north as now, are debated (La Rocca 2015)",
+      "dating_note": "built by Agrippa in 27-25 BC (Dio 53.27.1; the inscription M·AGRIPPA·L·F·COS·TERTIVM·FECIT was copied onto Hadrian's building); burned 80, restored by Domitian, struck by lightning and burned again in 110 (Jerome, Chron.); its form, and whether it faced north as now, are debated (La Rocca 2015)",
       "description": "The first Pantheon, a temple of all the gods that Agrippa built in his new monumental quarter of the Campus Martius. It burned twice; Hadrian replaced it completely but put Agrippa's name back on the front.",
       "cite": [
         "a-dio",
@@ -53090,12 +53113,16 @@
           12.49518
         ],
         [
-          41.8862,
-          12.493
+          41.886041,
+          12.492842
         ],
         [
-          41.8866,
-          12.4905
+          41.886059,
+          12.491515
+        ],
+        [
+          41.886511,
+          12.490393
         ],
         [
           41.887,
@@ -53180,12 +53207,16 @@
           12.48085
         ],
         [
-          41.8985,
-          12.479
+          41.899249,
+          12.480256
         ],
         [
-          41.8975,
-          12.4772
+          41.899249,
+          12.476104
+        ],
+        [
+          41.89753,
+          12.476104
         ]
       ],
       "height_m": 8,
@@ -53390,14 +53421,14 @@
         12.481721
       ],
       "length_m": 52.8,
-      "width_m": 26.0,
+      "width_m": 26,
       "rotation_deg": 304,
       "wikidata": "Q609293",
       "style": "romanesque basilica",
       "towers": 1,
       "height_m": 34,
       "dating": "documented",
-      "dating_note": "a 6th-century diaconia in the loggia of the grain office (statio annonae), rebuilt for the Greek community by Hadrian I (772-795) over the Ara Maxima; campanile and portico under Callixtus II (1123); the Bocca della Verit\u00e0 set in the portico in 1632; restored to its medieval form by Giovenale 1894-1899",
+      "dating_note": "a 6th-century diaconia in the loggia of the grain office (statio annonae), rebuilt for the Greek community by Hadrian I (772-795) over the Ara Maxima; campanile and portico under Callixtus II (1123); the Bocca della Verità set in the portico in 1632; restored to its medieval form by Giovenale 1894-1899",
       "description": "The church of the Greek refugees in Rome, rebuilt by Hadrian I about 782 'in adornment' (kosmidion), with the most elegant Romanesque bell tower in the city. The Mouth of Truth in its portico, a Roman drain cover, was said to bite the hand of a liar.",
       "cite": [
         "a2-krautheimer",
@@ -53419,7 +53450,7 @@
         12.478701
       ],
       "length_m": 23.1,
-      "width_m": 19.0,
+      "width_m": 19,
       "rotation_deg": 215,
       "wikidata": "Q655444",
       "height_m": 14,
@@ -53583,7 +53614,7 @@
         41.898103,
         12.481307
       ],
-      "length_m": 34.0,
+      "length_m": 34,
       "width_m": 26.2,
       "rotation_deg": 254,
       "wikidata": "Q846559",
@@ -53609,7 +53640,7 @@
         41.890257,
         12.478341
       ],
-      "length_m": 52.0,
+      "length_m": 52,
       "width_m": 20.5,
       "rotation_deg": 300,
       "wikidata": "Q1755418",
@@ -53771,7 +53802,7 @@
         41.878617,
         12.485534
       ],
-      "length_m": 40.0,
+      "length_m": 40,
       "width_m": 32.3,
       "rotation_deg": 151,
       "wikidata": "Q1729714",
@@ -54281,7 +54312,7 @@
         12.494769
       ],
       "length_m": 33.6,
-      "width_m": 20.0,
+      "width_m": 20,
       "rotation_deg": 46,
       "wikidata": "Q2223492",
       "height_m": 14,
@@ -54755,7 +54786,7 @@
         41.889619,
         12.480712
       ],
-      "length_m": 13.0,
+      "length_m": 13,
       "width_m": 8.5,
       "rotation_deg": 75,
       "wikidata": "Q56333829",
@@ -54860,7 +54891,7 @@
       "name": "Palazzo Senatorio (the medieval Senate house)",
       "type": "town_hall",
       "length_m": 71.4,
-      "width_m": 49.0,
+      "width_m": 49,
       "footprint": [
         [
           41.893105,
@@ -55730,7 +55761,7 @@
       "material": "travertine",
       "begun": 1538,
       "dating": "documented",
-      "dating_note": "laid out to Michelangelo's design from 1538, when Paul III moved the statue of Marcus Aurelius here from the Lateran; the oval star pavement was finally laid in 1940 from Dup\u00e9rac's engraving",
+      "dating_note": "laid out to Michelangelo's design from 1538, when Paul III moved the statue of Marcus Aurelius here from the Lateran; the oval star pavement was finally laid in 1940 from Dupérac's engraving",
       "description": "Michelangelo's square on the Capitol, turned away from the ancient Forum to face papal Rome, with the bronze Marcus Aurelius at the centre of its star-patterned oval: the first planned square of the Renaissance.",
       "cite": [
         "m1-nibby-1838",
@@ -55822,7 +55853,7 @@
       "name": "Palazzo Senatorio (Michelangelo's front)",
       "type": "town_hall",
       "length_m": 71.4,
-      "width_m": 49.0,
+      "width_m": 49,
       "footprint": [
         [
           41.893105,
@@ -56113,7 +56144,7 @@
         41.893905,
         12.471824
       ],
-      "length_m": 79.0,
+      "length_m": 79,
       "width_m": 72.7,
       "rotation_deg": 48,
       "wikidata": "Q1058475",
@@ -56237,7 +56268,7 @@
       "begun": 1505,
       "dating": "documented",
       "dating_note": "grown from a 15th-century house through the Della Rovere, Aldobrandini and Pamphilj; the facade on the Corso by Gabriele Valvassori 1731-1734; still owned by the family, with its gallery",
-      "description": "A vast palace on the Corso still lived in by the Doria Pamphilj family, with Vel\u00e1zquez's portrait of Innocent X in its gallery.",
+      "description": "A vast palace on the Corso still lived in by the Doria Pamphilj family, with Velázquez's portrait of Innocent X in its gallery.",
       "cite": [
         "m1-nibby-1838",
         "m1-osm",
@@ -56404,7 +56435,7 @@
         41.899001,
         12.487507
       ],
-      "length_m": 73.0,
+      "length_m": 73,
       "width_m": 69.1,
       "rotation_deg": 26,
       "wikidata": "Q935016",
@@ -56549,7 +56580,7 @@
         41.893121,
         12.466675
       ],
-      "length_m": 108.0,
+      "length_m": 108,
       "width_m": 50.2,
       "rotation_deg": 61,
       "wikidata": "Q2517648",
@@ -56631,7 +56662,7 @@
     },
     {
       "id": "m2-monte-pieta",
-      "name": "Palazzo del Monte di Piet\u00e0",
+      "name": "Palazzo del Monte di Pietà",
       "type": "palace",
       "at": [
         41.893815,
@@ -56732,7 +56763,7 @@
       "begun": 1650,
       "dating": "documented",
       "dating_note": "the palace of the family of Clement X, by Giovanni Antonio De Rossi 1650-1676; a medieval house kept inside it because its owner refused to sell",
-      "description": "The palace of Clement X's family on the Ges\u00f9 square, built around the house of an old woman who would not move.",
+      "description": "The palace of Clement X's family on the Gesù square, built around the house of an old woman who would not move.",
       "cite": [
         "m1-nibby-1838",
         "m1-osm",
@@ -56783,7 +56814,7 @@
         12.479117
       ],
       "length_m": 36.8,
-      "width_m": 27.0,
+      "width_m": 27,
       "rotation_deg": 15,
       "wikidata": "Q55076019",
       "height_m": 18,
@@ -57168,7 +57199,7 @@
         12.460711
       ],
       "length_m": 20.6,
-      "width_m": 20.0,
+      "width_m": 20,
       "rotation_deg": 69,
       "wikidata": "Q2295190",
       "height_m": 12,
@@ -57215,13 +57246,13 @@
     },
     {
       "id": "m2-gesu",
-      "name": "Il Ges\u00f9",
+      "name": "Il Gesù",
       "type": "church",
       "at": [
         41.895921,
         12.479807
       ],
-      "length_m": 80.0,
+      "length_m": 80,
       "width_m": 40.6,
       "rotation_deg": 254,
       "wikidata": "Q719794",
@@ -57281,7 +57312,7 @@
         41.898736,
         12.472575
       ],
-      "length_m": 59.0,
+      "length_m": 59,
       "width_m": 36.9,
       "rotation_deg": 177,
       "wikidata": "Q1192577",
@@ -57400,7 +57431,7 @@
         41.899838,
         12.471642
       ],
-      "length_m": 35.0,
+      "length_m": 35,
       "width_m": 20.1,
       "rotation_deg": 223,
       "wikidata": "Q1514683",
@@ -57469,7 +57500,7 @@
       "style": "baroque",
       "towers": 0,
       "dating": "documented",
-      "dating_note": "built for St Philip Neri's Oratorians from 1575 by Matteo da Citt\u00e0 di Castello and Martino Longhi the Elder, facade by Fausto Rughesi 1605-1606; Rubens' altarpieces; Borromini's Oratory next door (1637-1650)",
+      "dating_note": "built for St Philip Neri's Oratorians from 1575 by Matteo da Città di Castello and Martino Longhi the Elder, facade by Fausto Rughesi 1605-1606; Rubens' altarpieces; Borromini's Oratory next door (1637-1650)",
       "description": "The 'new church' of St Philip Neri and his Oratorians, with three paintings by Rubens; the oratorio, the musical form, was born in its oratory.",
       "cite": [
         "m1-armellini",
@@ -57519,7 +57550,7 @@
         12.474253
       ],
       "length_m": 60.6,
-      "width_m": 35.0,
+      "width_m": 35,
       "rotation_deg": 185,
       "wikidata": "Q1424095",
       "height_m": 26,
@@ -57572,7 +57603,7 @@
     },
     {
       "id": "m2-trinita-monti",
-      "name": "Trinit\u00e0 dei Monti",
+      "name": "Trinità dei Monti",
       "type": "church",
       "at": [
         41.906257,
@@ -57667,7 +57698,7 @@
         41.899443,
         12.464739
       ],
-      "length_m": 56.0,
+      "length_m": 56,
       "width_m": 36.9,
       "rotation_deg": 57,
       "wikidata": "Q1629700",
@@ -57933,7 +57964,7 @@
         41.905502,
         12.475873
       ],
-      "length_m": 45.0,
+      "length_m": 45,
       "width_m": 24.5,
       "rotation_deg": 100,
       "wikidata": "Q3671940",
@@ -58026,7 +58057,7 @@
       "culture": "renaissance",
       "begun": 1648,
       "dating": "documented",
-      "dating_note": "Bernini's fountain for Innocent X in the middle of Piazza Navona, 1648-1651, with the Nile, Ganges, Danube and R\u00edo de la Plata round a rock carrying the obelisk from the Circus of Maxentius",
+      "dating_note": "Bernini's fountain for Innocent X in the middle of Piazza Navona, 1648-1651, with the Nile, Ganges, Danube and Río de la Plata round a rock carrying the obelisk from the Circus of Maxentius",
       "description": "Bernini's fountain of the four great rivers of the known continents, their giants lounging on a hollow rock under an Egyptian obelisk.",
       "cite": [
         "m1-nibby-1838",
@@ -58141,7 +58172,7 @@
     },
     {
       "id": "m2-mose",
-      "name": "Fontana del Mos\u00e8 (dell'Acqua Felice)",
+      "name": "Fontana del Mosè (dell'Acqua Felice)",
       "type": "fountain",
       "at": [
         41.904421,
@@ -58324,7 +58355,7 @@
         12.504805
       ],
       "length_m": 3.1,
-      "width_m": 3.0,
+      "width_m": 3,
       "wikidata": "Q645181",
       "height_m": 32.2,
       "material": "granite",
@@ -58372,7 +58403,7 @@
         12.473084
       ],
       "length_m": 2.2,
-      "width_m": 2.0,
+      "width_m": 2,
       "wikidata": "Q3348561",
       "height_m": 16.5,
       "material": "granite",
@@ -58459,7 +58490,7 @@
     },
     {
       "id": "m2-obelisk-sallustiano",
-      "name": "Sallustian Obelisk (Trinit\u00e0 dei Monti)",
+      "name": "Sallustian Obelisk (Trinità dei Monti)",
       "type": "obelisk",
       "at": [
         41.906155,
@@ -58472,7 +58503,7 @@
       "material": "granite",
       "culture": "renaissance",
       "dating": "documented",
-      "dating_note": "a Roman imitation of an Egyptian obelisk from the Gardens of Sallust, raised before Trinit\u00e0 dei Monti by Pius VI in 1789",
+      "dating_note": "a Roman imitation of an Egyptian obelisk from the Gardens of Sallust, raised before Trinità dei Monti by Pius VI in 1789",
       "description": "A Roman copy of an Egyptian obelisk, with hieroglyphs copied from the Flaminio obelisk, at the top of the Spanish Steps.",
       "cite": [
         "m1-osm",
@@ -58753,7 +58784,7 @@
     },
     {
       "id": "m2-spanish-steps",
-      "name": "Spanish Steps (Scalinata di Trinit\u00e0 dei Monti)",
+      "name": "Spanish Steps (Scalinata di Trinità dei Monti)",
       "type": "stairs",
       "at": [
         41.90601,
@@ -58765,7 +58796,7 @@
       "culture": "renaissance",
       "begun": 1723,
       "dating": "documented",
-      "dating_note": "built by Francesco De Sanctis 1723-1725 with French money from a bequest of \u00c9tienne Gueffier, linking the Spanish embassy below to the French church of Trinit\u00e0 dei Monti above",
+      "dating_note": "built by Francesco De Sanctis 1723-1725 with French money from a bequest of Étienne Gueffier, linking the Spanish embassy below to the French church of Trinità dei Monti above",
       "description": "The grand curving stair of 135 steps between the Spanish square and the French church, the most famous meeting place of Rome.",
       "cite": [
         "m1-nibby-1838",
@@ -59848,7 +59879,7 @@
         12.490067
       ],
       "length_m": 102.4,
-      "width_m": 64.0,
+      "width_m": 64,
       "rotation_deg": 228,
       "wikidata": "Q2579612",
       "height_m": 22,
@@ -59950,7 +59981,7 @@
         12.495459
       ],
       "length_m": 80.5,
-      "width_m": 63.0,
+      "width_m": 63,
       "rotation_deg": 152,
       "wikidata": "Q1050350",
       "height_m": 26,
@@ -60048,7 +60079,7 @@
         41.90594,
         12.49791
       ],
-      "length_m": 304.0,
+      "length_m": 304,
       "width_m": 125.3,
       "rotation_deg": 138,
       "wikidata": "Q2047643",
@@ -60098,7 +60129,7 @@
         12.482265
       ],
       "length_m": 156.2,
-      "width_m": 89.0,
+      "width_m": 89,
       "rotation_deg": 210,
       "wikidata": "Q1492387",
       "height_m": 22,
@@ -60141,7 +60172,7 @@
     },
     {
       "id": "n2-citta-universitaria",
-      "name": "Citt\u00e0 universitaria (Sapienza)",
+      "name": "Città universitaria (Sapienza)",
       "type": "university",
       "rotation_deg": 270,
       "at": [
@@ -60321,7 +60352,7 @@
         12.488348
       ],
       "length_m": 193.1,
-      "width_m": 135.0,
+      "width_m": 135,
       "rotation_deg": 133,
       "wikidata": "Q3890078",
       "height_m": 30,
@@ -60345,7 +60376,7 @@
         41.903596,
         12.468787
       ],
-      "length_m": 92.0,
+      "length_m": 92,
       "width_m": 77.4,
       "rotation_deg": 157,
       "wikidata": "Q101252374",
@@ -60370,7 +60401,7 @@
         41.896453,
         12.483134
       ],
-      "length_m": 69.0,
+      "length_m": 69,
       "width_m": 58.1,
       "rotation_deg": 71,
       "wikidata": "Q58331534",
@@ -60389,13 +60420,13 @@
     },
     {
       "id": "n2-sacro-cuore-castro",
-      "name": "Sacro Cuore di Ges\u00f9 a Castro Pretorio",
+      "name": "Sacro Cuore di Gesù a Castro Pretorio",
       "type": "church",
       "at": [
         41.902715,
         12.502629
       ],
-      "length_m": 72.0,
+      "length_m": 72,
       "width_m": 24.9,
       "rotation_deg": 228,
       "wikidata": "Q2177355",
@@ -60604,7 +60635,7 @@
         12.466091
       ],
       "length_m": 129.2,
-      "width_m": 20.0,
+      "width_m": 20,
       "rotation_deg": 354,
       "wikidata": "Q801374",
       "height_m": 12,
@@ -60850,7 +60881,7 @@
         12.497461
       ],
       "length_m": 2.1,
-      "width_m": 2.0,
+      "width_m": 2,
       "wikidata": "Q3348579",
       "height_m": 6.3,
       "begun": 1887,
@@ -61610,7 +61641,7 @@
       ],
       "to": 1885,
       "dating": "approximate",
-      "dating_note": "the garden of Cardinal Ludovico Ludovisi laid out by Le N\u00f4tre's predecessors from 1622, the most admired of Rome; sold and built over 1885-1890",
+      "dating_note": "the garden of Cardinal Ludovico Ludovisi laid out by Le Nôtre's predecessors from 1622, the most admired of Rome; sold and built over 1885-1890",
       "from": 1622
     },
     {
@@ -64007,7 +64038,7 @@
     {
       "id": "m3-map-falda",
       "kind": "old_map",
-      "title": "Giovanni Battista Falda, Nuova pianta et alzata della citt\u00e0 di Roma (1676)",
+      "title": "Giovanni Battista Falda, Nuova pianta et alzata della città di Roma (1676)",
       "year": 1676,
       "url": "https://mapwarper.net/maps/tile/42485/{z}/{x}/{y}.png",
       "attribution": "Falda 1676, georeferenced on Map Warper",
@@ -64677,7 +64708,7 @@
         "to": 1600,
         "culture": "renaissance",
         "base_map": "m3-map-bufalini",
-        "summary": "After the Sack the popes rebuilt Rome as the capital of the Counter-Reformation: Paul III and Michelangelo's Campidoglio and Palazzo Farnese, the Ghetto of 1555, Pius IV's Porta Pia and Via Pia, the Ges\u00f9, Gregory XIII's Quirinal, and Sixtus V's straight streets, obelisks and Acqua Felice (1585-90). The great flood of 1598 closed the century; villas with stone pines, cypresses and holm oaks filled the hills inside the walls.",
+        "summary": "After the Sack the popes rebuilt Rome as the capital of the Counter-Reformation: Paul III and Michelangelo's Campidoglio and Palazzo Farnese, the Ghetto of 1555, Pius IV's Porta Pia and Via Pia, the Gesù, Gregory XIII's Quirinal, and Sixtus V's straight streets, obelisks and Acqua Felice (1585-90). The great flood of 1598 closed the century; villas with stone pines, cypresses and holm oaks filled the hills inside the walls.",
         "countryside": {
           "field": 0.28,
           "pasture": 0.3,
@@ -64725,7 +64756,7 @@
         "to": 1700,
         "culture": "early_modern",
         "base_map": "m3-map-falda",
-        "summary": "The century of Paul V (Acqua Paola, Palazzo Borghese, the nave and fa\u00e7ade of St Peter's), Urban VIII (Palazzo Barberini, the Janiculum walls), Innocent X (Piazza Navona) and Alexander VII (Bernini's colonnade, the twin churches of Piazza del Popolo). Bernini, Borromini and Pietro da Cortona remade churches, squares and fountains; the plague of 1656 killed thousands; the city grew to some 135,000-150,000 people.",
+        "summary": "The century of Paul V (Acqua Paola, Palazzo Borghese, the nave and façade of St Peter's), Urban VIII (Palazzo Barberini, the Janiculum walls), Innocent X (Piazza Navona) and Alexander VII (Bernini's colonnade, the twin churches of Piazza del Popolo). Bernini, Borromini and Pietro da Cortona remade churches, squares and fountains; the plague of 1656 killed thousands; the city grew to some 135,000-150,000 people.",
         "countryside": {
           "field": 0.28,
           "pasture": 0.31,
@@ -64773,7 +64804,7 @@
         "to": 1798,
         "culture": "early_modern",
         "base_map": "m3-map-nolli",
-        "summary": "The Rome of the Grand Tour and of Nolli's map (1748): the Porto di Ripetta (1704), the Spanish Steps (1723-25), the Trevi Fountain (1732-62), the fa\u00e7ades of the Lateran (1735) and S. Maria Maggiore (1743), Villa Albani and the Vatican museums. The city of about 150,000-165,000 people still filled only the low ground in the Tiber bend; vineyards and villas covered the hills inside the walls.",
+        "summary": "The Rome of the Grand Tour and of Nolli's map (1748): the Porto di Ripetta (1704), the Spanish Steps (1723-25), the Trevi Fountain (1732-62), the façades of the Lateran (1735) and S. Maria Maggiore (1743), Villa Albani and the Vatican museums. The city of about 150,000-165,000 people still filled only the low ground in the Tiber bend; vineyards and villas covered the hills inside the walls.",
         "countryside": {
           "field": 0.29,
           "pasture": 0.31,
@@ -64916,7 +64947,7 @@
         "from": 1922,
         "to": 1944,
         "culture": "modern",
-        "summary": "Mussolini's Rome of 'sventramenti': the quarters around the Capitol, the Forum and the Borgo were demolished for Via dell'Impero, Via del Mare and Via della Conciliazione; the Citt\u00e0 universitaria, the Foro Mussolini and EUR were built, and the poor were moved to outlying borgate. The city passed a million people in the 1930s; the war brought the bombing of San Lorenzo (1943) and the German occupation.",
+        "summary": "Mussolini's Rome of 'sventramenti': the quarters around the Capitol, the Forum and the Borgo were demolished for Via dell'Impero, Via del Mare and Via della Conciliazione; the Città universitaria, the Foro Mussolini and EUR were built, and the poor were moved to outlying borgate. The city passed a million people in the 1930s; the war brought the bombing of San Lorenzo (1943) and the German occupation.",
         "countryside": {
           "field": 0.28,
           "pasture": 0.25,
@@ -64961,7 +64992,7 @@
         "from": 1944,
         "to": 1975,
         "culture": "modern",
-        "summary": "From the liberation of 4 June 1944 the city grew faster than ever: the palazzine and apartment blocks of the building boom covered the Campagna in every direction, often by speculation; the Olympic Games of 1960 left the Flaminio stadium, the Palazzetto dello Sport and the Olympic Village; Cinecitt\u00e0 and Via Veneto made it the city of La Dolce Vita. Rome passed two and a half million people.",
+        "summary": "From the liberation of 4 June 1944 the city grew faster than ever: the palazzine and apartment blocks of the building boom covered the Campagna in every direction, often by speculation; the Olympic Games of 1960 left the Flaminio stadium, the Palazzetto dello Sport and the Olympic Village; Cinecittà and Via Veneto made it the city of La Dolce Vita. Rome passed two and a half million people.",
         "countryside": {
           "field": 0.22,
           "pasture": 0.15,
@@ -65236,7 +65267,7 @@
         "low": 600000,
         "high": 900000,
         "source": "a-lancon",
-        "note": "Lan\u00e7on (2000), from the food doles, before Alaric's sieges."
+        "note": "Lançon (2000), from the food doles, before Alaric's sieges."
       },
       {
         "year": 419,
@@ -65244,7 +65275,7 @@
         "low": 400000,
         "high": 600000,
         "source": "a-lancon",
-        "note": "Lan\u00e7on (2000): after the siege and sack of 408-410 and despite returns (14,000 newcomers counted in 414: Olympiodorus fr. 25)."
+        "note": "Lançon (2000): after the siege and sack of 408-410 and despite returns (14,000 newcomers counted in 414: Olympiodorus fr. 25)."
       },
       {
         "year": 452,
@@ -65536,14 +65567,14 @@
       },
       {
         "year": 2030,
-        "value": 2732000.0,
+        "value": 2732000,
         "projection": true,
         "source": "n2-un-wup-2025",
         "note": "projection: the 2021 census of the comune scaled by the UN World Urbanization Prospects (2025) for Rome's urban area, which falls by 0.6% from 2025 to 2030; no published projection reaches 2100"
       },
       {
         "year": 2050,
-        "value": 2624000.0,
+        "value": 2624000,
         "projection": true,
         "source": "n2-un-wup-2025",
         "note": "projection: the 2021 census of the comune scaled by the UN World Urbanization Prospects (2025) for Rome's urban area, which falls by 4.5% from 2025 to 2050; no published projection reaches 2100"
@@ -66251,7 +66282,7 @@
         "year": 1257,
         "title": "Brancaleone pulls down the barons' towers",
         "kind": "destruction",
-        "summary": "The Bolognese senator Brancaleone degli Andal\u00f2 had some 140 towers of the baronial families demolished.",
+        "summary": "The Bolognese senator Brancaleone degli Andalò had some 140 towers of the baronial families demolished.",
         "cite": [
           "m1-gregorovius"
         ]
@@ -66494,7 +66525,7 @@
           12.48294
         ],
         "radius_m": 80,
-        "summary": "Paul III had the bronze Marcus Aurelius moved from the Lateran to the Capitol, and Michelangelo designed the square, the fa\u00e7ades of its palaces and the cordonata around it.",
+        "summary": "Paul III had the bronze Marcus Aurelius moved from the Lateran to the Capitol, and Michelangelo designed the square, the façades of its palaces and the cordonata around it.",
         "features": [
           "m2-piazza-campidoglio",
           "m2-palazzo-conservatori",
@@ -66701,7 +66732,7 @@
           12.48278
         ],
         "radius_m": 60,
-        "summary": "Francesco De Sanctis' stairway from Piazza di Spagna to Trinit\u00e0 dei Monti was finished.",
+        "summary": "Francesco De Sanctis' stairway from Piazza di Spagna to Trinità dei Monti was finished.",
         "features": [
           "m2-spanish-steps"
         ],
@@ -67186,7 +67217,7 @@
         "year": 2050,
         "title": "A hotter, drier city",
         "kind": "projection",
-        "summary": "A projection: at 2 \u00b0C of global warming the IPCC expects more drought, aridity and fire weather in the Mediterranean, and less summer rain; the UN expects Rome's population to have fallen by about 4.5% from 2025.",
+        "summary": "A projection: at 2 °C of global warming the IPCC expects more drought, aridity and fire weather in the Mediterranean, and less summer rain; the UN expects Rome's population to have fallen by about 4.5% from 2025.",
         "cite": [
           "n2-ipcc-ar6-europe",
           "n2-un-wup-2025"
@@ -67304,7 +67335,7 @@
     },
     {
       "id": "a-lo-cascio",
-      "title": "Le procedure di recensus dalla tarda repubblica al tardo antico e il calcolo della popolazione di Roma, in La Rome imp\u00e9riale: d\u00e9mographie et logistique (CEFR 230)",
+      "title": "Le procedure di recensus dalla tarda repubblica al tardo antico e il calcolo della popolazione di Roma, in La Rome impériale: démographie et logistique (CEFR 230)",
       "kind": "scholarship",
       "author": "Elio Lo Cascio",
       "year": 1997,
@@ -67313,7 +67344,7 @@
     },
     {
       "id": "a-bmcr-rome-imperiale",
-      "title": "Review of La Rome imp\u00e9riale: d\u00e9mographie et logistique (BMCR 2000.02.08)",
+      "title": "Review of La Rome impériale: démographie et logistique (BMCR 2000.02.08)",
       "kind": "scholarship",
       "author": "Rabun Taylor",
       "year": 2000,
@@ -67380,7 +67411,7 @@
       "id": "a-lancon",
       "title": "Rome in Late Antiquity: Everyday Life and Urban Change, AD 312-609",
       "kind": "scholarship",
-      "author": "Bertrand Lan\u00e7on",
+      "author": "Bertrand Lançon",
       "year": 2000,
       "note": "Population from the food doles: 800,000 in 408, 500,000 by 419 (as summarised in Wikipedia, 'Sack of Rome (410)', used only as a finding aid).",
       "background": true
@@ -67560,7 +67591,7 @@
       "title": "Liber Pontificalis",
       "kind": "ancient_text",
       "year": 891,
-      "note": "Papal biographies compiled from the 6th century; passages as given in Platner & Ashby, Krautheimer and H\u00fclsen.",
+      "note": "Papal biographies compiled from the 6th century; passages as given in Platner & Ashby, Krautheimer and Hülsen.",
       "background": true
     },
     {
@@ -67589,7 +67620,7 @@
     },
     {
       "id": "a2-pensabene",
-      "title": "Scavi del Palatino I: l'area sud-occidentale del Palatino tra l'et\u00e0 protostorica e il IV secolo a.C.",
+      "title": "Scavi del Palatino I: l'area sud-occidentale del Palatino tra l'età protostorica e il IV secolo a.C.",
       "kind": "excavation",
       "author": "Patrizio Pensabene and Stefano Falzone (eds.)",
       "year": 2001,
@@ -67608,7 +67639,7 @@
       "id": "a2-rodriguez-almeida",
       "title": "Il Monte Testaccio: ambiente, storia, materiali",
       "kind": "excavation",
-      "author": "Emilio Rodr\u00edguez Almeida",
+      "author": "Emilio Rodríguez Almeida",
       "year": 1984,
       "background": true
     },
@@ -67728,7 +67759,7 @@
     },
     {
       "id": "a5-cifani",
-      "title": "Architettura romana arcaica: edilizia e societ\u00e0 tra monarchia e repubblica",
+      "title": "Architettura romana arcaica: edilizia e società tra monarchia e repubblica",
       "kind": "scholarship",
       "author": "Gabriele Cifani",
       "year": 2008,
@@ -67792,7 +67823,7 @@
       "id": "m1-huelsen",
       "title": "Le chiese di Roma nel Medio Evo: cataloghi ed appunti",
       "kind": "reference",
-      "author": "Christian H\u00fclsen",
+      "author": "Christian Hülsen",
       "year": 1927,
       "url": "https://penelope.uchicago.edu/Thayer/I/Gazetteer/Places/Europe/Italy/Lazio/Roma/Rome/churches/_Texts/Huelsen/HUECHI*/home.html",
       "note": "The medieval church catalogues (Einsiedeln, Cencius 1192, Turin c. 1320) and first attestations, LacusCurtius transcription.",
@@ -67828,9 +67859,9 @@
     },
     {
       "id": "m1-hubert",
-      "title": "Espace urbain et habitat \u00e0 Rome du Xe si\u00e8cle \u00e0 la fin du XIIIe si\u00e8cle",
+      "title": "Espace urbain et habitat à Rome du Xe siècle à la fin du XIIIe siècle",
       "kind": "scholarship",
-      "author": "\u00c9tienne Hubert",
+      "author": "Étienne Hubert",
       "year": 1990,
       "background": true
     },
@@ -67887,7 +67918,7 @@
       "author": "Wikipedia contributors",
       "year": 2026,
       "url": "https://it.wikipedia.org",
-      "note": "Used to find dates and the literature; dates were checked against Armellini, H\u00fclsen and Nibby where they cover the building.",
+      "note": "Used to find dates and the literature; dates were checked against Armellini, Hülsen and Nibby where they cover the building.",
       "consulted": true
     },
     {
@@ -67895,7 +67926,7 @@
       "title": "Liber Pontificalis (ed. L. Duchesne, 1886-1892)",
       "kind": "ancient_text",
       "year": 1886,
-      "note": "The papal biographies, cited as quoted by Armellini, H\u00fclsen and Krautheimer.",
+      "note": "The papal biographies, cited as quoted by Armellini, Hülsen and Krautheimer.",
       "background": true
     },
     {
@@ -67919,7 +67950,7 @@
     },
     {
       "id": "m2-falda",
-      "title": "Nuova pianta et alzata della citt\u00e0 di Roma (Falda map), georeferenced on Map Warper (map 42485)",
+      "title": "Nuova pianta et alzata della città di Roma (Falda map), georeferenced on Map Warper (map 42485)",
       "kind": "map",
       "author": "Giovanni Battista Falda",
       "year": 1676,
@@ -67946,7 +67977,7 @@
     },
     {
       "id": "m2-frommel",
-      "title": "Der r\u00f6mische Palastbau der Hochrenaissance",
+      "title": "Der römische Palastbau der Hochrenaissance",
       "kind": "scholarship",
       "author": "Christoph Luitpold Frommel",
       "year": 1973,
@@ -68158,7 +68189,7 @@
     },
     {
       "id": "m3-monografia-1878",
-      "title": "Monografia della citt\u00e0 di Roma e della Campagna Romana, vol. 2: Popolazione di Roma",
+      "title": "Monografia della città di Roma e della Campagna Romana, vol. 2: Popolazione di Roma",
       "kind": "dataset",
       "author": "Ministero di Agricoltura, Industria e Commercio",
       "year": 1878,
@@ -68182,7 +68213,7 @@
       "kind": "archive",
       "author": "Domenico Gnoli",
       "year": 1894,
-      "note": "Archivio della R. Societ\u00e0 romana di storia patria 17 (1894).",
+      "note": "Archivio della R. Società romana di storia patria 17 (1894).",
       "background": true
     },
     {
@@ -68195,7 +68226,7 @@
     },
     {
       "id": "m3-tognetti",
-      "title": "Review of C. Wickham, Roma medievale. Crisi e stabilit\u00e0 di una citt\u00e0, 900-1150 (Viella, 2013)",
+      "title": "Review of C. Wickham, Roma medievale. Crisi e stabilità di una città, 900-1150 (Viella, 2013)",
       "kind": "scholarship",
       "author": "Sergio Tognetti",
       "url": "https://www.viella.it/download/3028/1f144e4e0c70/recensione_tognetti.pdf",
@@ -68299,7 +68330,7 @@
       "author": "IPCC",
       "year": 2021,
       "url": "https://www.ipcc.ch/report/ar6/wg1/downloads/factsheets/IPCC_AR6_WGI_Regional_Fact_Sheet_Europe.pdf",
-      "note": "Mediterranean: observed increase in droughts; projected increase in aridity and fire weather at 2 \u00b0C and above; summer precipitation decrease.",
+      "note": "Mediterranean: observed increase in droughts; projected increase in aridity and fire weather at 2 °C and above; summer precipitation decrease.",
       "consulted": true
     },
     {

@@ -1,6 +1,7 @@
-/* Time Machine modal: layout only. Colour, texture and type come from the HUD theme (the --rh-* variables and the
-   rh-frame / rh-btn / rh-well / rh-chip / rh-title classes); the :where() block at the foot is a zero-specificity
-   safety net for when those are not there. */
+/* The time control: a reduced Rome that grows and changes as the years run, with two slabs over it in the
+   dark Roman kit (rome-hud.css). Top left, the reading: the year, the age, the city in one line and what has
+   just happened. Along the foot, one slab: the controls in a row above the strip of the ages (the ages, the
+   population as a thin line, a mark for every recorded event, the years, and the hand). */
 
 .tm-root {
   position: fixed;
@@ -9,11 +10,28 @@
   overflow: hidden;
   outline: none;
   user-select: none;
-  color: var(--rh-ink, #f7ece0);
-  font-family: var(--rh-font-body, inherit);
+  color: var(--rh-ink, #f4ebdc);
+  font: 400 15.5px/1.4 var(--rh-font-body, Georgia, serif);
   background:
     radial-gradient(120% 85% at 50% 34%, #f4e7cd 0%, #e0cba9 26%, #a08c7c 58%, transparent 100%),
-    color-mix(in srgb, var(--rh-surface, #2a2228) 82%, #000);
+    #170b09;
+}
+
+/* Over the real city: nothing of its own is drawn behind the cards, and the city under them
+   still takes the pointer (drag to look round it, scroll to zoom). */
+.tm-root--live {
+  background: none;
+  pointer-events: none;
+}
+
+.tm-root--live :is(.tm-read, .tm-slab) {
+  pointer-events: auto;
+}
+
+.tm-building {
+  margin-top: 8px !important;
+  color: var(--rh-accent, #d9b062);
+  font-style: italic;
 }
 
 .tm-stage,
@@ -38,7 +56,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse at 50% 40%, transparent 52%, rgba(18, 12, 16, 0.5) 100%);
+  background: radial-gradient(ellipse at 50% 40%, transparent 52%, rgba(12, 6, 4, 0.5) 100%);
 }
 
 .tm-failed {
@@ -47,454 +65,345 @@
   left: 50%;
   width: min(28rem, calc(100vw - 3rem));
   margin: 0;
-  padding: 0.8rem 1rem;
-  transform: translate(-50%, -50%);
-  border-radius: var(--rh-radius, 0.75rem);
-  background: var(--rh-surface, rgba(34, 27, 29, 0.9));
+  padding: 12px 16px;
+  border: 1px solid var(--rh-edge, rgba(217, 176, 98, 0.45));
+  border-radius: 2px;
+  background: var(--rh-ground, rgba(23, 11, 9, 0.9));
   text-align: center;
-  font-size: 0.9rem;
-  line-height: 1.45;
+  transform: translate(-50%, -50%);
 }
 
-.tm-inner {
-  padding: 0.55rem 0.7rem;
-}
+/* --- the reading, top left ------------------------------------------------------------------------------------- */
 
-/* --- the year, top left ---------------------------------------------------------------------------------------- */
-
-.tm-readout {
+.tm-read {
   position: absolute;
-  top: 0.9rem;
-  left: 0.9rem;
-  width: min(21rem, calc(100vw - 5.4rem));
+  left: 14px;
+  top: 14px;
+  width: min(340px, calc(100vw - 28px));
+  padding: 14px 16px;
+}
+
+.tm-read p {
+  margin: 0;
 }
 
 .tm-kicker {
-  margin: 0;
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
+  font: 700 12px/1 var(--rh-font-display, inherit);
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--rh-ink-dim, #d4bfb0);
 }
 
 .tm-year {
-  margin: 0.1rem 0 0;
-  font-family: var(--rh-font-display, inherit);
-  font-size: clamp(2rem, 4.4vw, 3.2rem);
-  font-weight: 700;
-  line-height: 1.02;
+  margin: 4px 0 2px;
+  color: var(--rh-accent, #d9b062);
+  font: 700 42px/1.05 var(--rh-font-display, inherit);
+  letter-spacing: 0.08em;
   font-variant-numeric: tabular-nums;
 }
 
 .tm-era-name {
-  margin: 0.25rem 0 0;
-  font-size: 0.92rem;
-  font-weight: 600;
-  line-height: 1.25;
-  color: var(--rh-accent, #f0a45d);
+  font-weight: 700;
 }
 
-.tm-people {
-  margin: 0.3rem 0 0;
-  font-size: 0.86rem;
-  color: var(--rh-ink-dim, #d4bfb0);
+.tm-read .tm-figures {
+  margin-top: 6px;
   font-variant-numeric: tabular-nums;
 }
 
-.tm-people strong {
-  color: var(--rh-ink, #f7ece0);
-}
-
-.tm-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-  margin-top: 0.5rem;
-  font-size: 0.72rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.tm-era-summary {
-  display: -webkit-box;
-  margin: 0.55rem 0 0;
-  overflow: hidden;
-  font-size: 0.76rem;
-  line-height: 1.42;
-  color: var(--rh-ink-dim, #d4bfb0);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-  line-clamp: 4;
-}
-
-/* --- the chronicle, top right ---------------------------------------------------------------------------------- */
-
-.tm-chronicle {
-  position: absolute;
-  top: 0.9rem;
-  right: 4rem;
-  width: min(22rem, 32vw);
-}
-
-.tm-chronicle-title {
-  margin: 0 0 0.4rem;
-  font-family: var(--rh-font-display, inherit);
-  font-size: 0.86rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
+/* what has just happened: rows under a hairline, never a box of their own */
 .tm-events {
-  display: grid;
-  gap: 0.15rem;
-  max-height: min(36vh, 19rem);
-  margin: 0;
-  padding: 0.3rem;
-  overflow-y: auto;
+  margin: 12px 0 0;
+  padding: 4px 0 0;
+  border-top: 1px solid var(--rh-line, rgba(217, 176, 98, 0.2));
   list-style: none;
-}
-
-.tm-empty {
-  margin: 0;
-  padding: 0.55rem 0.65rem;
-  font-size: 0.78rem;
-  line-height: 1.4;
-  color: var(--rh-ink-dim, #d4bfb0);
 }
 
 .tm-event {
   display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 0.5rem;
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
   width: 100%;
-  padding: 0.3rem 0.45rem 0.3rem 0.55rem;
+  padding: 4px 0;
   border: 0;
-  border-left: 3px solid currentColor;
-  border-radius: 0.3rem;
-  background: transparent;
+  background: none;
+  color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  color: var(--rh-ink-dim, #d4bfb0);
-}
-
-.tm-event:hover,
-.tm-event:focus-visible {
-  background: color-mix(in srgb, var(--rh-ink, #f7ece0) 10%, transparent);
-}
-
-.tm-event:focus-visible {
-  outline: 2px solid var(--rh-accent, #f0a45d);
-  outline-offset: 1px;
-}
-
-.tm-event--bad {
-  color: var(--rh-bad, #e2603c);
-}
-
-.tm-event--build {
-  color: var(--rh-accent, #f0c15a);
-}
-
-.tm-event--flood {
-  color: #58a8de;
 }
 
 .tm-event-year {
-  font-size: 0.74rem;
-  font-weight: 700;
+  color: var(--rh-accent, #d9b062);
+  font: 700 12.5px/1.6 var(--rh-font-display, inherit);
+  letter-spacing: 0.04em;
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+}
+
+.tm-event--bad .tm-event-year {
+  color: var(--rh-red, #e0694d);
 }
 
 .tm-event-title {
-  font-size: 0.78rem;
+  font-size: 14.5px;
   line-height: 1.3;
-  color: var(--rh-ink, #f7ece0);
 }
 
-.tm-event-summary {
-  grid-column: 1 / -1;
-  margin-top: 0.2rem;
-  font-size: 0.72rem;
-  line-height: 1.4;
-  color: var(--rh-ink-dim, #d4bfb0);
+.tm-event:hover .tm-event-title,
+.tm-event:focus-visible .tm-event-title {
+  color: var(--rh-accent, #d9b062);
 }
 
-.tm-root .tm-close {
-  position: absolute;
-  top: 0.9rem;
-  right: 0.9rem;
-  display: grid;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  padding: 0;
+.tm-event:focus-visible {
+  outline: 2px solid var(--rh-accent, #d9b062);
+  outline-offset: 2px;
 }
 
 /* --- the timeline, along the foot ------------------------------------------------------------------------------ */
 
-.tm-console {
+.tm-slab {
   position: absolute;
-  bottom: 0.8rem;
-  left: 50%;
-  width: min(80rem, calc(100vw - 1.6rem));
-  transform: translateX(-50%);
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  padding: 12px 16px 10px;
 }
 
-.tm-bar {
+.tm-top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
+  gap: 6px;
 }
 
 .tm-transport,
 .tm-speeds {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 4px;
+}
+
+.tm-speeds {
+  margin-left: 12px;
+}
+
+.tm-sp {
+  flex: 1;
+}
+
+.tm-root .rh-btn {
+  background: none;
+}
+
+.tm-root .rh-btn--primary,
+.tm-root .rh-btn[aria-pressed="true"] {
+  background: var(--rh-accent, #d9b062);
 }
 
 .tm-root .tm-ibtn {
   display: grid;
   place-items: center;
-  width: 2.4rem;
-  min-width: 2.4rem;
-  height: 2.4rem;
+  width: 34px;
+  min-width: 34px;
+  height: 30px;
   padding: 0;
 }
 
-.tm-root .tm-ibtn--play {
-  width: 3rem;
-  min-width: 3rem;
+.tm-root .tm-ibtn svg {
+  width: 15px;
+  height: 15px;
 }
 
 .tm-root .tm-speed {
-  min-width: 2.3rem;
-  height: 2rem;
-  padding: 0 0.45rem;
-  font-size: 0.8rem;
+  min-width: 30px;
+  min-height: 26px;
+  padding: 0 7px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 
 .tm-speed-unit {
-  margin-left: 0.3rem;
-  font-size: 0.72rem;
+  margin-left: 6px;
+  color: var(--rh-ink-dim, #b9ab95);
+  font-size: 13.5px;
+  font-style: italic;
   white-space: nowrap;
-  color: var(--rh-ink-dim, #d4bfb0);
-}
-
-.tm-actions {
-  display: flex;
-  flex: 1 1 18rem;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.4rem 0.5rem;
 }
 
 .tm-note {
-  font-size: 0.72rem;
-  line-height: 1.3;
-  color: var(--rh-ink-dim, #d4bfb0);
+  margin-right: 6px;
+  color: var(--rh-ink-dim, #b9ab95);
+  font-size: 13.5px;
+  font-style: italic;
 }
 
 .tm-root .tm-enter {
   font-weight: 700;
-  white-space: nowrap;
 }
 
-.tm-track {
+/* the strip: ages, population, events, years. The hand's year rides in the lane above it. */
+.tm-strip {
   position: relative;
-  height: 5.6rem;
-  margin-top: 1.9rem;
+  height: 112px;
+  margin-top: 36px;
   cursor: ew-resize;
   touch-action: none;
 }
 
-.tm-track:focus-within .tm-track-bed {
-  outline: 2px solid var(--rh-accent, #f0a45d);
-  outline-offset: 2px;
-}
-
-.tm-track-bed {
-  position: absolute;
-  inset: 0;
-}
-
 .tm-eras {
   position: absolute;
-  top: 0.25rem;
-  right: 0.25rem;
-  left: 0.25rem;
-  height: 1.35rem;
-  overflow: hidden;
-  border-radius: 0.25rem;
-  pointer-events: none;
+  inset: 0 0 auto 0;
+  height: 28px;
+  border-top: 1px solid var(--rh-edge, rgba(217, 176, 98, 0.45));
+  border-bottom: 1px solid var(--rh-line, rgba(217, 176, 98, 0.2));
 }
 
-.tm-era-band {
+.tm-eras span {
   position: absolute;
   top: 0;
   bottom: 0;
-  display: flex;
-  align-items: center;
+  box-sizing: border-box;
   overflow: hidden;
-  border-right: 1px solid color-mix(in srgb, var(--rh-surface, #221b1d) 80%, transparent);
-  background: color-mix(in srgb, var(--tm-era, #8a8480) 58%, var(--rh-surface-2, #1c1618));
-  pointer-events: auto;
-}
-
-.tm-era-band.is-now {
-  background: color-mix(in srgb, var(--tm-era, #8a8480) 88%, #fff);
-}
-
-.tm-era-band span {
-  overflow: hidden;
-  padding: 0 0.35rem;
-  font-size: 0.64rem;
-  font-weight: 600;
-  white-space: nowrap;
+  padding: 7px 6px 0;
+  border-right: 1px solid var(--rh-line, rgba(217, 176, 98, 0.2));
+  color: var(--rh-ink-dim, #b9ab95);
+  font: 700 11px/1.3 var(--rh-font-display, inherit);
+  letter-spacing: 0.06em;
   text-overflow: ellipsis;
-  color: #fff8ec;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.55);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tm-eras span:nth-child(odd) {
+  background: rgba(244, 235, 220, 0.04);
+}
+
+.tm-eras span.is-now {
+  color: var(--rh-ink, #f4ebdc);
 }
 
 .tm-pop {
   position: absolute;
-  top: 1.75rem;
-  right: 0.25rem;
-  bottom: 1.3rem;
-  left: 0.25rem;
-  width: calc(100% - 0.5rem);
-  height: calc(100% - 3.05rem);
+  left: 0;
+  right: 0;
+  top: 32px;
+  width: 100%;
+  height: 44px;
   pointer-events: none;
 }
 
 .tm-pop-area {
-  fill: color-mix(in srgb, var(--rh-accent, #f0a45d) 22%, transparent);
+  fill: rgba(217, 176, 98, 0.14);
 }
 
 .tm-pop-line {
   fill: none;
-  stroke: var(--rh-accent, #f0a45d);
-  stroke-width: 1.6;
+  stroke: var(--rh-accent, #d9b062);
+  stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
-}
-
-.tm-pop-label {
-  position: absolute;
-  top: 1.8rem;
-  left: 0.6rem;
-  font-size: 0.6rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  pointer-events: none;
-  color: var(--rh-ink-dim, #d4bfb0);
-  opacity: 0.8;
 }
 
 .tm-ticks {
   position: absolute;
-  right: 0.25rem;
-  bottom: 0.25rem;
-  left: 0.25rem;
-  height: 1rem;
+  left: 0;
+  right: 0;
+  top: 80px;
+  height: 10px;
 }
 
+/* an event: a small arrowhead on the line of years */
 .tm-tick {
   position: absolute;
-  bottom: 0;
-  width: 0.34rem;
-  height: 0.85rem;
-  margin-left: -0.17rem;
+  top: -2px;
+  width: 0;
+  height: 0;
   padding: 0;
-  border: 0;
-  border-radius: 2px;
-  background: currentColor;
+  border: 4px solid transparent;
+  border-bottom: 9px solid var(--rh-ink-dim, #b9ab95);
+  background: none;
   cursor: pointer;
-  color: color-mix(in srgb, var(--rh-ink, #f7ece0) 70%, transparent);
-  transition:
-    height 120ms ease,
-    transform 120ms ease;
+  transform: translateX(-50%);
 }
 
 .tm-tick::after {
   /* a wider target than the mark itself */
   content: "";
   position: absolute;
-  inset: -0.3rem -0.2rem;
+  inset: -4px -5px -12px;
 }
 
 .tm-tick:hover,
 .tm-tick:focus-visible {
   z-index: 2;
-  height: 1.5rem;
-  transform: scaleX(1.5);
+  border-bottom-color: var(--rh-accent, #d9b062);
 }
 
 .tm-tick:focus-visible {
-  outline: 2px solid var(--rh-ink, #f7ece0);
-  outline-offset: 1px;
+  outline: 2px solid var(--rh-accent, #d9b062);
+  outline-offset: 3px;
 }
 
-.tm-tick--bad {
-  color: var(--rh-bad, #e2603c);
+.tm-axis {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 16px;
+  border-top: 1px solid var(--rh-line, rgba(217, 176, 98, 0.2));
+  color: var(--rh-ink-dim, #b9ab95);
+  font: 700 11px/1.6 var(--rh-font-display, inherit);
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
 }
 
-.tm-tick--build {
-  color: var(--rh-accent, #f0c15a);
+.tm-axis span {
+  position: absolute;
+  white-space: nowrap;
+  transform: translateX(-50%);
 }
 
-.tm-tick--flood {
-  color: #58a8de;
+.tm-axis span:first-child {
+  transform: none;
 }
 
+/* where the city itself stands: a notch on the top edge */
 .tm-here {
   position: absolute;
-  top: -0.5rem;
-  width: 0;
-  height: 0;
-  margin-left: -0.4rem;
-  border: 0.4rem solid transparent;
-  border-top-color: var(--rh-good, #8fd19e);
-  border-bottom-width: 0;
+  top: -1px;
+  width: 9px;
+  height: 3px;
+  margin-left: -4.5px;
+  background: var(--rh-ink, #f4ebdc);
 }
 
-.tm-playhead {
+.tm-hand {
   position: absolute;
-  top: -0.3rem;
-  bottom: -0.3rem;
-  width: 0;
+  top: -8px;
+  bottom: 16px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--rh-accent, #d9b062);
   pointer-events: none;
 }
 
-.tm-playhead::before {
-  content: "";
+.tm-hand b {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -1px;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--rh-ink, #f7ece0);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  left: 50%;
+  bottom: calc(100% + 3px);
+  padding: 4px 11px;
+  border-radius: 2px;
+  background: var(--rh-accent, #d9b062);
+  color: var(--rh-ink-on-accent, #1d120b);
+  font: 700 13px/1.2 var(--rh-font-display, inherit);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  font-variant-numeric: tabular-nums;
 }
 
-.tm-flag {
-  position: absolute;
-  bottom: calc(100% + 0.12rem);
-  left: 0;
-  padding: 0.12rem 0.5rem;
-  transform: translateX(-50%);
-  border-radius: 999px;
-  background: var(--rh-accent, #f0a45d);
-  font-size: 0.74rem;
-  font-weight: 700;
-  white-space: nowrap;
-  color: var(--rh-ink-on-accent, #1d1418);
-  font-variant-numeric: tabular-nums;
+.tm-strip:focus-within .tm-eras {
+  outline: 2px solid var(--rh-accent, #d9b062);
+  outline-offset: 2px;
 }
 
 /* the real slider: for the keyboard and for screen readers, not for the eye */
@@ -510,129 +419,46 @@
   white-space: nowrap;
 }
 
-.tm-axis {
-  position: relative;
-  height: 1.05rem;
-  margin: 0.2rem 0.25rem 0;
-  font-size: 0.66rem;
-  color: var(--rh-ink-dim, #d4bfb0);
-  font-variant-numeric: tabular-nums;
-}
-
-.tm-axis span {
-  position: absolute;
-  top: 0;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-
-.tm-axis span:first-child {
-  transform: none;
-}
-
-.tm-hint {
-  margin: 0.15rem 0 0;
-  font-size: 0.66rem;
-  text-align: center;
-  color: var(--rh-ink-dim, #d4bfb0);
-  opacity: 0.85;
-}
-
 @media (max-width: 980px) {
-  .tm-chronicle {
-    width: min(18rem, 38vw);
-  }
-
-  .tm-era-summary {
-    display: none;
-  }
-
   .tm-axis span:nth-child(even) {
     display: none;
   }
 
-  .tm-actions {
-    justify-content: flex-start;
-  }
-
-  .tm-hint {
+  .tm-speed-unit,
+  .tm-note {
     display: none;
   }
 }
 
 @media (max-width: 720px) {
-  .tm-chronicle,
-  .tm-chips {
+  .tm-read {
+    padding: 10px 12px;
+  }
+
+  .tm-year {
+    font-size: 30px;
+  }
+
+  .tm-events,
+  .tm-speeds {
     display: none;
   }
 
-  .tm-readout {
-    width: min(15rem, calc(100vw - 5.4rem));
+  .tm-strip {
+    height: 96px;
   }
 
-  .tm-track {
-    height: 4.8rem;
+  .tm-pop {
+    height: 30px;
+  }
+
+  .tm-ticks {
+    top: 66px;
   }
 }
 
 @media (max-height: 620px) {
-  .tm-era-summary,
-  .tm-event-summary,
-  .tm-hint {
+  .tm-events {
     display: none;
   }
-
-  .tm-events {
-    max-height: 24vh;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tm-tick {
-    transition: none;
-  }
-}
-
-/* --- fallbacks: these lose to any rule the HUD theme gives the shared classes ----------------------------------- */
-
-:where(.tm-root) :where(.rh-frame) {
-  border: 1px solid var(--rh-line, rgba(244, 219, 194, 0.22));
-  border-radius: var(--rh-radius, 0.75rem);
-  background: var(--rh-surface, rgba(34, 27, 29, 0.86));
-}
-
-:where(.tm-root) :where(.rh-well) {
-  border-radius: calc(var(--rh-radius, 0.75rem) * 0.6);
-  background: var(--rh-surface-2, rgba(18, 13, 15, 0.6));
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
-}
-
-:where(.tm-root) :where(.rh-btn) {
-  border: 1px solid var(--rh-line, rgba(244, 219, 194, 0.22));
-  border-radius: calc(var(--rh-radius, 0.75rem) * 0.6);
-  padding: 0.4rem 0.75rem;
-  background: color-mix(in srgb, var(--rh-ink, #f7ece0) 9%, transparent);
-  font: inherit;
-  font-size: 0.82rem;
-  cursor: pointer;
-  color: var(--rh-ink, #f7ece0);
-}
-
-:where(.tm-root) :where(.rh-btn[aria-pressed="true"]),
-:where(.tm-root) :where(.rh-btn--primary) {
-  border-color: transparent;
-  background: var(--rh-accent, #f0a45d);
-  color: var(--rh-ink-on-accent, #1d1418);
-}
-
-:where(.tm-root) :where(.rh-btn:focus-visible) {
-  outline: 2px solid var(--rh-ink, #f7ece0);
-  outline-offset: 2px;
-}
-
-:where(.tm-root) :where(.rh-chip) {
-  padding: 0.12rem 0.5rem;
-  border: 1px solid var(--rh-line, rgba(244, 219, 194, 0.22));
-  border-radius: 999px;
-  background: var(--rh-surface-2, rgba(18, 13, 15, 0.5));
 }

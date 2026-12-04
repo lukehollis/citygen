@@ -65,6 +65,7 @@ function capitalise(s: string): string {
 }
 
 export function startingInventory(year: number): InventoryItem[] {
+  const isIronAge = year < -625;
   const bread =
     year < -300
       ? { name: "Spelt cake", note: "Far, the old grain of Latium, baked on the hearth." }
@@ -74,17 +75,21 @@ export function startingInventory(year: number): InventoryItem[] {
   return [
     {
       id: "purse",
-      name: `Purse (${coinName(year)})`,
+      name: isIronAge ? `Barter pouch (${coinName(year)})` : `Purse (${coinName(year)})`,
       icon: "coins",
       qty: 12,
-      note: "What you earn from errands goes in here.",
+      note: isIronAge
+        ? "Salt cakes and hearth goods traded along the Tiber ford."
+        : "What you earn from errands goes in here.",
     },
     {
       id: "tablet",
-      name: year < 600 ? "Wax tablet" : "Scrap of parchment",
+      name: isIronAge ? "Notched tally stick" : year < 600 ? "Wax tablet" : "Scrap of parchment",
       icon: "tablet",
       qty: 1,
-      note: "Your errands are scratched on it. Open the quest log to read it.",
+      note: isIronAge
+        ? "Your errands are notched onto a seasoned oak tally stick."
+        : "Your errands are scratched on it. Open the quest log to read it.",
     },
     { id: "bread", icon: "bread", qty: 2, ...bread },
   ];
@@ -151,26 +156,28 @@ export function generateQuests(
   const route = routes[(round * 3) % Math.max(1, routes.length)];
   if (route) {
     const good = GOODS[route.good]?.label ?? route.good;
+    const fromName = shortName(route.from.name);
+    const toName = shortName(route.to.name);
     const run = Math.hypot(route.to.x - route.from.x, route.to.z - route.from.z);
     const load: InventoryItem = {
       id: `load-${route.id}`,
       name: capitalise(good),
       icon: route.good === "wine" || route.good === "oil" ? "amphora" : route.good === "grain" || route.good === "flour" ? "grain" : "sack",
       qty: 1,
-      note: `For ${route.to.name}. Carried by ${route.mode === "cart" ? "cart" : "porters"}.`,
+      note: `For ${toName}. Carried by ${route.mode === "cart" ? "cart" : "porters"}.`,
       quest: `carry-${route.id}`,
     };
     quests.push({
       id: `carry-${route.id}`,
       title: `Carry ${good}`,
-      giver: shortName(route.from.name),
-      brief: `${capitalise(route.to.name)} are waiting on ${good} from ${shortName(route.from.name)}. Fetch a load and carry it there (${Math.round(run)} m).`,
+      giver: fromName,
+      brief: `${capitalise(toName)} are waiting on ${good} from ${fromName}. Fetch a load and carry it there (${Math.round(run)} m).`,
       icon: load.icon,
       objectives: [
         {
           id: "fetch",
           kind: "pickup",
-          text: `Collect ${good} at ${shortName(route.from.name)}`,
+          text: `Collect ${good} at ${fromName}`,
           x: route.from.x,
           z: route.from.z,
           radius: 18,
@@ -180,7 +187,7 @@ export function generateQuests(
         {
           id: "bring",
           kind: "deliver",
-          text: `Bring it to ${route.to.name}`,
+          text: `Bring it to ${toName}`,
           x: route.to.x,
           z: route.to.z,
           radius: 22,

@@ -5,43 +5,102 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Roma · interface pages</title>
 <style>
-  body { margin: 0; background: #f6f4ee; color: #1f1b18; font: 400 16px/1.5 system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: #130c0a; color: #f1e8d9; font: 400 16px/1.5 system-ui, -apple-system, sans-serif; }
   main { max-width: 1240px; margin: 0 auto; padding: 36px 24px 60px; }
   h1 { font-size: 28px; margin: 0 0 6px; }
-  h2 { font-size: 19px; margin: 38px 0 10px; }
+  h2 { font-size: 19px; margin: 38px 0 10px; color: #d9b062; }
   p { margin: 0 0 12px; max-width: 760px; }
-  .lede { font-size: 18px; color: #4a4038; }
+  a { color: #d9b062; }
+  .lede { font-size: 18px; color: #c9bba5; }
   .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 18px; }
-  .card { display: block; background: #fff; border: 1px solid #d9d2c4; border-radius: 8px; overflow: hidden; color: inherit; text-decoration: none; }
-  .card:hover { border-color: #a3261c; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
-  .card img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: #ddd; }
+  .card { display: block; background: #1c1210; border: 1px solid #3a2a22; border-radius: 4px; overflow: hidden; color: inherit; text-decoration: none; }
+  .card:hover { border-color: #d9b062; }
+  .card img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: #241815; }
   .card div { padding: 12px 14px 14px; }
   .card b { display: block; font-size: 17px; }
-  .card em { display: block; color: #a3261c; font-style: normal; font-weight: 600; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; margin: 2px 0 6px; }
-  .card span { color: #4a4038; font-size: 14.5px; }
-  table { width: 100%; border-collapse: collapse; font-size: 14.5px; background: #fff; border: 1px solid #d9d2c4; }
-  th, td { text-align: left; padding: 8px 10px; border-top: 1px solid #e6e0d4; vertical-align: top; }
-  th { background: #efeadf; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }
+  .card em { display: block; color: #d9b062; font-style: normal; font-weight: 600; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; margin: 2px 0 6px; }
+  .card span { color: #c9bba5; font-size: 14.5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; background: #1c1210; border: 1px solid #3a2a22; }
+  th, td { text-align: left; padding: 8px 10px; border-top: 1px solid #2e211c; vertical-align: top; }
+  th { background: #241815; color: #d9b062; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }
   td:first-child { font-weight: 600; white-space: nowrap; }
   ul { margin: 0 0 12px; padding-left: 20px; max-width: 760px; }
+  li { margin-bottom: 4px; }
   .small .card img { aspect-ratio: 16 / 9; }
-  .muted { color: #6b6158; font-size: 14px; }
+  .muted { color: #a89a86; font-size: 14px; }
   .sheet { display: grid; gap: 14px; }
-  .vrow { display: grid; grid-template-columns: minmax(220px, 1.15fr) repeat(4, minmax(0, 1fr)); gap: 10px; align-items: start; background: #fff; border: 1px solid #d9d2c4; border-radius: 8px; padding: 12px; }
-  .vrow > a { display: block; color: #6b6158; font-size: 12px; text-decoration: none; text-align: center; }
-  .vrow > a img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 4px; border: 1px solid #d9d2c4; margin-bottom: 3px; }
-  .vrow > a:hover img { border-color: #a3261c; }
+  .vrow { display: grid; grid-template-columns: minmax(220px, 1.15fr) repeat(4, minmax(0, 1fr)); gap: 10px; align-items: start; background: #1c1210; border: 1px solid #3a2a22; border-radius: 4px; padding: 12px; }
+  .vrow > a { display: block; color: #a89a86; font-size: 12px; text-decoration: none; text-align: center; }
+  .vrow > a img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 2px; border: 1px solid #3a2a22; margin-bottom: 3px; }
+  .vrow > a:hover img { border-color: #d9b062; }
   .vcopy a { color: inherit; text-decoration: none; } .vcopy b { font-size: 17px; }
-  .vcopy em { display: block; color: #a3261c; font-style: normal; font-weight: 600; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; margin: 2px 0 5px; }
-  .vcopy p { font-size: 14px; margin: 0 0 6px; color: #4a4038; }
-  .vcopy p.first { color: #1f1b18; font-weight: 600; }
+  .vcopy em { display: block; color: #d9b062; font-style: normal; font-weight: 600; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; margin: 2px 0 5px; }
+  .vcopy p { font-size: 14px; margin: 0 0 6px; color: #c9bba5; }
+  .vcopy p.first { color: #f1e8d9; font-weight: 600; }
   @media (max-width: 860px) { .vrow { grid-template-columns: 1fr 1fr; } .vcopy { grid-column: 1 / -1; } }
   @media (max-width: 860px) { .cards { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <main>
-  <h1>Roma: Corners, round two</h1>
+  <h1>Roma: on foot, six more ideas</h1>
+  <p class="lede">Six more takes on the explorer’s screen (the Assassin’s Creed family of habits). In every one the bottom middle holds the nine-slot satchel bar and nothing else; what differs is where everything else goes.</p>
+
+  <h2>What changed in this round</h2>
+  <ul>
+    <li><b>Dark everywhere.</b> Every plate, button, bar and the plan itself is now dark: a warm black ground, cream text, thin ochre lines, and cinnabar red for the one thing in hand. The seven Corners pages below use the same kit.</li>
+    <li><b>The sidebar is one surface with one hairline.</b> No mosaic frame, marble header, inner outline or scroll cards. Lists are rows divided by hairlines, and at most one button is filled.</li>
+    <li><b>One bar in the middle.</b> The nine-slot satchel bar stands alone at the bottom centre on foot. The purse is slot 1; the errand moved to the top left.</li>
+  </ul>
+
+  <h2>The six</h2>
+  <div class="sheet">
+  <div class="vrow">
+    <div class="vcopy"><a href="way-trail.html"><b>A · Trail</b></a><em>Where to go is marked in the street itself</em><p>No compass and nothing along the top. Places worth walking to carry a name and a distance in the world; the errand in hand lays a dotted trail on the ground; anything off screen gets an arrow on the edge it lies beyond.</p><p class="first">Puts first: heading for something without looking away from the street.</p></div>
+    <a href="way-trail.html#street"><img src="assets/thumbs/t-way-trail-foot.jpg" alt="A · Trail, on foot, sidebar closed"><span>on foot · sidebar closed</span></a>
+    <a href="way-trail.html#street+open"><img src="assets/thumbs/t-way-trail-foot-open.jpg" alt="A · Trail, on foot, sidebar open"><span>on foot · sidebar open</span></a>
+    <a href="way-trail.html#aerial"><img src="assets/thumbs/t-way-trail-air.jpg" alt="A · Trail, from above, sidebar closed"><span>from above · sidebar closed</span></a>
+    <a href="way-trail.html#aerial+open"><img src="assets/thumbs/t-way-trail-air-open.jpg" alt="A · Trail, from above, sidebar open"><span>from above · sidebar open</span></a>
+  </div>
+  <div class="vrow">
+    <div class="vcopy"><a href="way-sight.html"><b>B · Eagle sight</b></a><em>Hold a key and everything near you is named</em><p>The screen is empty until you ask. Hold V and the world dims while people, doors, goods and your errand are labelled where they stand; from above the same key names the monuments. Shown with the key held.</p><p class="first">Puts first: “who is that, what is that?”, answered in place and only when asked.</p></div>
+    <a href="way-sight.html#street"><img src="assets/thumbs/t-way-sight-foot.jpg" alt="B · Eagle sight, on foot, sidebar closed"><span>on foot · sidebar closed</span></a>
+    <a href="way-sight.html#street+open"><img src="assets/thumbs/t-way-sight-foot-open.jpg" alt="B · Eagle sight, on foot, sidebar open"><span>on foot · sidebar open</span></a>
+    <a href="way-sight.html#aerial"><img src="assets/thumbs/t-way-sight-air.jpg" alt="B · Eagle sight, from above, sidebar closed"><span>from above · sidebar closed</span></a>
+    <a href="way-sight.html#aerial+open"><img src="assets/thumbs/t-way-sight-air-open.jpg" alt="B · Eagle sight, from above, sidebar open"><span>from above · sidebar open</span></a>
+  </div>
+  <div class="vrow">
+    <div class="vcopy"><a href="way-viewpoints.html"><b>C · Viewpoints</b></a><em>Quarters start unknown and fill in</em><p>The plan is fogged and unseen places are question marks. Walking fills them in one at a time; climbing a viewpoint reveals the whole quarter and earns the bird’s-eye view of it. A ring top left counts what you have seen.</p><p class="first">Puts first: deciding where to walk next, and seeing the city fill in.</p></div>
+    <a href="way-viewpoints.html#street"><img src="assets/thumbs/t-way-viewpoints-foot.jpg" alt="C · Viewpoints, on foot, sidebar closed"><span>on foot · sidebar closed</span></a>
+    <a href="way-viewpoints.html#street+open"><img src="assets/thumbs/t-way-viewpoints-foot-open.jpg" alt="C · Viewpoints, on foot, sidebar open"><span>on foot · sidebar open</span></a>
+    <a href="way-viewpoints.html#aerial"><img src="assets/thumbs/t-way-viewpoints-air.jpg" alt="C · Viewpoints, from above, sidebar closed"><span>from above · sidebar closed</span></a>
+    <a href="way-viewpoints.html#aerial+open"><img src="assets/thumbs/t-way-viewpoints-air-open.jpg" alt="C · Viewpoints, from above, sidebar open"><span>from above · sidebar open</span></a>
+  </div>
+  <div class="vrow">
+    <div class="vcopy"><a href="way-echoes.html"><b>D · Echoes</b></a><em>The ages of the spot you stand on</em><p>A ladder down the right edge lists what this very street was in other years, later above and earlier below, with now as the lit rung. Two keys step along it; places with a past carry an echo mark.</p><p class="first">Puts first: time travel from where you stand, without opening the time control.</p></div>
+    <a href="way-echoes.html#street"><img src="assets/thumbs/t-way-echoes-foot.jpg" alt="D · Echoes, on foot, sidebar closed"><span>on foot · sidebar closed</span></a>
+    <a href="way-echoes.html#street+open"><img src="assets/thumbs/t-way-echoes-foot-open.jpg" alt="D · Echoes, on foot, sidebar open"><span>on foot · sidebar open</span></a>
+    <a href="way-echoes.html#aerial"><img src="assets/thumbs/t-way-echoes-air.jpg" alt="D · Echoes, from above, sidebar closed"><span>from above · sidebar closed</span></a>
+    <a href="way-echoes.html#aerial+open"><img src="assets/thumbs/t-way-echoes-air-open.jpg" alt="D · Echoes, from above, sidebar open"><span>from above · sidebar open</span></a>
+  </div>
+  <div class="vrow">
+    <div class="vcopy"><a href="way-parley.html"><b>E · Parley</b></a><em>Conversation beside the person</em><p>What she says sits to her left and what you can say to her right, so the street stays in view. Replies that do something say what they do. Top left says who you are in this age and how well the quarter knows you.</p><p class="first">Puts first: talking, asking the way, buying, learning who someone is.</p></div>
+    <a href="way-parley.html#street"><img src="assets/thumbs/t-way-parley-foot.jpg" alt="E · Parley, on foot, sidebar closed"><span>on foot · sidebar closed</span></a>
+    <a href="way-parley.html#street+open"><img src="assets/thumbs/t-way-parley-foot-open.jpg" alt="E · Parley, on foot, sidebar open"><span>on foot · sidebar open</span></a>
+    <a href="way-parley.html#aerial"><img src="assets/thumbs/t-way-parley-air.jpg" alt="E · Parley, from above, sidebar closed"><span>from above · sidebar closed</span></a>
+    <a href="way-parley.html#aerial+open"><img src="assets/thumbs/t-way-parley-air-open.jpg" alt="E · Parley, from above, sidebar open"><span>from above · sidebar open</span></a>
+  </div>
+  <div class="vrow">
+    <div class="vcopy"><a href="way-wheel.html"><b>F · Wheel</b></a><em>One held key for everything that is not walking</em><p>With only the satchel bar on screen, the rest lives on a wheel of eight (map, codex, people, city, time, eagle view, errands, satchel). Point and release; the choice opens in the left sidebar. Shown with the key held.</p><p class="first">Puts first: reaching any panel in one gesture, with no dock or tabs on screen.</p></div>
+    <a href="way-wheel.html#street"><img src="assets/thumbs/t-way-wheel-foot.jpg" alt="F · Wheel, on foot, sidebar closed"><span>on foot · sidebar closed</span></a>
+    <a href="way-wheel.html#street+open"><img src="assets/thumbs/t-way-wheel-foot-open.jpg" alt="F · Wheel, on foot, sidebar open"><span>on foot · sidebar open</span></a>
+    <a href="way-wheel.html#aerial"><img src="assets/thumbs/t-way-wheel-air.jpg" alt="F · Wheel, from above, sidebar closed"><span>from above · sidebar closed</span></a>
+    <a href="way-wheel.html#aerial+open"><img src="assets/thumbs/t-way-wheel-air-open.jpg" alt="F · Wheel, from above, sidebar open"><span>from above · sidebar open</span></a>
+  </div>
+  </div>
+  <p class="muted" style="margin-top:10px">Click any thumbnail to open that page in that state. Tab switches between on foot and bird’s-eye; the strip at the top opens and closes the sidebar.</p>
+
+  <h1 style="margin-top:56px;font-size:22px">Corners, round two (now in the dark kit)</h1>
   <p class="lede">Seven variations of the Corners game screen, each shown from above and on foot, with the left sidebar closed and open. Four borrow the habits of a game family; three are hybrids.</p>
 
   <h2>What the player actually does</h2>
@@ -85,7 +144,7 @@
     <a href="corners-wayfarer.html#street+open"><img src="assets/thumbs/t-wayfarer-foot-open.jpg" alt="3 · Wayfarer, on foot, sidebar open"><span>on foot · sidebar open</span></a>
   </div>
   <div class="vrow">
-    <div class="vcopy"><a href="corners-satchel.html"><b>4 · Satchel</b></a><em>Sandbox habits (the Minecraft family)</em><p>Your hands come first. Nine numbered slots with the purse, daylight and errand progress above them; a crosshair; a log of what just happened.</p><p class="first">Puts first: carry, hand over, buy and use things without opening a menu.</p></div>
+    <div class="vcopy"><a href="corners-satchel.html"><b>4 · Satchel</b></a><em>Sandbox habits (the Minecraft family)</em><p>Your hands come first. Nine numbered slots alone in the bottom middle; the errand top left; a crosshair; a log of what just happened.</p><p class="first">Puts first: carry, hand over, buy and use things without opening a menu.</p></div>
     <a href="corners-satchel.html#aerial"><img src="assets/thumbs/t-satchel-air.jpg" alt="4 · Satchel, bird's-eye, sidebar closed"><span>from above · sidebar closed</span></a>
     <a href="corners-satchel.html#aerial+open"><img src="assets/thumbs/t-satchel-air-open.jpg" alt="4 · Satchel, bird's-eye, sidebar open"><span>from above · sidebar open</span></a>
     <a href="corners-satchel.html#street"><img src="assets/thumbs/t-satchel-foot.jpg" alt="4 · Satchel, on foot, sidebar closed"><span>on foot · sidebar closed</span></a>

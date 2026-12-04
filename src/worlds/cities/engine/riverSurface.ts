@@ -125,26 +125,36 @@ function atX(edge: SweepEdge, x: number): number {
 export function riverSurfaceGeometry(sections: readonly RiverSection[], level: number, options: RiverSurfaceOptions = {}): RiverSurfaceGeometry {
   const y = surfaceLevel(level, options)
   const polygons = sourceStrips(sections, options)
-  const edges: SweepEdge[] = [], byPolygon: SweepEdge[][] = [], events = new Set<number>()
+  type BoxEdge = SweepEdge & { minX: number; maxX: number; minZ: number; maxZ: number }
+  type PolySpan = { minX: number; maxX: number; edges: BoxEdge[] }
+  const edges: BoxEdge[] = [], byPolygon: PolySpan[] = [], events = new Set<number>()
   for (let p = 0; p < polygons.length; p++) {
-    const poly = polygons[p], list: SweepEdge[] = []
-    byPolygon.push(list)
+    const poly = polygons[p], list: BoxEdge[] = []
+    let pMinX = Infinity, pMaxX = -Infinity
     for (let i = 0; i < poly.length; i++) {
       const a = poly[i], b = poly[(i + 1) % poly.length]
       if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-9) continue
-      const edge = { a, b, polygon: p }
+      const minX = a[0] < b[0] ? a[0] : b[0], maxX = a[0] > b[0] ? a[0] : b[0]
+      const minZ = a[1] < b[1] ? a[1] : b[1], maxZ = a[1] > b[1] ? a[1] : b[1]
+      if (minX < pMinX) pMinX = minX
+      if (maxX > pMaxX) pMaxX = maxX
+      const edge: BoxEdge = { a, b, polygon: p, minX, maxX, minZ, maxZ }
       edges.push(edge)
       list.push(edge)
       events.add(a[0])
       events.add(b[0])
     }
+    if (list.length) byPolygon.push({ minX: pMinX, maxX: pMaxX, edges: list })
   }
+  // Sort edges by minX so the crossing sweep terminates immediately once b.minX >= a.maxX
+  edges.sort((a, b) => a.minX - b.minX)
   for (let i = 0; i < edges.length; i++) {
     const a = edges[i]
     for (let j = i + 1; j < edges.length; j++) {
       const b = edges[j]
-      if (a.polygon === b.polygon || Math.max(a.a[0], a.b[0]) <= Math.min(b.a[0], b.b[0]) || Math.max(b.a[0], b.b[0]) <= Math.min(a.a[0], a.b[0])) continue
-      if (Math.max(a.a[1], a.b[1]) < Math.min(b.a[1], b.b[1]) || Math.max(b.a[1], b.b[1]) < Math.min(a.a[1], a.b[1])) continue
+      if (b.minX >= a.maxX) break
+      if (a.polygon === b.polygon || b.maxX <= a.minX) continue
+      if (a.maxZ < b.minZ || b.maxZ < a.minZ) continue
       const rx = a.b[0] - a.a[0], rz = a.b[1] - a.a[1], sx = b.b[0] - b.a[0], sz = b.b[1] - b.a[1]
       const denominator = rx * sz - rz * sx
       if (Math.abs(denominator) < 1e-10) continue
@@ -153,6 +163,7 @@ export function riverSurfaceGeometry(sections: readonly RiverSection[], level: n
       if (t > 0 && t < 1 && u > 0 && u < 1) events.add(a.a[0] + t * rx)
     }
   }
+  byPolygon.sort((a, b) => a.minX - b.minX)
   const xs = [...events].filter(Number.isFinite).sort((a, b) => a - b).filter((x, i, all) => i === 0 || x - all[i - 1] > 1e-7)
   const positions: number[] = [], indices: number[] = [], vertices = new Map<string, number>()
   const vertex = (x: number, z: number) => {
@@ -171,13 +182,27 @@ export function riverSurfaceGeometry(sections: readonly RiverSection[], level: n
     if (area < 0) indices.push(ia, ib, ic)
     else indices.push(ia, ic, ib)
   }
+  // Active polygon sweep pointer so each vertical strip only touches polygons straddling mid
+  let polyCursor = 0
+  const activePolys: PolySpan[] = []
   for (let s = 1; s < xs.length; s++) {
     const x0 = xs[s - 1], x1 = xs[s], mid = (x0 + x1) / 2
+    while (polyCursor < byPolygon.length && byPolygon[polyCursor].minX <= mid) {
+      if (byPolygon[polyCursor].maxX > mid) activePolys.push(byPolygon[polyCursor])
+      polyCursor++
+    }
+    let write = 0
+    for (let k = 0; k < activePolys.length; k++) {
+      if (activePolys[k].maxX > mid) activePolys[write++] = activePolys[k]
+    }
+    activePolys.length = write
     type Interval = { low: number; high: number; low0: number; low1: number; high0: number; high1: number }
     const intervals: Interval[] = []
-    for (const list of byPolygon) {
+    for (let pi = 0; pi < activePolys.length; pi++) {
+      const list = activePolys[pi].edges
       const crossings: { z: number; z0: number; z1: number }[] = []
-      for (const edge of list) {
+      for (let ei = 0; ei < list.length; ei++) {
+        const edge = list[ei]
         if ((edge.a[0] > mid) === (edge.b[0] > mid)) continue
         crossings.push({ z: atX(edge, mid), z0: atX(edge, x0), z1: atX(edge, x1) })
       }

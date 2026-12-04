@@ -22,7 +22,11 @@ Apply all five passes in order before baking or visually auditing any historical
 | Orphan paving slivers & floating footways on monument plazas | Auto-street segments clipped into stubs `< 7–18 m` with no fronting houses | **Pass 4**: Prune auto stubs (`< 7 m`, or `< 18 m` without lot within `14 m`) and suppress auto-paving/footways on monument aprons when `!hasNearbyLot(..., 13)` |
 | Bullseye swirl distortions on farmlands; sharp brightness seam or bald outer forests at `±extent` | Rotating global UV `g` by noise angle `gnoise(g)` causes concentric swirls; raw `u/v` linear tree scan starves outer quadrants; linear vs sRGB mismatch between `Ground` canopies & `farLand` shader | **Pass 3/4 (Hinterland)**: Constant-basis Voronoi fields (`plotRel` local furrow rotation only); radial-ring + hash-sorted parcels with adaptive `woodlandDensityScale` + outer `280 m` tree feathering; linear-space `flin(...)` forest/crop matching on `farLand` |
 | Dotted/clipping roads, sawtooth rivers, or clouds blocking horizon in far-back view | Uncrowned flat road quads dip under hill slopes; sign-based endpoint clipping (`p[0] > 0`) stops roads early; coarse `farLand` vertex attributes alias narrow roads/rivers; low `300 m` clouds cut across Campagna | **Pass 3 (Hinterland)**: Raised *agger* road crowns + outward skirts + directional ray-AABB exit (`dx > 0`); merge continuous 3D road (`base=2`), river/lake (`base=3`), and distant city (`base=1`) ribbons into `farLand`; raise `cumulusLobes` to `y = 1680–3150 m` (hide at `camY >= 1450 m`) |
-| 10–30 s stalls during atlas enrichment or gap detection | Quadratic `O(S² + G·S)` linear scans over all streets/zones/clearings | **Pass 5**: `O(1)` spatial hash grids (`Obstacles 32 m`, `streetGrid 48 m`, `clearingGrid 128 m`, `stGrid 40 m`, `houseGrid 24 m`, `riverCells/builtIndex 200 m`) |
+| 10–30 s stalls during atlas enrichment or gap detection | Quadratic `O(S² + G·S)` linear scans over all streets/zones/clearings, full `streetGrid` rebuilds per pushed street, unindexed `wetAt()` / `riverSurfaceGeometry` | **Pass 5**: `O(1)` spatial hash grids (`Obstacles 32 m`, incremental `streetGrid 48 m` + segment rasterization, `clearingGrid 128 m`, `stGrid 40 m`, `houseGrid 24 m`, `lotBlocks 20 m`, `wetAt` 120 m segment grid, minX sweep-line in `riverSurfaceGeometry`, batched `MeshBuilder`) |
+| Street props embedded inside standing buildings, floating on ruined quays, facing backward, or zero hillside stone walls | `urbanContexts` landing inside lots; `putGround()` skipping building footprints; `squares` ignoring `s.ruin`; Blender `-Z`-facing stalls unrotated; reusing RNG key already gated by `pr.chance()` | **Pass 4B**: Reject `urbanContexts` inside lots/monuments; pass 20 m precomputed cos/sin `lotBlocks` + `PROP_FOOTPRINT` to `putGround()`; set `squares` `to: s.ruin ?? s.to`; apply `yaw: Math.PI` to `-Z`-facing Blender props; salt sub-decisions (`${pkey}\|fence`); strict Iron Age / Classical / Medieval prop curation |
+| Cutaway bedrooms clipping through partition walls; floating tabletop items; anachronistic pagan/classical altars in late/medieval rooms | Fixed-size beds ignoring room width/depth; hardcoded tabletop `y` guesses; ungrounded niches/dais props; missing era/culture branching in `interiors.ts` | **Pass 4B (Interiors)**: Pass `year`/`culture` in `RoomBrush`; auto-scale beds/tables to room bounds (`0%` wall-clipping); anchor every tabletop item to `tableTopY`; lift `tribunal` onto `y = 0.72` dais; flush-mount `lararium` (pagan `< 392 CE`, Christian cross `>= 392 CE`) & `columbarium`; add dedicated Iron Age, Medieval *Forno*/*Osteria*, and Medieval fortress furnishings |
+| Floating ridge beams, hover-slabs over missing columns, detached tympanum panels, floating/headless blocky horses, bare tree poles & faceted cone cypresses in ruined monuments | `ruinify()` blindly preserved ALL `box`/`bevel` with `h < 1.2` regardless of elevation `y`, stripped `dome` canopies & statue riders while leaving box horses & bare `cyl` trunks, and ran no gravity support check; `statue()` used 6 raw boxes & `cypress()` used 2 rigid 8-sided cones | **Pass 4C (Ruins & Sculpted Details)**: Preserve living trees (trunk + crown) and grounded garden beds; drop perishable `SURF.roof`/`SURF.wood`/`SURF.cloth` and elevated `detail` ornaments/statues; enforce an iterative strictly-lower (`b.y < s.y - 0.04`) DAG load-bearing support pass requiring both ends/sides under wide slabs (`floatingRuinSolids === 0`, `bareRuinTreeTrunks === 0`, `perishableRuinSolids === 0`); sculpt chamfered equestrian statues & multi-lobe organic cypress/stonePine canopies |
+| Giant empty grey-and-beige zebra-striped square on milestone transition years (e.g., 1100 CE *Saepta Julia* under *Via dei Mercanti*) | Expiring landmark (`to: 1100`) vanishes while cleared auto-streets open at `from: 1100`, yet successor houses set `begun = 1100, from = 1101..1103` so `LIFE_VERTEX` renders all 182 houses squashed flat (`rise === 0.0`) as zero-height pancakes between empty streets | **Pass 4C (Transition Sync)**: Set successor houses (`free.begun > life.begun` & `maskedInfill`) to `life.begun = life.from = free.begun` in lockstep with cleared streets, and cull rising meshes in `LIFE_VERTEX` when `life.y > life.x && rise < 0.02` so zero-height pancakes can never render |
 
 ---
 
@@ -118,6 +122,39 @@ Infill and suburban tiles set `ctx.area = Infinity` so named quarters always win
 
 ---
 
+## Pass 4B — Exterior Prop Arrangement & Interior Furnishing Grounding (`props.ts`, `planting.ts`, `interiors.ts`)
+
+- **Zero street props inside buildings or on ruined quays**:
+  - Reject `urbanContexts` inside standing lots or monuments in `generate.ts`.
+  - Build a fast 20 m spatial hash `lotBlocks` (precomputed `cos`/`sin` per lot) and check per-kind `PROP_FOOTPRINT` radius inside `putGround()` (with active-window & footprint caching) so market stalls, benches, barrels, and awnings never clip inside buildings (`25,223 → 3` props-in-lots at `320 CE`).
+  - Set `squares` lifespan with `to: s.ruin ?? s.to` so abandoned imperial ports/plazas (e.g., `1150 CE` Emporium) never spawn floating ghost cranes or classical awnings.
+- **Orientation, RNG salt independence & flush wall attachment**:
+  - Blender GLB trade stalls, watchposts, and benches authored facing `-Z` MUST carry `yaw: Math.PI` in `props.ts` so storefronts face outward toward the street carriageway.
+  - **Never reuse an identical hash key across nested random draws**: if an outer gate tests `pr.chance(0.28)` using `pkey`, passing raw `pkey` into `put(..., pkey)` consumes the exact same first hash value (causing `0%` or `100%` inner spawn rates, e.g., `wall-stone` never spawning). Always append a distinct salt (`${pkey}|fence`).
+  - Keep `wall-ivy` flush (`+0.02 m`) against facades; gate classical props (`plaza-fountain`, `legionary-watchpost`, `shop-awning`, `corbita`) out of Medieval (`>= 550 CE`) and Iron Age (`< -625 BCE`) eras while supplying authentic medieval ensembles (`well`, `stall-linen`, `bench`, `laundry-alley-line`, `galley`).
+- **Interior bounds, exact surface anchoring & era rooms (`interiors.ts`)**:
+  - Pass `year` and `culture` on `RoomBrush`. Auto-scale `bed()` and tables to `room.w`/`room.d` with wall clearance margins so **`0%`** of cutaway rooms clip through partition walls.
+  - Anchor every tabletop prop to its parent surface's exact `tableTopY` (never hardcoded offsets), lift `tribunal` furnishings onto the `y = 0.72` dais, ground cradle rockers & smithy bellows trestles, and flush-mount `lararium`/`columbarium` wall banks (`lararium` pagan *Lares* `< 392 CE` → Christian cross `>= 392 CE`; altar crosses in `oratorium`/`presbyterium`).
+  - Provide dedicated era furnishings for Iron Age huts (`furnishHutHearth`, `furnishHutStorage`), Medieval *Forno*/*Osteria*, and Medieval fortresses (`Sala del Capitano`, `Camera d'Armi`, `Dispensa`).
+
+---
+
+## Pass 4C — Ruin Structural Physics, Sculpted Monument Details & Transition-Year Sync (`ruins.ts`, `tgCityKit.ts`, `houses.ts`, `tinyGladeCityMaterials.ts`)
+
+- **Zero floating ruins (`ruins.ts`)**:
+  - Resolve each solid's true local ground via `s.g ?? ground` (critical for hillside walls where `ruinify()` passes `ground = 0`).
+  - Pre-identify living trees (`cyl` with `SURF.wood` directly under `SURF.foliage` canopy puffs/cones) and grounded garden beds (`y <= gY + 1.6`); preserve trees with their full canopies instead of stripping domes into bare poles.
+  - Drop perishable `SURF.roof`, `SURF.wood`, and `SURF.cloth` solids (except rare monumental concrete/lead domes & vaults `h > 12`) and drop non-masonry elevated `detail: true` ornaments (bronze statues, quadrigas, ridge beams, tympanum panels, acroteria, antefixes, window boxes, balconies) so ruins leave authentic weathered stone pedestals instead of floating/headless horses.
+  - Restrict the `s.h < 1.2` keep shortcut strictly to grounded plinths/steps/curbs (`s.y <= gY + 1.45`), and run an iterative **strictly-lower (`b.y < s.y - 0.04`) DAG gravity support-graph pass** requiring both ends on linear beams (`max(w, d) > 4.5 m`) and both opposite bearing edges (`>= 3/4` samples each side) on wide horizontal slabs/portico decks (`min(w, d) > 4.5 m`).
+- **Sculpted close-up monument statues & organic courtyard trees (`tgCityKit.ts`, `landmarks.ts`)**:
+  - Model equestrian & standing statues with 3-tier molded ashlar pedestals, contoured chest/haunch domes, slender cylindrical legs with raised imperial foreleg, arched tapered necks, armored riders, and `detail: true` on all figure parts (zero raw 6-box blocks).
+  - Model monument `cypress()` and `stonePine()` with 5 overlapping soft multi-tone `dome` foliage puffs (`seg: 9–12`, `TG_SURF.pineCanopy`), never rigid 8-sided traffic cones.
+- **Transition-year street/house lockstep & zero-height pancake guard (`houses.ts`, `tinyGladeCityMaterials.ts`)**:
+  - When a district's houses replace an expiring obstacle (`free.begun > life.begun` or `maskedInfill` successor), set `life.begun = life.from = free.begun` in lockstep with `clearStreets` so milestone years (`1100 CE`, `320 CE`, `800 CE`) never display empty barcode street grids over newly-vacated monuments.
+  - Guard `LIFE_VERTEX` in `tinyGladeCityMaterials.ts` with `if (uYear < life.x || uYear >= life.z || (life.y > life.x && rise < 0.02))` so no rising building can ever collapse into a flat `rise === 0` Z-fighting pancake on the ground.
+
+---
+
 ## Pass 5 — Performance & Spatial-Index Discipline
 
 Never run nested linear loops over streets (`S`), lots (`L`), or gap cells (`G`). Enforce `O(1)` spatial hash grids everywhere:
@@ -125,13 +162,39 @@ Never run nested linear loops over streets (`S`), lots (`L`), or gap cells (`G`)
 | Index | Cell Size | Location | Purpose |
 |---|---|---|---|
 | `Obstacles` (`cells` + `full` interior shortcut) | `32 m` | `obstacles.ts` | Point, line-width, and polygon collision queries |
-| `atlasIndexCache` (`streetGrid`, `clearingGrid`, `zoneBoxes`) | `48 m` / `128 m` / AABB | `urbanAtlas.ts` | Prevents `O(S² + G·S)` hangs during `enrichAtlasStreetsAndClearings` and `resolveAtlasAt` |
+| `atlasIndexCache` (`streetGrid`, `clearingGrid`, `zoneBoxes`) | `48 m` / `128 m` / AABB | `urbanAtlas.ts` | Incremental `streetGrid` append + line-segment rasterization (never full rebuild per pushed street or 12 km AABB fill); O(1) `registerUrbanClearings` hash |
+| `lotBlocks` (precomputed cos/sin) | `20 m` | `generate.ts` / `props.ts` | Fast rotated-box prop-vs-building exclusion in `putGround()` |
+| `wetAt` river segment grid + AABB | `120 m` | `generate.ts` | Eliminates linear scans over long river polylines |
+| `riverSurfaceGeometry` minX sweep-line | Active edges | `riverSurface.ts` | Replaces `O(E²)` edge tests on river polygons |
+| `MeshBuilder` batched writes + `LifeTable` scalar fast-cache | Hot path | `solids.ts` | Cuts allocation/string-key overhead during multi-million-solid builds |
 | `stGrid` | `40 m` | `generate.ts` | Street tangent alignment & crossroads detection across gap grid (`GAP_CELL = 15 m`) |
 | `houseGrid` | `24 m` | `generate.ts` | Party-wall occlusion check for 3D climbing ivy faces |
 | `riverCells` & `builtIndex` | `200 m` | `land.ts` | Fast riparian distance and countryside `rowLife` checks |
 | `MONUMENT_CELL` | `80 m` | `generate.ts` | Monument precinct paving & hole detection |
 
-**Note on `enrichAtlasStreetsAndClearings`**: Always pass `{ includeStreets: false }` to `resolveAtlasAt` while indexing streets so each new street doesn't re-scan previously pushed streets.
+**Note on `enrichAtlasStreetsAndClearings`**: Always pass `{ includeStreets: false }` to `resolveAtlasAt` while indexing streets, guard `streetGrid` construction with `needStreets`, and append newly created streets incrementally rather than invalidating the entire grid per iteration (together with sweep-line river meshing and batched `MeshBuilder`, this cut `320 CE` city generation from `127.5 s → 13.0 s`).
+
+## Pass 6 — Art Direction & Level of Detail (`tiny-glade-city-art-direction`)
+
+**The bar for this pass is the reference frames, not the previous build.** Read "The bar" in the art-direction skill first. Its pixel limits are the references' own measurements; a miss is fixed or carried as a dated, described, ratcheted debt under a ceiling that only comes down; every era has a station at walking distance and at dusk; every frame is read at full size and its three worst things named; every fault that ships becomes a rule and, where measurable, a check.
+
+The five passes above remove artifacts; they do not make a view look made, worn and grown. After them, run the art gate and the scored reference review of `tiny-glade-city-art-direction`:
+
+```bash
+bun .agents/skills/tiny-glade-city-art-direction/scripts/art_surface_audit.ts --city <slug> --years <founding>,<peak>,<medieval>
+bun .agents/skills/tiny-glade-city-art-direction/scripts/capture_art_stations.ts --out scratch/art-review/<date>
+uv run --with pillow --with numpy python \
+  .agents/skills/tiny-glade-city-art-direction/scripts/art_frame_gate.py scratch/art-review/<date> --sheets
+```
+
+- Street paving up close is fitted polygonal stones of one world lattice with a joint-coloured bed (`groundRelief.ts`), in the colours the paving shader paints beyond the patch; slab tops are flat.
+- A raised footway stops at every other street's carriageway (`onOtherCarriageway` in `generate.ts`); the streamed grass keeps off street and square quads (`onPaving` in `livingNature.ts`).
+- Weathering is placed by cause and gathered in reaches, never scattered evenly; shade is never purple, foliage never lime, a roofscape never one orange.
+- Field hedgerows are instanced `shrub` clumps and boundary trees on the bounds of the arable plots the ground shader paints (`plotHedgerows` in `land.ts`, through the CPU mirror `fieldPlots.ts`), never solids, walls or clipped boxes; they come from position hashes, go in `Countryside.hedgerows`, and join the tree list after every capped planting so yards, courts and gardens keep their trees. Grain fields stay painted (strips, shocks, fallow lands, poppy drifts in the Field shader): still no raised crop slabs.
+- A row of Roman tabernae is built bay by bay (`tabernae()` in `houses.ts`); beaten earth carries damp patches, trodden stones and straw in both the ground shader and the street quads' paving style.
+- A ruin is broken walls, never a block cut down: `ruinify` stands a hall's outer walls at stepped heights round an open plan (`brokenShell`), keeps a podium whole, turns a drum into a broken `ring`, drops an arcade in runs, and heaps rubble low and rounded (`rubbleHeap`, never a `pyr`). The support pass still decides what stays above the ground, so everything it emits is grounded or carried.
+- A medieval town of the south is rows of the ordinary row house with the tower house on a few lots in a hundred (`isCasaTorreLot` and `v15-medieval-casa-a-schiera` in `v15_medieval_roman_casa_torre.ts`); each lot is drawn as it stood at the end of the era being generated, and a blueprint returns a `farHull` when a house-sized block would misstate it at distance.
+- The ground's surface is chosen per fragment in the shader, and nothing narrower than the land grid (a road, a footway) is painted into `GroundCover`; kitchen beds and hedges among houses are small earth beds with plants and bushes (`gaps.ts`), never long boxes; streamed bushes stand in thickets.
 
 ## Automated Spatial Quality Gate
 

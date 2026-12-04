@@ -16,6 +16,7 @@ Reference specification grounded in `src/worlds/cities/engine/bakedCity.ts`, `sc
   - `trees[]` & `props[]` (`Float32Array`, stride 7: `[x, y, z, s, r, from, to]`)
   - `smoke` (`Float32Array`, stride 5), `ivyWalls` (`Float32Array`, stride 10)
   - `nav` (`nodes`, `edges`, `edgeLife`), `lots` (`f`, `district`, `street`, `works`)
+  - `walkSurface` (`WalkSurfaceSlice`: `boxGeom/Life/Flags`, `discGeom/Life/Flags`, `ringGeom/Life/Flags`, `polyMeta/Pts/Life/Flags` — zero-copy views for deterministic NPC/player grounding; see `tiny-glade-city-navmesh-and-grounding`)
   - `chunks[].far` (`QuantizedMeshSlice` distant hulls for immediate full-city horizon render)
   - `groundReliefFloats` (stride 12) & `groundReliefRgb` (stride 3)
 

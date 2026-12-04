@@ -94,8 +94,10 @@ function wallWeeds(g: TgGeoBuilder, rng: Rng, spread: number, height: number, fl
     const heads = 2 + Math.floor(rng() * 3);
     for (let i = 0; i < heads; i++) {
       const x = (rng() - 0.5) * spread * 1.4, z = 0.05 + rng() * spread * 0.4, h = height * (0.8 + rng() * 0.6);
-      g.limb([x, 0, z], [x + (rng() - 0.5) * 0.08, h, z + 0.04], 0.008, 0.006, "#6c8a3e", 4);
-      g.foliagePuff(x, h, z + 0.04, 0.05, 0.035, 0.05, VALERIAN[Math.floor(rng() * VALERIAN.length)], 3, 6, i + 1, -1);
+      const tx = x + (rng() - 0.5) * 0.08;
+      const tz = z + 0.04;
+      g.limb([x, 0, z], [tx, h, tz], 0.008, 0.006, "#6c8a3e", 4, -1, 8);
+      g.foliagePuff(tx, h, tz, 0.05, 0.035, 0.05, VALERIAN[Math.floor(rng() * VALERIAN.length)], 3, 6, i + 1, -1);
     }
   }
 }
@@ -121,7 +123,7 @@ function acanthus(g: TgGeoBuilder, rng: Rng): void {
   const spikes = rng() < 0.6 ? 1 + Math.floor(rng() * 2) : 0;
   for (let i = 0; i < spikes; i++) {
     const x = (rng() - 0.5) * 0.25, z = 0.12 + rng() * 0.1, h = 0.75 + rng() * 0.35;
-    g.limb([x, 0, z], [x, h, z], 0.018, 0.012, "#6d7f3e", 5);
+    g.limb([x, 0, z], [x, h, z], 0.018, 0.012, "#6d7f3e", 5, -1, 8);
     for (let k = 0; k < 7; k++) {
       const y = h * (0.45 + k * 0.075);
       g.foliagePuff(x, y, z, 0.045 - k * 0.003, 0.04, 0.045 - k * 0.003, ACANTHUS_FLOWER[k % ACANTHUS_FLOWER.length], 3, 6, i * 9 + k, -1);
@@ -164,28 +166,43 @@ function ivyPatch(g: TgGeoBuilder, rng: Rng, width: number, height: number): voi
   }
 }
 
-/** A tapered terracotta garden pot with a rolled rim. */
+/** A tapered terracotta garden pot with a rolled rim (class 3 kiln terracotta + recessed soil). */
 function pot(g: TgGeoBuilder, x: number, z: number, h: number, r: number, hex: string): void {
-  g.cylinder(x, 0, z, r * 0.72, r, h * 0.86, hex, 10);
-  g.cylinder(x, h * 0.86, z, r * 1.08, r * 1.08, h * 0.14, hex, 10);
-  g.cylinder(x, h * 0.9, z, r * 0.92, r * 0.92, h * 0.12, "#4a3326", 10);
+  g.cylinder(x, 0, z, r * 0.72, r, h * 0.86, hex, 10, 0, 3);
+  g.cylinder(x, h * 0.86, z, r * 1.08, r * 1.08, h * 0.14, hex, 10, 0, 3);
+  g.cylinder(x, h * 0.84, z, r * 0.90, r * 0.90, h * 0.10, "#4a3326", 10, 0, 0);
 }
 
 function pottedShrub(g: TgGeoBuilder, rng: Rng, flowering: boolean): void {
   const potH = 0.42 + rng() * 0.12, potR = 0.2 + rng() * 0.05;
   pot(g, 0, 0, potH, potR, POT_CLAY[Math.floor(rng() * POT_CLAY.length)]);
+  // Woody shrub stems rising from the pot soil into the foliage crown (prevents any floating gap!)
+  for (let s = 0; s < 3; s++) {
+    const a = (s / 3) * Math.PI * 2 + rng() * 0.6;
+    const tipR = 0.04 + rng() * 0.06;
+    g.limb(
+      [Math.cos(a) * 0.02, potH * 0.86, Math.sin(a) * 0.02],
+      [Math.cos(a) * tipR, potH + 0.16 + rng() * 0.06, Math.sin(a) * tipR],
+      0.024,
+      0.014,
+      CHESTNUT,
+      5,
+      -1,
+      4,
+    );
+  }
   const leafHex = MYRTLE[Math.floor(rng() * MYRTLE.length)];
   const puffs = 3 + Math.floor(rng() * 2);
   for (let i = 0; i < puffs; i++) {
     const a = (i / puffs) * Math.PI * 2 + rng();
-    const rr = i === 0 ? 0 : 0.1 + rng() * 0.06;
-    g.foliagePuff(Math.cos(a) * rr, potH + 0.2 + rng() * 0.16, Math.sin(a) * rr, 0.2 + rng() * 0.06, 0.18 + rng() * 0.06, 0.2 + rng() * 0.06, leafHex, 4, 8, i + 3, -1);
+    const rr = i === 0 ? 0 : 0.09 + rng() * 0.05;
+    g.foliagePuff(Math.cos(a) * rr, potH + 0.12 + rng() * 0.11, Math.sin(a) * rr, 0.21 + rng() * 0.05, 0.18 + rng() * 0.05, 0.21 + rng() * 0.05, leafHex, 4, 8, i + 3, -1);
   }
   if (flowering) {
     const hex = ROSE[Math.floor(rng() * ROSE.length)];
     for (let i = 0; i < 7; i++) {
-      const a = rng() * Math.PI * 2, rr = 0.12 + rng() * 0.12;
-      g.foliagePuff(Math.cos(a) * rr, potH + 0.24 + rng() * 0.22, Math.sin(a) * rr, 0.045, 0.04, 0.045, hex, 3, 6, i + 11, -1);
+      const a = rng() * Math.PI * 2, rr = 0.11 + rng() * 0.11;
+      g.foliagePuff(Math.cos(a) * rr, potH + 0.16 + rng() * 0.18, Math.sin(a) * rr, 0.045, 0.04, 0.045, hex, 3, 6, i + 11, -1);
     }
   }
 }
@@ -193,7 +210,7 @@ function pottedShrub(g: TgGeoBuilder, rng: Rng, flowering: boolean): void {
 function pottedLaurel(g: TgGeoBuilder, rng: Rng): void {
   const potH = 0.62, potR = 0.3;
   pot(g, 0, 0, potH, potR, POT_CLAY[Math.floor(rng() * POT_CLAY.length)]);
-  g.limb([0, potH, 0], [0.02, potH + 0.75, 0.01], 0.035, 0.028, CHESTNUT, 5);
+  g.limb([0, potH * 0.92, 0], [0.02, potH + 0.75, 0.01], 0.035, 0.028, CHESTNUT, 5, -1, 4);
   const hex = LAUREL[Math.floor(rng() * LAUREL.length)];
   // a clipped topiary ball of bay laurel (Pliny describes the topiarius' clipped box and laurel)
   g.foliagePuff(0.02, potH + 1.05, 0.01, 0.42, 0.4, 0.42, hex, 6, 10, 7, -1);
@@ -225,22 +242,22 @@ function boxPlanting(g: TgGeoBuilder, rng: Rng): void {
   for (let i = 0; i < 6; i++) {
     const x = -0.44 + rng() * 0.88, z = (rng() - 0.5) * 0.12;
     const hex = BOX_FLOWERS[Math.floor(rng() * BOX_FLOWERS.length)];
-    g.limb([x, 0, z], [x + (rng() - 0.5) * 0.04, 0.2 + rng() * 0.12, z], 0.006, 0.005, "#5f7f3a", 4);
-    g.foliagePuff(x, 0.22 + rng() * 0.12, z, 0.035, 0.03, 0.035, hex, 3, 6, i + 5, -1);
+    const tx = x + (rng() - 0.5) * 0.04;
+    const th = 0.20 + rng() * 0.12;
+    g.limb([x, 0, z], [tx, th, z], 0.006, 0.005, "#5f7f3a", 4, -1, 8);
+    g.foliagePuff(tx, th + 0.015, z, 0.035, 0.03, 0.035, hex, 3, 6, i + 5, -1);
   }
-  // periwinkle trailing over both rims
-  for (const side of [-1, 1]) {
-    for (let t = 0; t < 2; t++) {
-      const x0 = -0.3 + t * 0.55 + (rng() - 0.5) * 0.1;
-      let p: V3 = [x0, 0.02, side * 0.13];
-      const len = 0.22 + rng() * 0.28;
-      for (let k = 0; k < 4; k++) {
-        const q: V3 = [p[0] + (rng() - 0.5) * 0.05, p[1] - len / 4, p[2] + side * 0.025];
-        g.limb(p, q, 0.006, 0.005, "#4d6f33", 3);
-        leaf(g, q, [side * 0.2, -0.3, side * 0.93], [0, 0.3, side], 0.045, 0.034, BOX_LEAVES[(k + t) % BOX_LEAVES.length], false);
-        if (k === 3) g.foliagePuff(q[0], q[1], q[2] + side * 0.02, 0.02, 0.02, 0.02, "#6f6fc0", 2, 5, k + t * 7, -1);
-        p = q;
-      }
+  // Periwinkle trailing ONLY over outer (+Z) window-box rim (never clipping back into backing wall!)
+  for (let t = 0; t < 3; t++) {
+    const x0 = -0.34 + t * 0.34 + (rng() - 0.5) * 0.08;
+    let p: V3 = [x0, 0.02, 0.12];
+    const len = 0.20 + rng() * 0.22;
+    for (let k = 0; k < 4; k++) {
+      const q: V3 = [p[0] + (rng() - 0.5) * 0.04, p[1] - len / 4, p[2] + 0.02];
+      g.limb(p, q, 0.006, 0.005, "#4d6f33", 3, -1, 8);
+      leaf(g, q, [0.2, -0.3, 0.93], [0, 0.3, 1], 0.045, 0.034, BOX_LEAVES[(k + t) % BOX_LEAVES.length], false);
+      if (k === 3) g.foliagePuff(q[0], q[1], q[2] + 0.02, 0.02, 0.02, 0.02, "#6f6fc0", 2, 5, k + t * 7, -1);
+      p = q;
     }
   }
 }
@@ -249,13 +266,13 @@ function boxPlanting(g: TgGeoBuilder, rng: Rng): void {
 function vinePergola(g: TgGeoBuilder, rng: Rng): void {
   const w = 2.6, d = 2.2, h = 2.35;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    g.limb([sx * w / 2, 0, sz * d / 2], [sx * w / 2, h, sz * d / 2], 0.07, 0.06, CHESTNUT, 5);
+    g.limb([sx * w / 2, 0, sz * d / 2], [sx * w / 2, h, sz * d / 2], 0.07, 0.06, CHESTNUT, 5, 0, 4);
   }
-  for (const sz of [-1, 1]) g.box(0, h - 0.04, sz * d / 2, w + 0.4, 0.1, 0.1, TG_ROMAN_PALETTE.agedOak);
-  for (let i = 0; i < 5; i++) g.box(-w / 2 + (w * i) / 4, h + 0.06, 0, 0.07, 0.07, d + 0.4, TG_ROMAN_PALETTE.darkTimber);
+  for (const sz of [-1, 1]) g.box(0, h - 0.04, sz * d / 2, w + 0.4, 0.1, 0.1, TG_ROMAN_PALETTE.agedOak, 0, 0, 4);
+  for (let i = 0; i < 5; i++) g.box(-w / 2 + (w * i) / 4, h + 0.06, 0, 0.07, 0.07, d + 0.4, TG_ROMAN_PALETTE.darkTimber, 0, 0, 4);
   // the vine climbs one post and spreads over the beams
-  g.limb([w / 2 - 0.08, 0, d / 2 - 0.08], [w / 2 - 0.2, h * 0.6, d / 2 - 0.05], 0.05, 0.04, STEM, 5);
-  g.limb([w / 2 - 0.2, h * 0.6, d / 2 - 0.05], [w / 2 - 0.1, h + 0.1, d / 2 - 0.1], 0.04, 0.03, STEM, 5);
+  g.limb([w / 2 - 0.08, 0, d / 2 - 0.08], [w / 2 - 0.2, h * 0.6, d / 2 - 0.05], 0.05, 0.04, STEM, 5, 0, 4);
+  g.limb([w / 2 - 0.2, h * 0.6, d / 2 - 0.05], [w / 2 - 0.1, h + 0.1, d / 2 - 0.1], 0.04, 0.03, STEM, 5, 0, 4);
   const leaves = 150;
   for (let i = 0; i < leaves; i++) {
     const x = (rng() - 0.5) * (w + 0.3), z = (rng() - 0.5) * (d + 0.3);

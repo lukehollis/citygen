@@ -23,6 +23,9 @@ import { fileURLToPath } from 'node:url'
 import { registerAllTinyGladeArtShards } from '../../../../src/art-db/shards'
 import { generateCity, type GeneratedCity } from '../../../../src/worlds/cities/engine/generate'
 import { distToSegment, makeFrame, pointInPolygon, polygonArea, toLocal, type V2 } from '../../../../src/worlds/cities/engine/geo'
+import { makeRng } from '../../../../src/worlds/cities/engine/rng'
+import { ruinify } from '../../../../src/worlds/cities/engine/ruins'
+import { SURF, type Solid } from '../../../../src/worlds/cities/engine/solids'
 import { eraAt, present, timelineOf } from '../../../../src/worlds/cities/engine/time'
 import type { CityPlan } from '../../../../src/worlds/cities/engine/types'
 import { isGreenPolicy, resolveAtlasAt } from '../../../../src/worlds/cities/engine/urbanAtlas'
@@ -89,7 +92,12 @@ const eraReports: Record<string, unknown>[] = []
 
 for (const year of targetYears) {
   const era = eraAt(tl, year)
-  const city: GeneratedCity = generateCity(plan, { year, maxBuildings })
+  const rawLandmarks = new Map<string, { parts: Solid[]; gy: number }>()
+  const city: GeneratedCity = generateCity(plan, {
+    year,
+    maxBuildings,
+    onLandmarkParts: (id, parts, gy) => { rawLandmarks.set(id, { parts, gy }) },
+  })
   const [w0, w1] = city.window
 
   // 1. Finite float audit across all typed buffers
@@ -264,6 +272,56 @@ for (const year of targetYears) {
     failures.push(`${era.id} (${year}): generation took ${city.stats.ms} ms (> ${maxGenMs} ms budget)`)
   }
 
+  // 7. Ruin structural physics & gravity DAG audit (zero floating beams/slabs/statues, zero stripped tree poles, zero perishable roof/wood/cloth fragments)
+  let floatingRuinSolids = 0
+  let bareRuinTreeTrunks = 0
+  let perishableRuinSolids = 0
+  const floatingRuinSamples: string[] = []
+  for (const st of city.sites) {
+    if (st.ruin === undefined || year < st.ruin || year >= st.to) continue
+    const raw = rawLandmarks.get(st.id)
+    if (!raw || raw.parts.length === 0) continue
+    const ruined = ruinify(raw.parts.map(p => ({ ...p })), makeRng(12345), raw.gy, 0.5)
+    const foliage = ruined.filter(p => p.surf?.k === SURF.foliage || p.top?.k === SURF.foliage)
+    for (const p of ruined) {
+      const gY = p.g ?? raw.gy
+      if (p.t === 'cyl' && p.surf?.k === SURF.wood && p.r <= 0.85) {
+        const hasCrown = foliage.some(f => 'x' in f && Math.hypot(f.x - p.x, f.z - p.z) <= 4.5 && f.y >= p.y + p.h * 0.1)
+        if (!hasCrown) bareRuinTreeTrunks++
+        continue
+      }
+      const k = p.surf?.k, tk = p.top?.k
+      if ((k === SURF.roof || tk === SURF.roof || k === SURF.wood || tk === SURF.wood || k === SURF.cloth || tk === SURF.cloth) && !((p.t === 'dome' || p.t === 'vault') && p.h > 12)) {
+        perishableRuinSolids++
+      }
+      if (k !== SURF.foliage && tk !== SURF.foliage && p.y > gY + 1.0) {
+        const hasLower = ruined.some(b => {
+          if (b === p || b.surf?.k === SURF.foliage || b.top?.k === SURF.foliage) return false
+          if (b.y >= p.y - 0.04 || b.y + b.h < p.y - 0.35) return false
+          if ('x' in p && 'x' in b) {
+            const rP = 'w' in p ? Math.hypot(p.w, p.d) * 0.5 : 'r' in p ? p.r : 'rx' in p ? Math.max(p.rx, p.rz) : 2
+            const rB = 'w' in b ? Math.hypot(b.w, b.d) * 0.5 : 'r' in b ? b.r : 'rx' in b ? Math.max(b.rx, b.rz) : 2
+            return Math.hypot(p.x - b.x, p.z - b.z) <= rP + rB + 1.2
+          }
+          return true
+        })
+        if (!hasLower) {
+          floatingRuinSolids++
+          if (floatingRuinSamples.length < 5) floatingRuinSamples.push(`${st.id}:${p.t}@y=${p.y.toFixed(1)}(g=${gY.toFixed(1)})`)
+        }
+      }
+    }
+  }
+  if (floatingRuinSolids > 0) {
+    failures.push(`${era.id} (${year}): ${floatingRuinSolids} floating ruined-landmark solids (${floatingRuinSamples.join(', ')})`)
+  }
+  if (bareRuinTreeTrunks > 0) {
+    failures.push(`${era.id} (${year}): ${bareRuinTreeTrunks} canopy-less bare tree trunks left standing in ruined landmarks`)
+  }
+  if (perishableRuinSolids > 0) {
+    failures.push(`${era.id} (${year}): ${perishableRuinSolids} perishable roof/wood/cloth solids survived in ruined landmarks`)
+  }
+
   eraReports.push({
     year,
     era: era.id,
@@ -279,6 +337,9 @@ for (const year of targetYears) {
     treesInLandmarks,
     wildTreesInBuildings,
     ghostHoles,
+    floatingRuinSolids,
+    bareRuinTreeTrunks,
+    perishableRuinSolids,
   })
 }
 
