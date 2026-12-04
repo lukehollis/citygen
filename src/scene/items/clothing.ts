@@ -699,7 +699,8 @@ export const ITEMS: ItemSet = {
         [0.95, 0.452, 0.106, 0.064],
         [1.0, 0.468, 0.074, 0.048],
       ];
-      const wool = cloth("#62413a", "#472e29", "#322320", 31);
+      // (lifted so the dark red-brown still reads at slot size: the crowns lit, the valleys deep)
+      const wool = cloth("#8d6253", "#704c40", "#4f342b", 31);
       const ridge = (th: number, v: number): number => pipe(th * 2.7 + 1.2 * Math.sin(th * 1.3 + 0.5) + 0.3 * Math.sin(th * 2 + 2.0 * v));
       const amt = (v: number): number => lerp(0.55, 1, smoothstep(0.9, 0.05, v));
       const lo = (v: number): number => lerp(-0.85, -1.5, smoothstep(0.55, 0.93, v));
@@ -710,22 +711,22 @@ export const ITEMS: ItemSet = {
       const cape: Surf = (a, v, out) => bodyAll(lerp(lo(v), hi(v), a), v, out);
       const thOf = (a: number, v: number): number => lerp(lo(v), hi(v), a);
       lay(g, cape, 0, 1, 0, 1, 54, 26, {
-        color: "#62413a",
+        color: "#8d6253",
         thickness: 0.008,
-        innerColor: "#4a271e",
+        innerColor: "#6a4236",
         edgeWidth: 0.02,
         edgeBevel: 0.5,
         paint: (a, v, p) => {
           const th = thOf(a, v);
           const c = wool(lerp(0.85, ridge(th, v), amt(v)), p, lean((x, y) => ridge(thOf(x, y) , y), a, v, 0.01));
           // the nap: coarse fibres, lighter on the crowns
-          c.lerp(col("#8a5846"), 0.18 * smoothstep(0.55, 0.9, vnoise(p.x * 80 + p.z * 40, p.y * 80, 8)));
+          c.lerp(col("#a27a66"), 0.22 * smoothstep(0.55, 0.9, vnoise(p.x * 80 + p.z * 40, p.y * 80, 8)));
           // rain-dark across the shoulders with a tide-line, mud at the foot
-          c.lerp(col("#3d2018"), smoothstep(0.84, 0.92, v) * smoothstep(0.45, 0.8, vnoise(p.x * 12, p.z * 12, 3)) * 0.6);
+          c.lerp(col("#4e2a20"), smoothstep(0.84, 0.92, v) * smoothstep(0.5, 0.8, vnoise(p.x * 12, p.z * 12, 3)) * 0.45);
           c.lerp(col("#7a6d5a"), smoothstep(0.1, 0.0, v) * (0.35 + 0.35 * vnoise(p.x * 40, p.z * 40, 7)));
           return c;
         },
-        crease: (a, v) => -0.24 * (1 - ridge(thOf(a, v), v)) * amt(v),
+        crease: (a, v) => -0.16 * (1 - ridge(thOf(a, v), v)) * amt(v),
       });
       // the left front edge, thrown over the chest and held at the shoulder: a second thickness of cloth
       const ovRidge = (a: number, w: number): number => pipe(a * 7 + w * 2.2 + 0.4);
@@ -739,12 +740,12 @@ export const ITEMS: ItemSet = {
         out.y -= 0.02 * Math.sin(Math.PI * a) * w;
       };
       lay(g, over, 0, 1, 0, 1, 30, 14, {
-        color: "#62413a",
+        color: "#8d6253",
         thickness: 0.008,
-        innerColor: "#4a271e",
+        innerColor: "#6a4236",
         edgeWidth: 0.04,
         edgeBevel: 0.5,
-        paint: (a, w, p) => wool(lerp(0.85, ovRidge(a, w), 0.9), p, lean(ovRidge, a, w, 0.02)).lerp(col("#8a5846"), 0.15 * smoothstep(0.55, 0.9, vnoise(p.x * 80 + p.z * 40, p.y * 80, 8))),
+        paint: (a, w, p) => wool(lerp(0.85, ovRidge(a, w), 0.9), p, lean(ovRidge, a, w, 0.02)).lerp(col("#a27a66"), 0.2 * smoothstep(0.55, 0.9, vnoise(p.x * 80 + p.z * 40, p.y * 80, 8))),
         crease: (a, w) => -0.26 * (1 - ovRidge(a, w)),
       });
       lay(g, over, 0, 1, 0.94, 1, 30, 1, { color: "#35231f", off: 0.0014, thickness: 0.003, edgeBevel: 0.3 });
@@ -793,72 +794,175 @@ export const ITEMS: ItemSet = {
     },
   },
 
-  // The cucullus: a fulled brown capelet that ends at the elbow, with a pointed hood that falls back
-  // from the face, a horn toggle and a loop at the throat; the hem is dark with mud and the shoulders
-  // are rain-darkened.
+  // The cucullus: a short cape of thick fulled wool, greyer than a soldier's sagum, closed all round and
+  // pulled on over the head, its pointed hood up over an unseen head. A madder cord binds the hem and the
+  // slit at the throat and has worn through at the hem, where the wool frays; the face is a rolled edge;
+  // the hood is seamed up the back, a horn toggle crosses the slit, the hem is dark with road mud and the
+  // shoulders and the point are faded by the sun.
   cucullus_hood: {
-    view: { yaw: 0.62, pitch: 0.14 },
+    view: { yaw: 0.5, pitch: 0.14 },
     build: (g) => {
+      // (the studio's light warms and lifts wool: these are judged on the sheet, not the hex)
+      const BASE = "#5b4f45";
+      const wool = cloth(BASE, "#473c34", "#322923", 41);
+      const LIGHT = col("#76695b");
+      const DEEP = col("#342b25");
+      const MUD = col("#352c25");
+      const DUST = col("#716659");
+      // the weave: a coarse yarn, thick and thin, so the cloth is faintly banded across and pilled
+      const woven = (c: THREE.Color, p: THREE.Vector3): THREE.Color => {
+        const slub = vnoise(p.y * 55 + 2.5 * vnoise(p.x * 14, p.z * 14, 2), (p.x + p.z) * 6, 11);
+        c.lerp(LIGHT, 0.24 * smoothstep(0.58, 0.85, slub)).lerp(DEEP, 0.18 * smoothstep(0.42, 0.15, slub));
+        return c.lerp(LIGHT, 0.14 * smoothstep(0.7, 0.9, vnoise(p.x * 80 + p.z * 30, p.y * 80, 8)));
+      };
+
+      // --- the cape: over the shoulders and down to the elbows, standing on its hem
       const rows = [
-        [0.0, 0.014, 0.225, 0.175],
-        [0.5, 0.06, 0.185, 0.145],
-        [0.85, 0.1, 0.125, 0.105],
-        [1.0, 0.115, 0.09, 0.078],
+        [0.0, 0.007, 0.222, 0.17],
+        [0.35, 0.07, 0.2, 0.152],
+        [0.62, 0.128, 0.172, 0.13],
+        [0.84, 0.17, 0.125, 0.1],
+        [1.0, 0.196, 0.082, 0.074],
       ];
-      const wool = cloth(C.cucullus, "#5d4a38", C.cucullusDeep, 41);
-      const ridge = (th: number, v: number): number => pipe(th * 3.4 + 1.3 * Math.sin(th * 1.5 + 0.7) + v * 1.2);
-      const amt = (v: number): number => lerp(0.35, 1, smoothstep(0.85, 0.05, v));
-      const bodyAll = bodySurf(rows, (th, v) => amt(v) * 0.07 * (ridge(th, v) - 0.5), { drop: (th, v) => -0.01 * Math.cos(th * 2 + 0.9) * smoothstep(0.2, 0, v) });
-      const GAP = 0.012;
-      const cape: Surf = (a, v, out) => bodyAll(lerp(GAP, TAU - GAP, a), v, out);
-      const woolPaint = (rid: (a: number, v: number) => number, hemMud: boolean) => (a: number, v: number, p: THREE.Vector3): THREE.Color => {
-        const c = wool(lerp(0.85, rid(a, v), hemMud ? amt(v) : 0.8), p, lean(rid, a, v, 0.01));
-        c.lerp(col(C.cucullusLight), 0.2 * smoothstep(0.55, 0.9, vnoise(p.x * 90 + p.z * 40, p.y * 90, 8)));
-        if (hemMud) {
-          c.lerp(col("#3a2d22"), smoothstep(0.82, 0.9, v) * smoothstep(0.4, 0.8, vnoise(p.x * 14, p.z * 14, 3)) * 0.55);
-          c.lerp(col("#6a5c48"), smoothstep(0.12, 0, v) * (0.4 + 0.3 * vnoise(p.x * 40, p.z * 40, 7)));
-        }
-        return c;
+      // soft pipes hanging from the shoulders, growing toward the hem (whole turns, so the cloth meets itself)
+      const ridge = (th: number, v: number): number => pipe(th * 7 + 1.1 * Math.sin(th * 2 + 0.5) + v * 1.1);
+      const amt = (v: number): number => smoothstep(0.85, 0.1, v);
+      // where the hem's cord has worn through and the wool is fraying (radians round from the front)
+      const FRAY = [1.95, 4.2];
+      const fray = (th: number): number => Math.max(...FRAY.map((f) => bell(angTo(th, f), 0.17)));
+      const body = bodySurf(rows, (th, v) => 0.018 * amt(v) * (ridge(th, v) - 0.5) + 0.004 * smoothstep(0.75, 0.95, v), {
+        drop: (th, v) => (0.008 * (1 - ridge(th, v)) - 0.004 * Math.cos(2 * th) + 0.004 * fray(th)) * smoothstep(0.25, 0, v),
+      });
+      // the slit at the throat, so it goes on over the head
+      const gap = (v: number): number => 0.2 * smoothstep(0.6, 1, clamp(v, 0, 1));
+      const thOf = (a: number, v: number): number => lerp(gap(v), TAU - gap(v), a);
+      const cape: Surf = (a, v, out) => body(thOf(a, v), v, out);
+      const capePaint = (a: number, v: number, p: THREE.Vector3): THREE.Color => {
+        const th = thOf(a, v);
+        const k = amt(v);
+        const c = woven(wool(lerp(0.8, ridge(th, v), k), p, lean(ridge, th, v, 0.05) * k), p);
+        // faded where the sun falls on the shoulders; dark with mud and wet along the hem, more where it frays
+        c.lerp(DUST, 0.32 * smoothstep(0.6, 0.9, v) * smoothstep(0.25, 0.8, Math.abs(Math.sin(th))));
+        return c.lerp(MUD, (1 - smoothstep(0, 0.16 + 0.08 * fray(th), v)) * (0.35 + 0.35 * vnoise(p.x * 20, p.z * 20, 3)));
       };
-      lay(g, cape, 0, 1, 0, 1, 52, 22, { color: C.cucullus, thickness: 0.008, innerColor: "#4a3a2c", edgeWidth: 0.02, edgeBevel: 0.5, paint: woolPaint(ridge, true), crease: (a, v) => -0.22 * (1 - ridge(a, v)) * amt(v) });
-      lay(g, cape, 0, 1, 0, 0.03, 64, 1, { color: C.cucullusDeep, off: 0.0012, thickness: 0.003, edgeBevel: 0.3 });
-      // the two front edges are bound
-      for (const [a0, a1] of [
-        [0, 0.012],
-        [0.988, 1],
-      ]) lay(g, cape, a0, a1, 0.03, 1, 1, 26, { color: C.cucullusDeep, off: 0.0012, thickness: 0.003, edgeBevel: 0.3, edgeWidth: 0.2 });
-      // --- the hood: a long cone of cloth, open at the face, its point fallen back ---
-      const HG = 0.74;
-      const hRidge = (a: number, v: number): number => pipe(a * 7 + v * 3.2 + 0.5);
+      lay(g, cape, 0, 1, 0, 1, 56, 22, {
+        color: BASE,
+        thickness: 0.006,
+        innerColor: "#40352d",
+        edgeWidth: 0.02,
+        edgeBevel: 0.4,
+        paint: capePaint,
+        crease: (a, v) => -0.34 * Math.pow(1 - ridge(thOf(a, v), v), 1.5) * amt(v),
+      });
+
+      // --- the hood: up over the head, open at the face, drawn up to a point that leans back
+      const HOOD = [
+        [0.0, 0.07, 0.066],
+        [0.13, 0.084, 0.088],
+        [0.32, 0.092, 0.1],
+        [0.48, 0.084, 0.092],
+        [0.64, 0.056, 0.064],
+        [0.82, 0.026, 0.03],
+        [1.0, 0.0, 0.0],
+      ];
+      const F0 = 0.1;
+      const F1 = 0.54;
+      const face = (v: number): number => {
+        const s = clamp((v - F0) / (F1 - F0), 0, 1);
+        // an egg: drawn in to the chin, broad across the brow
+        return 0.92 * Math.pow(Math.sin(Math.PI * s), 0.5) * (0.66 + 0.34 * smoothstep(0, 0.65, s));
+      };
+      const hRidge = (th: number, v: number): number => pipe(th * 3 + 1.1 + v * 2.4);
+      const hk = (v: number): number => 1 - smoothstep(0.3, 0.8, v);
+      const hTh = (a: number, v: number): number => lerp(face(clamp(v, 0, 1)), TAU - face(clamp(v, 0, 1)), a);
       const hood: Surf = (a, v, out) => {
-        const th = lerp(HG, TAU - HG, a);
         const t = clamp(v, 0, 1);
-        const s = Math.pow(Math.max(0, 1 - Math.pow(t, 2.4)), 0.5);
-        const d = 1 + 0.07 * (hRidge(a, v) - 0.5) * (1 - t * 0.6);
-        const y = 0.1 + 0.3 * Math.pow(t, 1.05);
-        out.set(Math.sin(th) * 0.118 * s * d, y, Math.cos(th) * 0.105 * s * d - 0.012 - 0.13 * Math.pow(t, 3.0));
+        const th = hTh(a, v);
+        const d = 1 + 0.06 * (hRidge(th, t) - 0.5) * hk(t);
+        // the point falls back a little under its own weight
+        const y = 0.172 + 0.31 * t + (v - t) * 0.1 - 0.045 * smoothstep(0.7, 1, t);
+        const cz = -0.012 - 0.1 * Math.pow(t, 2.6);
+        out.set(Math.sin(th) * along(HOOD, t, 1) * d, y, cz + Math.cos(th) * along(HOOD, t, 2) * d);
       };
-      lay(g, hood, 0, 1, 0, 1, 40, 24, { color: C.cucullus, thickness: 0.008, innerColor: "#7b6650", edgeWidth: 0.02, edgeBevel: 0.5, paint: woolPaint(hRidge, false), crease: (a, v) => -0.22 * (1 - hRidge(a, v)) });
-      lining(g, hood, 0, 1, 0, 0.92, 40, 14, "#7b6650", false);
-      // the face opening: a rolled, stitched edge
-      for (const a of [0, 1]) {
+      lay(g, hood, 0, 1, 0, 1, 40, 26, {
+        color: BASE,
+        thickness: 0.006,
+        innerColor: "#3d332b",
+        edgeWidth: 0.03,
+        edgeBevel: 0.35,
+        paint: (a, v, p) => {
+          const th = hTh(a, v);
+          const c = woven(wool(lerp(0.85, hRidge(th, v), hk(v)), p, lean(hRidge, th, v, 0.05) * hk(v)), p);
+          return c.lerp(DUST, 0.38 * smoothstep(0.5, 1, v));
+        },
+        crease: (a, v) => -0.22 * (1 - hRidge(hTh(a, v), v)) * hk(v),
+      });
+      // the face: the wool turned back on itself in a soft roll, rubbed pale
+      const rim: V3[] = [];
+      for (let i = 0; i <= 13; i++) rim.push(surfPoint(hood, 0, lerp(F0 + 0.004, F1 - 0.004, i / 13), 0.002));
+      for (let i = 13; i >= 0; i--) rim.push(surfPoint(hood, 1, lerp(F0 + 0.004, F1 - 0.004, i / 13), 0.002));
+      roll(g, rim, (t) => 0.0052 + 0.0012 * Math.sin(t * Math.PI * 2 - 1.6), {
+        color: "#6b5e50",
+        closed: true,
+        sides: 6,
+        segs: 48,
+        edgeBevel: 0.3,
+        paint: (t, _a, p) => woven(col("#6b5e50").lerp(DUST, 0.3 * vnoise(t * 30, 1, 4)), p),
+        bump: (t) => 0.12 * Math.sin(t * 70),
+      });
+
+      // --- the madder cord along the hem, broken where it has worn through, and the wool frayed there
+      const MADDER = "#5d352e";
+      const hemAt = (th: number): V3 => surfPoint(cape, th / TAU, 0.006, 0.0032);
+      const cut = 0.24;
+      const runs: [number, number][] = [
+        [FRAY[1] + cut - TAU, FRAY[0] - cut],
+        [FRAY[0] + cut, FRAY[1] - cut],
+      ];
+      for (const [t0, t1] of runs) {
         const pts: V3[] = [];
-        for (let i = 0; i <= 12; i++) pts.push(surfPoint(hood, a, (i / 12) * 0.93, 0.0));
-        roll(g, pts, (t) => 0.015 * (1 - 0.55 * t), { color: toneHex(C.cucullus, 0.05), sides: 7, segs: 24 });
+        const n = Math.max(6, Math.round((t1 - t0) * 9));
+        for (let i = 0; i <= n; i++) pts.push(hemAt((lerp(t0, t1, i / n) + TAU) % TAU));
+        roll(g, pts, () => 0.0032, { color: MADDER, sides: 5, segs: n * 3, paint: (_t, _a, p) => col(MADDER).lerp(col("#4d2a25"), 0.4 * vnoise(p.x * 70, p.z * 70, 5)), bump: (t, a) => 0.25 * Math.sin(t * n * 9 + a) });
       }
-      // the point: the tip of the cloth, drawn out and flicked up and back
-      const ap = surfPoint(hood, 0.5, 0.93, 0);
-      g.rod([ap[0], ap[1], ap[2]], [ap[0], ap[1] + 0.06, ap[2] - 0.075], 0.016, 0.0025, { color: C.cucullus, materialType: MAT_TEXTILE, plumMask: 0.2, sides: 7 });
-      // the seam up the back of the hood, whipped
-      const sp: V3[] = [];
-      for (let i = 0; i <= 22; i++) sp.push(surfPoint(hood, 0.5 + 0.012 * (i % 2 ? 1 : -1), 0.02 + (i / 22) * 0.78, 0.0025));
-      stitches(g, sp, 0.003, C.cucullusDeep);
-      // a horn toggle and its cord loop at the throat
-      const tp = surfPoint(cape, 0.02, 0.84, 0.008);
-      g.blob(tp, [0.011, 0.011, 0.017], { color: PAL.bone, materialType: MAT_ORGANIC, plumMask: 0.15, segs: 8, rot: [0, 0, 0.4] });
-      g.rod([tp[0] - 0.008, tp[1] + 0.001, tp[2] + 0.002], [tp[0] + 0.008, tp[1] - 0.001, tp[2] + 0.002], 0.0035, 0.0035, { color: PAL.boneShade, materialType: MAT_ORGANIC, plumMask: 0.15, sides: 6 });
-      const lp = surfPoint(cape, 0.98, 0.84, 0.006);
-      g.ring([lp[0], lp[1], lp[2] + 0.004], [0, 0, 1], 0.014, 0.0034, { color: C.cucullusDeep, materialType: MAT_HAIR, plumMask: 0.2, segs: 10 });
+      for (const f of FRAY) {
+        // the cord's frayed ends, and loose threads of the wool hanging out of the worn hem
+        for (const e of [f - cut, f + cut]) {
+          const p = hemAt(e);
+          g.blob(p, [0.0045, 0.0042, 0.0045], { color: "#5a332c", materialType: MAT_HAIR, plumMask: 0.2, segs: 6 });
+        }
+        for (let k = 0; k < 8; k++) {
+          const th = f + (k - 3.5) * 0.045 + 0.012 * Math.sin(k * 7.1);
+          const a = th / TAU;
+          const root = surfPoint(cape, a, 0.03, 0.001);
+          const n = surfNormal(cape, a, 0.03);
+          const l = Math.hypot(n[0], n[1], n[2]) || 1;
+          const len = 0.012 + 0.012 * (0.5 + 0.5 * Math.sin(k * 3.7 + f));
+          const tip: V3 = [root[0] + (n[0] / l) * len * 0.7, Math.max(0.003, root[1] - len * 0.75), root[2] + (n[2] / l) * len * 0.7];
+          g.rod(root, tip, 0.0022, 0.0009, { color: k % 3 ? "#54483e" : "#40362f", materialType: MAT_TEXTILE, plumMask: 0.2, sides: 4 });
+        }
+      }
+      // the throat slit, bound in the same cord
+      const slit: V3[] = [];
+      for (let i = 8; i >= 0; i--) slit.push(surfPoint(cape, 0, lerp(0.62, 0.99, i / 8), 0.0025));
+      for (let i = 1; i <= 8; i++) slit.push(surfPoint(cape, 1, lerp(0.62, 0.99, i / 8), 0.0025));
+      roll(g, slit, () => 0.0028, { color: MADDER, sides: 5, segs: 40 });
+
+      // seams: whipped up the back of the hood, and round the neck where the hood is sewn to the cape
+      const back: V3[] = [];
+      for (let i = 0; i <= 24; i++) back.push(surfPoint(hood, 0.5 + 0.01 * (i % 2 ? 1 : -1), lerp(0.05, 0.9, i / 24), 0.0035));
+      stitches(g, back, 0.0026, "#3e322a");
+      const neck: V3[] = [];
+      for (let i = 0; i <= 30; i++) neck.push(surfPoint(cape, lerp(0.06, 0.94, i / 30), 0.955, 0.0035));
+      stitches(g, neck, 0.0026, "#3e322a");
+
+      // a horn toggle across the slit, held by a loop of the cord
+      const L = surfPoint(cape, 0, 0.84, 0.006);
+      const Rr = surfPoint(cape, 1, 0.84, 0.006);
+      const mid: V3 = [(L[0] + Rr[0]) / 2, (L[1] + Rr[1]) / 2 + 0.002, (L[2] + Rr[2]) / 2 + 0.006];
+      g.rod([L[0] + 0.004, L[1] + 0.004, L[2] + 0.002], [Rr[0] - 0.004, Rr[1] - 0.002, Rr[2] + 0.002], 0.0045, 0.0055, { color: "#a08c6c", topColor: "#b7a483", materialType: MAT_ORGANIC, plumMask: 0.15, sides: 7 });
+      g.blob([mid[0], mid[1] + 0.0005, mid[2] - 0.0015], [0.0062, 0.0062, 0.0062], { color: "#8c7a5e", materialType: MAT_ORGANIC, plumMask: 0.15, segs: 7 });
+      g.ring([Rr[0] - 0.006, Rr[1] - 0.001, Rr[2] + 0.001], [0, 0, 1], 0.009, 0.0026, { color: MADDER, materialType: MAT_HAIR, plumMask: 0.2, segs: 10 });
     },
   },
 
@@ -867,8 +971,9 @@ export const ITEMS: ItemSet = {
   leather_calcei: {
     view: { yaw: 0.5, pitch: 0.55 },
     build: (g) => {
-      const RED = "#692e2a";
-      const REDD = "#431d1d";
+      // (lifted so the crimson reads at slot size; the inside of the quarters is shade, not black)
+      const RED = "#9a5049";
+      const REDD = "#763f39";
       const BLACK = "#2a211e";
       const L = 0.245;
       const X0 = -0.115;
@@ -902,7 +1007,7 @@ export const ITEMS: ItemSet = {
             const s = sOf(th);
             T(X0 + L * s, lerp(0.0, SOLE, v), Math.sign(Math.sin(th)) * halfW(s) * 1.07, out);
           },
-          { color: "#3b2a22", closeU: true, flip: true, materialType: MAT_LEATHER, plumMask: 0.25, edgeBevel: 0.4, paint: (u, v) => col("#3b2a22").lerp(col("#6b5b48"), smoothstep(0.5, 1, v) * 0.5) }
+          { color: "#5c4535", closeU: true, flip: true, materialType: MAT_LEATHER, plumMask: 0.25, edgeBevel: 0.4, paint: (u, v) => col("#5c4535").lerp(col("#8a765e"), smoothstep(0.5, 1, v) * 0.6) }
         );
         // the upper: one loft from heel to toe. Over the toe it arches closed; toward the heel the top folds
         // inward and down to the insole, so the quarters stand up round the ankle as an open trough.
@@ -957,7 +1062,9 @@ export const ITEMS: ItemSet = {
             edgeBevel: 0.4,
             paint: (u, v, p) => {
               const c = col(RED).lerp(col(REDD), 0.25 * vnoise(p.x * 30, p.z * 30, seed + 3) + 0.3 * wrinkle(v));
-              c.lerp(col("#9a6a52"), smoothstep(0.8, 0.98, v) * smoothstep(0.15, 0.6, vnoise(p.x * 60 + p.z * 40, p.y * 60, seed)) * 0.8);
+              c.lerp(col("#b07a62"), smoothstep(0.8, 0.98, v) * smoothstep(0.15, 0.6, vnoise(p.x * 60 + p.z * 40, p.y * 60, seed)) * 0.8);
+              // the hide is rubbed paler over the toe and along the top of the vamp
+              c.lerp(col("#a65a4c"), 0.35 * smoothstep(0.55, 0.95, v) * smoothstep(0.6, 0.95, (p.y - SOLE) / 0.07));
               c.lerp(col(REDD), smoothstep(0.05, 0.0, p.y - SOLE) * 0.4);
               return c;
             },
@@ -1022,7 +1129,7 @@ export const ITEMS: ItemSet = {
               const k = 1 - v;
               T(X0 + L * lerp(sv, 0.5, v), 0, Math.sign(Math.sin(th)) * halfW(sv) * 1.07 * k, out);
             },
-            { color: "#3b2a22", closeU: true, thickness: 0.004, innerColor: "#2a1d17", materialType: MAT_LEATHER, plumMask: 0.25, edgeBevel: 0.4, paint: (u, v, p) => col("#3b2a22").lerp(col("#6b5b48"), 0.5 * vnoise(p.x * 60 + p.z * 40, p.y * 60, 4)) }
+            { color: "#654c38", closeU: true, thickness: 0.004, innerColor: "#2a1d17", materialType: MAT_LEATHER, plumMask: 0.25, edgeBevel: 0.4, paint: (u, v, p) => col("#654c38").lerp(col("#957f63"), 0.55 * vnoise(p.x * 60 + p.z * 40, p.y * 60, 4)) }
           );
           const down: V3 = (() => {
             const a0 = TV(0, 0, 0);
@@ -1058,7 +1165,8 @@ export const ITEMS: ItemSet = {
   straw_petasus: {
     view: { yaw: 0.4, pitch: 0.4 },
     build: (g) => {
-      const STRAW = "#8f7f52";
+      // straw is a dulled ochre-tan, banded by the plait and greyed by the sun, never one yellow sheet
+      const STRAW = "#857857";
       const profile: [number, number][] = [
         [0.27, 0.012],
         [0.22, 0.014],
@@ -1079,7 +1187,7 @@ export const ITEMS: ItemSet = {
       turned(g, profile, {
         color: STRAW,
         thickness: 0.004,
-        innerColor: "#a98a4a",
+        innerColor: "#7f6f4f",
         materialType: MAT_ORGANIC,
         plumMask: 0.1,
         segs: 48,
@@ -1089,19 +1197,21 @@ export const ITEMS: ItemSet = {
         paint: (v, th, y, r) => {
           const c = col(STRAW);
           const ch = (((th / TAU) * 90 + r * 72 * 2) % 1 + 1) % 1;
-          c.multiplyScalar(0.84 + 0.22 * coil(r, th) + 0.08 * (ch > 0.5 ? 1 : 0));
-          c.lerp(col("#e0c98c"), smoothstep(0.55, 0.9, ringNoise(th, 3, y * 20, 5)) * 0.4);
-          c.lerp(col("#8a6e38"), smoothstep(0.62, 0.9, ringNoise(th, 6, r * 40, 11)) * 0.35);
+          c.multiplyScalar(0.72 + 0.36 * coil(r, th) + 0.1 * (ch > 0.5 ? 1 : 0));
+          c.lerp(col("#c4b48c"), smoothstep(0.6, 0.92, ringNoise(th, 3, y * 20, 5)) * 0.3);
+          c.lerp(col("#6e5a34"), smoothstep(0.58, 0.88, ringNoise(th, 6, r * 40, 11)) * 0.4);
+          // sun-greyed where it has been worn longest: the crown and the brim's outer ring
+          c.lerp(col("#8a8574"), 0.35 * smoothstep(0.5, 0.85, ringNoise(th, 2, y * 9 + r * 6, 17)) * (smoothstep(0.12, 0.18, y) + smoothstep(0.2, 0.26, r)));
           return c;
         },
         crease: (v) => -0.15 * smoothstep(0.55, 0.62, v) * (1 - smoothstep(0.62, 0.7, v)),
       });
       // the bound rim: a darker braid round the edge
-      g.ring([0, 0.013, 0], [0, 1, 0], 0.268, 0.0055, { color: "#8f7440", materialType: MAT_ORGANIC, plumMask: 0.1, segs: 72, sides: 6 });
+      g.ring([0, 0.013, 0], [0, 1, 0], 0.268, 0.0055, { color: "#6a5a3b", materialType: MAT_ORGANIC, plumMask: 0.1, segs: 72, sides: 6 });
       // coils of straw ends poking out of the binding
       for (let i = 0; i < 22; i++) {
         const th = (i / 22) * TAU + 0.07;
-        g.slab(0.003, 0.017, 0.003, { color: g.tone("#d3b873", 0.05), materialType: MAT_HAIR, pos: [Math.sin(th) * 0.272, 0.014, Math.cos(th) * 0.272], rot: [0, th, 1.3 + 0.2 * Math.sin(i)], plumMask: 0.15 });
+        g.slab(0.003, 0.017, 0.003, { color: g.tone("#a7976d", 0.05), materialType: MAT_HAIR, pos: [Math.sin(th) * 0.272, 0.014, Math.cos(th) * 0.272], rot: [0, th, 1.3 + 0.2 * Math.sin(i)], plumMask: 0.15 });
       }
       // the band round the crown: dyed madder wool, lapped and sewn
       const band: V3[] = [];

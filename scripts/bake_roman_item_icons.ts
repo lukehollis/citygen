@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { ITEM_CATEGORY_NAMES, REPO_ROOT, flag, openStudio } from "../.agents/skills/tiny-glade-wearable-gear/scripts/studio_harness";
 import { ROMAN_ITEM_ATLAS, ROMAN_ITEMS } from "../src/components/rome-hud/romanItemCatalog";
+import { checkAtlasVersion, stampAtlasVersion } from "./icon_atlas_version";
 
 const args = process.argv.slice(2);
 const checkOnly = args.includes("--check");
@@ -20,6 +21,7 @@ const allowMissing = args.includes("--allow-missing");
 const OUT_DIR = flag(args, "--out") || join(REPO_ROOT, "public/worlds/cities/item-icons");
 const ATLAS = join(OUT_DIR, "roman-items-atlas.webp");
 const MANIFEST = join(OUT_DIR, "manifest.json");
+const SHIPPED = OUT_DIR === join(REPO_ROOT, "public/worlds/cities/item-icons");
 const COLS = ROMAN_ITEM_ATLAS.cols;
 const CELL = ROMAN_ITEM_ATLAS.cellSize;
 const SUPERSAMPLE = 2;
@@ -58,6 +60,7 @@ try {
     if (!existsSync(MANIFEST) || !existsSync(ATLAS)) throw new Error("the item atlas is missing: run bun scripts/bake_roman_item_icons.ts");
     const man = JSON.parse(readFileSync(MANIFEST, "utf8")) as Manifest;
     if (man.signature !== signature) throw new Error(`the item atlas is stale (baked ${man.signature ?? "from the old renders"}, meshes now ${signature}): run bun scripts/bake_roman_item_icons.ts`);
+    if (SHIPPED) checkAtlasVersion("ITEM_ATLAS_HASH", ATLAS);
     console.log(`item atlas is current (${signature}, ${catalog.length} icons)`);
   } else {
     if (missing.length && !allowMissing) throw new Error(`refusing to bake: ${missing.length} catalog items have no builder (${missing.join(", ")})`);
@@ -99,6 +102,7 @@ try {
       items: Object.fromEntries(catalog.map((c, index) => [c.id, { col: index % COLS, row: Math.floor(index / COLS), index, category: ROMAN_ITEMS[index].category, gear: c.gear }])),
     };
     writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + "\n");
+    if (SHIPPED) console.log(`url version ?v=${stampAtlasVersion("ITEM_ATLAS_HASH", ATLAS)} written to iconAtlasVersions.ts`);
     console.log(`baked ${catalog.length} item icons (${signature}${missing.length ? `, ${missing.length} missing` : ""}) -> ${ATLAS} ${packed.size.join("x")}`);
   }
   if (studio.errors.length) throw new Error("console errors while drawing:\n" + [...new Set(studio.errors)].slice(0, 12).join("\n"));

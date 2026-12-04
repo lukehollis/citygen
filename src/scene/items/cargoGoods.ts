@@ -17,7 +17,6 @@ import {
   MAT_LEATHER,
   MAT_METAL,
   MAT_ORGANIC,
-  mixHex,
   MAT_SKIN_CLAY,
   leaf,
   MAT_TEXTILE,
@@ -142,6 +141,172 @@ function limb(g: GearSculptor, pts: readonly P4[], spec: LimbSpec): void {
     }
   );
 }
+
+/** A monotone curve through rows [x, a, b, ...] read at x for column k: never overshoots a row. */
+function tableAt(rows: readonly (readonly number[])[], x: number, k: number): number {
+  let i = 0;
+  while (i < rows.length - 2 && x > rows[i + 1][0]) i++;
+  const r0 = rows[Math.max(0, i - 1)];
+  const r1 = rows[i];
+  const r2 = rows[i + 1];
+  const r3 = rows[Math.min(rows.length - 1, i + 2)];
+  const h = r2[0] - r1[0] || 1e-6;
+  const t = clamp((x - r1[0]) / h, 0, 1);
+  const minmod = (p: number, q: number): number => (p * q <= 0 ? 0 : Math.abs(p) < Math.abs(q) ? p : q);
+  const s12 = (r2[k] - r1[k]) / h;
+  const s01 = i > 0 ? (r1[k] - r0[k]) / (r1[0] - r0[0] || 1e-6) : s12;
+  const s23 = i < rows.length - 2 ? (r3[k] - r2[k]) / (r3[0] - r2[0] || 1e-6) : s12;
+  const m1 = minmod(s01, s12) * h;
+  const m2 = minmod(s12, s23) * h;
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * r1[k] + (t3 - 2 * t2 + t) * m1 + (-2 * t3 + 3 * t2) * r2[k] + (t3 - t2) * m2;
+}
+
+/** A section outline a sculptor would block in: `a` across, `up` and `down` the two half-heights, `e` how square (2 round, 3 boxy). */
+function bodySection(phi: number, a: number, up: number, down: number, e = 2.4): [number, number] {
+  const c = Math.cos(phi);
+  const s = Math.sin(phi);
+  const k = 2 / e;
+  return [a * Math.sign(c) * Math.pow(Math.abs(c), k), (s >= 0 ? up : down) * Math.sign(s) * Math.pow(Math.abs(s), k)];
+}
+
+interface LoftSpec extends PartColorSpec {
+  nu?: number;
+  nv?: number;
+  /** the axis `across` keeps to (default +Z, the side of a figure facing +X) */
+  side?: V3;
+  /** `up` is how far the surface faces the sky (-1 underside .. 1 top) */
+  paint?: (t: number, phi: number, p: THREE.Vector3, up: number) => THREE.Color | null;
+  crease?: (t: number, phi: number, p: THREE.Vector3, up: number) => number;
+  bevel?: (t: number, phi: number, up: number) => number;
+}
+
+/**
+ * A body lofted along a spine: a horse's barrel, neck and head, a rider's torso. `shape(t, phi)` is the
+ * section's point [across, up] in metres in the spine's frame (`across` along `side`, `up` square to the
+ * spine in the plane it bends in), so a section can be any outline: flat-backed, deep-chested, jowled.
+ * Close the ends by bringing the shape to nothing at t = 0 and 1.
+ */
+function loft(g: GearSculptor, spine: readonly V3[], shape: (t: number, phi: number) => readonly [number, number], spec: LoftSpec): void {
+  const nu = spec.nu ?? 16;
+  const nv = spec.nv ?? 24;
+  const curve = new THREE.CatmullRomCurve3(
+    spine.map((q) => new THREE.Vector3(q[0], q[1], q[2])),
+    false,
+    "centripetal"
+  );
+  const ref = new THREE.Vector3(...(spec.side ?? [0, 0, 1]));
+  const C: THREE.Vector3[] = [];
+  const S: THREE.Vector3[] = [];
+  const U: THREE.Vector3[] = [];
+  for (let j = 0; j <= nv; j++) {
+    const t = j / nv;
+    const T = curve.getTangentAt(t);
+    const s = ref.clone().addScaledVector(T, -ref.dot(T)).normalize();
+    C.push(curve.getPointAt(t));
+    S.push(s);
+    U.push(new THREE.Vector3().crossVectors(s, T).normalize());
+  }
+  const row = (v: number): number => Math.round(v * nv);
+  const upOf = (j: number, phi: number): number => {
+    const t = j / nv;
+    const d = 0.02;
+    const [a0, b0] = shape(t, phi - d);
+    const [a1, b1] = shape(t, phi + d);
+    // the outline runs counter-clockwise in (across, up): its outward normal is (db, -da)
+    const nx = b1 - b0;
+    const ny = -(a1 - a0);
+    const l = Math.hypot(nx, ny) || 1;
+    return (S[j].y * nx + U[j].y * ny) / l;
+  };
+  const { paint, crease, bevel, ...rest } = spec;
+  g.patch(
+    nu,
+    nv,
+    (u, v, out) => {
+      const j = row(v);
+      const [a, b] = shape(j / nv, u * TAU);
+      out.copy(C[j]).addScaledVector(S[j], a).addScaledVector(U[j], b);
+    },
+    {
+      plumMask: 0.15,
+      ...rest,
+      closeU: true,
+      flip: true,
+      paint: paint ? (u, v, p) => paint(row(v) / nv, u * TAU, p, upOf(row(v), u * TAU)) : undefined,
+      crease: crease ? (u, v, p) => crease(row(v) / nv, u * TAU, p, upOf(row(v), u * TAU)) : undefined,
+      bevel: (u, v) => (bevel ? bevel(row(v) / nv, u * TAU, upOf(row(v), u * TAU)) : 0.14),
+    }
+  );
+}
+
+/** Capital letters cut into stone, drawn as strokes in a unit box (x right, y up): [stroke points][] */
+const GLYPHS: Record<string, readonly (readonly (readonly [number, number])[])[]> = {
+  S: [
+    [
+      [0.86, 0.84],
+      [0.62, 1.0],
+      [0.3, 0.97],
+      [0.12, 0.78],
+      [0.26, 0.57],
+      [0.72, 0.44],
+      [0.9, 0.24],
+      [0.74, 0.04],
+      [0.38, 0.0],
+      [0.1, 0.14],
+    ],
+  ],
+  P: [
+    [
+      [0.16, 0.0],
+      [0.16, 1.0],
+    ],
+    [
+      [0.16, 1.0],
+      [0.6, 1.0],
+      [0.86, 0.86],
+      [0.86, 0.64],
+      [0.6, 0.5],
+      [0.16, 0.5],
+    ],
+  ],
+  R: [
+    [
+      [0.14, 0.0],
+      [0.14, 1.0],
+    ],
+    [
+      [0.14, 1.0],
+      [0.58, 1.0],
+      [0.84, 0.86],
+      [0.84, 0.64],
+      [0.58, 0.52],
+      [0.14, 0.52],
+    ],
+    [
+      [0.44, 0.52],
+      [0.92, 0.0],
+    ],
+  ],
+  Q: [
+    [
+      [0.5, 1.0],
+      [0.14, 0.82],
+      [0.06, 0.5],
+      [0.14, 0.18],
+      [0.5, 0.0],
+      [0.86, 0.18],
+      [0.94, 0.5],
+      [0.86, 0.82],
+      [0.5, 1.0],
+    ],
+    [
+      [0.58, 0.18],
+      [1.02, -0.12],
+    ],
+  ],
+};
 
 interface MouldSpec extends PartColorSpec {
   /** radius of the block's upright corners (default 4 mm) */
@@ -1876,170 +2041,362 @@ export const GOODS: ItemSet = {
     },
   },
 
-  // An honorary monument of the Forum in the palm of the hand: a gilded bronze emperor in cuirass and cloak
-  // on a walking horse, the near foreleg raised, his right arm out in the gesture of address, on a marble
-  // plinth with its cut inscription.
+  // An honorary monument of the Forum in the palm of the hand: an emperor in cuirass and cloak on a
+  // walking horse, its near foreleg raised high, his right arm out and up in the gesture of address. The
+  // bronze has gone dark with age, green in its hollows, rubbed bright on its crowns where hands touch it;
+  // it stands on a stepped marble base cut with S·P·Q·R, its hooves leaded into the top.
   equestrian_bronze_mini: {
-    view: { yaw: 0.62, pitch: 0.26 },
+    view: { yaw: 0.34, pitch: 0.2 },
     build: (g) => {
-      const GILT = toneHex(mixHex(PAL.bronze, PAL.bronzeDark, 0.75), -0.03, 0, -0.16);
-      const GILT_B = toneHex(mixHex(PAL.bronze, PAL.bronzeBright, 0.12), -0.02, 0, -0.12);
-      const GILT_D = toneHex(PAL.bronzeDark, -0.1);
-      const PATINA = "#5f8473";
-      const cast = (hex: string = GILT): PartColorSpec => ({ color: g.tone(hex, 0.03), topColor: GILT_B, bottomColor: GILT_D, materialType: MAT_BRONZE, plumMask: 0.15, bevelBoost: 1.25 });
-      const gilt = (patina = 0.0): ((t: number, phi: number, p: THREE.Vector3, up: number) => THREE.Color) => {
-        const B = col(GILT);
-        const Bt = col(GILT_B);
-        const D = col(GILT_D);
-        const P = col(PATINA);
-        return (_t, _phi, p, up) => {
-          const c = B.clone();
-          // rubbed ochre only on the high points: the crown of a form, found by how far it faces the sky
-          c.lerp(Bt, Math.pow(clamp(up, 0, 1), 4) * 0.7 * smoothstep(0.2, 0.7, vnoise(p.x * 30, p.z * 30 + p.y * 20, 5) + 0.25));
-          // green-black patina settles in the recesses, under every belly and at the plinth
-          const pat = patina * clamp(0.2 + clamp(-up, 0, 1) * 1.1 + (1 - smoothstep(0.098, 0.16, p.y)) * 0.7 + 0.5 * smoothstep(0.6, 0.9, vnoise(p.x * 36 + p.y * 20, p.z * 36 + p.y * 30, 3)), 0, 0.9);
-          c.lerp(D, clamp(-up, 0, 1) * 0.4);
-          c.lerp(P, pat).multiplyScalar(1 - 0.35 * pat);
-          return c;
-        };
+      // (the studio's key light lifts bronze toward ochre: these are judged on the sheet, not the hex)
+      const DARK = col("#2a2420");
+      const MID = col("#3b322b");
+      const GILT = col("#9a8253");
+      const VERD = col("#57705f");
+      const bronze = (high = 1, green = 1) => (_t: number, _phi: number, p: THREE.Vector3, up: number): THREE.Color => {
+        const c = MID.clone().lerp(DARK, clamp(0.35 + 0.5 * vnoise(p.x * 40, p.y * 40 + p.z * 30, 3) - 0.25 * up, 0, 1));
+        // traces of the gilding left on the crowns of the forms, rubbed through by hands and weather
+        const crown = Math.pow(clamp(up, 0, 1), 2.2);
+        c.lerp(GILT, high * crown * smoothstep(0.32, 0.55, vnoise(p.x * 44 + p.z * 20, p.y * 44, 5)) * 0.9);
+        // green crust where the rain sits and runs: small islands, densest under the forms, darker at the rim
+        const n = vnoise(p.x * 46 + p.z * 20, p.y * 52 - p.z * 25, 8) * 0.75 + vnoise(p.x * 110, p.y * 110 + p.z * 70, 1) * 0.25;
+        const edge = 0.8 - 0.2 * clamp(-up, 0, 1) * green + 0.06 * crown;
+        c.lerp(DARK, 0.55 * smoothstep(edge - 0.05, edge - 0.01, n));
+        return c.lerp(VERD, smoothstep(edge - 0.01, edge + 0.012, n) * 0.8 * Math.min(1, green));
       };
-      // --- plinth
-      const PY = 0.098;
-      const sk = (p: THREE.Vector3): THREE.Color => {
-        const c = col(ITEM_PAL.marble).lerp(col(ITEM_PAL.marbleVein), 0.4 * smoothstep(0.55, 0.7, vnoise(p.x * 9 + p.y * 7, p.z * 11 + p.y * 9, 6)) + 0.12 * vnoise(p.x * 30, p.y * 30 + p.z * 12, 3));
-        c.lerp(col(MOSS), (1 - smoothstep(0, 0.02, p.y)) * 0.35 * vnoise(p.x * 40, p.z * 40, 8));
-        return c;
+      const crowns = (_t: number, _phi: number, up: number): number => 0.08 + 0.55 * Math.pow(clamp(up, 0, 1), 3);
+      const cast = (hex = "#3b322b"): PartColorSpec => ({ color: g.tone(hex, 0.03), topColor: "#6a5a44", bottomColor: "#2a2420", materialType: MAT_BRONZE, plumMask: 0.12, bevelBoost: 1.1 });
+
+      // --- the base: a plinth, a step, the die with its moulded foot and cornice
+      const HW = 0.14;
+      const HD = 0.062;
+      const PY = 0.09;
+      const marble = (p: THREE.Vector3): THREE.Color => {
+        const c = col("#cdc3b2").lerp(col("#a8a091"), 0.5 * smoothstep(0.55, 0.72, vnoise(p.x * 9 + p.y * 7, p.z * 11 + p.y * 9, 6)) + 0.18 * vnoise(p.x * 30, p.y * 30 + p.z * 12, 3));
+        // a vein across the die, and the grime of the street in the step
+        c.lerp(col("#9d9486"), 0.6 * smoothstep(0.012, 0.0, Math.abs(p.y - 0.05 - 0.25 * p.x + 0.02 * Math.sin(p.x * 40))) * smoothstep(0.042, 0.046, p.y) * (1 - smoothstep(0.074, 0.078, p.y)));
+        return c.lerp(col("#7f7466"), (1 - smoothstep(0.0, 0.02, p.y)) * 0.35 * (0.5 + 0.5 * vnoise(p.x * 40, p.z * 40, 8)));
       };
-      const HW = 0.15;
-      const HD = 0.074;
-      moulded(g, [[0.016, 0], [0.016, 0.01], [0.008, 0.016], [0.008, 0.024], [0, 0.03], [0, 0.04]], HW, HD, { color: ITEM_PAL.marble, materialType: MAT_EARTH, plumMask: 0.2, per: 3, sideSegs: 10, corner: 0.005, paint: (p) => sk(p) });
-      moulded(g, [[0, 0.04], [0, 0.082]], HW, HD, { color: ITEM_PAL.marble, materialType: MAT_EARTH, plumMask: 0.2, per: 4, sideSegs: 12, corner: 0.004, paint: (p) => sk(p) });
-      moulded(g, [[0, 0.082], [0.005, 0.086], [0.005, 0.09], [0.012, 0.094], [0.012, PY], [-HD, PY]], HW, HD, { color: ITEM_PAL.marble, materialType: MAT_EARTH, plumMask: 0.2, per: 2, sideSegs: 10, corner: 0.005, paint: (p) => sk(p) });
-      // the inscription, cut in three lines and filled dark
-      const F = HD + 0.0006;
-      for (const [y, words] of [[0.067, [4, 3, 5]], [0.052, [5, 6]], [0.039, [3, 4]]] as const) {
-        const total = words.reduce((m, w) => m + w, 0) + words.length - 1;
-        let i = 0;
-        for (const wd of words) {
-          for (let k = 0; k < wd; k++, i++) {
-            const x = (i - (total - 1) / 2) * 0.0105;
-            const tall = 0.0078 - 0.0012 * (y < 0.05 ? 1 : 0);
-            g.slab(0.0026 + 0.0026 * ((i * 5) % 3), tall, 0.0022, { color: "#5a4e42", materialType: MAT_EARTH, pos: [x, y, F + 0.001], plumMask: 0.1, creaseSunMask: -0.5 });
-            if ((i * 5) % 3 === 0) g.slab(0.0026 + 0.0026 * ((i * 5) % 3) + 0.004, 0.0024, 0.0022, { color: "#5a4e42", materialType: MAT_EARTH, pos: [x, y + (i % 2 ? 0.0026 : 0), F + 0.001], plumMask: 0.1 });
-          }
-          i++;
+      moulded(
+        g,
+        [
+          [0.032, 0],
+          [0.032, 0.015],
+          [0.028, 0.018],
+          [0.017, 0.018],
+          [0.017, 0.029],
+          [0.012, 0.032],
+          [0.007, 0.034],
+          [0.004, 0.038],
+          [0.0, 0.041],
+          [0.0, 0.074],
+          [0.004, 0.077],
+          [0.006, 0.081],
+          [0.013, 0.084],
+          [0.013, PY],
+          [-HD, PY],
+        ],
+        HW,
+        HD,
+        { color: "#d9d0c0", materialType: MAT_EARTH, plumMask: 0.2, per: 2, sideSegs: 6, corner: 0.004, paint: (p) => marble(p) }
+      );
+      // S·P·Q·R cut in the die's face and filled dark
+      const LH = 0.023;
+      const LW = 0.017;
+      const FZ = HD + 0.0012;
+      const letter = (ch: string, x0: number, y0: number): void => {
+        for (const stroke of GLYPHS[ch]) {
+          const pts: V3[] = stroke.map(([x, y]) => [x0 + x * LW, y0 + y * LH, FZ]);
+          g.cord(pts, 0.0019, { color: "#4f453c", materialType: MAT_EARTH, segs: Math.max(4, pts.length * 2), sides: 3, plumMask: 0.1, creaseSunMask: -0.4 });
         }
+      };
+      const word = ["S", "P", "Q", "R"];
+      const step = LW + 0.013;
+      const x0 = -((word.length - 1) * step + LW) / 2;
+      const ly = 0.0465;
+      word.forEach((ch, i) => {
+        letter(ch, x0 + i * step, ly);
+        // the stops between: little triangles, as the stonecutters cut them
+        if (i < word.length - 1) g.blob([x0 + i * step + LW + 0.0065, ly + LH * 0.48, FZ], [0.0026, 0.0026, 0.0015], { color: "#4f453c", materialType: MAT_EARTH, plumMask: 0.1, segs: 4 });
+      });
+
+      // --- the horse: walking toward +X, its near side (+Z) to the viewer
+      const H = (x: number, y: number, z: number): V3 => [x, PY + y, z];
+      // the barrel from rump to chest: [x, top, bottom, half width]
+      const BODY = [
+        [-0.148, 0.163, 0.138, 0.016],
+        [-0.135, 0.182, 0.118, 0.036],
+        [-0.108, 0.196, 0.104, 0.045],
+        [-0.076, 0.197, 0.106, 0.045],
+        [-0.04, 0.19, 0.101, 0.046],
+        [0.0, 0.186, 0.098, 0.047],
+        [0.04, 0.19, 0.097, 0.045],
+        [0.075, 0.199, 0.1, 0.04],
+        [0.105, 0.198, 0.11, 0.036],
+        [0.13, 0.188, 0.13, 0.029],
+        [0.146, 0.172, 0.15, 0.014],
+      ] as const;
+      const BX0 = -0.15;
+      const BX1 = 0.148;
+      const cap = (t: number, a: number, b: number): number => (t < a ? Math.sqrt(Math.max(0, 1 - Math.pow(1 - t / a, 2))) : t > 1 - b ? Math.sqrt(Math.max(0, 1 - Math.pow(1 - (1 - t) / b, 2))) : 1);
+      const bodyAt = (x: number): { top: number; bot: number; w: number } => ({ top: tableAt(BODY, x, 1), bot: tableAt(BODY, x, 2), w: tableAt(BODY, x, 3) });
+      const spineB: V3[] = [];
+      for (let i = 0; i <= 12; i++) {
+        const x = lerp(BX0, BX1, i / 12);
+        const b = bodyAt(x);
+        spineB.push(H(x, (b.top + b.bot) / 2, 0));
       }
-      // --- the horse, walking, facing +x; hooves on the plinth
-      const horse = gilt(1.0);
-      const hp = (pts: readonly (readonly [number, number, number, number])[]): P4[] => pts.map(([x, y, z, r]) => [x, PY + y, z, r] as const);
-      const H = (o: Partial<LimbSpec> = {}): LimbSpec => ({ ...cast(), per: 5, sides: 9, plumMask: 0.15, bevelBoost: 1.2, paint: horse, ...o });
-      // barrel, from the croup to the withers
-      limb(g, hp([[-0.14, 0.17, 0, 0.034], [-0.1, 0.178, 0, 0.056], [-0.03, 0.172, 0, 0.062], [0.05, 0.174, 0, 0.058], [0.1, 0.19, 0, 0.05], [0.125, 0.205, 0, 0.04]]), H({ sides: 12, per: 6 }));
-      // the neck, arched, and the head with its mouth drawn in
-      limb(g, hp([[0.1, 0.19, 0, 0.05], [0.136, 0.248, 0, 0.04], [0.166, 0.292, 0, 0.031], [0.186, 0.31, 0, 0.027]]), H({ squash: [1, 0.78] }));
-      limb(g, hp([[0.18, 0.314, 0, 0.03], [0.205, 0.296, 0, 0.031], [0.228, 0.268, 0, 0.021], [0.239, 0.252, 0, 0.0165]]), H({ squash: [1, 0.82], per: 5 }));
-      g.blob([PY * 0 + 0.244, PY + 0.246, 0], [0.0095, 0.0105, 0.0135], { ...cast(GILT_D), segs: 8 });
-      for (const sz of [-1, 1]) {
-        g.blob([0.202, PY + 0.292, sz * 0.021], [0.0042, 0.0042, 0.0042], { color: "#2a2422", materialType: MAT_BRONZE, plumMask: 0.1, segs: 5 });
-        leaf(g, [0.178, PY + 0.322, sz * 0.012], [-0.15, 1, sz * 0.25], [1, 0, 0], 0.024, 0.0085, GILT, { mat: MAT_BRONZE, curl: 0.2, tip: GILT_B });
-        g.rod([0.22, PY + 0.274, sz * 0.008], [0.178, PY + 0.262, sz * 0.012], 0.0016, 0.0016, { color: GILT_D, materialType: MAT_BRONZE, sides: 4, plumMask: 0.1 });
-      }
-      // the mane: a crest rope with separate locks hung from it, falling over the near side of the neck
-      g.cord([[0.112, PY + 0.236, 0], [0.138, PY + 0.28, 0.0], [0.165, PY + 0.324, 0], [0.186, PY + 0.345, 0]], 0.0075, cast(GILT_D));
-      for (let k = 0; k < 6; k++) {
-        const t = k / 5;
-        leaf(g, [lerp(0.118, 0.184, t), PY + lerp(0.246, 0.342, t), 0.004], [-0.35, -0.9, 0.55], [1, 0, 0.2], 0.05 - 0.004 * k, 0.0125, k % 2 ? GILT : GILT_D, { mat: MAT_BRONZE, curl: 0.35, tip: GILT_B, thick: 0.004 });
-      }
-      leaf(g, [0.192, PY + 0.342, 0], [0.55, 0.2, 0], [0, 1, 0], 0.02, 0.01, GILT_D, { mat: MAT_BRONZE, curl: 0.3, thick: 0.004 });
-      // the tail, streaming in thick locks
-      limb(g, hp([[-0.142, 0.182, 0, 0.0125], [-0.176, 0.176, 0, 0.016], [-0.2, 0.148, 0, 0.02], [-0.208, 0.1, 0, 0.0165], [-0.2, 0.058, 0, 0.007]]), H({ sides: 8, per: 6, squash: [0.8, 1.2] }));
-      for (const dz of [-0.011, 0.011]) limb(g, hp([[-0.186, 0.168, dz * 0.4, 0.007], [-0.208, 0.14, dz, 0.0105], [-0.212, 0.092, dz * 1.2, 0.0085], [-0.204, 0.05, dz * 1.1, 0.004]]), H({ sides: 6, per: 5 }));
-      // legs: a walking step. Far side hind and fore down, near side hind down, near fore lifted at the knee
-      const leg = (pts: readonly (readonly [number, number, number, number])[]): void => limb(g, hp(pts), H({ sides: 8, per: 6, squash: [1.0, 1.0] }));
-      leg([[-0.1, 0.18, -0.034, 0.03], [-0.082, 0.126, -0.036, 0.0215], [-0.118, 0.072, -0.034, 0.0125], [-0.108, 0.028, -0.034, 0.0105], [-0.104, 0.005, -0.034, 0.0125]]);
-      leg([[-0.1, 0.18, 0.034, 0.03], [-0.07, 0.124, 0.036, 0.0215], [-0.088, 0.068, 0.036, 0.0125], [-0.074, 0.026, 0.036, 0.0105], [-0.068, 0.005, 0.036, 0.0125]]);
-      leg([[0.1, 0.19, -0.032, 0.0305], [0.108, 0.13, -0.034, 0.02], [0.104, 0.07, -0.034, 0.0125], [0.1, 0.028, -0.034, 0.0105], [0.1, 0.005, -0.034, 0.0125]]);
-      leg([[0.1, 0.19, 0.034, 0.0305], [0.128, 0.152, 0.036, 0.02], [0.152, 0.136, 0.036, 0.0125], [0.136, 0.108, 0.036, 0.0108], [0.128, 0.094, 0.036, 0.0125]]);
-      // hoofs, a rim of bronze at each; the lifted one sits clear of the plinth
-      for (const [x, y, z, ry] of [[-0.104, 0.0, -0.034, 0], [-0.068, 0.0, 0.036, 0], [0.1, 0.0, -0.034, 0], [0.128, 0.09, 0.036, 0.35]] as const) {
-        g.lathe([[0.0175, 0], [0.0175, 0.004], [0.0135, 0.01], [0.0125, 0.0125]], 9, { ...cast(GILT_D), pos: [x, PY + y, z], rot: [ry * 0.5, 0, -ry] });
-      }
-      // harness: a breastband, a girth, a bridle with its browband and reins, a saddlecloth
-      g.patch(
-        10,
-        6,
-        (u, v, out) => {
-          const a = lerp(-0.4, Math.PI + 0.4, u);
-          const r = 0.064 + 0.002 + 0.012 * (1 - v);
-          out.set(-0.014 + Math.sin(a) * 0.0, PY + 0.172 + Math.cos(a) * r * 1.0, (v * 2 - 1) * 0.07 * Math.sin(a + 0.0) * 0 + Math.sin(a) * r);
+      loft(
+        g,
+        spineB,
+        (t, phi) => {
+          const x = lerp(BX0, BX1, t);
+          const b = bodyAt(x);
+          const k = cap(t, 0.07, 0.05);
+          const half = (b.top - b.bot) / 2;
+          // the modelling a sculptor gives it: round haunches, the shoulder blade standing out from the
+          // withers to the point of the shoulder, the croup grooved along the spine, the flank drawn in
+          const side = Math.abs(Math.cos(phi));
+          const hy = Math.sin(phi);
+          const g2 = (q: number, w: number): number => Math.exp(-q * q / (w * w));
+          const blade = g2(x - 0.09 + 0.03 * hy, 0.016) * smoothstep(-0.6, 0.2, hy) * side;
+          const swell = 1 + 0.13 * g2(x + 0.092, 0.036) * side * (0.6 + 0.4 * hy) + 0.07 * blade + 0.05 * g2(x - 0.1, 0.03) * side;
+          const flank = 1 - 0.05 * g2(x + 0.04, 0.025) * side * smoothstep(-0.2, 0.4, -hy);
+          const groove = 1 - 0.1 * g2(phi - Math.PI / 2, 0.16) * smoothstep(-0.02, -0.075, x) * (1 - smoothstep(-0.13, -0.15, x));
+          const [za, ya] = bodySection(phi, b.w * k * swell * flank, half * k, half * k, hy > 0 ? 2.7 : 2.2);
+          return [za, ya * groove];
         },
-        { color: PAL.tyrian, materialType: MAT_BRONZE, thickness: 0.003, innerColor: GILT_D, plumMask: 0.15, paint: () => col(GILT).lerp(col(GILT_D), 0.25) }
+        { ...cast(), nu: 20, nv: 30, paint: bronze(1, 1), bevel: crowns }
       );
-      g.cord(
-        [[0.12, PY + 0.148, -0.034], [0.108, PY + 0.14, 0], [0.12, PY + 0.148, 0.034]],
-        0.0042,
-        cast(GILT_D)
+      // the neck, arched, deep at its root, the crest on its upper side
+      loft(
+        g,
+        [H(0.088, 0.168, 0), H(0.116, 0.213, 0), H(0.139, 0.252, 0), H(0.153, 0.28, 0), H(0.162, 0.3, 0)],
+        (t, phi) => {
+          const a = lerp(0.034, 0.019, smoothstep(0, 1, t));
+          const up = lerp(0.042, 0.022, t) + 0.011 * Math.sin(Math.PI * Math.min(1, t * 1.15));
+          const down = lerp(0.05, 0.021, Math.pow(t, 0.7));
+          return bodySection(phi, a, up, down, 2.3);
+        },
+        { ...cast(), nu: 16, nv: 14, paint: bronze(1, 1), bevel: crowns }
       );
-      g.cord([[0.19, PY + 0.311, -0.019], [0.2, PY + 0.292, -0.021], [0.214, PY + 0.272, -0.017]], 0.0025, cast(GILT_D));
-      g.cord([[0.19, PY + 0.311, 0.019], [0.2, PY + 0.292, 0.021], [0.214, PY + 0.272, 0.017]], 0.0025, cast(GILT_D));
-      g.cord([[0.236, PY + 0.256, 0.0], [0.19, PY + 0.226, 0.03], [0.14, PY + 0.262, 0.026], [0.09, PY + 0.294, 0.026]], 0.0018, cast(GILT_D));
-      // --- the rider
-      const rider = gilt(0.5);
-      const R = (o: Partial<LimbSpec> = {}): LimbSpec => ({ ...cast(), per: 5, sides: 9, plumMask: 0.15, bevelBoost: 1.2, paint: rider, ...o });
-      const rp = (pts: readonly (readonly [number, number, number, number])[]): P4[] => pts.map(([x, y, z, r]) => [x, PY + y, z, r] as const);
-      // cuirass torso with a belt, and pteryges, a skirt of leather straps
-      limb(g, rp([[-0.016, 0.234, 0, 0.03], [-0.012, 0.262, 0, 0.0295], [-0.006, 0.292, 0, 0.0285], [-0.004, 0.316, 0, 0.0295], [-0.006, 0.33, 0, 0.018]]), R({ sides: 10, squash: [0.92, 1.15] }));
-      g.ring([-0.014, PY + 0.246, 0], [0.02, 1, 0], 0.03, 0.0042, { ...cast(GILT_D), sides: 5, segs: 14 });
+      // the head, carried low on the arched neck: flat brow, deep jowl, the muzzle drawn in
+      loft(
+        g,
+        [H(0.148, 0.312, 0), H(0.17, 0.304, 0), H(0.195, 0.279, 0), H(0.218, 0.25, 0), H(0.235, 0.229, 0), H(0.242, 0.218, 0)],
+        (t, phi) => {
+          const k = cap(t, 0.12, 0.1);
+          const a = (lerp(0.019, 0.0135, t) + 0.005 * Math.exp(-Math.pow((t - 0.3) / 0.12, 2))) * k;
+          const up = lerp(0.019, 0.0135, t) * k;
+          const down = (lerp(0.022, 0.016, t) + 0.014 * Math.exp(-Math.pow((t - 0.28) / 0.16, 2))) * k;
+          return bodySection(phi, a, up, down, 2.5);
+        },
+        { ...cast(), nu: 14, nv: 14, paint: bronze(1, 0.6), bevel: crowns }
+      );
+      for (const s of [-1, 1] as const) {
+        // ears pricked forward, eyes under a brow, a nostril
+        leaf(g, H(0.16, 0.324, s * 0.012), [0.3, 1, s * 0.3], [1, 0.1, 0], 0.024, 0.011, "#3b322b", { tip: "#6a5a44", curl: -0.12, mat: MAT_BRONZE, thick: 0.003 });
+        g.blob(H(0.185, 0.295, s * 0.0228), [0.0052, 0.0045, 0.0035], { color: "#231d19", materialType: MAT_BRONZE, plumMask: 0.1, segs: 6 });
+        g.blob(H(0.182, 0.3005, s * 0.021), [0.008, 0.0028, 0.005], { ...cast("#4a3e33"), segs: 6 });
+        g.blob(H(0.24, 0.229, s * 0.0095), [0.0038, 0.0045, 0.003], { color: "#231d19", materialType: MAT_BRONZE, plumMask: 0.1, segs: 5 });
+      }
+      // the mouth, cut in
+      g.cord([H(0.239, 0.219, 0.009), H(0.229, 0.217, 0.0125), H(0.218, 0.222, 0.0135)], 0.0014, { color: "#231d19", materialType: MAT_BRONZE, segs: 6, sides: 4, plumMask: 0.1 });
+      // the mane: a cut crest with heavy locks falling to the near side, and a forelock between the ears
       for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * TAU;
-        g.blade({ ...cast(), segs: 4, section: "flat", frame: (t) => ({ c: [-0.014 + Math.sin(a) * (0.034 + t * 0.008), PY + 0.246 - t * 0.026, Math.cos(a) * (0.034 + t * 0.008) * 1.1], w: [Math.cos(a), 0, -Math.sin(a)], th: [Math.sin(a), 0.2, Math.cos(a)] }), halfWidth: () => 0.0072, halfThick: () => 0.0012, plumMask: 0.12, edgeBevel: 0.6 });
+        const t = k / 7;
+        const x = lerp(0.092, 0.162, t);
+        const y = lerp(0.218, 0.322, Math.pow(t, 0.9));
+        leaf(g, H(x - 0.004, y, 0.006), [-0.35, -0.75, 0.62], [0.55, 0.3, 0.75], 0.042 - 0.012 * t, 0.017, k % 2 ? "#3b322b" : "#453a30", { tip: "#2a2420", curl: 0.28, mat: MAT_BRONZE, thick: 0.004 });
       }
-      // head, with a laurel wreath and a short beard of curls
-      g.blob([-0.002, PY + 0.349, 0], [0.0195, 0.0235, 0.0195], { ...cast(), segs: 10 });
-      g.blob([0.012, PY + 0.344, 0], [0.0075, 0.012, 0.011], { ...cast(GILT_D), segs: 7 });
-      g.ring([-0.004, PY + 0.357, 0], [0.12, 1, 0], 0.0178, 0.0026, { ...cast(GILT_B), sides: 4, segs: 14 });
-      for (const sz of [-1, 1]) for (let k = 0; k < 4; k++) leaf(g, [-0.004 - 0.0 + 0.016 * Math.cos(k * 0.5) * -0.2 - k * 0.003, PY + 0.358 + k * 0.001, sz * (0.018 - k * 0.002)], [-0.8, 0.1, sz * 0.4], [0, 1, 0], 0.014, 0.005, GILT_B, { mat: MAT_BRONZE, curl: 0.1 });
-      // neck and shoulders
-      limb(g, rp([[-0.005, 0.324, 0, 0.0115], [-0.002, 0.336, 0, 0.0105]]), R({ sides: 7 }));
-      // right arm out in the gesture of address, hand open
-      limb(g, rp([[-0.004, 0.31, 0.03, 0.0125], [0.03, 0.305, 0.058, 0.0105], [0.066, 0.326, 0.076, 0.0092], [0.084, 0.338, 0.082, 0.0075]]), R({ sides: 8, per: 6 }));
-      g.blob([0.093, PY + 0.343, 0.084], [0.0105, 0.0072, 0.0092], { ...cast(GILT_B), segs: 7, rot: [0.3, 0.4, 0.3] });
-      for (let k = 0; k < 3; k++) g.rod([0.098, PY + 0.343 + (k - 1) * 0.0034, 0.086 + (k - 1) * 0.003], [0.11, PY + 0.349 + (k - 1) * 0.004, 0.092 + (k - 1) * 0.005], 0.0022, 0.0016, { ...cast(GILT_B), sides: 4 });
-      // left arm at the reins, the hand closed on them
-      limb(g, rp([[-0.004, 0.31, -0.03, 0.0125], [0.016, 0.278, -0.044, 0.0105], [0.048, 0.268, -0.036, 0.0092], [0.066, 0.268, -0.022, 0.0078]]), R({ sides: 8, per: 6 }));
-      g.blob([0.07, PY + 0.269, -0.02], [0.0088, 0.0082, 0.0088], { ...cast(GILT_B), segs: 7 });
-      // legs astride, the boots resting on the ribs
-      for (const sz of [-1, 1]) {
-        limb(g, rp([[-0.014, 0.236, sz * 0.026, 0.0155], [0.032, 0.21, sz * 0.054, 0.0138], [0.04, 0.17, sz * 0.058, 0.011], [0.038, 0.14, sz * 0.056, 0.0105]]), R({ sides: 8, per: 6 }));
-        g.blob([0.05, PY + 0.132, sz * 0.056], [0.0185, 0.0102, 0.0105], { ...cast(GILT_D), segs: 8 });
-      }
-      // the paludamentum: pinned at the right shoulder, falling behind in two folds with a gap between
-      for (const sd of [-1, 1]) {
-        g.patch(
-          10,
-          10,
-          (u, v, out) => {
-            const x = lerp(-0.006, -0.13, Math.pow(v, 0.9));
-            const y = lerp(0.322, 0.2, Math.pow(v, 0.75)) + 0.004 * Math.sin(u * 5 + v * 3) * v;
-            const outer = lerp(0.034, 0.07, Math.pow(v, 0.7));
-            const z = sd * lerp(0.008 + 0.01 * v, outer, u) + sd * 0.006 * Math.sin(u * 6 + v * 4) * v;
-            out.set(x, PY + y, z);
-          },
-          {
-            ...cast(),
-            thickness: 0.006,
-            innerColor: GILT_D,
-            flip: sd < 0,
-            plumMask: 0.15,
-            paint: (u, v) => col(GILT).lerp(col(GILT_B), 0.25 * Math.pow(Math.abs(Math.sin(u * Math.PI * 3)), 3) * (1 - v)).lerp(col(PATINA), 0.5 * v).lerp(col(GILT_D), 0.25),
-            crease: (u) => -0.3 * Math.pow(Math.abs(Math.sin(u * Math.PI * 3)), 6),
-          }
+      g.cord([H(0.088, 0.21, 0), H(0.118, 0.258, 0), H(0.145, 0.296, 0), H(0.162, 0.322, 0)], 0.006, { ...cast("#453a30"), segs: 14, sides: 6 });
+      leaf(g, H(0.164, 0.324, 0.0), [0.75, -0.35, 0], [0.5, 1, 0], 0.026, 0.013, "#453a30", { tip: "#2a2420", curl: 0.2, mat: MAT_BRONZE, thick: 0.004 });
+      // the tail: set high, arched out from the croup, falling in heavy grooved locks
+      limb(
+        g,
+        [
+          [...H(-0.138, 0.18, 0), 0.011],
+          [...H(-0.16, 0.172, 0.002), 0.0145],
+          [...H(-0.18, 0.14, 0.004), 0.016],
+          [...H(-0.187, 0.1, 0.006), 0.0135],
+          [...H(-0.181, 0.062, 0.006), 0.009],
+          [...H(-0.172, 0.044, 0.004), 0.003],
+        ],
+        { ...cast(), per: 4, sides: 9, squash: [0.75, 1.1], paint: bronze(1, 1), bump: (t, phi) => 0.16 * Math.cos(phi * 5 + t * 3) * smoothstep(0.05, 0.3, t) }
+      );
+      // legs: [x, y, z, r] from inside the body to the hoof
+      const leg = (pts: readonly (readonly [number, number, number, number])[]): void =>
+        limb(g, pts.map(([x, y, z, r]) => [x, PY + y, z, r] as const), { ...cast(), per: 4, sides: 8, paint: bronze(0.8, 1.2), squash: [0.82, 1] });
+      // far fore, planted
+      leg([[0.088, 0.165, -0.017, 0.022], [0.098, 0.115, -0.026, 0.0175], [0.1, 0.068, -0.027, 0.012], [0.101, 0.035, -0.027, 0.009], [0.103, 0.018, -0.027, 0.0102], [0.108, 0.008, -0.027, 0.0094]]);
+      // near fore, raised high at the knee, the hoof tucked back
+      leg([[0.088, 0.165, 0.017, 0.022], [0.103, 0.12, 0.027, 0.0175], [0.142, 0.118, 0.03, 0.012], [0.15, 0.084, 0.03, 0.0092], [0.147, 0.066, 0.03, 0.0102], [0.138, 0.054, 0.03, 0.0094]]);
+      // far hind, planted under the croup, the hock behind
+      leg([[-0.092, 0.165, -0.017, 0.025], [-0.074, 0.112, -0.027, 0.021], [-0.105, 0.064, -0.028, 0.0128], [-0.1, 0.032, -0.028, 0.009], [-0.098, 0.018, -0.028, 0.0102], [-0.095, 0.008, -0.028, 0.0094]]);
+      // near hind, stepping forward
+      leg([[-0.092, 0.165, 0.017, 0.025], [-0.068, 0.112, 0.027, 0.021], [-0.088, 0.064, 0.028, 0.0128], [-0.074, 0.032, 0.028, 0.009], [-0.07, 0.018, 0.028, 0.0102], [-0.066, 0.008, 0.028, 0.0094]]);
+      // hooves, and the lead each standing one is set in
+      for (const [x, y, z, tilt] of [
+        [0.11, 0, -0.027, 0],
+        [-0.093, 0, -0.028, 0],
+        [-0.064, 0, 0.028, 0],
+        [0.133, 0.044, 0.03, 1],
+      ] as const) {
+        g.lathe(
+          [
+            [0.0105, 0],
+            [0.0108, 0.003],
+            [0.0088, 0.011],
+            [0.0072, 0.0125],
+            [0, 0.0125],
+          ],
+          9,
+          { color: "#2e2722", topColor: "#3b322b", materialType: MAT_BRONZE, pos: [x, PY + y, z], rot: [0, 0, tilt * 1.9], plumMask: 0.1, bevelBoost: 1.2 }
         );
+        if (!tilt) g.lathe([[0.0135, 0], [0.0135, 0.0012], [0.011, 0.0018], [0, 0.0018]], 10, { color: PAL.lead, topColor: toneHex(PAL.lead, 0.06), materialType: MAT_METAL, pos: [x, PY, z], plumMask: 0.1 });
       }
-      g.blob([0.002, PY + 0.322, 0.03], [0.0072, 0.0072, 0.0042], { ...cast(GILT_B), segs: 7 });
+      // harness: a saddle cloth with a fringed edge, a breast strap hung with discs, the bridle and reins
+      const SAD = (a: number, v: number, off: number): V3 => {
+        const x = lerp(-0.035, 0.045, v);
+        const b = bodyAt(x);
+        const half = (b.top - b.bot) / 2;
+        const phi = Math.PI / 2 + a;
+        const [sa, sb] = bodySection(phi, b.w, half, half, Math.sin(phi) > 0 ? 2.7 : 2.2);
+        const n = Math.hypot(sa / b.w, sb / half) || 1;
+        return [x, PY + (b.top + b.bot) / 2 + sb + (off * sb) / half / n, sa + (off * sa) / b.w / n];
+      };
+      g.patch(
+        14,
+        8,
+        (u, v, out) => {
+          const p = SAD(lerp(-1.45, 1.45, u), v, 0.003 + 0.0015 * Math.sin(v * 9));
+          out.set(p[0], p[1], p[2]);
+        },
+        { color: "#453a30", materialType: MAT_BRONZE, thickness: 0.003, flip: true, innerColor: "#2a2420", plumMask: 0.12, paint: (u, v, p) => bronze(0.9, 0.8)(v, u, p, Math.cos((u - 0.5) * 2.9)).lerp(GILT, 0.35 * smoothstep(0.42, 0.5, Math.abs(u - 0.5))) }
+      );
+      for (const s of [-1, 1] as const) {
+        const edge: V3[] = [];
+        for (let i = 0; i <= 8; i++) edge.push(SAD(s * 1.45, i / 8, 0.0045));
+        g.cord(edge, 0.0024, { ...cast("#54473a"), segs: 16, sides: 5 });
+      }
+      const breast: V3[] = [];
+      for (let i = 0; i <= 8; i++) {
+        const a = lerp(-1.15, 1.15, i / 8);
+        breast.push(H(0.118 + 0.022 * Math.cos(a), 0.142 - 0.012 * Math.cos(a), 0.04 * Math.sin(a)));
+      }
+      g.cord(breast, 0.003, { ...cast("#312a24"), segs: 18, sides: 5 });
+      for (const a of [-0.55, 0, 0.55]) g.lathe([[0.0075, 0], [0.007, 0.0016], [0.004, 0.003], [0, 0.0034]], 9, { color: "#8a7350", topColor: "#9a8253", materialType: MAT_BRONZE, pos: H(0.14 + 0.002 * Math.cos(a), 0.13, 0.036 * Math.sin(a)), rot: [Math.PI / 2 - 0.1, 0, -Math.PI / 2 + a * 0.9], plumMask: 0.1, bevelBoost: 1.3 });
+      for (const s of [-1, 1] as const) {
+        g.cord([H(0.166, 0.318, s * 0.014), H(0.19, 0.272, s * 0.019), H(0.222, 0.238, s * 0.0145)], 0.0018, { ...cast("#312a24"), segs: 8, sides: 4 });
+        g.ring(H(0.226, 0.232, s * 0.014), [0, 0, 1], 0.004, 0.0012, { color: "#8a7350", materialType: MAT_BRONZE, plumMask: 0.1, sides: 4, segs: 8 });
+      }
+      g.cord([H(0.222, 0.242, -0.016), H(0.226, 0.25, 0), H(0.222, 0.242, 0.016)], 0.0018, { ...cast("#312a24"), segs: 8, sides: 4 });
+      // the reins, from the bit to the rider's left hand
+      g.cord([H(0.226, 0.232, -0.014), H(0.17, 0.214, -0.03), H(0.11, 0.224, -0.03), H(0.06, 0.226, -0.024)], 0.0016, { ...cast("#312a24"), segs: 14, sides: 4 });
+      g.cord([H(0.226, 0.232, 0.014), H(0.17, 0.214, 0.03), H(0.11, 0.224, 0.02), H(0.06, 0.226, -0.016)], 0.0016, { ...cast("#312a24"), segs: 14, sides: 4 });
+
+      // --- the rider: seated just behind the withers, in cuirass and cloak
+      const rider = bronze(1, 0.5);
+      // torso, upright, the chest out
+      loft(
+        g,
+        [H(0.004, 0.2, 0), H(0.002, 0.235, 0), H(-0.002, 0.268, 0), H(-0.003, 0.283, 0)],
+        (t, phi) => {
+          const k = cap(t, 0.02, 0.12);
+          const a = lerp(0.026, 0.034, smoothstep(0.2, 0.85, t)) * k;
+          const back = lerp(0.017, 0.016, t) * k;
+          const front = (lerp(0.019, 0.022, smoothstep(0.3, 0.8, t)) - 0.003 * Math.exp(-Math.pow((t - 0.25) / 0.1, 2))) * k;
+          return bodySection(phi, a, back, front, 2.4);
+        },
+        { ...cast(), side: [0, 0, 1], nu: 16, nv: 12, paint: rider, bevel: crowns }
+      );
+      // the skirt of leather straps below the cuirass, spread over the thighs
+      for (let k = 0; k < 9; k++) {
+        const a = lerp(-1.7, 1.7, k / 8);
+        const r0 = 0.024;
+        g.blade({
+          ...cast("#312a24"),
+          segs: 3,
+          section: "flat",
+          frame: (t) => ({ c: H(0.004 + Math.cos(a) * (r0 + t * 0.012), 0.207 - t * 0.016, Math.sin(a) * (r0 + 0.006 + t * 0.016)), w: [-Math.sin(a), 0, Math.cos(a)], th: [Math.cos(a), 0.3, Math.sin(a)] }),
+          halfWidth: () => 0.0055,
+          halfThick: () => 0.0012,
+          plumMask: 0.12,
+          edgeBevel: 0.5,
+        });
+      }
+      g.ring(H(0.003, 0.21, 0), [0, 1, 0], 0.025, 0.0032, { ...cast("#54473a"), sides: 5, segs: 16 });
+      // head: hair and beard in curls, a laurel wreath, the face turned a little toward the viewer
+      g.blob(H(0.0, 0.289, 0), [0.0075, 0.009, 0.0075], { ...cast(), segs: 7 });
+      g.blob(H(0.003, 0.304, 0.002), [0.0155, 0.0175, 0.0145], { ...cast("#453a30"), segs: 10 });
+      g.blob(H(-0.002, 0.309, 0.001), [0.0155, 0.0145, 0.0148], { ...cast("#312a24"), segs: 9 });
+      g.blob(H(0.012, 0.295, 0.003), [0.0072, 0.0075, 0.0105], { ...cast("#312a24"), segs: 7 });
+      g.blob(H(0.018, 0.304, 0.004), [0.0035, 0.0045, 0.0028], { ...cast("#54473a"), segs: 5 });
+      for (let k = 0; k < 7; k++) {
+        const a = Math.PI * 0.42 + (k / 6) * Math.PI * 1.16;
+        leaf(g, H(-0.001 + Math.cos(a) * 0.0146, 0.313, 0.001 + Math.sin(a) * 0.0143), [Math.cos(a + Math.PI / 2), 0.12, Math.sin(a + Math.PI / 2)], [Math.cos(a), 0.5, Math.sin(a)], 0.009, 0.0045, "#6a5940", { tip: "#7f6b4b", curl: 0.1, mat: MAT_BRONZE, thick: 0.0012 });
+      }
+      // shoulders and arms: the right raised forward and up, the hand open; the left low at the reins
+      for (const s of [-1, 1] as const) g.blob(H(-0.001, 0.272, s * 0.029), [0.012, 0.011, 0.011], { ...cast(), segs: 8 });
+      limb(g, [[...H(0.0, 0.272, 0.03), 0.0108], [...H(0.028, 0.29, 0.046), 0.0098], [...H(0.054, 0.312, 0.054), 0.0082], [...H(0.072, 0.33, 0.056), 0.007]], { ...cast(), per: 5, sides: 8, paint: rider });
+      g.blob(H(0.079, 0.337, 0.057), [0.0095, 0.0105, 0.0042], { ...cast("#54473a"), segs: 7, rot: [0.2, -0.5, 0.6] });
+      for (let k = 0; k < 4; k++) g.rod(H(0.081, 0.341 + k * 0.0012, 0.054 + k * 0.0026), H(0.088 + 0.001 * k, 0.352 - k * 0.0008, 0.053 + k * 0.0045), 0.0019, 0.0014, { ...cast("#54473a"), sides: 4 });
+      g.rod(H(0.078, 0.335, 0.052), H(0.085, 0.338, 0.046), 0.0022, 0.0016, { ...cast("#54473a"), sides: 4 });
+      limb(g, [[...H(-0.002, 0.272, -0.03), 0.0095], [...H(0.014, 0.245, -0.04), 0.0085], [...H(0.04, 0.232, -0.034), 0.0075], [...H(0.056, 0.228, -0.022), 0.0065]], { ...cast(), per: 5, sides: 8, paint: rider });
+      g.blob(H(0.06, 0.227, -0.02), [0.008, 0.0075, 0.008], { ...cast("#54473a"), segs: 7 });
+      // legs astride the barrel, hanging down its sides, the feet a little forward
+      for (const s of [-1, 1] as const) {
+        limb(g, [[...H(-0.004, 0.208, s * 0.024), 0.0135], [...H(0.03, 0.19, s * 0.052), 0.0118], [...H(0.044, 0.165, s * 0.056), 0.0105], [...H(0.04, 0.128, s * 0.054), 0.0085], [...H(0.042, 0.112, s * 0.052), 0.0075]], { ...cast(), per: 5, sides: 8, paint: rider });
+        g.blob(H(0.05, 0.106, s * 0.052), [0.0135, 0.0075, 0.008], { ...cast("#312a24"), segs: 7, rot: [0, 0, -0.4] });
+      }
+      // the paludamentum: hung from both shoulders, falling down his back and spread over the croup in
+      // heavy folds, laid on the horse's skin wherever it would sink into it
+      const onBack = (out: THREE.Vector3): void => {
+        if (out.x < BX0 + 0.012 || out.x > 0.03) return;
+        const b = bodyAt(out.x);
+        const hh = (b.top - b.bot) / 2;
+        const dy = out.y - PY - (b.top + b.bot) / 2;
+        if (dy < -0.3 * hh) return;
+        const e = 2.7;
+        const k = Math.pow(Math.abs(out.z) / (b.w * 1.05), e) + Math.pow(Math.max(0, dy) / hh, e);
+        if (k >= 1) return;
+        const f = Math.pow(Math.max(k, 1e-4), -1 / e);
+        out.z *= f;
+        out.y = PY + (b.top + b.bot) / 2 + Math.max(0, dy) * f + 0.0025;
+      };
+      const fold = (a: number): number => Math.sin(a * Math.PI * 1.6 + 0.4);
+      g.patch(
+        12,
+        12,
+        (u, v, out) => {
+          const a = u * 2 - 1;
+          // down his back to the saddle, then laid back along the croup, spreading and slipping down its sides
+          const hang = smoothstep(0, 0.42, v);
+          const lie = smoothstep(0.38, 1, v);
+          // wrapped forward round the shoulders at the top, hanging in deep folds down the back
+          const wrap = (1 - hang) * 0.018 * a * a;
+          // the free edges fall in a ripple of folds rather than a straight line
+          const edge = Math.pow(Math.abs(a), 3) * hang * (1 - lie);
+          const x = -0.022 + wrap + 0.004 * a * a - 0.006 * hang - 0.072 * lie - 0.008 * Math.abs(fold(a)) * hang * (1 - lie) + 0.007 * Math.sin(v * 15) * edge;
+          const top = bodyAt(x).top + 0.003;
+          const z = a * lerp(0.035, 0.06, smoothstep(0, 1, v)) * (1 - 0.12 * (1 - hang) * a * a) * (1 - 0.1 * edge * (0.5 + 0.5 * Math.cos(v * 15)));
+          const y = lerp(lerp(0.279 - 0.004 * a * a, top + 0.01, hang), top - 0.06 * a * a, lie) + 0.005 * fold(a) * lie;
+          out.set(x, PY + y, z);
+          onBack(out);
+        },
+        {
+          ...cast(),
+          thickness: 0.003,
+          flip: true,
+          innerColor: "#2a2420",
+          plumMask: 0.12,
+          paint: (u, v, p) => rider(v, u, p, 0.7 * smoothstep(0.45, 0.85, v) * (1 - Math.pow(u * 2 - 1, 2)) + 0.25 * fold(u * 2 - 1)),
+          crease: (u) => -0.3 * Math.pow(Math.max(0, -fold(u * 2 - 1)), 4),
+          bevel: (u) => 0.1 + 0.5 * Math.pow(Math.max(0, fold(u * 2 - 1)), 6),
+        }
+      );
+      g.lathe([[0.0062, 0], [0.0058, 0.0018], [0.003, 0.0032], [0, 0.0036]], 9, { color: "#8a7350", topColor: "#9a8253", materialType: MAT_BRONZE, pos: H(0.006, 0.276, 0.03), rot: [Math.PI / 2, 0, 0], plumMask: 0.1, bevelBoost: 1.3 });
     },
   },
-
   // --- MORE ITEMS ---
 };

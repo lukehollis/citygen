@@ -231,7 +231,7 @@ function clothRoll(g: GearSculptor, c: V3, axis: V3, R: number, width: number, t
   const C0 = v3(c);
   const d = new THREE.Vector3();
   const BASE = col(color);
-  const SHADE = col(toneHex(color, -0.07));
+  const SHADE = col(toneHex(color, -0.15));
   g.ribbon(
     pts,
     (_t, p) => {
@@ -247,10 +247,27 @@ function clothRoll(g: GearSculptor, c: V3, axis: V3, R: number, width: number, t
       plumMask: 0.2,
       samples: onRoll * 2 + tail.length * 5,
       crown: 0.12,
-      // the weave runs in soft bars along the strip
-      paint: (t) => BASE.clone().lerp(SHADE, 0.5 + 0.5 * Math.sin(t * 190) * vnoise(t * 40, 1, 3)),
+      // the weave runs in soft bars along the strip, and the turns buried in the roll are in shade
+      paint: (t) => BASE.clone().lerp(SHADE, clamp(0.4 + 0.45 * Math.sin(t * 190) * vnoise(t * 40, 1, 3) + 0.3 * (1 - smoothstep(0, 0.5, t)), 0, 1)),
     }
   );
+  // the cut edge of every layer, seen on the roll's ends: a darker line between one turn and the next
+  const EDGE = toneHex(color, -0.38);
+  for (const side of [-1, 1]) {
+    const line: V3[] = [];
+    for (let k = per; k <= turns * per; k++) {
+      const phi = (k / per) * TAU;
+      const r = core + (pitch * phi) / TAU - thick * 0.5;
+      const a = phi + Math.PI;
+      const w = side * (width / 2 + 0.0004);
+      line.push([
+        c[0] + (E1.x * Math.cos(a) + E2.x * Math.sin(a)) * r + A.x * w,
+        c[1] + (E1.y * Math.cos(a) + E2.y * Math.sin(a)) * r + A.y * w,
+        c[2] + (E1.z * Math.cos(a) + E2.z * Math.sin(a)) * r + A.z * w,
+      ]);
+    }
+    g.cord(line, 0.0015, { color: EDGE, materialType: MAT_TEXTILE, segs: line.length * 2, sides: 4, plumMask: 0.2, creaseSunMask: -0.4 });
+  }
 }
 
 /** How near the wall of a honeycomb cell the point is: 0 in a cell's middle, 1 on the wall. Cells are `s` across. */
@@ -340,13 +357,14 @@ function waxCake(g: GearSculptor, pos: V3, rot: V3, seed: number, print: boolean
 }
 
 /** The strigil's bronze: a dark oxidised umber on the back, rubbed warm in the channel, bright at the lips. */
+// (the studio's light and grade lift bronze toward ochre: these are judged on the sheet, not the hex)
 const STRIGIL = {
-  back: "#4e4236",
-  backDark: "#382f28",
-  verd: "#66806f",
-  rub: "#6c5742",
-  lip: "#a68c5e",
-  grime: "#352c25",
+  back: "#37312c",
+  backDark: "#272320",
+  verd: "#5d766a",
+  rub: "#544638",
+  lip: "#a08a64",
+  grime: "#2b2521",
 } as const;
 
 /**
@@ -369,28 +387,31 @@ function gutter(
   // section points: [x across (-1..1 of the outer half width), o (metres along o), kind]
   type Sec = { x: number; kind: "back" | "lip" | "channel"; outer: boolean; bead: boolean };
   const sec: Sec[] = [];
-  for (let i = 0; i <= NB; i++) sec.push({ x: -1 + (2 * i) / NB, kind: i === 0 || i === NB ? "lip" : "back", outer: true, bead: false });
+  // points crowd toward the lips (where the section turns fastest), so the rubbed bright edge stays a
+  // narrow line and does not bleed across the back's shoulder
+  const across = (i: number): number => -Math.cos((Math.PI * i) / NB);
+  for (let i = 0; i <= NB; i++) sec.push({ x: across(i), kind: "back", outer: true, bead: false });
   sec.push({ x: 1, kind: "lip", outer: false, bead: true });
-  for (let i = 0; i <= NB; i++) sec.push({ x: 1 - (2 * i) / NB, kind: i === 0 || i === NB ? "lip" : "channel", outer: false, bead: false });
+  for (let i = 0; i <= NB; i++) sec.push({ x: -across(i), kind: i === 0 || i === NB ? "lip" : "channel", outer: false, bead: false });
   sec.push({ x: -1, kind: "lip", outer: false, bead: true });
   const nu = sec.length;
   const at = (u: number): Sec => sec[Math.round(u * nu) % nu];
   const place = (s: Sec, t: number, out: THREE.Vector3): THREE.Vector3 => {
     const f = frame(t);
     const prof = (x: number): number => Math.pow(Math.max(0, 1 - x * x), 0.8);
-    let across: number;
+    let w: number;
     let o: number;
     if (s.bead) {
-      across = Math.sign(s.x) * (f.hw + f.th * 0.5);
+      w = Math.sign(s.x) * (f.hw + f.th * 0.5);
       o = f.th * 0.4;
     } else if (s.outer) {
-      across = s.x * (f.hw + f.th);
+      w = s.x * (f.hw + f.th);
       o = -(f.depth + f.th) * prof(s.x);
     } else {
-      across = s.x * f.hw;
+      w = s.x * f.hw;
       o = -f.depth * prof(s.x);
     }
-    return out.copy(f.c).addScaledVector(f.w, across).addScaledVector(f.o, o);
+    return out.copy(f.c).addScaledVector(f.w, w).addScaledVector(f.o, o);
   };
   g.patch(nu, nv, (u, v, out) => void place(at(u), v, out), {
     color: STRIGIL.back,
@@ -484,22 +505,29 @@ export const ITEMS: ItemSet = {
         c.y = -lowest + 0.0004 + 0.0025 * (1 - smoothstep(0, 0.12, t));
         return { c, w, o, hw, depth, th };
       };
+      // the patina: dark umber bronze, and green crust in islands with a crisp, darker rim, more of it
+      // where the bronze lay damp (`damp` 0..1)
+      const patina = (p: THREE.Vector3, damp: number): THREE.Color => {
+        const c = BACK.clone().lerp(BACK_D, 0.2 + 0.5 * vnoise(p.x * 22, p.z * 22 + p.y * 9, 4));
+        // (broad islands with a soft-edged rim: finer noise than the mesh carries stair-steps the edge)
+        const n = vnoise(p.x * 26 + 3, p.z * 26 + p.y * 40, 9) * 0.86 + vnoise(p.x * 55, p.z * 55 + p.y * 45, 2) * 0.14;
+        const edge = 0.62 - 0.2 * damp;
+        c.lerp(BACK_D, 0.55 * smoothstep(edge - 0.08, edge - 0.01, n));
+        return c.lerp(VERD, smoothstep(edge - 0.02, edge + 0.05, n) * (0.8 + 0.2 * vnoise(p.x * 60, p.z * 60, 6)));
+      };
       gutter(g, 60, frame, {
         paint: (kind, x, t, p) => {
-          if (kind === "back") {
-            const c = BACK.clone().lerp(BACK_D, 0.2 + 0.5 * vnoise(p.x * 22, p.z * 22 + t * 3, 4));
-            // verdigris where it lay damp: crisp-edged islands, most toward the root and along the low lip
-            const n = vnoise(p.x * 34 + 3, p.z * 34 + p.y * 50, 9) * 0.7 + vnoise(p.x * 90, p.z * 90, 2) * 0.3;
-            const reach = 0.42 + 0.25 * (1 - smoothstep(0.1, 0.5, t)) + 0.22 * smoothstep(0.2, -0.9, x);
-            return c.lerp(VERD, smoothstep(1 - reach * 0.55, 1.03 - reach * 0.55, n) * 0.85);
-          }
+          // the back: damp toward the root and along the low lip that touches the bench
+          if (kind === "back") return patina(p, 0.55 * (1 - smoothstep(0.1, 0.45, t)) + 0.5 * smoothstep(0.2, -0.9, x));
           if (kind === "lip") return LIP.clone().lerp(RUB, 0.4 * vnoise(t * 40, x, 3));
-          // the channel: rubbed warm by skin and oil, the scrapings gathered dark down its middle in streaks
-          const c = RUB.clone().lerp(LIP, 0.3 * smoothstep(0.55, 0.95, Math.abs(x)));
+          // the channel: patinated like the back but kept warmer by skin and oil, rubbed toward the lips,
+          // the scrapings gathered dark down its middle in streaks
+          const c = patina(p, 0.05).lerp(RUB, 0.45).lerp(LIP, 0.3 * smoothstep(0.6, 0.97, Math.abs(x)));
           const streak = smoothstep(0.6, 0.1, Math.abs(x)) * (0.4 + 0.45 * vnoise(t * 26, 1.5, 5));
           return c.lerp(GRIME, streak * smoothstep(0.06, 0.22, t) * 0.85);
         },
-        crease: (kind, x) => (kind === "channel" ? -0.15 * smoothstep(0.6, 0.1, Math.abs(x)) : 0),
+        // a patina is matte: the back is rougher (and holds a little green) where it is not rubbed
+        crease: (kind, x) => (kind === "channel" ? -0.15 * smoothstep(0.6, 0.1, Math.abs(x)) : kind === "back" ? -0.3 * smoothstep(0.95, 0.6, Math.abs(x)) : 0),
       });
       // --- the root: a moulded collar where the handle's strip is soldered to the blade, and a palmette
       // chased on the back of the blade
@@ -519,30 +547,38 @@ export const ITEMS: ItemSet = {
       const CX = OX + LH - G;
       const lift = (x: number): number => 0.006 * smoothstep(OX + 0.09, OX + LH, x);
       const SW = 2 * (HW0 + TH);
-      const hp: V3[] = [];
+      const HTH = 0.0042;
+      const hp: THREE.Vector3[] = [];
       const run = (x: number, side: number): number => side * lerp(0.004, G, smoothstep(OX + 0.004, OX + 0.034, x));
-      for (const x of [0.004, 0.018, 0.034, 0.07, 0.11]) hp.push([OX + x, RY + lift(OX + x), OZ + run(OX + x, -1)]);
+      const hy = (x: number): number => SW / 2 + 0.0003 + lift(x);
+      for (const x of [0.004, 0.018, 0.034, 0.07, 0.11]) hp.push(new THREE.Vector3(OX + x, hy(OX + x), OZ + run(OX + x, -1)));
       for (let i = 0; i <= 8; i++) {
         const th = -Math.PI / 2 + (i / 8) * Math.PI;
         const x = CX + G * Math.cos(th);
-        hp.push([x, RY + lift(x), OZ + G * Math.sin(th)]);
+        hp.push(new THREE.Vector3(x, hy(x), OZ + G * Math.sin(th)));
       }
-      for (const x of [0.11, 0.07, 0.034, 0.018, 0.004]) hp.push([OX + x, RY + lift(OX + x), OZ + run(OX + x, 1)]);
-      g.ribbon(
-        hp,
-        (_t, p) => (p.x > CX ? [p.x - CX, 0, p.z - OZ] : [0, 0, Math.sign(p.z - OZ) || 1]),
-        SW,
-        0.0042,
+      for (const x of [0.11, 0.07, 0.034, 0.018, 0.004]) hp.push(new THREE.Vector3(OX + x, hy(OX + x), OZ + run(OX + x, 1)));
+      const handle = new THREE.CatmullRomCurve3(hp, false, "centripetal");
+      // the strip in section is the blade's own section with no hollow: a flat bar with rounded edges,
+      // its outer face patinated, its inner face and both edges rubbed by the fingers
+      gutter(
+        g,
+        56,
+        (t) => {
+          const T = handle.getTangentAt(t);
+          return { c: handle.getPointAt(t), w: Y.clone(), o: new THREE.Vector3().crossVectors(T, Y).normalize(), hw: SW / 2 - HTH, depth: 0.0006, th: HTH };
+        },
         {
-          color: STRIGIL.back,
-          materialType: MAT_BRONZE,
-          plumMask: 0.15,
-          samples: 64,
-          // rubbed warm where the fingers hold the two runs; green where it meets the collar
-          paint: (t) => BACK.clone().lerp(RUB, 0.6 * Math.pow(Math.sin(Math.PI * t), 0.6) * (0.75 + 0.25 * Math.sin(t * 40))).lerp(VERD, 0.7 * (1 - smoothstep(0.02, 0.07, Math.min(t, 1 - t)))),
+          paint: (kind, _x, t, p) => {
+            const grip = Math.pow(Math.sin(Math.PI * t), 0.5);
+            if (kind === "back") return patina(p, 0.35 + 0.5 * (1 - smoothstep(0.03, 0.12, Math.min(t, 1 - t)))).lerp(RUB, 0.12 * grip * smoothstep(0.45, 0.7, vnoise(t * 30, 2, 8)));
+            if (kind === "lip") return LIP.clone().lerp(RUB, 0.55 + 0.3 * (1 - grip));
+            return patina(p, 0.2).lerp(RUB, 0.35 * grip);
+          },
+          crease: (kind) => (kind === "back" ? -0.28 : kind === "channel" ? -0.15 : 0),
         }
       );
-      for (const s of [-1, 1] as const) g.rivet([OX + 0.024, RY, OZ + s * (run(OX + 0.024, 1) + 0.0042)], [0, 0, s], 0.0042, { color: STRIGIL.lip, materialType: MAT_BRONZE, plumMask: 0.1 });
+      for (const s of [-1, 1] as const) g.rivet([OX + 0.024, hy(OX + 0.024), OZ + s * (run(OX + 0.024, 1) + HTH)], [0, 0, s], 0.0042, { color: STRIGIL.lip, materialType: MAT_BRONZE, plumMask: 0.1 });
 
       // --- the oil flask (aryballos): a globe of sea-green blown glass, a short neck, the rim folded out
       // flat, two loop handles from shoulder to rim; turned so one handle faces the strigil
@@ -551,10 +587,10 @@ export const ITEMS: ItemSet = {
       const FYAW = 0.55;
       const FS = 0.8;
       const fpt = (x: number, y: number, z: number): V3 => [FX + (Math.cos(FYAW) * x + Math.sin(FYAW) * z) * FS, y * FS, FZ + (-Math.sin(FYAW) * x + Math.cos(FYAW) * z) * FS];
-      const GL = col("#6f988a");
+      const GL = col("#4e7f72");
       const GD = col(ITEM_PAL.glassDeep);
       const GLL = col(ITEM_PAL.glassLight);
-      const OIL = col("#8a9466");
+      const OIL = col("#66724c");
       const WEATHER = col("#c3cdbe");
       turned(
         g,
@@ -577,7 +613,7 @@ export const ITEMS: ItemSet = {
           [0, 0.127],
         ],
         {
-          color: "#6f988a",
+          color: "#4e7f72",
           materialType: MAT_GLASS,
           segs: 24,
           rows: 40,
@@ -586,17 +622,16 @@ export const ITEMS: ItemSet = {
           rot: [0, FYAW, 0],
           scale: [FS, FS, FS],
           plumMask: 0.3,
-          cuts: [0.048],
           paint: (_v, th, y, r) => {
             const c = GL.clone();
-            // the oil seen through the wall in the lower belly, its surface a level line
-            c.lerp(OIL, 0.45 * (1 - smoothstep(0.047, 0.049, y)) * smoothstep(0.004, 0.02, y));
+            // the oil seen through the wall darkens the lower belly
+            c.lerp(OIL, 0.3 * (1 - smoothstep(0.03, 0.06, y)));
             // glass thick and dark at the foot and in the neck
             c.lerp(GD, 0.5 * smoothstep(0.02, 0, y) + 0.45 * smoothstep(0.09, 0.105, y) * (1 - smoothstep(0.12, 0.124, y)));
             // the window's light down one side, and the fire-polished rim
-            c.lerp(GLL, glint(th, -0.9, y, 0.015, 0.1, 0.2) * 0.75 + 0.45 * smoothstep(0.124, 0.13, y) * smoothstep(0.012, 0.02, r));
+            c.lerp(GLL, glint(th, -0.9, y, 0.03, 0.09, 0.09) * 0.55 + 0.4 * smoothstep(0.124, 0.13, y) * smoothstep(0.012, 0.02, r));
             // the burial's weathering: whitish iridescent flakes
-            c.lerp(WEATHER, 0.45 * smoothstep(0.72, 0.76, ringNoise(th, 4, y * 30, 6)) * (1 - smoothstep(0.1, 0.12, y)));
+            c.lerp(WEATHER, 0.3 * smoothstep(0.8, 0.83, ringNoise(th, 6, y * 50, 6)) * (1 - smoothstep(0.1, 0.12, y)));
             // the mouth, dark down into the neck
             return c.lerp(col("#2c3530"), smoothstep(0.016, 0.008, r) * smoothstep(0.124, 0.129, y));
           },
@@ -638,7 +673,7 @@ export const ITEMS: ItemSet = {
       );
       g.blob(K, [0.0065, 0.0055, 0.0065], { color: PAL.leatherDark, materialType: MAT_LEATHER, plumMask: 0.2, segs: 7 });
       for (const s of [-1, 1] as const) {
-        g.cord([K, [K[0] + 0.012 + s * 0.004, K[1] - 0.02, K[2] + s * 0.008], [K[0] + 0.016 + s * 0.007, K[1] - 0.04, K[2] + s * 0.012]], (t) => lerp(0.0026, 0.0018, t), { color: g.tone(PAL.leatherDark, 0.04), materialType: MAT_LEATHER, segs: 6, sides: 4, plumMask: 0.2 });
+        g.cord([K, [K[0] + 0.008 + s * 0.003, K[1] - 0.012, K[2] + s * 0.006], [K[0] + 0.011 + s * 0.005, K[1] - 0.024, K[2] + s * 0.009]], (t) => lerp(0.0026, 0.0018, t), { color: g.tone(PAL.leatherDark, 0.04), materialType: MAT_LEATHER, segs: 6, sides: 4, plumMask: 0.2 });
       }
     },
   },
@@ -1225,12 +1260,31 @@ export const ITEMS: ItemSet = {
     build: (g) => {
       // the standing roll
       const AC: V3 = [-0.14, 0.076, -0.06];
-      clothRoll(g, AC, [0, 1, 0], 0.066, 0.146, 5, ITEM_PAL.togaWhite);
+      // (warm off-white, never chalk: the studio lifts pale cloth)
+      clothRoll(g, AC, [0, 1, 0], 0.066, 0.146, 5, "#d8ccb3");
+      // a tie of twine round the top of the roll, knotted, its ends hanging
+      const TIE = "#857256";
+      const ty = AC[1] + 0.056;
+      const tr = 0.0685;
+      const tie: V3[] = [];
+      for (let k = 0; k <= 24; k++) {
+        const a = (k / 24) * TAU + 1.2;
+        tie.push([AC[0] + Math.cos(a) * tr, ty + 0.0015 * Math.sin(a * 3), AC[2] + Math.sin(a) * tr]);
+      }
+      g.cord(tie, 0.0024, { color: TIE, materialType: MAT_HAIR, segs: 60, sides: 5, plumMask: 0.2 });
+      const kn: V3 = [AC[0] + Math.cos(1.2) * (tr + 0.003), ty, AC[2] + Math.sin(1.2) * (tr + 0.003)];
+      g.blob(kn, [0.0055, 0.0045, 0.0055], { color: toneHex(TIE, -0.05), materialType: MAT_HAIR, plumMask: 0.2, segs: 6 });
+      for (const [dx, dz, dy] of [
+        [0.012, 0.004, -0.03],
+        [-0.004, 0.012, -0.038],
+      ] as const) {
+        g.cord([kn, [kn[0] + dx * 0.6, kn[1] - 0.008, kn[2] + dz * 0.6 + 0.004], [kn[0] + dx, kn[1] + dy, kn[2] + dz + 0.006]], 0.0018, { color: TIE, materialType: MAT_HAIR, segs: 8, sides: 4, plumMask: 0.2 });
+      }
       // the one unrolling: its strip runs out in a soft wave and ends frayed
       const BC: V3 = [0.07, 0.065, -0.03];
       const BA: V3 = [-0.64, 0, 0.77];
       const run = (s: number, y: number, side = 0): V3 => [BC[0] + 0.77 * s + BA[0] * side, y, BC[2] + 0.64 * s + BA[2] * side];
-      clothRoll(g, BC, BA, 0.062, 0.13, 5, PAL.linen, [run(0.05, 0.012), run(0.09, 0.022), run(0.125, 0.034, 0.004), run(0.16, 0.017, 0.008), run(0.195, 0.012, 0.01), run(0.225, 0.016, 0.01), run(0.27, 0.024, 0.0), run(0.31, 0.014, -0.012), run(0.35, 0.012, -0.006)]);
+      clothRoll(g, BC, BA, 0.062, 0.13, 5, "#cbbd9f", [run(0.05, 0.012), run(0.09, 0.022), run(0.125, 0.034, 0.004), run(0.16, 0.017, 0.008), run(0.195, 0.012, 0.01), run(0.225, 0.016, 0.01), run(0.27, 0.024, 0.0), run(0.31, 0.014, -0.012), run(0.35, 0.012, -0.006)]);
       for (let k = 0; k < 6; k++) {
         const side = lerp(-0.055, 0.055, k / 5) + 0.01;
         g.cord([run(0.35, 0.011, side - 0.012), run(0.366, 0.008 + 0.004 * (k % 2), side - 0.008), run(0.378 + 0.008 * g.rnd(), 0.005, side - 0.015 + 0.01 * g.rnd())], 0.0022, { color: PAL.linenShade, materialType: MAT_HAIR, sides: 3, segs: 4, plumMask: 0.15 });

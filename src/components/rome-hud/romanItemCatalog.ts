@@ -51,9 +51,11 @@ export const ROMAN_ITEM_CATEGORIES: readonly RomanItemCategoryMeta[] = [
 ] as const;
 
 import { withBasePath } from "@/lib/appBasePath";
+import { ITEM_ATLAS_HASH } from "./iconAtlasVersions";
 
 export const ROMAN_ITEM_ATLAS = {
-  url: withBasePath("/worlds/cities/item-icons/roman-items-atlas.webp"),
+  // ?v= changes with every bake, so a cached old atlas never shows after a deploy
+  url: withBasePath(`/worlds/cities/item-icons/roman-items-atlas.webp?v=${ITEM_ATLAS_HASH}`),
   cols: 16,
   rows: 15,
   cellSize: 160,

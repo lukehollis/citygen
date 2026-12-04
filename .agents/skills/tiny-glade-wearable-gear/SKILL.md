@@ -124,6 +124,8 @@ Every catalog item that is not worn (food, vessels, tools, attire, coins, scroll
 - **Hard things need hard edges.** A broken metal lump made by bumping a sphere reads as a soft dumpling, whatever the paint; build fractures as real flat-faced hulls (`ConvexGeometry`, subdivided, with `aTint`/`aBevelMask`/`aCrease`) and use `MAT_METAL` for bare metal (the bronze surface adds its own green in creases).
 - **When paint does not show, check the material first.** An item that renders one pale tone whatever its vertex paint is usually on the wrong material type or has its paint overridden, not under-painted.
 - **Then the whole picture:** `bun scripts/bake_roman_item_icons.ts` (+ `--check`), `icon_pixel_audit.py` on the baked atlas, `verify_roman_item_catalog.ts`, old/new side by side (`scratch/item-review/tools/compare_atlas.py`), and the bar, satchel and catalog in the running game.
+- **Bake a preview of the whole atlas before the last round** (`--out scratch/...`, then `icon_pixel_audit.py --atlas <dir>/roman-items-atlas.webp --manifest <dir>/manifest.json`). Per-category gates passed while six icons still failed on the finished pixels (a cloak and shoes murky at luma 0.19, a straw hat a yellow sheet, bandages chalky and flat, two coins one flat tone); only the whole-atlas audit caught them.
+- **A new bake must reach players at once.** Public files are cached for four hours by the server and Cloudflare, so the sheets are loaded as `…webp?v=<sha256 prefix>`: the bakers write the hash into `src/components/rome-hud/iconAtlasVersions.ts` and `--check` fails when it and the file disagree. Commit the sheet and that file together; never hand-edit either, and never load a sheet by a bare URL.
 
 ## The review (what the gates cannot do)
 

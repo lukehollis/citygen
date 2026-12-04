@@ -434,7 +434,7 @@ const SILVER: Metal = { base: "#9aa1a4", bright: "#cfd4d3", dark: "#454c53", mat
 /** Orichalcum, the brass of the sestertius: paler and greener than gold. */
 const ORICHALCUM: Metal = { base: "#827650", bright: "#aba070", dark: "#443b24", mat: MAT_BRONZE, recess: 0.35 };
 /** Copper: a dull red-brown, green in the letters. */
-const COPPER: Metal = { base: "#5d3d35", bright: "#85604f", dark: "#37221b", mat: MAT_BRONZE, recess: 0.5 };
+const COPPER: Metal = { base: "#5d3d35", bright: "#a07a62", dark: "#2c1a15", mat: MAT_BRONZE, recess: 0.5 };
 /** Cast bronze of the early Republic: brown, pitted, green wherever damp has sat. */
 const AES: Metal = { base: "#806c49", bright: "#aa976c", dark: "#4d412e", mat: MAT_BRONZE, recess: 0.75 };
 
@@ -1803,9 +1803,10 @@ export const ITEMS: ItemSet = {
       const SKIN = col(SKIN_HEX);
       const SKIN_B = col("#3d3733");
       const VERD = col("#34443b");
-      const OCHRE = col("#74634a");
-      const CUT = col("#6e5448");
-      const CUT_L = col("#7b5e50");
+      // rubbed edges and the fresh fracture show the metal bright against the dark oxidised skin
+      const OCHRE = col("#8f7a58");
+      const CUT = col("#94735d");
+      const CUT_L = col("#ad8c6e");
       const hash = (a: number, b: number): number => {
         const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
         return x - Math.floor(x);
@@ -1876,7 +1877,8 @@ export const ITEMS: ItemSet = {
         const push = (v: THREE.Vector3, n: THREE.Vector3, c: THREE.Color, b: number): void => {
           pos.push(v.x, v.y, v.z);
           nor.push(n.x, n.y, n.z);
-          const cc = b > 0 ? c.clone().lerp(OCHRE, b * (0.15 + 0.6 * smoothstep(-0.1, 0.8, n.y))) : c;
+          // rubbed most where a hand would rub it, on the upper arrises; the lower ones stay dark
+          const cc = b > 0 ? c.clone().lerp(OCHRE, Math.min(1, b * (0.2 + 0.9 * smoothstep(-0.1, 0.8, n.y)))) : c;
           tint.push(cc.r, cc.g, cc.b);
           bev.push(b);
           cre.push(-0.3 * (1 - smoothstep(0, 0.07, v.y - minY)));

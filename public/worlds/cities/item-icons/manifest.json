@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "atlas": "/worlds/cities/item-icons/roman-items-atlas.webp",
   "cols": 16,
   "rows": 15,
@@ -7,1206 +7,1688 @@
   "width": 2560,
   "height": 2400,
   "count": 240,
+  "source": "meshes (scripts/bake_roman_item_icons.ts)",
+  "signature": "ffa1e191-ecad247a",
   "items": {
     "gladius_pompeii": {
       "col": 0,
       "row": 0,
-      "index": 0
+      "index": 0,
+      "category": "weapons",
+      "gear": true
     },
     "gladius_hispaniensis": {
       "col": 1,
       "row": 0,
-      "index": 1
+      "index": 1,
+      "category": "weapons",
+      "gear": true
     },
     "gladius_mainz": {
       "col": 2,
       "row": 0,
-      "index": 2
+      "index": 2,
+      "category": "weapons",
+      "gear": false
     },
     "spatha": {
       "col": 3,
       "row": 0,
-      "index": 3
+      "index": 3,
+      "category": "weapons",
+      "gear": true
     },
     "pugio": {
       "col": 4,
       "row": 0,
-      "index": 4
+      "index": 4,
+      "category": "weapons",
+      "gear": true
     },
     "hasta": {
       "col": 5,
       "row": 0,
-      "index": 5
+      "index": 5,
+      "category": "weapons",
+      "gear": true
     },
     "pilum": {
       "col": 6,
       "row": 0,
-      "index": 6
+      "index": 6,
+      "category": "weapons",
+      "gear": true
     },
     "trident": {
       "col": 7,
       "row": 0,
-      "index": 7
+      "index": 7,
+      "category": "weapons",
+      "gear": true
     },
     "sica": {
       "col": 8,
       "row": 0,
-      "index": 8
+      "index": 8,
+      "category": "weapons",
+      "gear": true
     },
     "dolabra": {
       "col": 9,
       "row": 0,
-      "index": 9
+      "index": 9,
+      "category": "weapons",
+      "gear": true
     },
     "arcus": {
       "col": 10,
       "row": 0,
-      "index": 10
+      "index": 10,
+      "category": "weapons",
+      "gear": true
     },
     "rudis": {
       "col": 11,
       "row": 0,
-      "index": 11
+      "index": 11,
+      "category": "weapons",
+      "gear": true
     },
     "falcata": {
       "col": 12,
       "row": 0,
-      "index": 12
+      "index": 12,
+      "category": "weapons",
+      "gear": false
     },
     "verutum": {
       "col": 13,
       "row": 0,
-      "index": 13
+      "index": 13,
+      "category": "weapons",
+      "gear": false
     },
     "plumbata": {
       "col": 14,
       "row": 0,
-      "index": 14
+      "index": 14,
+      "category": "weapons",
+      "gear": false
     },
     "funda": {
       "col": 15,
       "row": 0,
-      "index": 15
+      "index": 15,
+      "category": "weapons",
+      "gear": false
     },
     "sagittae_quiver": {
       "col": 0,
       "row": 1,
-      "index": 16
+      "index": 16,
+      "category": "weapons",
+      "gear": false
     },
     "caestus": {
       "col": 1,
       "row": 1,
-      "index": 17
+      "index": 17,
+      "category": "weapons",
+      "gear": false
     },
     "vitis_centurionis": {
       "col": 2,
       "row": 1,
-      "index": 18
+      "index": 18,
+      "category": "weapons",
+      "gear": false
     },
     "clava_iron": {
       "col": 3,
       "row": 1,
-      "index": 19
+      "index": 19,
+      "category": "weapons",
+      "gear": false
     },
     "falx_dacica": {
       "col": 4,
       "row": 1,
-      "index": 20
+      "index": 20,
+      "category": "weapons",
+      "gear": false
     },
     "lancea": {
       "col": 5,
       "row": 1,
-      "index": 21
+      "index": 21,
+      "category": "weapons",
+      "gear": false
     },
     "contus": {
       "col": 6,
       "row": 1,
-      "index": 22
+      "index": 22,
+      "category": "weapons",
+      "gear": false
     },
     "scorpio_bolt": {
       "col": 7,
       "row": 1,
-      "index": 23
+      "index": 23,
+      "category": "weapons",
+      "gear": false
     },
     "caltrop_tribulus": {
       "col": 8,
       "row": 1,
-      "index": 24
+      "index": 24,
+      "category": "weapons",
+      "gear": false
     },
     "bronze_spear_archaic": {
       "col": 9,
       "row": 1,
-      "index": 25
+      "index": 25,
+      "category": "weapons",
+      "gear": false
     },
     "scutum_imperial": {
       "col": 10,
       "row": 1,
-      "index": 26
+      "index": 26,
+      "category": "shields",
+      "gear": true
     },
     "scutum_praetorian": {
       "col": 11,
       "row": 1,
-      "index": 27
+      "index": 27,
+      "category": "shields",
+      "gear": true
     },
     "parma_gladiator": {
       "col": 12,
       "row": 1,
-      "index": 28
+      "index": 28,
+      "category": "shields",
+      "gear": true
     },
     "retiarius_net": {
       "col": 13,
       "row": 1,
-      "index": 29
+      "index": 29,
+      "category": "shields",
+      "gear": true
     },
     "scutum_republican": {
       "col": 14,
       "row": 1,
-      "index": 30
+      "index": 30,
+      "category": "shields",
+      "gear": false
     },
     "clipeus_archaic": {
       "col": 15,
       "row": 1,
-      "index": 31
+      "index": 31,
+      "category": "shields",
+      "gear": false
     },
     "parmula_thraex": {
       "col": 0,
       "row": 2,
-      "index": 32
+      "index": 32,
+      "category": "shields",
+      "gear": false
     },
     "cetra_auxiliary": {
       "col": 1,
       "row": 2,
-      "index": 33
+      "index": 33,
+      "category": "shields",
+      "gear": false
     },
     "scutum_late_round": {
       "col": 2,
       "row": 2,
-      "index": 34
+      "index": 34,
+      "category": "shields",
+      "gear": false
     },
     "buckler_boiled_hide": {
       "col": 3,
       "row": 2,
-      "index": 35
+      "index": 35,
+      "category": "shields",
+      "gear": false
     },
     "medieval_kite_shield": {
       "col": 4,
       "row": 2,
-      "index": 36
+      "index": 36,
+      "category": "shields",
+      "gear": false
     },
     "aquila_standard": {
       "col": 5,
       "row": 2,
-      "index": 37
+      "index": 37,
+      "category": "shields",
+      "gear": false
     },
     "vexillum_banner": {
       "col": 6,
       "row": 2,
-      "index": 38
+      "index": 38,
+      "category": "shields",
+      "gear": false
     },
     "cornu_horn": {
       "col": 7,
       "row": 2,
-      "index": 39
+      "index": 39,
+      "category": "shields",
+      "gear": false
     },
     "galea_montefortino": {
       "col": 8,
       "row": 2,
-      "index": 40
+      "index": 40,
+      "category": "armor",
+      "gear": true
     },
     "galea_imperialis": {
       "col": 9,
       "row": 2,
-      "index": 41
+      "index": 41,
+      "category": "armor",
+      "gear": true
     },
     "galea_centurionis": {
       "col": 10,
       "row": 2,
-      "index": 42
+      "index": 42,
+      "category": "armor",
+      "gear": true
     },
     "cassis_murmillo": {
       "col": 11,
       "row": 2,
-      "index": 43
+      "index": 43,
+      "category": "armor",
+      "gear": true
     },
     "cassis_thraex": {
       "col": 12,
       "row": 2,
-      "index": 44
+      "index": 44,
+      "category": "armor",
+      "gear": true
     },
     "galea_coolus": {
       "col": 13,
       "row": 2,
-      "index": 45
+      "index": 45,
+      "category": "armor",
+      "gear": false
     },
     "cassis_secutor": {
       "col": 14,
       "row": 2,
-      "index": 46
+      "index": 46,
+      "category": "armor",
+      "gear": false
     },
     "cassis_provocator": {
       "col": 15,
       "row": 2,
-      "index": 47
+      "index": 47,
+      "category": "armor",
+      "gear": false
     },
     "spangenhelm_late": {
       "col": 0,
       "row": 3,
-      "index": 48
+      "index": 48,
+      "category": "armor",
+      "gear": false
     },
     "medieval_barbuta": {
       "col": 1,
       "row": 3,
-      "index": 49
+      "index": 49,
+      "category": "armor",
+      "gear": false
     },
     "subarmalis": {
       "col": 2,
       "row": 3,
-      "index": 50
+      "index": 50,
+      "category": "armor",
+      "gear": true
     },
     "lorica_hamata": {
       "col": 3,
       "row": 3,
-      "index": 51
+      "index": 51,
+      "category": "armor",
+      "gear": true
     },
     "lorica_segmentata": {
       "col": 4,
       "row": 3,
-      "index": 52
+      "index": 52,
+      "category": "armor",
+      "gear": true
     },
     "lorica_squamata": {
       "col": 5,
       "row": 3,
-      "index": 53
+      "index": 53,
+      "category": "armor",
+      "gear": true
     },
     "lorica_musculata": {
       "col": 6,
       "row": 3,
-      "index": 54
+      "index": 54,
+      "category": "armor",
+      "gear": true
     },
     "pectorale_bronze": {
       "col": 7,
       "row": 3,
-      "index": 55
+      "index": 55,
+      "category": "armor",
+      "gear": false
     },
     "manica_armguard": {
       "col": 8,
       "row": 3,
-      "index": 56
+      "index": 56,
+      "category": "armor",
+      "gear": false
     },
     "galerus_shoulder": {
       "col": 9,
       "row": 3,
-      "index": 57
+      "index": 57,
+      "category": "armor",
+      "gear": false
     },
     "balteus_gladiator": {
       "col": 10,
       "row": 3,
-      "index": 58
+      "index": 58,
+      "category": "armor",
+      "gear": true
     },
     "cingulum_militare": {
       "col": 11,
       "row": 3,
-      "index": 59
+      "index": 59,
+      "category": "armor",
+      "gear": true
     },
     "ocreae_cuisses": {
       "col": 12,
       "row": 3,
-      "index": 60
+      "index": 60,
+      "category": "armor",
+      "gear": true
     },
     "pteryges_imperator": {
       "col": 13,
       "row": 3,
-      "index": 61
+      "index": 61,
+      "category": "armor",
+      "gear": true
     },
     "caligae": {
       "col": 14,
       "row": 3,
-      "index": 62
+      "index": 62,
+      "category": "armor",
+      "gear": true
     },
     "fasciae_perones": {
       "col": 15,
       "row": 3,
-      "index": 63
+      "index": 63,
+      "category": "armor",
+      "gear": true
     },
     "ocreae_ferreae": {
       "col": 0,
       "row": 4,
-      "index": 64
+      "index": 64,
+      "category": "armor",
+      "gear": true
     },
     "ocreae_aureae": {
       "col": 1,
       "row": 4,
-      "index": 65
+      "index": 65,
+      "category": "armor",
+      "gear": true
     },
     "bread": {
       "col": 2,
       "row": 4,
-      "index": 66
+      "index": 66,
+      "category": "food",
+      "gear": false
     },
     "spelt_cake": {
       "col": 3,
       "row": 4,
-      "index": 67
+      "index": 67,
+      "category": "food",
+      "gear": false
     },
     "hard_tack_buccellatum": {
       "col": 4,
       "row": 4,
-      "index": 68
+      "index": 68,
+      "category": "food",
+      "gear": false
     },
     "sesame_bread_roll": {
       "col": 5,
       "row": 4,
-      "index": 69
+      "index": 69,
+      "category": "food",
+      "gear": false
     },
     "lucanian_sausage": {
       "col": 6,
       "row": 4,
-      "index": 70
+      "index": 70,
+      "category": "food",
+      "gear": false
     },
     "salted_ham": {
       "col": 7,
       "row": 4,
-      "index": 71
+      "index": 71,
+      "category": "food",
+      "gear": false
     },
     "roasted_boar_haunch": {
       "col": 8,
       "row": 4,
-      "index": 72
+      "index": 72,
+      "category": "food",
+      "gear": false
     },
     "grilled_dormice": {
       "col": 9,
       "row": 4,
-      "index": 73
+      "index": 73,
+      "category": "food",
+      "gear": false
     },
     "tiber_mullet": {
       "col": 10,
       "row": 4,
-      "index": 74
+      "index": 74,
+      "category": "food",
+      "gear": false
     },
     "salted_mackerel": {
       "col": 11,
       "row": 4,
-      "index": 75
+      "index": 75,
+      "category": "food",
+      "gear": false
     },
     "oysters_lucrine": {
       "col": 12,
       "row": 4,
-      "index": 76
+      "index": 76,
+      "category": "food",
+      "gear": false
     },
     "garum_bottle": {
       "col": 13,
       "row": 4,
-      "index": 77
+      "index": 77,
+      "category": "food",
+      "gear": false
     },
     "pecorino_cheese": {
       "col": 14,
       "row": 4,
-      "index": 78
+      "index": 78,
+      "category": "food",
+      "gear": false
     },
     "pressed_olives": {
       "col": 15,
       "row": 4,
-      "index": 79
+      "index": 79,
+      "category": "food",
+      "gear": false
     },
     "fresh_figs": {
       "col": 0,
       "row": 5,
-      "index": 80
+      "index": 80,
+      "category": "food",
+      "gear": false
     },
     "pomegranates": {
       "col": 1,
       "row": 5,
-      "index": 81
+      "index": 81,
+      "category": "food",
+      "gear": false
     },
     "orchard_apples": {
       "col": 2,
       "row": 5,
-      "index": 82
+      "index": 82,
+      "category": "food",
+      "gear": false
     },
     "grapes_cluster": {
       "col": 3,
       "row": 5,
-      "index": 83
+      "index": 83,
+      "category": "food",
+      "gear": false
     },
     "honey_comb_jar": {
       "col": 4,
       "row": 5,
-      "index": 84
+      "index": 84,
+      "category": "food",
+      "gear": false
     },
     "dates_walnuts": {
       "col": 5,
       "row": 5,
-      "index": 85
+      "index": 85,
+      "category": "food",
+      "gear": false
     },
     "puls_porridge_bowl": {
       "col": 6,
       "row": 5,
-      "index": 86
+      "index": 86,
+      "category": "food",
+      "gear": false
     },
     "chickpea_stew": {
       "col": 7,
       "row": 5,
-      "index": 87
+      "index": 87,
+      "category": "food",
+      "gear": false
     },
     "leeks_onions": {
       "col": 8,
       "row": 5,
-      "index": 88
+      "index": 88,
+      "category": "food",
+      "gear": false
     },
     "cabbage_greens": {
       "col": 9,
       "row": 5,
-      "index": 89
+      "index": 89,
+      "category": "food",
+      "gear": false
     },
     "egg_basket": {
       "col": 10,
       "row": 5,
-      "index": 90
+      "index": 90,
+      "category": "food",
+      "gear": false
     },
     "roast_fowl": {
       "col": 11,
       "row": 5,
-      "index": 91
+      "index": 91,
+      "category": "food",
+      "gear": false
     },
     "wheat_sheaf": {
       "col": 12,
       "row": 5,
-      "index": 92
+      "index": 92,
+      "category": "food",
+      "gear": false
     },
     "flour_sack": {
       "col": 13,
       "row": 5,
-      "index": 93
+      "index": 93,
+      "category": "food",
+      "gear": false
     },
     "falernian_amphora": {
       "col": 14,
       "row": 5,
-      "index": 94
+      "index": 94,
+      "category": "drink",
+      "gear": false
     },
     "sabine_wine_jug": {
       "col": 15,
       "row": 5,
-      "index": 95
+      "index": 95,
+      "category": "drink",
+      "gear": false
     },
     "mulsum_flask": {
       "col": 0,
       "row": 6,
-      "index": 96
+      "index": 96,
+      "category": "drink",
+      "gear": false
     },
     "posca_canteen": {
       "col": 1,
       "row": 6,
-      "index": 97
+      "index": 97,
+      "category": "drink",
+      "gear": false
     },
     "wine_goblet": {
       "col": 2,
       "row": 6,
-      "index": 98
+      "index": 98,
+      "category": "drink",
+      "gear": false
     },
     "samian_bowl": {
       "col": 3,
       "row": 6,
-      "index": 99
+      "index": 99,
+      "category": "drink",
+      "gear": false
     },
     "olive_oil_amphora": {
       "col": 4,
       "row": 6,
-      "index": 100
+      "index": 100,
+      "category": "drink",
+      "gear": false
     },
     "oil_cruet": {
       "col": 5,
       "row": 6,
-      "index": 101
+      "index": 101,
+      "category": "drink",
+      "gear": false
     },
     "water_hydria": {
       "col": 6,
       "row": 6,
-      "index": 102
+      "index": 102,
+      "category": "drink",
+      "gear": false
     },
     "bronze_situla": {
       "col": 7,
       "row": 6,
-      "index": 103
+      "index": 103,
+      "category": "drink",
+      "gear": false
     },
     "ceramic_dolium": {
       "col": 8,
       "row": 6,
-      "index": 104
+      "index": 104,
+      "category": "drink",
+      "gear": false
     },
     "oak_wine_barrel": {
       "col": 9,
       "row": 6,
-      "index": 105
+      "index": 105,
+      "category": "drink",
+      "gear": false
     },
     "wooden_tankard": {
       "col": 10,
       "row": 6,
-      "index": 106
+      "index": 106,
+      "category": "drink",
+      "gear": false
     },
     "cooking_olla": {
       "col": 11,
       "row": 6,
-      "index": 107
+      "index": 107,
+      "category": "drink",
+      "gear": false
     },
     "mortarium_bowl": {
       "col": 12,
       "row": 6,
-      "index": 108
+      "index": 108,
+      "category": "drink",
+      "gear": false
     },
     "impasto_pitcher": {
       "col": 13,
       "row": 6,
-      "index": 109
+      "index": 109,
+      "category": "drink",
+      "gear": false
     },
     "blown_glass_beaker": {
       "col": 14,
       "row": 6,
-      "index": 110
+      "index": 110,
+      "category": "drink",
+      "gear": false
     },
     "pewter_flagon": {
       "col": 15,
       "row": 6,
-      "index": 111
+      "index": 111,
+      "category": "drink",
+      "gear": false
     },
     "smithing_hammer": {
       "col": 0,
       "row": 7,
-      "index": 112
+      "index": 112,
+      "category": "tools",
+      "gear": false
     },
     "forging_tongs": {
       "col": 1,
       "row": 7,
-      "index": 113
+      "index": 113,
+      "category": "tools",
+      "gear": false
     },
     "anvil_portable": {
       "col": 2,
       "row": 7,
-      "index": 114
+      "index": 114,
+      "category": "tools",
+      "gear": false
     },
     "carpenter_adze": {
       "col": 3,
       "row": 7,
-      "index": 115
+      "index": 115,
+      "category": "tools",
+      "gear": false
     },
     "roman_bow_saw": {
       "col": 4,
       "row": 7,
-      "index": 116
+      "index": 116,
+      "category": "tools",
+      "gear": false
     },
     "mason_chisel_mallet": {
       "col": 5,
       "row": 7,
-      "index": 117
+      "index": 117,
+      "category": "tools",
+      "gear": false
     },
     "plumb_bob_groma": {
       "col": 6,
       "row": 7,
-      "index": 118
+      "index": 118,
+      "category": "tools",
+      "gear": false
     },
     "bread_peel": {
       "col": 7,
       "row": 7,
-      "index": 119
+      "index": 119,
+      "category": "tools",
+      "gear": false
     },
     "hand_quern": {
       "col": 8,
       "row": 7,
-      "index": 120
+      "index": 120,
+      "category": "tools",
+      "gear": false
     },
     "iron_sickle": {
       "col": 9,
       "row": 7,
-      "index": 121
+      "index": 121,
+      "category": "tools",
+      "gear": false
     },
     "pruning_knife": {
       "col": 10,
       "row": 7,
-      "index": 122
+      "index": 122,
+      "category": "tools",
+      "gear": false
     },
     "iron_spade": {
       "col": 11,
       "row": 7,
-      "index": 123
+      "index": 123,
+      "category": "tools",
+      "gear": false
     },
     "cobbler_awl": {
       "col": 12,
       "row": 7,
-      "index": 124
+      "index": 124,
+      "category": "tools",
+      "gear": false
     },
     "wool_shears": {
       "col": 13,
       "row": 7,
-      "index": 125
+      "index": 125,
+      "category": "tools",
+      "gear": false
     },
     "loom_shuttle": {
       "col": 14,
       "row": 7,
-      "index": 126
+      "index": 126,
+      "category": "tools",
+      "gear": false
     },
     "butcher_cleaver": {
       "col": 15,
       "row": 7,
-      "index": 127
+      "index": 127,
+      "category": "tools",
+      "gear": false
     },
     "fish_creel": {
       "col": 0,
       "row": 8,
-      "index": 128
+      "index": 128,
+      "category": "tools",
+      "gear": false
     },
     "bronze_ladle": {
       "col": 1,
       "row": 8,
-      "index": 129
+      "index": 129,
+      "category": "tools",
+      "gear": false
     },
     "balance_scales": {
       "col": 2,
       "row": 8,
-      "index": 130
+      "index": 130,
+      "category": "tools",
+      "gear": false
     },
     "steelyard_scale": {
       "col": 3,
       "row": 8,
-      "index": 131
+      "index": 131,
+      "category": "tools",
+      "gear": false
     },
     "porter_yoke": {
       "col": 4,
       "row": 8,
-      "index": 132
+      "index": 132,
+      "category": "tools",
+      "gear": false
     },
     "potter_rib_mold": {
       "col": 5,
       "row": 8,
-      "index": 133
+      "index": 133,
+      "category": "tools",
+      "gear": false
     },
     "shepherd_crook": {
       "col": 6,
       "row": 8,
-      "index": 134
+      "index": 134,
+      "category": "tools",
+      "gear": false
     },
     "iron_pickaxe": {
       "col": 7,
       "row": 8,
-      "index": 135
+      "index": 135,
+      "category": "tools",
+      "gear": false
     },
     "toga_praetexta": {
       "col": 8,
       "row": 8,
-      "index": 136
+      "index": 136,
+      "category": "clothing",
+      "gear": false
     },
     "wool_tunic": {
       "col": 9,
       "row": 8,
-      "index": 137
+      "index": 137,
+      "category": "clothing",
+      "gear": false
     },
     "matron_stola": {
       "col": 10,
       "row": 8,
-      "index": 138
+      "index": 138,
+      "category": "clothing",
+      "gear": false
     },
     "sagum_cloak": {
       "col": 11,
       "row": 8,
-      "index": 139
+      "index": 139,
+      "category": "clothing",
+      "gear": false
     },
     "cucullus_hood": {
       "col": 12,
       "row": 8,
-      "index": 140
+      "index": 140,
+      "category": "clothing",
+      "gear": false
     },
     "leather_calcei": {
       "col": 13,
       "row": 8,
-      "index": 141
+      "index": 141,
+      "category": "clothing",
+      "gear": false
     },
     "straw_petasus": {
       "col": 14,
       "row": 8,
-      "index": 142
+      "index": 142,
+      "category": "clothing",
+      "gear": false
     },
     "gold_fibula": {
       "col": 15,
       "row": 8,
-      "index": 143
+      "index": 143,
+      "category": "clothing",
+      "gear": false
     },
     "bronze_fibula": {
       "col": 0,
       "row": 9,
-      "index": 144
+      "index": 144,
+      "category": "clothing",
+      "gear": false
     },
     "gold_signet_ring": {
       "col": 1,
       "row": 9,
-      "index": 145
+      "index": 145,
+      "category": "clothing",
+      "gear": false
     },
     "bulla_amulet": {
       "col": 2,
       "row": 9,
-      "index": 146
+      "index": 146,
+      "category": "clothing",
+      "gear": false
     },
     "ivory_hairpins": {
       "col": 3,
       "row": 9,
-      "index": 147
+      "index": 147,
+      "category": "clothing",
+      "gear": false
     },
     "amber_necklace": {
       "col": 4,
       "row": 9,
-      "index": 148
+      "index": 148,
+      "category": "clothing",
+      "gear": false
     },
     "emerald_earrings": {
       "col": 5,
       "row": 9,
-      "index": 149
+      "index": 149,
+      "category": "clothing",
+      "gear": false
     },
     "silver_mirror": {
       "col": 6,
       "row": 9,
-      "index": 150
+      "index": 150,
+      "category": "clothing",
+      "gear": false
     },
     "leather_satchel": {
       "col": 7,
       "row": 9,
-      "index": 151
+      "index": 151,
+      "category": "clothing",
+      "gear": false
     },
     "medieval_surcoat": {
       "col": 8,
       "row": 9,
-      "index": 152
+      "index": 152,
+      "category": "clothing",
+      "gear": false
     },
     "pilgrim_badge": {
       "col": 9,
       "row": 9,
-      "index": 153
+      "index": 153,
+      "category": "clothing",
+      "gear": false
     },
     "purse": {
       "col": 10,
       "row": 9,
-      "index": 154
+      "index": 154,
+      "category": "currency",
+      "gear": false
     },
     "gold_aureus": {
       "col": 11,
       "row": 9,
-      "index": 155
+      "index": 155,
+      "category": "currency",
+      "gear": false
     },
     "silver_denarius": {
       "col": 12,
       "row": 9,
-      "index": 156
+      "index": 156,
+      "category": "currency",
+      "gear": false
     },
     "brass_sestertius": {
       "col": 13,
       "row": 9,
-      "index": 157
+      "index": 157,
+      "category": "currency",
+      "gear": false
     },
     "copper_as": {
       "col": 14,
       "row": 9,
-      "index": 158
+      "index": 158,
+      "category": "currency",
+      "gear": false
     },
     "gold_solidus": {
       "col": 15,
       "row": 9,
-      "index": 159
+      "index": 159,
+      "category": "currency",
+      "gear": false
     },
     "aes_rude": {
       "col": 0,
       "row": 10,
-      "index": 160
+      "index": 160,
+      "category": "currency",
+      "gear": false
     },
     "aes_grave": {
       "col": 1,
       "row": 10,
-      "index": 161
+      "index": 161,
+      "category": "currency",
+      "gear": false
     },
     "medieval_denari": {
       "col": 2,
       "row": 10,
-      "index": 162
+      "index": 162,
+      "category": "currency",
+      "gear": false
     },
     "salt_cake": {
       "col": 3,
       "row": 10,
-      "index": 163
+      "index": 163,
+      "category": "currency",
+      "gear": false
     },
     "annona_token": {
       "col": 4,
       "row": 10,
-      "index": 164
+      "index": 164,
+      "category": "currency",
+      "gear": false
     },
     "arena_tessera": {
       "col": 5,
       "row": 10,
-      "index": 165
+      "index": 165,
+      "category": "currency",
+      "gear": false
     },
     "silver_ingot": {
       "col": 6,
       "row": 10,
-      "index": 166
+      "index": 166,
+      "category": "currency",
+      "gear": false
     },
     "copper_oxhide_ingot": {
       "col": 7,
       "row": 10,
-      "index": 167
+      "index": 167,
+      "category": "currency",
+      "gear": false
     },
     "tyrian_purple_dye": {
       "col": 8,
       "row": 10,
-      "index": 168
+      "index": 168,
+      "category": "currency",
+      "gear": false
     },
     "madder_dye_bundle": {
       "col": 9,
       "row": 10,
-      "index": 169
+      "index": 169,
+      "category": "currency",
+      "gear": false
     },
     "silk_bolt": {
       "col": 10,
       "row": 10,
-      "index": 170
+      "index": 170,
+      "category": "currency",
+      "gear": false
     },
     "frankincense_chest": {
       "col": 11,
       "row": 10,
-      "index": 171
+      "index": 171,
+      "category": "currency",
+      "gear": false
     },
     "tablet": {
       "col": 12,
       "row": 10,
-      "index": 172
+      "index": 172,
+      "category": "writing",
+      "gear": false
     },
     "papyrus_scroll": {
       "col": 13,
       "row": 10,
-      "index": 173
+      "index": 173,
+      "category": "writing",
+      "gear": false
     },
     "scroll_case_capsa": {
       "col": 14,
       "row": 10,
-      "index": 174
+      "index": 174,
+      "category": "writing",
+      "gear": false
     },
     "parchment_codex": {
       "col": 15,
       "row": 10,
-      "index": 175
+      "index": 175,
+      "category": "writing",
+      "gear": false
     },
     "inkwell_reed_pen": {
       "col": 0,
       "row": 11,
-      "index": 176
+      "index": 176,
+      "category": "writing",
+      "gear": false
     },
     "wax_seal": {
       "col": 1,
       "row": 11,
-      "index": 177
+      "index": 177,
+      "category": "writing",
+      "gear": false
     },
     "gossip_scroll": {
       "col": 2,
       "row": 11,
-      "index": 178
+      "index": 178,
+      "category": "writing",
+      "gear": false
     },
     "military_diploma": {
       "col": 3,
       "row": 11,
-      "index": 179
+      "index": 179,
+      "category": "writing",
+      "gear": false
     },
     "tally_stick": {
       "col": 4,
       "row": 11,
-      "index": 180
+      "index": 180,
+      "category": "writing",
+      "gear": false
     },
     "abacus_roman": {
       "col": 5,
       "row": 11,
-      "index": 181
+      "index": 181,
+      "category": "writing",
+      "gear": false
     },
     "parchment_charter": {
       "col": 6,
       "row": 11,
-      "index": 182
+      "index": 182,
+      "category": "writing",
+      "gear": false
     },
     "illuminated_psalter": {
       "col": 7,
       "row": 11,
-      "index": 183
+      "index": 183,
+      "category": "writing",
+      "gear": false
     },
     "city_map_forma": {
       "col": 8,
       "row": 11,
-      "index": 184
+      "index": 184,
+      "category": "writing",
+      "gear": false
     },
     "legal_edict_bronze": {
       "col": 9,
       "row": 11,
-      "index": 185
+      "index": 185,
+      "category": "writing",
+      "gear": false
     },
     "bronze_strigil": {
       "col": 10,
       "row": 11,
-      "index": 186
+      "index": 186,
+      "category": "medicine",
+      "gear": false
     },
     "surgical_scalpel": {
       "col": 11,
       "row": 11,
-      "index": 187
+      "index": 187,
+      "category": "medicine",
+      "gear": false
     },
     "apothecary_mortar": {
       "col": 12,
       "row": 11,
-      "index": 188
+      "index": 188,
+      "category": "medicine",
+      "gear": false
     },
     "theriac_vial": {
       "col": 13,
       "row": 11,
-      "index": 189
+      "index": 189,
+      "category": "medicine",
+      "gear": false
     },
     "dried_herbs_bundle": {
       "col": 14,
       "row": 11,
-      "index": 190
+      "index": 190,
+      "category": "medicine",
+      "gear": false
     },
     "linen_bandages": {
       "col": 15,
       "row": 11,
-      "index": 191
+      "index": 191,
+      "category": "medicine",
+      "gear": false
     },
     "opium_poppy_jar": {
       "col": 0,
       "row": 12,
-      "index": 192
+      "index": 192,
+      "category": "medicine",
+      "gear": false
     },
     "saffron_pouch": {
       "col": 1,
       "row": 12,
-      "index": 193
+      "index": 193,
+      "category": "medicine",
+      "gear": false
     },
     "alabaster_perfume": {
       "col": 2,
       "row": 12,
-      "index": 194
+      "index": 194,
+      "category": "medicine",
+      "gear": false
     },
     "pumice_sponge": {
       "col": 3,
       "row": 12,
-      "index": 195
+      "index": 195,
+      "category": "medicine",
+      "gear": false
     },
     "cupping_vessel": {
       "col": 4,
       "row": 12,
-      "index": 196
+      "index": 196,
+      "category": "medicine",
+      "gear": false
     },
     "sulfur_pot": {
       "col": 5,
       "row": 12,
-      "index": 197
+      "index": 197,
+      "category": "medicine",
+      "gear": false
     },
     "beehive_wax": {
       "col": 6,
       "row": 12,
-      "index": 198
+      "index": 198,
+      "category": "medicine",
+      "gear": false
     },
     "willow_tonic": {
       "col": 7,
       "row": 12,
-      "index": 199
+      "index": 199,
+      "category": "medicine",
+      "gear": false
     },
     "rose_water_flask": {
       "col": 8,
       "row": 12,
-      "index": 200
+      "index": 200,
+      "category": "medicine",
+      "gear": false
     },
     "incense_resins": {
       "col": 9,
       "row": 12,
-      "index": 201
+      "index": 201,
+      "category": "medicine",
+      "gear": false
     },
     "laurel_wreath": {
       "col": 10,
       "row": 12,
-      "index": 202
+      "index": 202,
+      "category": "culture",
+      "gear": false
     },
     "civic_oak_crown": {
       "col": 11,
       "row": 12,
-      "index": 203
+      "index": 203,
+      "category": "culture",
+      "gear": false
     },
     "bronze_patera": {
       "col": 12,
       "row": 12,
-      "index": 204
+      "index": 204,
+      "category": "culture",
+      "gear": false
     },
     "incense_acerra": {
       "col": 13,
       "row": 12,
-      "index": 205
+      "index": 205,
+      "category": "culture",
+      "gear": false
     },
     "lar_figurine": {
       "col": 14,
       "row": 12,
-      "index": 206
+      "index": 206,
+      "category": "culture",
+      "gear": false
     },
     "votive_terracotta": {
       "col": 15,
       "row": 12,
-      "index": 207
+      "index": 207,
+      "category": "culture",
+      "gear": false
     },
     "roman_oil_lamp": {
       "col": 0,
       "row": 13,
-      "index": 208
+      "index": 208,
+      "category": "culture",
+      "gear": false
     },
     "bronze_lantern": {
       "col": 1,
       "row": 13,
-      "index": 209
+      "index": 209,
+      "category": "culture",
+      "gear": false
     },
     "beeswax_candle": {
       "col": 2,
       "row": 13,
-      "index": 210
+      "index": 210,
+      "category": "culture",
+      "gear": false
     },
     "lyre_cithara": {
       "col": 3,
       "row": 13,
-      "index": 211
+      "index": 211,
+      "category": "culture",
+      "gear": false
     },
     "panpipes_syrinx": {
       "col": 4,
       "row": 13,
-      "index": 212
+      "index": 212,
+      "category": "culture",
+      "gear": false
     },
     "bone_dice_knucklebones": {
       "col": 5,
       "row": 13,
-      "index": 213
+      "index": 213,
+      "category": "culture",
+      "gear": false
     },
     "latrunculi_board": {
       "col": 6,
       "row": 13,
-      "index": 214
+      "index": 214,
+      "category": "culture",
+      "gear": false
     },
     "tragic_mask": {
       "col": 7,
       "row": 13,
-      "index": 215
+      "index": 215,
+      "category": "culture",
+      "gear": false
     },
     "wooden_spinning_top": {
       "col": 8,
       "row": 13,
-      "index": 216
+      "index": 216,
+      "category": "culture",
+      "gear": false
     },
     "rosary_cross": {
       "col": 9,
       "row": 13,
-      "index": 217
+      "index": 217,
+      "category": "culture",
+      "gear": false
     },
     "marble_block": {
       "col": 10,
       "row": 13,
-      "index": 218
+      "index": 218,
+      "category": "cargo",
+      "gear": false
     },
     "travertine_capital": {
       "col": 11,
       "row": 13,
-      "index": 219
+      "index": 219,
+      "category": "cargo",
+      "gear": false
     },
     "terracotta_tegula": {
       "col": 12,
       "row": 13,
-      "index": 220
+      "index": 220,
+      "category": "cargo",
+      "gear": false
     },
     "oak_timber_bundle": {
       "col": 13,
       "row": 13,
-      "index": 221
+      "index": 221,
+      "category": "cargo",
+      "gear": false
     },
     "iron_nails_bundle": {
       "col": 14,
       "row": 13,
-      "index": 222
+      "index": 222,
+      "category": "cargo",
+      "gear": false
     },
     "charcoal_sack": {
       "col": 15,
       "row": 13,
-      "index": 223
+      "index": 223,
+      "category": "cargo",
+      "gear": false
     },
     "grain_modius": {
       "col": 0,
       "row": 14,
-      "index": 224
+      "index": 224,
+      "category": "cargo",
+      "gear": false
     },
     "wool_fleece_bale": {
       "col": 1,
       "row": 14,
-      "index": 225
+      "index": 225,
+      "category": "cargo",
+      "gear": false
     },
     "leather_hides": {
       "col": 2,
       "row": 14,
-      "index": 226
+      "index": 226,
+      "category": "cargo",
+      "gear": false
     },
     "hemp_rope_coil": {
       "col": 3,
       "row": 14,
-      "index": 227
+      "index": 227,
+      "category": "cargo",
+      "gear": false
     },
     "brass_door_key": {
       "col": 4,
       "row": 14,
-      "index": 228
+      "index": 228,
+      "category": "cargo",
+      "gear": false
     },
     "iron_strongbox": {
       "col": 5,
       "row": 14,
-      "index": 229
+      "index": 229,
+      "category": "cargo",
+      "gear": false
     },
     "folding_sella": {
       "col": 6,
       "row": 14,
-      "index": 230
+      "index": 230,
+      "category": "cargo",
+      "gear": false
     },
     "bronze_brazier": {
       "col": 7,
       "row": 14,
-      "index": 231
+      "index": 231,
+      "category": "cargo",
+      "gear": false
     },
     "market_basket": {
       "col": 8,
       "row": 14,
-      "index": 232
+      "index": 232,
+      "category": "cargo",
+      "gear": false
     },
     "olive_urn": {
       "col": 9,
       "row": 14,
-      "index": 233
+      "index": 233,
+      "category": "cargo",
+      "gear": false
     },
     "votive_altar_mini": {
       "col": 10,
       "row": 14,
-      "index": 234
+      "index": 234,
+      "category": "cargo",
+      "gear": false
     },
     "wicker_beehive": {
       "col": 11,
       "row": 14,
-      "index": 235
+      "index": 235,
+      "category": "cargo",
+      "gear": false
     },
     "amphora_crate": {
       "col": 12,
       "row": 14,
-      "index": 236
+      "index": 236,
+      "category": "cargo",
+      "gear": false
     },
     "cargo_handcart": {
       "col": 13,
       "row": 14,
-      "index": 237
+      "index": 237,
+      "category": "cargo",
+      "gear": false
     },
     "harbor_corbita_model": {
       "col": 14,
       "row": 14,
-      "index": 238
+      "index": 238,
+      "category": "cargo",
+      "gear": false
     },
     "equestrian_bronze_mini": {
       "col": 15,
       "row": 14,
-      "index": 239
+      "index": 239,
+      "category": "cargo",
+      "gear": false
     }
   }
 }

@@ -12,12 +12,14 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { REPO_ROOT, flag, openStudio } from "../.agents/skills/tiny-glade-wearable-gear/scripts/studio_harness";
 import { GEAR_ICON_SHEET } from "../src/components/rome-hud/gearIconSheet";
+import { checkAtlasVersion, stampAtlasVersion } from "./icon_atlas_version";
 
 const args = process.argv.slice(2);
 const checkOnly = args.includes("--check");
 const OUT_DIR = flag(args, "--out") || join(REPO_ROOT, "public/worlds/cities/item-icons");
 const SHEET = join(OUT_DIR, "roman-gear-icons.webp");
 const MANIFEST = join(OUT_DIR, "roman-gear-icons.json");
+const SHIPPED = OUT_DIR === join(REPO_ROOT, "public/worlds/cities/item-icons");
 const COLS = GEAR_ICON_SHEET.cols;
 const CELL = GEAR_ICON_SHEET.cellSize;
 const SUPERSAMPLE = 2;
@@ -38,6 +40,7 @@ try {
     if (man.signature !== signature || man.ids.join() !== ids.join()) {
       throw new Error(`gear icon sheet is stale (baked ${man.signature}, meshes now ${signature}): run bun scripts/bake_roman_gear_icons.ts`);
     }
+    if (SHIPPED) checkAtlasVersion("GEAR_SHEET_HASH", SHEET);
     console.log(`gear icon sheet is current (${signature}, ${ids.length} pieces)`);
   } else {
     const cell = CELL * SUPERSAMPLE;
@@ -56,6 +59,7 @@ try {
     const packed = JSON.parse(conv.stdout.trim().split("\n").pop()!) as { size: number[]; empty: number[]; enlarged: number[] };
     if (packed.empty.length) throw new Error(`nothing was drawn for: ${packed.empty.map((i) => ids[i]).join(", ")}`);
     writeFileSync(MANIFEST, JSON.stringify({ cols: COLS, cellSize: CELL, signature, ids }, null, 2) + "\n");
+    if (SHIPPED) console.log(`url version ?v=${stampAtlasVersion("GEAR_SHEET_HASH", SHEET)} written to iconAtlasVersions.ts`);
     console.log(`baked ${ids.length} gear icons (${signature}) -> ${SHEET} ${packed.size.join("x")}`);
   }
   if (studio.errors.length) throw new Error("console errors while drawing:\n" + [...new Set(studio.errors)].slice(0, 12).join("\n"));

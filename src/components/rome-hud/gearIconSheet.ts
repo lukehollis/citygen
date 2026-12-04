@@ -2,6 +2,7 @@
 // (the wardrobe stage renders them; `scripts/bake_roman_gear_icons.ts` packs them). A piece's icon can
 // therefore never show something other than what is put on. No three.js here: the HUD reads this.
 import { withBasePath } from "@/lib/appBasePath";
+import { GEAR_SHEET_HASH } from "./iconAtlasVersions";
 import type {
   ChestArmorId,
   FootArmorId,
@@ -42,7 +43,8 @@ export const WARDROBE_GEAR_IDS: readonly GearItemId[] = [
 ];
 
 export const GEAR_ICON_SHEET = {
-  url: withBasePath("/worlds/cities/item-icons/roman-gear-icons.webp"),
+  // ?v= changes with every bake, so a cached old sheet never shows after a deploy
+  url: withBasePath(`/worlds/cities/item-icons/roman-gear-icons.webp?v=${GEAR_SHEET_HASH}`),
   cols: 11,
   rows: Math.ceil(WARDROBE_GEAR_IDS.length / 11),
   cellSize: 192,
