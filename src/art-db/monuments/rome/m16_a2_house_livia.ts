@@ -432,31 +432,15 @@ function buildHouseOfLivia(ctx: MonumentBuildCtx): Solid[] {
   const gardL = L * 0.23;
   const gardW = W * 0.16;
   const gardV = W * 0.365;
-  k.box(
-    gardU,
-    gardV,
-    floorY,
-    gardL,
-    gardW,
-    0.34,
-    travertine,
-    TG_SURF.travertineAshlar,
-    TG_SURF.marblePaving
-  );
-  k.box(
-    gardU,
-    gardV,
-    floorY + 0.34,
-    gardL * 0.84,
-    gardW * 0.78,
-    0.22,
-    TG_ROMAN_PALETTE.mossCrown,
-    TG_SURF.shrubFoliage,
-    TG_SURF.shrubFoliage
-  );
+  k.gardenBed(gardU, gardV, floorY, gardL, gardW, {
+    curb: true,
+    curbColor: travertine,
+    curbHeight: 0.34,
+    earthHeight: 0.14,
+  });
   const cypH = Math.min(7.6, Math.min(H * 0.95, Math.min(L, W) * 0.32));
-  k.cypress(gardU - gardL * 0.24, gardV, floorY + 0.52, cypH);
-  k.cypress(gardU + gardL * 0.24, gardV, floorY + 0.52, cypH * 0.86);
+  k.cypress(gardU - gardL * 0.24, gardV, floorY + 0.42, cypH);
+  k.cypress(gardU + gardL * 0.24, gardV, floorY + 0.42, cypH * 0.86);
 
   // 5. Eastern Two-Storey Street & Cubiculum Range + Vaulted Fauces Entrance (+u front, levels: 2, roof: hip)
   const frontL = L * 0.29;
@@ -1492,30 +1476,13 @@ function buildDomusTiberiana(ctx: MonumentBuildCtx): Solid[] {
     for (const sv of [-1, 1]) {
       const bx = virU + su * (bedL * 0.68);
       const bz = sv * (bedW * 0.72);
-      k.box(
-        bx,
-        bz,
-        terrY,
-        bedL,
-        bedW,
-        0.38,
-        travertine,
-        TG_SURF.travertineAshlar,
-        TG_SURF.marblePaving
-      );
-      k.box(
-        bx,
-        bz,
-        terrY + 0.38,
-        bedL * 0.86,
-        bedW * 0.86,
-        0.34,
-        (su + sv) % 4 === 0
-          ? TG_ROMAN_PALETTE.mossCrown
-          : TG_ROMAN_PALETTE.mossVelvet,
-        TG_SURF.shrubFoliage,
-        TG_SURF.shrubFoliage
-      );
+      k.gardenBed(bx, bz, terrY, bedL, bedW, {
+        curb: true,
+        curbColor: travertine,
+        curbHeight: 0.38,
+        earthHeight: 0.16,
+        density: 1.05,
+      });
     }
   }
   const pineH = Math.min(12.0, Math.min(L, W) * 0.11);
@@ -1525,19 +1492,14 @@ function buildDomusTiberiana(ctx: MonumentBuildCtx): Solid[] {
     k.cypress(virU - bedL * 1.15, sv * (bedW * 1.1), terrY, cypH);
     k.cypress(virU + bedL * 1.15, sv * (bedW * 1.1), terrY, cypH * 0.92);
     // Rooftop parterre planters on the flat north-west Forum belvedere deck
-    k.box(
-      suSign(sv) * L * 0.18,
-      W * 0.34,
-      terrY + upperH + 0.48,
-      L * 0.12,
-      wingDepthV * 0.45,
-      0.32,
-      TG_ROMAN_PALETTE.mossVelvet,
-      TG_SURF.shrubFoliage,
-      TG_SURF.shrubFoliage,
-      0,
-      true
-    );
+    k.gardenBed(suSign(sv) * L * 0.18, W * 0.34, terrY + upperH + 0.48, L * 0.12, wingDepthV * 0.45, {
+      curb: true,
+      curbColor: travertine,
+      curbHeight: 0.26,
+      earthHeight: 0.14,
+      density: 0.85,
+      detail: true,
+    });
     k.cypress(
       suSign(sv) * L * 0.18,
       W * 0.34,

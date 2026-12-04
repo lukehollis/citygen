@@ -455,7 +455,7 @@ export const MONUMENT_SHARD_M49: MonumentBlueprint[] = [
 
       // Outer cobble glacis & sunlit green defensive bailey garden
       k.box(0, 0, y, L * 0.96, W * 0.96, glacisH, TG_ROMAN_PALETTE.peperino, TG_SURF.travertineAshlar, TG_SURF.cobbleCourt);
-      k.box(0, 0, curtY, L * 0.74, W * 0.74, 0.24, "#66823c", undefined, TG_SURF.shrubFoliage);
+      k.gardenBed(0, 0, curtY, L * 0.74, W * 0.74, { earthHeight: 0.18, density: 0.6 });
 
       // Four battered Sangallo brick curtain ramparts + battlements + corner Evangelist bastions
       const cU = L * 0.37;

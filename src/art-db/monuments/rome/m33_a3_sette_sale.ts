@@ -249,8 +249,13 @@ function buildPorticusLiviae(ctx: MonumentBuildCtx): Solid[] {
     for (const sv of [-1, 1]) {
       const qu = su * (gardenL * 0.27);
       const qv = sv * (centralAisleW / 2 + quadW / 2 + 0.55);
-      k.box(qu, qv, courtY, quadL + 0.7, quadW + 0.7, 0.34, trav, S.travertineAshlar, S.marblePaving);
-      k.box(qu, qv, courtY + 0.24, quadL, quadW, 0.18, P.mossVelvet, S.shrubFoliage, S.shrubFoliage);
+      k.gardenBed(qu, qv, courtY, quadL + 0.7, quadW + 0.7, {
+        curb: true,
+        curbColor: trav,
+        curbHeight: 0.34,
+        earthHeight: 0.16,
+        density: 0.9,
+      });
       // Pliny's giant grapevine pergolas (NH 14.11) shading the walkways
       const pergL = Math.min(11.0, quadL * 0.54);
       const pergW = Math.min(3.4, quadW * 0.46);

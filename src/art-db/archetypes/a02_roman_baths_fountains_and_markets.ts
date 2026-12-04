@@ -252,7 +252,7 @@ function buildRomanBaths(ctx: MonumentBuildCtx): Solid[] {
     if (palL >= 5.0) {
       const palU = su * ((palEdge + palInner) / 2);
       const palW = Math.min(clearW - 2.2, bW * 0.94);
-      k.box(palU, 0, topY, palL - 0.7, palW - 0.7, 0.14, "#97a85c", TG_SURF.shrubFoliage);
+      k.gardenBed(palU, 0, topY, palL - 0.7, palW - 0.7, { earthHeight: 0.14, density: 0.85 });
       const colH = Math.min(5.4, wingH * 0.54);
       const colU = su * (palInner + 0.85);
       k.colRow(colU, -palW * 0.38, colU, palW * 0.38, Math.max(3, Math.round((palW - 2) / 3.8)), topY, colH, safeColR(0.3, colH), order, marble);

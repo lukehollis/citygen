@@ -290,6 +290,8 @@ interface PropSet {
   mesh: InstancedMesh; matrices: Float32Array; lives: Float32Array; xyz: Float32Array; view: number; shadow: boolean
   /** foliage: the distance beyond which a plant is under about 20 px across (its bounding radius / SMALL_ANGLE) */
   sizeReach: number
+  /** model bounding sphere radius in metres */
+  radius: number
 }
 
 /** minimum angular radius (radians) for small foliage — very low so moss, ivy & flowers never vanish prematurely */
@@ -300,6 +302,8 @@ export class PropLayer {
   private sets: PropSet[] = []
   private last = new Vector3(1e9, 0, 1e9)
   private lastDir = new Vector3(0, 0, 1)
+  private lastYear = -1e9
+  private lastWalkMode = false
   private dir = new Vector3()
   private frustum = new Frustum()
   private viewProj = new Matrix4()
@@ -338,26 +342,42 @@ export class PropLayer {
         this.group.add(mesh)
         // small plants are not drawn once they shrink to a few pixels, whatever their kind's view distance
         g.computeBoundingSphere()
-        const sizeReach = k.foliage && g.boundingSphere ? Math.max(25, (g.boundingSphere.radius * 1.2) / SMALL_ANGLE) : Infinity
-        this.sets.push({ mesh, matrices, lives, xyz, view: k.view, shadow: !!k.shadow, sizeReach })
+        const radius = g.boundingSphere?.radius ?? 2.0
+        const sizeReach = k.foliage && g.boundingSphere ? Math.max(25, (radius * 1.2) / SMALL_ANGLE) : Infinity
+        this.sets.push({ mesh, matrices, lives, xyz, view: k.view, shadow: !!k.shadow, sizeReach, radius })
         this.last.set(1e9, 0, 1e9)
       })
     }
   }
 
-  /** draw only the instances within each kind's reach and inside the camera frustum */
-  update(cam: Vector3, camera?: Camera) {
+  /** draw only the active-year instances within each kind's reach and inside the camera frustum */
+  update(cam: Vector3, camera?: Camera, year?: number, focusDistance = 0) {
     if (camera) camera.getWorldDirection(this.dir)
-    if (Math.hypot(cam.x - this.last.x, cam.z - this.last.z) < 12 && Math.abs(cam.y - this.last.y) < 12 && (!camera || this.dir.distanceToSquared(this.lastDir) < 0.008)) return
+    const walkMode = focusDistance > 0 && focusDistance < 14 && cam.y < 60
+    const yearMoved = year !== undefined && Math.abs(year - this.lastYear) >= 0.5
+    if (
+      !yearMoved &&
+      walkMode === this.lastWalkMode &&
+      Math.hypot(cam.x - this.last.x, cam.z - this.last.z) < 12 &&
+      Math.abs(cam.y - this.last.y) < 12 &&
+      (!camera || this.dir.distanceToSquared(this.lastDir) < 0.008)
+    ) return
     this.last.copy(cam)
+    this.lastWalkMode = walkMode
+    if (year !== undefined) this.lastYear = year
     if (camera) {
       this.lastDir.copy(this.dir)
       this.viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       this.frustum.setFromProjectionMatrix(this.viewProj)
     }
     const castShadows = cam.y < 360
+    const checkYear = year !== undefined
     for (const s of this.sets) {
-      const reach = Math.min(1350, s.view * 1.45 + Math.max(0, cam.y) * 0.85)
+      const baseReach = Math.min(1350, s.view * 1.45 + Math.max(0, cam.y) * 0.85)
+      // On foot, buildings occlude small ground props far past street sightlines; trimming horizon reach cuts ~20M hidden tris
+      const reach = walkMode
+        ? Math.min(baseReach, s.radius < 2.2 ? Math.min(s.view * 0.52, 145) : Math.min(s.view * 0.72, 260))
+        : baseReach
       const reach2 = reach * reach
       const size2 = s.sizeReach * s.sizeReach
       const im = s.mesh.instanceMatrix.array as Float32Array
@@ -365,6 +385,8 @@ export class PropLayer {
       const la = life.array as Float32Array
       let a = 0
       for (let i = 0; i < s.lives.length / 2; i++) {
+        const l0 = s.lives[i * 2], l1 = s.lives[i * 2 + 1]
+        if (checkYear && (year! < l0 || year! >= l1)) continue
         const x = s.xyz[i * 3], y = s.xyz[i * 3 + 1], z = s.xyz[i * 3 + 2]
         const dx = x - cam.x, dz = z - cam.z
         if (dx * dx + dz * dz > reach2) continue
@@ -375,7 +397,7 @@ export class PropLayer {
           if (!this.frustum.intersectsSphere(this.bounds)) continue
         }
         im.set(s.matrices.subarray(i * 16, i * 16 + 16), a * 16)
-        la[a * 2] = s.lives[i * 2]; la[a * 2 + 1] = s.lives[i * 2 + 1]
+        la[a * 2] = l0; la[a * 2 + 1] = l1
         a++
       }
       s.mesh.count = a

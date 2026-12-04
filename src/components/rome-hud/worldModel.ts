@@ -520,3 +520,13 @@ export function coinName(year: number): string {
   if (year < 550) return "solidi & folles";
   return "denari";
 }
+
+/** Compact era-authentic label for the top HUD status bar (never generic "Coins" in barter-only 700 BC). */
+export function coinShortName(year: number): string {
+  if (year < -625) return "Salt cakes";
+  if (year < -289) return "Bronze";
+  if (year < -211) return "Asses";
+  if (year < 294) return "Sestertii";
+  if (year < 550) return "Solidi";
+  return "Denari";
+}

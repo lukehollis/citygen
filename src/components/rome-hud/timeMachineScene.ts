@@ -2401,7 +2401,9 @@ export function createTimeMachineView(
 
       let wx = zn.center[0], wz = zn.center[1];
       const rad = Math.hypot(wx, wz);
-      let name = ph.label.replace(/\s*\(.*\)$/, "");
+      let name = ph.label
+        .replace(/\s*\(.*\)$/, "")
+        .replace(/\s+in the Vatican$/i, "");
       let subtitle = kind === "village" ? (ph.stage === "medieval" ? "Extramural Borgo" : ph.stage === "village" ? "Outer Hamlet" : "Suburbium")
         : kind === "forest" ? (yr < -500 ? "Primeval Forest" : "Forest")
           : kind === "road" ? "Consular Road"
@@ -2422,7 +2424,7 @@ export function createTimeMachineView(
       const sx = (tmpV.x * 0.5 + 0.5) * viewW;
       const sy = (-tmpV.y * 0.5 + 0.5) * viewH;
       // Keep cleanly outside the top-left readout card, top-right chronicle card (including actual pill half-width!), and bottom console!
-      const estHalfW = Math.min(118, 32 + Math.max(name.length, subtitle.length * 0.8) * 3.8);
+      const estHalfW = Math.min(176, 24 + Math.max(name.length, subtitle.length * 0.8) * 4.4);
       if (sx - estHalfW < 18 || sx + estHalfW > viewW - 18 || sy < 72 || sy > viewH - 235) continue;
       if (sx - estHalfW < 420 && sy < 410) continue;
       if (sx + estHalfW > viewW - 435 && sy < 410) continue;

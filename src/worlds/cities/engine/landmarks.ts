@@ -991,7 +991,7 @@ function palace(t: Look, villa: boolean): Solid[] {
     }
     k.box(-L / 2 + L * 0.1, 0, y, L * 0.2, courtW, H * 1.25, shade(wall, 0.97), { k: SURF.facade, s: 9, a: H, b: 6, base: y })
     k.vault(-L / 2 + L * 0.1, 0, y + H * 1.25, L * 0.2, courtW, H * 0.25, shade(wall, 0.95), Math.PI / 2, TILES)
-    k.box(L * 0.1, 0, y + 0.1, L * 0.6, courtW - 4, 0.2, villa ? '#8fa058' : '#9aa85e')
+    k.box(L * 0.1, 0, y + 0.1, L * 0.6, courtW - 4, 0.18, '#6e5e49', { k: SURF.paving, s: PAVING.earth, a: 1.2 })
     const n = Math.max(4, Math.round((L * 0.6) / 4))
     for (const v of [-courtW / 2 + 1.5, courtW / 2 - 1.5]) k.row(-L * 0.2, v, L * 0.4, v, n, y, H * 0.7, 0.35, order, marble)
     k.box(L * 0.1, 0, y + 0.3, L * 0.18, courtW * 0.25, 0.3, WATER)
@@ -1012,8 +1012,8 @@ function palace(t: Look, villa: boolean): Solid[] {
     k.hip(u, v, y + H + 1.1, w + 0.8, d + 0.8, Math.min(w, d) * 0.22, roof)
   }
   if (villa) {
-    // gardens in parterres before the house
-    for (let i = 0; i < 4; i++) k.box((i - 1.5) * L * 0.22, W / 2 + 18, y + 0.1, L * 0.18, 20, 0.5, '#6f8a42', { k: SURF.foliage })
+    // gardens in parterres before the house (recessed earth beds, never flat green foliage planks)
+    for (let i = 0; i < 4; i++) k.box((i - 1.5) * L * 0.22, W / 2 + 18, y + 0.1, L * 0.18, 20, 0.18, '#6e5e49', { k: SURF.paving, s: PAVING.earth, a: 1.4 })
   }
   return k.out
 }

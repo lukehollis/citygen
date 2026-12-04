@@ -327,7 +327,8 @@ export function placeProps(inp: PropInput): PropInstance[] {
       if (inp.walkSurface && PROP_COLLIDERS[c.id]) {
         const ws = inp.walkSurface.sample(p[0], p[1], (c.from + c.to) * 0.5)
         if (ws.y > y + 0.16) {
-          if (ws.onStructure && !ws.walkable) continue
+          // Never teleport a ground/quay prop up onto a building roof or elevated upper wall slab
+          if (ws.onStructure && (!ws.walkable || ws.y > y + 2.6)) continue
           py = ws.y + 0.02
         }
       }
@@ -848,8 +849,20 @@ export function placeProps(inp: PropInput): PropInstance[] {
       : MEDITERRANEAN.includes(culture) ? [{ id: 'amphorae', w: 3 }, { id: 'jars', w: 1 }, { id: 'sacks' }] : [{ id: 'barrels' }, { id: 'crates' }, { id: 'sacks' }, { id: 'logs', w: 0.4 }]
     if (sq.quay) {
       // a harbour that lays out its own quay (Art DB): cluster cranes, unloading cargo mounds & carts organically
-      // around active berths rather than on a rigid repeating grid
+      // around active berths while staying strictly on the open quay deck (never behind the horrea front wall or on roofs)
       const deck = quay + sq.quay.top
+      const vMin = sq.quay.yard + 0.8
+      const vMax = sq.quay.edge - 3.0
+      const sampleYr = Math.min(sq.life.to, w1) > Math.max(sq.life.from, w0)
+        ? (Math.max(sq.life.from, w0) + Math.min(sq.life.to, w1)) * 0.5
+        : Math.max(sq.life.from, w0)
+      const quaySpotOk = (g: V2, pad = 0.72) => {
+        if (ground.wet(g[0], g[1])) return false
+        if (!inp.walkSurface) return true
+        const ws = inp.walkSurface.sample(g[0], g[1], sampleYr)
+        if (!ws.walkable || ws.blocked || Math.abs(ws.y - deck) > 1.35) return false
+        return inp.walkSurface.isClearPoint(g[0], g[1], sampleYr, pad, 0.95) !== null
+      }
       for (const u of sq.quay.cranes) {
         const g = at(u, sq.quay.edge - 2.6)
         take(g)
@@ -861,10 +874,11 @@ export function placeProps(inp: PropInput): PropInstance[] {
         const activity = nearCrane ? 0.90 : 0.64
         if (!hr.chance(activity)) continue
         const clusterN = nearCrane ? hr.int(3, 5) : hr.int(2, 4)
-        const baseV = sq.quay.edge - hr.range(3.0, 14.5)
+        const baseV = Math.max(vMin + 1.8, Math.min(vMax - 1.2, sq.quay.edge - hr.range(3.2, 13.5)))
         for (let k = 0; k < clusterN; k++) {
-          const g = at(u + hr.range(-3.6, 3.6), baseV + hr.range(-2.8, 2.8))
-          if (!free(g, 2.3)) continue
+          const pv = Math.max(vMin, Math.min(vMax, baseV + hr.range(-2.6, 2.6)))
+          const g = at(u + hr.range(-3.6, 3.6), pv)
+          if (!free(g, 2.3) || !quaySpotOk(g, 0.68)) continue
           take(g)
           goods += put(
             cargo,
@@ -876,12 +890,13 @@ export function placeProps(inp: PropInput): PropInstance[] {
             `${inp.seed}|quay-goods|${sq.c.join(',')}|${u.toFixed(1)}|${k}`,
           )
         }
-        // Secondary stacked work-yard cargo pocket deeper back toward the horrea apron
-        if (hr.chance(0.55)) {
-          const yardV = sq.quay.yard + hr.range(-4.5, 4.5)
+        // Secondary stacked work-yard cargo pocket in the open work yard strictly in front of the horrea apron
+        if (hr.chance(0.55) && vMax > vMin + 2.5) {
+          const yardV = Math.max(vMin + 1.4, Math.min(vMax - 2.0, sq.quay.yard + hr.range(1.6, 6.2)))
           for (let k = 0; k < hr.int(2, 3); k++) {
-            const g = at(u + hr.range(-3.2, 3.2), yardV + hr.range(-2.2, 2.2))
-            if (!free(g, 2.6)) continue
+            const pv = Math.max(vMin, Math.min(vMax, yardV + hr.range(-1.4, 2.0)))
+            const g = at(u + hr.range(-3.2, 3.2), pv)
+            if (!free(g, 2.6) || !quaySpotOk(g, 0.72)) continue
             take(g)
             goods += put(
               cargo,
@@ -895,8 +910,9 @@ export function placeProps(inp: PropInput): PropInstance[] {
           }
         }
         if (culture === 'roman' && carts.n < LIMIT.traffic && hr.chance(nearCrane ? 0.36 : 0.18)) {
-          const cart = at(u + hr.range(-2.2, 2.2), sq.quay.yard + hr.range(-1.4, 1.4))
-          if (free(cart, 4.2)) {
+          const cartV = Math.max(vMin + 1.2, Math.min(vMax - 1.5, sq.quay.yard + hr.range(1.8, 5.0)))
+          const cart = at(u + hr.range(-2.2, 2.2), cartV)
+          if (free(cart, 4.2) && quaySpotOk(cart, 0.95)) {
             take(cart)
             const yardOpts: Option[] = hr.chance(0.36)
               ? [{ id: 'sculptor-mason-yard', w: 1.8 }, { id: 'harbor-cargo-stack', w: 2.6 }, { id: 'legionary-watchpost', w: 0.9 }]

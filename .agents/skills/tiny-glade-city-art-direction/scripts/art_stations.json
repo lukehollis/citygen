@@ -381,15 +381,7 @@
         60
       ],
       "reference": "official-01.jpg",
-      "look": "a lane of the abitato at walking distance: brick and tufelli in courses, worn render, portico or outside stair, ivy, a garden's beds; nothing a flat tint",
-      "open": [
-        {
-          "metric": "flat",
-          "ratchet": 0.21,
-          "issue": "shaded foreground garden grass sits at 0.2001 flat (0.0001 above 0.20); denser foreground clover/wildflower ground cover will close it",
-          "since": "2026-12-03"
-        }
-      ]
+      "look": "a lane of the abitato at walking distance: brick and tufelli in courses, worn render, portico or outside stair, ivy, a garden's beds; nothing a flat tint"
     },
     {
       "id": "1100-ruin-walk",
@@ -504,5 +496,5 @@
     }
   ],
   "max_age_days": 45,
-  "max_open": 12
+  "max_open": 11
 }

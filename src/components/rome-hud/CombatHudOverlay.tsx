@@ -57,6 +57,7 @@ export default function CombatHudOverlay({
       const snap = api.getCombatSnapshot();
       if (!snap) return;
 
+      const npcPlates: { x: number; topY: number; bottomY: number; halfW: number }[] = [];
       for (const npc of snap.npcs) {
         const el = npcRefs.current.get(npc.id);
         if (!el) continue;
@@ -66,9 +67,13 @@ export default function CombatHudOverlay({
         } else {
           el.style.display = "";
           el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
+          const plateH = el.offsetHeight || 30;
+          const plateW = el.offsetWidth || 128;
+          npcPlates.push({ x: p.x, topY: p.y - plateH, bottomY: p.y, halfW: plateW * 0.5 + 14 });
         }
       }
 
+      const placedPopups: { x: number; y: number; halfW: number; h: number }[] = [];
       for (const pop of snap.popups) {
         const el = popupRefs.current.get(pop.id);
         if (!el) continue;
@@ -78,8 +83,26 @@ export default function CombatHudOverlay({
         } else {
           const alpha = Math.max(0, 1 - Math.pow(pop.age / Math.max(0.1, pop.duration), 2));
           el.style.display = "";
+          const popH = el.offsetHeight || (pop.tone === "callout" ? 26 : 18);
+          const popW = el.offsetWidth || (pop.tone === "callout" ? 190 : 90);
+          let sy = p.y;
+          // Keep speech callouts and combat popups cleanly above any nearby overhead fighter nameplate/HP bar
+          for (const plate of npcPlates) {
+            if (Math.abs(p.x - plate.x) <= plate.halfW + popW * 0.35) {
+              const clearTop = plate.topY - popH * 0.5 - (pop.tone === "callout" ? 12 : 8);
+              if (sy > clearTop) sy = clearTop;
+            }
+          }
+          // Stack simultaneous popups near the same X cleanly upward so none collide with each other
+          for (const prev of placedPopups) {
+            if (Math.abs(p.x - prev.x) < (prev.halfW + popW * 0.5) * 0.85 && Math.abs(sy - prev.y) < (prev.h + popH) * 0.55 + 4) {
+              sy = Math.min(sy, prev.y - (prev.h + popH) * 0.5 - 6);
+            }
+          }
+          sy = Math.max(82, sy);
+          placedPopups.push({ x: p.x, y: sy, halfW: popW * 0.5, h: popH });
           el.style.opacity = alpha.toFixed(2);
-          el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`;
+          el.style.transform = `translate(${p.x.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -50%)`;
         }
       }
     };

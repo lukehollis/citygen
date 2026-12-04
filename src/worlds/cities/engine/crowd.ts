@@ -145,6 +145,30 @@ interface Agent {
   anchorKind?: string
   /** Active social group size (2 for pairs, 3..5 for social circles) */
   circleSize?: number
+  /** Pure deterministic memoization of the active plaza episode (exact bit-for-bit replay cache) */
+  plazaEpCache?: {
+    key: string
+    stopKey: string
+    epCount: number
+    curX: number
+    curY: number
+    curZ: number
+    curHeading: number
+    target: { x: number; y: number; z: number; heading: number | null; anchorKind?: string; seatOutward: boolean }
+    settledSafe: { x: number; y: number; z: number }
+  }
+  /** Pure deterministic memoization of the active situated street episode (exact bit-for-bit replay cache) */
+  streetEpCache?: {
+    key: string
+    curNode: number
+    curBase: { x: number; y: number; z: number }
+    spotX: number
+    spotY: number
+    spotZ: number
+    spotHeading: number
+    anchorKind?: string
+    seatOutward: boolean
+  }
 }
 
 /** the economy the crowd lives in: the supply flows, the city's places, and how people are named */
@@ -871,7 +895,7 @@ export class Crowd {
     offset: number,
   ): { x: number; y: number; z: number } {
     const center = this.walkSurface.sample(cx, cz, this.year)
-    const centerClear = center.walkable ? this.walkSurface.isClearPoint(cx, cz, this.year, 0.34, 0.80) : null
+    const centerClear = center.walkable ? this.walkSurface.isClearPoint(cx, cz, this.year, 0.34, 0.80, center) : null
     if (centerClear && Math.abs(offset) < 0.05) return { x: cx, y: centerClear.y, z: cz }
     if (Math.abs(offset) >= 0.05) {
       for (const scale of [1.0, 0.60, 0.25]) {
@@ -913,7 +937,7 @@ export class Crowd {
     return { x: cx, y: center.y, z: cz }
   }
 
-  private sampleRoutePoint(route: CachedRoute, dist: number, offset: number): { x: number; y: number; z: number; heading: number; node: number } {
+  private sampleRoutePoint(route: CachedRoute, dist: number, offset: number): { x: number; y: number; z: number; heading: number; node: number; segIdx: number; onIdealLane: boolean } {
     const pos = this.graph.nodes
     const cum = route.cumDist
     const nodes = route.nodes
@@ -935,15 +959,24 @@ export class Crowd {
     const cx = x0 + (x1 - x0) * t
     const cz = z0 + (z1 - z0) * t
     const placed = this.resolveWalkableOffset(cx, cz, -dz, dx, offset)
-    return { x: placed.x, y: placed.y, z: placed.z, heading: Math.atan2(dx, dz), node: t < 0.5 ? p0 : p1 }
+    const idealX = cx - dz * offset
+    const idealZ = cz + dx * offset
+    const onIdealLane = Math.abs(placed.x - idealX) < 0.06 && Math.abs(placed.z - idealZ) < 0.06
+    return { x: placed.x, y: placed.y, z: placed.z, heading: Math.atan2(dx, dz), node: t < 0.5 ? p0 : p1, segIdx: lo, onIdealLane }
   }
 
   private sampleRouteSmooth(route: CachedRoute, dist: number, offset: number, reverse = false): { x: number; y: number; z: number; heading: number; node: number } {
     const d = reverse ? route.totalLen - dist : dist
-    const p = this.sampleRoutePoint(route, d, reverse ? -offset : offset)
+    const effOff = reverse ? -offset : offset
+    const p = this.sampleRoutePoint(route, d, effOff)
     const lookStep = 1.6
     const dAhead = reverse ? Math.max(0, d - lookStep) : Math.min(route.totalLen, d + lookStep)
-    const pAhead = this.sampleRoutePoint(route, dAhead, reverse ? -offset : offset)
+    const cum = route.cumDist
+    // Straightaway fast path: when not near a polyline vertex and un-deflected, tangent equals segment heading without a 2nd walkSurface sweep
+    if (p.onIdealLane && dAhead >= cum[p.segIdx] + 0.05 && dAhead <= cum[p.segIdx + 1] - 0.05) {
+      return { x: p.x, y: p.y, z: p.z, heading: reverse ? p.heading + Math.PI : p.heading, node: p.node }
+    }
+    const pAhead = this.sampleRoutePoint(route, dAhead, effOff)
     const dx = pAhead.x - p.x
     const dz = pAhead.z - p.z
     const heading = Math.hypot(dx, dz) > 0.02 ? Math.atan2(dx, dz) : reverse ? p.heading + Math.PI : p.heading
@@ -1331,7 +1364,7 @@ export class Crowd {
         : paganPois.length ? paganPois : standingPois
     const civicPois = standingPois.filter(p => ['forum', 'agora', 'town_hall', 'palace', 'portico'].includes(p.type) || (p.type === 'basilica' && !isChristianBasilica(p)))
     const schoolPois = standingPois.filter(p => ['library', 'school', 'university', 'forum', 'portico'].includes(p.type) || (p.type === 'basilica' && !isChristianBasilica(p)))
-    const leisurePois = standingPois.filter(p => ['theater', 'amphitheater', 'circus', 'stadium', 'arena', 'baths', 'forum', 'plaza', 'portico', 'palace', 'round_temple'].includes(p.type))
+    const leisurePois = standingPois.filter(p => ['theater', 'amphitheater', 'circus', 'stadium', 'arena', 'baths', 'forum', 'plaza', 'portico', 'palace', 'round_temple', 'harbor'].includes(p.type))
     const patrolPois = standingPois.filter(p => ['barracks', 'fortress', 'castle', 'tower', 'gate', 'wall', 'palace', 'forum'].includes(p.type))
     const activeGates = this.city.gateList.filter(g => yr >= g.from && yr < g.to && g.node >= 0 && g.node < this.graph.size)
     const freightPois = standingPois.filter(p => ['warehouse', 'granary', 'harbor', 'dock', 'market'].includes(p.type))
@@ -1347,11 +1380,11 @@ export class Crowd {
     }
 
     // Iconic central Roman hubs (Forum, Imperial Fora, Palatine palaces, Pantheon, Saepta, Colosseum,
-    // Markets, Baths) draw heavy pedestrian crowds from every neighborhood across the city.
-    const ICONIC_HUB_TYPES = new Set(['forum', 'plaza', 'agora', 'palace', 'portico', 'round_temple', 'amphitheater', 'baths', 'thermae', 'market', 'basilica'])
+    // Markets, Baths, and the Emporium river port) draw heavy pedestrian & worker crowds across the city.
+    const ICONIC_HUB_TYPES = new Set(['forum', 'plaza', 'agora', 'palace', 'portico', 'round_temple', 'amphitheater', 'baths', 'thermae', 'market', 'basilica', 'harbor'])
     const centralHubsFor = (pool: GeneratedCity['pois']) => {
       const base = pool
-        .filter(p => Math.hypot(p.x, p.z) <= 1150 && ICONIC_HUB_TYPES.has(p.type))
+        .filter(p => ICONIC_HUB_TYPES.has(p.type) && Math.hypot(p.x, p.z) <= (p.type === 'harbor' ? 1850 : 1150))
         .sort((a, b) => a.id.localeCompare(b.id))
       const src = base.length ? base : pool.filter(p => Math.hypot(p.x, p.z) <= 1150).sort((a, b) => a.id.localeCompare(b.id))
       const weighted: GeneratedCity['pois'] = []
@@ -1359,7 +1392,7 @@ export class Crowd {
         const w =
           p.id === 'a-forum-square' ? 8
             : p.type === 'palace' || p.type === 'amphitheater' ? 5
-              : p.type === 'forum' || p.type === 'plaza' || p.type === 'portico' || p.type === 'market' ? 4
+              : p.type === 'forum' || p.type === 'plaza' || p.type === 'portico' || p.type === 'market' || p.type === 'harbor' ? 4
                 : p.type === 'round_temple' || p.type === 'baths' || p.type === 'thermae' ? 3
                   : 1
         for (let k = 0; k < w; k++) weighted.push(p)
@@ -1370,7 +1403,7 @@ export class Crowd {
     const centralLeisureHubs = centralHubsFor(leisurePois)
     const centralWorshipHubs = centralHubsFor(worshipPois)
     const centralPatrolHubs = centralHubsFor(patrolPois)
-    const centralMarketHubs = centralHubsFor(standingPois.filter(p => ['forum', 'plaza', 'market', 'portico'].includes(p.type)))
+    const centralMarketHubs = centralHubsFor(standingPois.filter(p => ['forum', 'plaza', 'market', 'portico', 'harbor'].includes(p.type)))
 
     const nearestPlaces = (
       pool: GeneratedCity['pois'],
@@ -2601,7 +2634,6 @@ export class Crowd {
     isFleeing: boolean,
   ) {
     const pos = this.graph.nodes
-    const safeAnchor = this.resolveWalkableOffset(pos[poi.node * 3], pos[poi.node * 3 + 2], 1, 0, 0)
     const radius = Math.max(10, Math.min(48, poi.r * 0.92))
     const strollSpeed = Math.min(1.65, Math.max(0.72, vBase * 0.72))
 
@@ -2627,89 +2659,131 @@ export class Crowd {
     const isWalkBehavior = (b: NpcMicroBehavior) =>
       b === 'strolling' || b === 'meandering' || b === 'patrolling' || b === 'fleeing'
 
-    const pickPlazaTarget = (
-      fromX: number,
-      fromY: number,
-      fromZ: number,
-      ep: (typeof episodes)[number],
-    ): { x: number; y: number; z: number; heading: number | null; anchorKind?: string; seatOutward: boolean } => {
-      const walkMode = isFleeing || isWalkBehavior(ep.behavior)
-      const maxStep = Math.min(walkMode ? 19.0 : 10.5, strollSpeed * Math.max(4.0, ep.durationSec * (walkMode ? 0.90 : 0.42)))
-      const minWalkStep = walkMode ? Math.min(maxStep * 0.72, 9.5) : 0
+    const activeEp = episodes[episodes.length - 1]
+    const stopKey = `${this.year}|${this.calendarDayIndex}|${sIdx}|${poi.id}|${isFleeing ? 1 : 0}|${strollSpeed.toFixed(4)}`
+    const epKey = `${stopKey}|${episodes.length}|${activeEp.episodeSeed}`
 
-      // 1. For situated episodes, seek a real standing 3D prop affordance within reach & clear line of travel!
-      if (!walkMode && ep.preferredAffordances.length > 0) {
-        const spot = this.affordances.findSpotNear(
-          fromX,
-          fromZ,
-          Math.min(maxStep, 14),
-          this.year,
-          ep.preferredAffordances,
-          ep.episodeSeed,
-          this.walkSurface,
-        )
-        if (
-          spot &&
-          Math.hypot(spot.x - fromX, spot.z - fromZ) <= maxStep &&
-          Math.abs(spot.y - fromY) <= 0.85 &&
-          this.walkSurface.isSegmentClear(fromX, fromZ, spot.x, spot.z, this.year, 0.55, 0.34, 0.75)
-        ) {
-          return {
-            x: spot.x,
-            y: spot.y,
-            z: spot.z,
-            heading: spot.heading,
-            anchorKind: spot.kind,
-            seatOutward: spot.seatOutward,
+    let curX: number
+    let curY: number
+    let curZ: number
+    let curHeading: number
+    let target: { x: number; y: number; z: number; heading: number | null; anchorKind?: string; seatOutward: boolean }
+    let settledSafe: { x: number; y: number; z: number }
+
+    const prevCache = a.plazaEpCache
+    if (prevCache && prevCache.key === epKey) {
+      curX = prevCache.curX
+      curY = prevCache.curY
+      curZ = prevCache.curZ
+      curHeading = prevCache.curHeading
+      target = prevCache.target
+      settledSafe = prevCache.settledSafe
+    } else {
+      const pickPlazaTarget = (
+        fromX: number,
+        fromY: number,
+        fromZ: number,
+        ep: (typeof episodes)[number],
+      ): { x: number; y: number; z: number; heading: number | null; anchorKind?: string; seatOutward: boolean } => {
+        const walkMode = isFleeing || isWalkBehavior(ep.behavior)
+        const maxStep = Math.min(walkMode ? 19.0 : 10.5, strollSpeed * Math.max(4.0, ep.durationSec * (walkMode ? 0.90 : 0.42)))
+        const minWalkStep = walkMode ? Math.min(maxStep * 0.72, 9.5) : 0
+
+        // 1. For situated episodes, seek a real standing 3D prop affordance within reach & clear line of travel!
+        if (!walkMode && ep.preferredAffordances.length > 0) {
+          const spot = this.affordances.findSpotNear(
+            fromX,
+            fromZ,
+            Math.min(maxStep, 14),
+            this.year,
+            ep.preferredAffordances,
+            ep.episodeSeed,
+            this.walkSurface,
+          )
+          if (
+            spot &&
+            Math.hypot(spot.x - fromX, spot.z - fromZ) <= maxStep &&
+            Math.abs(spot.y - fromY) <= 0.85 &&
+            this.walkSurface.isSegmentClear(fromX, fromZ, spot.x, spot.z, this.year, 0.55, 0.34, 0.75)
+          ) {
+            return {
+              x: spot.x,
+              y: spot.y,
+              z: spot.z,
+              heading: spot.heading,
+              anchorKind: spot.kind,
+              seatOutward: spot.seatOutward,
+            }
+          }
+        }
+
+        // 2. Otherwise pick an organic obstacle-cleared paving step inside the plaza radius
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const saltBase = 520 + attempt * 7
+          const ang = behHashUnit(ep.episodeSeed, saltBase) * Math.PI * 2
+          const rad = Math.sqrt(behHashUnit(ep.episodeSeed, saltBase + 1)) * radius
+          let tx = poi.x + Math.cos(ang) * rad
+          let tz = poi.z + Math.sin(ang) * rad
+          const dx = tx - fromX
+          const dz = tz - fromZ
+          const d = Math.hypot(dx, dz)
+          if (d > maxStep && d > 1e-6) {
+            tx = fromX + (dx / d) * maxStep
+            tz = fromZ + (dz / d) * maxStep
+          } else if (walkMode && d < minWalkStep && d > 1e-6) {
+            const desired = minWalkStep + behHashUnit(ep.episodeSeed, saltBase + 2) * Math.max(0, maxStep - minWalkStep)
+            tx = fromX + (dx / d) * desired
+            tz = fromZ + (dz / d) * desired
+          }
+          const end = this.walkSurface.isClearPoint(tx, tz, this.year, 0.36, 0.75)
+          if (!end || Math.abs(end.y - fromY) > 0.85) continue
+          if (this.walkSurface.isSegmentClear(fromX, fromZ, tx, tz, this.year, 0.55, 0.34, 0.75)) {
+            return { x: tx, y: end.y, z: tz, heading: null, seatOutward: false }
+          }
+        }
+        return { x: fromX, y: fromY, z: fromZ, heading: null, seatOutward: false }
+      }
+
+      if (prevCache && prevCache.stopKey === stopKey && episodes.length === prevCache.epCount + 1) {
+        // Exact incremental step from episode N -> N+1 (algebraically identical to full 0..N replay!)
+        const dPrev = Math.hypot(prevCache.target.x - prevCache.curX, prevCache.target.z - prevCache.curZ)
+        curHeading = dPrev > 0.25 ? Math.atan2(prevCache.target.x - prevCache.curX, prevCache.target.z - prevCache.curZ) : prevCache.curHeading
+        curX = prevCache.target.x
+        curY = prevCache.target.y
+        curZ = prevCache.target.z
+        target = pickPlazaTarget(curX, curY, curZ, activeEp)
+      } else {
+        const safeAnchor = this.resolveWalkableOffset(pos[poi.node * 3], pos[poi.node * 3 + 2], 1, 0, 0)
+        curX = safeAnchor.x
+        curY = safeAnchor.y
+        curZ = safeAnchor.z
+        curHeading = hashUnit(a.seed, 549 + sIdx) * Math.PI * 2
+        target = { x: curX, y: curY, z: curZ, heading: null, seatOutward: false }
+        for (let k = 0; k < episodes.length; k++) {
+          target = pickPlazaTarget(curX, curY, curZ, episodes[k])
+          if (k < episodes.length - 1) {
+            const d = Math.hypot(target.x - curX, target.z - curZ)
+            if (d > 0.25) curHeading = Math.atan2(target.x - curX, target.z - curZ)
+            curX = target.x
+            curY = target.y
+            curZ = target.z
           }
         }
       }
-
-      // 2. Otherwise pick an organic obstacle-cleared paving step inside the plaza radius
-      for (let attempt = 0; attempt < 8; attempt++) {
-        const saltBase = 520 + attempt * 7
-        const ang = behHashUnit(ep.episodeSeed, saltBase) * Math.PI * 2
-        const rad = Math.sqrt(behHashUnit(ep.episodeSeed, saltBase + 1)) * radius
-        let tx = poi.x + Math.cos(ang) * rad
-        let tz = poi.z + Math.sin(ang) * rad
-        const dx = tx - fromX
-        const dz = tz - fromZ
-        const d = Math.hypot(dx, dz)
-        if (d > maxStep && d > 1e-6) {
-          tx = fromX + (dx / d) * maxStep
-          tz = fromZ + (dz / d) * maxStep
-        } else if (walkMode && d < minWalkStep && d > 1e-6) {
-          const desired = minWalkStep + behHashUnit(ep.episodeSeed, saltBase + 2) * Math.max(0, maxStep - minWalkStep)
-          tx = fromX + (dx / d) * desired
-          tz = fromZ + (dz / d) * desired
-        }
-        const end = this.walkSurface.isClearPoint(tx, tz, this.year, 0.36, 0.75)
-        if (!end || Math.abs(end.y - fromY) > 0.85) continue
-        if (this.walkSurface.isSegmentClear(fromX, fromZ, tx, tz, this.year, 0.55, 0.34, 0.75)) {
-          return { x: tx, y: end.y, z: tz, heading: null, seatOutward: false }
-        }
-      }
-      return { x: fromX, y: fromY, z: fromZ, heading: null, seatOutward: false }
-    }
-
-    let curX = safeAnchor.x
-    let curY = safeAnchor.y
-    let curZ = safeAnchor.z
-    let curHeading = hashUnit(a.seed, 549 + sIdx) * Math.PI * 2
-    let target: ReturnType<typeof pickPlazaTarget> = { x: curX, y: curY, z: curZ, heading: null, seatOutward: false }
-
-    for (let k = 0; k < episodes.length; k++) {
-      target = pickPlazaTarget(curX, curY, curZ, episodes[k])
-      if (k < episodes.length - 1) {
-        const d = Math.hypot(target.x - curX, target.z - curZ)
-        if (d > 0.25) curHeading = Math.atan2(target.x - curX, target.z - curZ)
-        curX = target.x
-        curY = target.y
-        curZ = target.z
+      settledSafe = this.resolveWalkableOffset(target.x, target.z, 1, 0, 0)
+      a.plazaEpCache = {
+        key: epKey,
+        stopKey,
+        epCount: episodes.length,
+        curX,
+        curY,
+        curZ,
+        curHeading,
+        target,
+        settledSafe,
       }
     }
 
-    const activeEp = episodes[episodes.length - 1]
     const walkBeh: NpcMicroBehavior = isFleeing ? 'fleeing' : isWalkBehavior(activeEp.behavior) ? activeEp.behavior : 'meandering'
     const dx = target.x - curX
     const dz = target.z - curZ
@@ -2753,7 +2827,7 @@ export class Crowd {
     }
 
     // Arrived at target: execute situated micro-behavior with smooth settling turn & natural look-around!
-    const safe = this.resolveWalkableOffset(target.x, target.z, 1, 0, 0)
+    const safe = settledSafe
     a.x = safe.x
     a.y = safe.y
     a.z = safe.z
@@ -2875,8 +2949,12 @@ export class Crowd {
     }
 
     const activeEp = episodes[episodes.length - 1]
-    const curBase = this.resolveWalkableOffset(pos[curNode * 3], pos[curNode * 3 + 2], 1, 0, 0)
     const walkMode = isFleeing || isWalkBehavior(activeEp.behavior)
+    const streetEpKey = `${this.year}|${this.calendarDayIndex}|${sIdx}|${stop.node}|${curNode}|${isFleeing ? 1 : 0}|${episodes.length}|${activeEp.episodeSeed}|${vBase.toFixed(4)}`
+    const cachedStreet = !walkMode && a.streetEpCache?.key === streetEpKey ? a.streetEpCache : null
+    const curBase = cachedStreet
+      ? cachedStreet.curBase
+      : this.resolveWalkableOffset(pos[curNode * 3], pos[curNode * 3 + 2], 1, 0, 0)
 
     if (walkMode) {
       const { nb, len } = chooseNeighbor(curNode, prevNode, activeEp.episodeSeed, hopsFromAnchor >= 3)
@@ -3007,42 +3085,62 @@ export class Crowd {
     let seatOutward = false
 
     const vStep = Math.min(1.35, Math.max(0.70, vBase * 0.72))
-    const maxAffDist = Math.min(8.5, vStep * activeEp.durationSec * 0.24)
-    const aff = maxAffDist >= 0.8 ? this.affordances.findSpotNear(
-      curBase.x,
-      curBase.z,
-      maxAffDist,
-      this.year,
-      activeEp.preferredAffordances,
-      activeEp.episodeSeed,
-      this.walkSurface,
-    ) : null
-    if (
-      aff &&
-      Math.hypot(aff.x - curBase.x, aff.z - curBase.z) <= maxAffDist &&
-      Math.abs(aff.y - curBase.y) <= 0.85 &&
-      this.walkSurface.isSegmentClear(curBase.x, curBase.z, aff.x, aff.z, this.year, 0.55, 0.34, 0.75)
-    ) {
-      spotX = aff.x
-      spotY = aff.y
-      spotZ = aff.z
-      spotHeading = aff.heading
-      anchorKind = aff.kind
-      seatOutward = aff.seatOutward
+    if (cachedStreet) {
+      spotX = cachedStreet.spotX
+      spotY = cachedStreet.spotY
+      spotZ = cachedStreet.spotZ
+      spotHeading = cachedStreet.spotHeading
+      anchorKind = cachedStreet.anchorKind
+      seatOutward = cachedStreet.seatOutward
     } else {
-      // Quiet alley fallback: step 0.8..2.2 m aside onto clear curb/paving so they don't stand dead center in traffic
-      const maxFallbackR = Math.min(2.2, maxAffDist)
-      for (let k = 0; k < 5 && maxFallbackR >= 0.8; k++) {
-        const ang = behHashUnit(activeEp.episodeSeed, 621 + k * 2) * Math.PI * 2
-        const r = 0.8 + behHashUnit(activeEp.episodeSeed, 622 + k * 2) * Math.max(0, maxFallbackR - 0.8)
-        const tx = curBase.x + Math.cos(ang) * r
-        const tz = curBase.z + Math.sin(ang) * r
-        const cl = this.walkSurface.isClearPoint(tx, tz, this.year, 0.34, 0.75)
-        if (cl && Math.abs(cl.y - curBase.y) <= 0.75 && this.walkSurface.isSegmentClear(curBase.x, curBase.z, tx, tz, this.year, 0.55, 0.34, 0.75)) {
-          spotX = tx; spotY = cl.y; spotZ = tz
-          spotHeading = Math.atan2(curBase.x - tx, curBase.z - tz)
-          break
+      const maxAffDist = Math.min(8.5, vStep * activeEp.durationSec * 0.24)
+      const aff = maxAffDist >= 0.8 ? this.affordances.findSpotNear(
+        curBase.x,
+        curBase.z,
+        maxAffDist,
+        this.year,
+        activeEp.preferredAffordances,
+        activeEp.episodeSeed,
+        this.walkSurface,
+      ) : null
+      if (
+        aff &&
+        Math.hypot(aff.x - curBase.x, aff.z - curBase.z) <= maxAffDist &&
+        Math.abs(aff.y - curBase.y) <= 0.85 &&
+        this.walkSurface.isSegmentClear(curBase.x, curBase.z, aff.x, aff.z, this.year, 0.55, 0.34, 0.75)
+      ) {
+        spotX = aff.x
+        spotY = aff.y
+        spotZ = aff.z
+        spotHeading = aff.heading
+        anchorKind = aff.kind
+        seatOutward = aff.seatOutward
+      } else {
+        // Quiet alley fallback: step 0.8..2.2 m aside onto clear curb/paving so they don't stand dead center in traffic
+        const maxFallbackR = Math.min(2.2, maxAffDist)
+        for (let k = 0; k < 5 && maxFallbackR >= 0.8; k++) {
+          const ang = behHashUnit(activeEp.episodeSeed, 621 + k * 2) * Math.PI * 2
+          const r = 0.8 + behHashUnit(activeEp.episodeSeed, 622 + k * 2) * Math.max(0, maxFallbackR - 0.8)
+          const tx = curBase.x + Math.cos(ang) * r
+          const tz = curBase.z + Math.sin(ang) * r
+          const cl = this.walkSurface.isClearPoint(tx, tz, this.year, 0.34, 0.75)
+          if (cl && Math.abs(cl.y - curBase.y) <= 0.75 && this.walkSurface.isSegmentClear(curBase.x, curBase.z, tx, tz, this.year, 0.55, 0.34, 0.75)) {
+            spotX = tx; spotY = cl.y; spotZ = tz
+            spotHeading = Math.atan2(curBase.x - tx, curBase.z - tz)
+            break
+          }
         }
+      }
+      a.streetEpCache = {
+        key: streetEpKey,
+        curNode,
+        curBase,
+        spotX,
+        spotY,
+        spotZ,
+        spotHeading,
+        anchorKind,
+        seatOutward,
       }
     }
 

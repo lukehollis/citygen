@@ -2648,6 +2648,7 @@ button.rh-slot {
 .glade-shell[data-hud-theme] [class*="glade-atlas-label--"] {
   flex-direction: row;
   gap: 0;
+  max-width: 340px;
   padding: 1px 9px;
   border: 1px solid var(--rh-edge);
   border-radius: 999px;
@@ -4164,9 +4165,15 @@ button.rh-slot {
 }
 
 .rh-combat-pop.is-callout {
-  font: italic 500 13.5px/1.1 var(--rh-font-body);
+  padding: 4px 10px;
+  border: 1px solid rgba(217, 176, 98, 0.5);
+  border-radius: 999px;
+  background: rgba(23, 11, 9, 0.88);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.48);
+  font: italic 500 13px/1.2 var(--rh-font-body);
   letter-spacing: 0;
   text-transform: none;
+  text-shadow: none;
   color: var(--rh-ink);
 }
 

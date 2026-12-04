@@ -54,6 +54,32 @@ const KIND_TONE: Record<string, Tone> = {
 const TONE_HEX: Record<Tone, string> = { bad: "#ee5a2e", build: "#ffcc55", flood: "#4aa8ea", plain: "#fff4dc" };
 const toneOf = (ev: CityEvent): Tone => KIND_TONE[ev.kind] ?? "plain";
 
+/** Concise timeline strip label sized to its proportional span width (full era title stays in readout & tooltip). */
+function timelineEraLabel(id: string, name: string, widthPct: number): string {
+  const shortById: Record<string, string> = {
+    "a-era-villages": "Iron Age Villages",
+    "a-era-archaic": "Archaic",
+    "a-era-early-republic": "Early Republic",
+    "a-era-middle-republic": "Mid. Rep.",
+    "a-era-late-republic": "Late Rep.",
+    "a-era-early-empire": "Early Empire",
+    "a-era-severan-tetrarchic": "Severan",
+    "a-era-late-antiquity": "Late Empire",
+    "m3-era-gothic-byzantine": "Gothic & Byzantine",
+    "m3-era-carolingian": "Carolingian & Papal",
+    "m3-era-commune": "Tower Commune",
+    "m3-era-avignon": "Avignon",
+    "m3-era-early-ren": "Early Ren.",
+    "m3-era-late-ren": "Late Ren.",
+    "m3-era-baroque": "Baroque",
+    "m3-era-settecento": "18th C.",
+    "m3-era-napoleonic": "19th C.",
+  };
+  if (shortById[id]) return shortById[id];
+  if (widthPct < 5) return name.split(/\s+/)[0] ?? name;
+  return name;
+}
+
 const eventKey = (ev: CityEvent) => `${ev.year}:${ev.title}`;
 
 interface TimelineData {
@@ -563,16 +589,19 @@ export default function TimeMachine({ plan, year, minYear, maxYear, onClose, onE
           onPointerCancel={onTrackUp}
         >
           <div className="tm-eras" aria-hidden="true">
-            {data.eras.map((e) => (
-              <span
-                key={e.id}
-                className={e.id === era.id ? "is-now" : undefined}
-                title={`${e.name} (${formatYear(e.from)} – ${formatYear(e.to)})`}
-                style={{ left: pct(e.from), width: `${((e.to - e.from) / span) * 100}%` }}
-              >
-                {e.name}
-              </span>
-            ))}
+            {data.eras.map((e) => {
+              const widthPct = ((e.to - e.from) / span) * 100;
+              return (
+                <span
+                  key={e.id}
+                  className={e.id === era.id ? "is-now" : undefined}
+                  title={`${e.name} (${formatYear(e.from)} – ${formatYear(e.to)})`}
+                  style={{ left: pct(e.from), width: `${widthPct}%` }}
+                >
+                  {timelineEraLabel(e.id, e.name, widthPct)}
+                </span>
+              );
+            })}
           </div>
           <svg className="tm-pop" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
             <path className="tm-pop-area" d={data.popArea} />

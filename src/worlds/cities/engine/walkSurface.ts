@@ -683,6 +683,7 @@ export class WalkSurfaceIndex {
 
   private readonly cells = new Map<number, number[]>()
   private readonly bigPrims: number[] = []
+  private readonly bigBounds: number[] = []
   private readonly lotCells = new Map<number, number[]>()
   // Pre-indexed flat road quads: stride 16 [ax,az,bx,bz,cx,cz,dx,dz, minX,maxX,minZ,maxZ, ta,tb,tc,td]
   private rqGeom: Float32Array = new Float32Array(0)
@@ -717,6 +718,7 @@ export class WalkSurfaceIndex {
     const z1 = Math.floor(maxZ / GRID_CELL)
     if ((x1 - x0 + 1) * (z1 - z0 + 1) > BIG_CELL_THRESHOLD) {
       this.bigPrims.push(encoded)
+      this.bigBounds.push(minX, maxX, minZ, maxZ)
       return
     }
     for (let gx = x0; gx <= x1; gx++) {
@@ -949,7 +951,7 @@ export class WalkSurfaceIndex {
     return false
   }
 
-  private collectHitsFromList(list: readonly number[], x: number, z: number, year: number, count: number): number {
+  private collectHitsFromList(list: readonly number[], x: number, z: number, year: number, count: number, bounds?: readonly number[]): number {
     const life = this.lifeTable
     const {
       boxGeom, boxLife, boxFlags,
@@ -960,6 +962,10 @@ export class WalkSurfaceIndex {
     let n = count
 
     for (let k = 0; k < list.length && n < MAX_HITS; k++) {
+      if (bounds) {
+        const bo = k * 4
+        if (x < bounds[bo] || x > bounds[bo + 1] || z < bounds[bo + 2] || z > bounds[bo + 3]) continue
+      }
       const enc = list[k]
       const kind = enc & 3
       const idx = enc >>> 2
@@ -1057,7 +1063,7 @@ export class WalkSurfaceIndex {
     let hitCount = 0
     const cellList = this.cells.get(gridKey(Math.floor(x / GRID_CELL), Math.floor(z / GRID_CELL)))
     if (cellList) hitCount = this.collectHitsFromList(cellList, x, z, year, hitCount)
-    if (this.bigPrims.length) hitCount = this.collectHitsFromList(this.bigPrims, x, z, year, hitCount)
+    if (this.bigPrims.length) hitCount = this.collectHitsFromList(this.bigPrims, x, z, year, hitCount, this.bigBounds)
 
     // Fast path: open ground / street with no overlapping architectural solids
     if (hitCount === 0) {
@@ -1197,8 +1203,8 @@ export class WalkSurfaceIndex {
    * True when `(x, z)` and a small clearance radius around it are walkable at `year`
    * without abrupt vertical drops exceeding `maxStepY`.
    */
-  isClearPoint(x: number, z: number, year: number, pad = 0.55, maxStepY = 0.75): WalkSurfaceSample | null {
-    const center = this.sample(x, z, year)
+  isClearPoint(x: number, z: number, year: number, pad = 0.55, maxStepY = 0.75, centerSample?: WalkSurfaceSample): WalkSurfaceSample | null {
+    const center = centerSample ?? this.sample(x, z, year)
     if (!center.walkable) return null
     if (pad <= 0) return center
     for (let k = 0; k < 4; k++) {

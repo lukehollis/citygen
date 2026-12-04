@@ -322,7 +322,7 @@ function buildBathsDiocletian(ctx: MonumentBuildCtx): Solid[] {
     const palW = bL * 0.42;
     const palD = bW * 0.20;
     const colH = H * 0.25;
-    k.box(blockU, palV, by + 0.04, palW * 0.72, palD * 0.68, 0.14, "#6f8d46", TG_SURF.shrubFoliage);
+    k.gardenBed(blockU, palV, by + 0.04, palW * 0.72, palD * 0.68, { earthHeight: 0.14, density: 0.85 });
     k.colRow(blockU - palW * 0.36, palV - sv * palD * 0.34, blockU + palW * 0.36, palV - sv * palD * 0.34, 8, by, colH, 0.44, "ionic", marble);
     k.colRow(blockU - palW * 0.36, palV + sv * palD * 0.34, blockU + palW * 0.36, palV + sv * palD * 0.34, 8, by, colH, 0.44, "ionic", marble);
     k.saggingGableRoof(blockU, palV + sv * palD * 0.42, by + colH, palW * 0.78, palD * 0.18, 2.2, { roofColor: k.pickKilnTile(), gableWallColor: travertine });

@@ -614,11 +614,11 @@ export function EquipmentPanel({
         </div>
         {ownedGear.size === 0 ? (
           <p className="rh-fine">
-            You travel unarmed. Explore Rome to discover weapon racks &amp; armory chests, earn coins from errands to buy from the Armorer, or win gear in the Colosseum.
+            You travel unarmed. Explore Rome to discover weapon racks &amp; armory chests, earn {coinLabel} from errands to trade with the Armorer, or win gear in the Colosseum.
           </p>
         ) : (
           <p className="rh-fine">
-            Find remaining armor &amp; weapons at landmarks across Rome, or spend earned coins at the armorer.
+            Find remaining armor &amp; weapons at landmarks across Rome, or spend earned {coinLabel} at the armorer.
           </p>
         )}
         <div className="rh-toolbar">

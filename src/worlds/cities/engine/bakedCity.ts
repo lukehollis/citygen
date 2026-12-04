@@ -932,17 +932,53 @@ export function unpackBakedEra(
   const heightAt = buildGroundHeightAt(ground)
   const { rivers, basins, raisedLands } = meta.waterMask
   const seaLevel = meta.seaLevel
-  const wetAt = (q: V2): boolean => {
-    if (raisedLands.some(poly => pointInPolygon(q, poly))) return false
-    if (seaLevel !== null && heightAt(q[0], q[1]) < seaLevel + 0.1) return true
-    for (const r of rivers) {
-      const half = r.width / 2
-      for (let i = 1; i < r.pts.length; i++) {
-        if (distToSegment(q, r.pts[i - 1], r.pts[i]) < half) return true
+  // Precompute AABBs and a fast 120 m river segment grid (mirroring generate.ts) so runtime wetAt() runs in O(1)
+  const polyBox = (pts: V2[]) => {
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity
+    for (let i = 0; i < pts.length; i++) {
+      const [px, pz] = pts[i]
+      if (px < x0) x0 = px; if (px > x1) x1 = px
+      if (pz < z0) z0 = pz; if (pz > z1) z1 = pz
+    }
+    return { pts, x0, z0, x1, z1 }
+  }
+  const raisedBoxes = raisedLands.map(polyBox)
+  const basinBoxes = basins.map(polyBox)
+  const WET_CELL = 120
+  const wetKey = (i: number, j: number) => (i + 32768) * 65536 + (j + 32768)
+  const riverSegGrid = new Map<number, { a: V2; b: V2; hw: number }[]>()
+  for (const r of rivers) {
+    const hw = r.width / 2
+    for (let i = 1; i < r.pts.length; i++) {
+      const a = r.pts[i - 1], b = r.pts[i]
+      const seg = { a, b, hw }
+      const i0 = Math.floor((Math.min(a[0], b[0]) - hw) / WET_CELL)
+      const i1 = Math.floor((Math.max(a[0], b[0]) + hw) / WET_CELL)
+      const j0 = Math.floor((Math.min(a[1], b[1]) - hw) / WET_CELL)
+      const j1 = Math.floor((Math.max(a[1], b[1]) + hw) / WET_CELL)
+      for (let ci = i0; ci <= i1; ci++) for (let cj = j0; cj <= j1; cj++) {
+        const k = wetKey(ci, cj), arr = riverSegGrid.get(k)
+        if (arr) arr.push(seg); else riverSegGrid.set(k, [seg])
       }
     }
-    for (const poly of basins) {
-      if (pointInPolygon(q, poly)) return true
+  }
+  const wetAt = (q: V2): boolean => {
+    const qx = q[0], qz = q[1]
+    for (let i = 0; i < raisedBoxes.length; i++) {
+      const rb = raisedBoxes[i]
+      if (qx >= rb.x0 && qx <= rb.x1 && qz >= rb.z0 && qz <= rb.z1 && pointInPolygon(q, rb.pts)) return false
+    }
+    if (seaLevel !== null && heightAt(qx, qz) < seaLevel + 0.1) return true
+    const segs = riverSegGrid.get(wetKey(Math.floor(qx / WET_CELL), Math.floor(qz / WET_CELL)))
+    if (segs) {
+      for (let i = 0; i < segs.length; i++) {
+        const s = segs[i]
+        if (distToSegment(q, s.a, s.b) < s.hw) return true
+      }
+    }
+    for (let i = 0; i < basinBoxes.length; i++) {
+      const bb = basinBoxes[i]
+      if (qx >= bb.x0 && qx <= bb.x1 && qz >= bb.z0 && qz <= bb.z1 && pointInPolygon(q, bb.pts)) return true
     }
     return false
   }

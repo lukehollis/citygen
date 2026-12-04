@@ -406,7 +406,7 @@ function buildRomanesqueMonasteryCloister(ctx: MonumentBuildCtx): Solid[] {
     safeArcade(k, su * (innerL / 2 + 0.25), sideCenterV, y, innerW + 0.6, 0.5, walkH, Math.max(4, Math.round(innerW / 3.2)), stoneC, Math.PI / 2);
     k.box(su * (innerL / 2 + walkD / 2), sideCenterV, y + walkH, walkD + 0.2, innerW + 0.6, 0.36, shade(roof, 0.95), TG_SURF.terracottaRoof);
   }
-  k.box(0, sideCenterV, y, innerL - 0.4, innerW - 0.4, 0.14, TG_ROMAN_PALETTE.mossCrown, TG_SURF.shrubFoliage);
+  k.gardenBed(0, sideCenterV, y, innerL - 0.4, innerW - 0.4, { earthHeight: 0.14, density: 0.85 });
   k.box(0, sideCenterV, y + 0.06, innerL - 0.4, 1.5, 0.12, marble, undefined, TG_SURF.marblePaving);
   k.box(0, sideCenterV, y + 0.06, 1.5, innerW - 0.4, 0.12, marble, undefined, TG_SURF.marblePaving);
   const wellR = Math.min(1.6, Math.min(innerL, innerW) * 0.12);

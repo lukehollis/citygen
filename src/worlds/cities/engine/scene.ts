@@ -1724,8 +1724,8 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
 
     const focusDistance = focusTarget ? camera.position.distanceTo(focusTarget) : 0
     syncChunks(camera, focusTarget)
-    runtime.trees.update(camera.position, camera, focusDistance)
-    runtime.props?.update(camera.position, camera)
+    runtime.trees.update(camera.position, camera, focusDistance, shownYear())
+    runtime.props?.update(camera.position, camera, shownYear(), focusDistance)
     runtime.smoke.update(camera.position, camera)
 
     if (timed) {
@@ -2142,6 +2142,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       } else {
         shortName = shortName
           .replace(/\s*\(.*\)$/, '')
+          .replace(/\s+in the Vatican$/i, '')
           .replace(/^Public lawns of the northern\s+/i, '')
           .replace(/^Gardens of the Baths of Caracalla$/i, 'Caracalla Gardens')
           .replace(/^Vineyards and convent gardens of the\s+/i, 'Vineyards of the ')
@@ -2323,7 +2324,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     const seenNames = new Set<string>()
     const ambientMax = isFarBack ? 10 : 5
     const counts = { urban: 0, village: 0, city: 0, forest: 0, region: 0, road: 0 }
-    const halfW = (c: { name: string }) => Math.min(116, 30 + c.name.length * 3.9)
+    const halfW = (c: { name: string }) => Math.min(176, 20 + c.name.length * 4.4)
     const fits = (c: ProjectedAtlasLabel & { sortScore: number }) => {
       const hw = halfW(c)
       if (c.x - hw < leftSafe || c.x + hw > width - rightSafe) return false

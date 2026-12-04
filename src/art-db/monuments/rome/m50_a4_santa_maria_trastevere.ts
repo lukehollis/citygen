@@ -521,7 +521,13 @@ const SANTA_CECILIA: MonumentBlueprint = {
       k.saggingGableRoof(atriumCenterU, wallV, baseY + gateH * 0.68, atriumLen, 0.85, 0.42, {
         roofColor: tile, gableWallColor: cream, eaveOverhang: 0.16, segments: 2,
       });
-      k.box(atriumCenterU, sv * (courtW * 0.33), baseY, atriumLen * 0.72, courtW * 0.24, 0.22, TG_ROMAN_PALETTE.mossCrown, TG_SURF.shrubFoliage);
+      k.gardenBed(atriumCenterU, sv * (courtW * 0.33), baseY, atriumLen * 0.72, courtW * 0.24, {
+        curb: true,
+        curbColor: trav,
+        curbHeight: 0.22,
+        earthHeight: 0.12,
+        density: 0.95,
+      });
       k.cypress(atriumCenterU - atriumLen * 0.24, sv * (courtW * 0.33), baseY + 0.2, 6.4);
       k.cypress(atriumCenterU + atriumLen * 0.24, sv * (courtW * 0.33), baseY + 0.2, 6.0);
     }

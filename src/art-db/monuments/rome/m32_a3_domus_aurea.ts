@@ -154,7 +154,7 @@ function buildDomusAurea(ctx: MonumentBuildCtx): Solid[] {
   // West Peristyle Garden, Corinthian Colonnade with Pompeian Red Shafts & Cerulean Euripus Pool
   const periL = Math.max(6, westL - westWingD * 2.0);
   const periD = Math.max(6, westCourtD - 2.4);
-  k.box(westU, westCourtV, baseY + 0.06, periL, periD, 0.14, "#79914b", S.shrubFoliage);
+  k.gardenBed(westU, westCourtV, baseY + 0.06, periL, periD, { earthHeight: 0.14, density: 0.85 });
   k.box(westU, westCourtV, baseY + 0.12, periL * 0.52, periD * 0.32, 0.42, P.carraraMarble, S.marblePaving);
   k.box(westU, westCourtV, baseY + 0.48, periL * 0.47, periD * 0.25, 0.12, P.ceruleanWater);
   k.statue(westU, westCourtV, baseY + 0.56, Math.min(3.0, storyH * 0.26), P.giltBronze, false, true);
@@ -197,7 +197,7 @@ function buildDomusAurea(ctx: MonumentBuildCtx): Solid[] {
     k.box(obU, obV, baseY + storyH * 0.84, obLen * 0.94, Math.min(8.0, W * 0.102), 0.46, P.carraraMarble, S.grandAshlar, S.marblePaving, turn);
   }
 
-  k.box(0, W * 0.14, baseY + 0.06, L * 0.14, W * 0.44, 0.14, "#748d48", S.shrubFoliage);
+  k.gardenBed(0, W * 0.14, baseY + 0.06, L * 0.14, W * 0.44, { earthHeight: 0.14, density: 0.85 });
   const fR = Math.min(L * 0.032, W * 0.095);
   k.cyl(0, W * 0.16, baseY + 0.18, fR, 0.72, P.carraraMarble, 8, undefined, S.grandAshlar);
   k.cyl(0, W * 0.16, baseY + 0.76, fR * 0.84, 0.18, P.ceruleanWater, 8);
@@ -348,7 +348,7 @@ function buildBathsOfTrajan(ctx: MonumentBuildCtx): Solid[] {
   // 1. Terraced Precinct Platform over the Buried Domus Aurea & Sunlit Green Xystus Park
   k.box(0, 0, y, L - 0.6, W - 0.6, podH * 0.45, shade(P.travertine, 0.93), S.rusticAshlar);
   k.box(0, 0, y + podH * 0.45, L - 1.4, W - 1.4, podH * 0.55, P.travertine, S.grandAshlar, S.marblePaving);
-  k.box(L * 0.04, 0, baseY + 0.02, L * 0.78, W * 0.78, 0.14, "#7d964d", S.shrubFoliage);
+  k.gardenBed(L * 0.04, 0, baseY + 0.02, L * 0.78, W * 0.78, { earthHeight: 0.14, density: 0.65 });
   k.box(0, 0, baseY + 0.1, L * 0.86, W * 0.07, 0.12, P.travertine, undefined, S.marblePaving);
   k.box(-L * 0.05, 0, baseY + 0.1, L * 0.06, W * 0.78, 0.12, P.travertine, undefined, S.marblePaving);
 

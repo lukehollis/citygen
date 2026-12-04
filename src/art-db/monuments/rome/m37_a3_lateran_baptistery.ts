@@ -267,7 +267,7 @@ function buildSessorianPalace(ctx: MonumentBuildCtx): Solid[] {
   const cV = W * 0.02;
   const cW = L * 0.48;
   const cD = W * 0.48;
-  k.box(cU, cV, topY + 0.04, cW, cD, 0.18, "#6f8d42", undefined, TG_SURF.shrubFoliage);
+  k.gardenBed(cU, cV, topY + 0.04, cW, cD, { earthHeight: 0.16, density: 0.8 });
   for (const sv of [-1, 1]) {
     const pv = cV + sv * (cD / 2 + 2.2);
     k.colRow(cU - cW / 2, pv, cU + cW / 2, pv, Math.max(8, Math.round(cW / 5.4)), topY, 5.4, 0.32, "corinthian", P.cipollino);

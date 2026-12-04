@@ -1031,20 +1031,13 @@ function buildPalatineStadium(ctx: MonumentBuildCtx): Solid[] {
       TG_SURF.cobbleCourt,
       rotOff
     );
-    // Inner lush sunken garden turf
+    // Inner sunken hippodrome garden bed (recessed tilled earth & layered shrub pockets)
     const [tu, tv] = f.uv(straightMidA * 0.45, 0);
-    k.box(
-      tu,
-      tv,
-      y + 0.28,
-      envA - galD * 2.5,
-      envB - galD * 2.7,
-      0.14,
-      "#698743",
-      undefined,
-      TG_SURF.shrubFoliage,
-      rotOff
-    );
+    k.gardenBed(tu, tv, y + 0.28, envA - galD * 2.5, envB - galD * 2.7, {
+      earthHeight: 0.14,
+      turn: rotOff,
+      density: 0.75,
+    });
   }
 
   // --- 2. SW Semicircular *Sphendone* Two-Storey Brick & Marble Portico -----

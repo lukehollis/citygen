@@ -262,23 +262,58 @@ for (const year of years) {
     }
   }
 
-  // 8. no planks: no long low slab of foliage (on ground OR raised green hedge planks like old Templum Pacis beds)
+  // 8. no foliage planks OR flat rectangular garden slabs (catches both narrow hedge planks and compact palace courtyard green rectangles like old Domus Tiberiana)
   let planks = 0
   const plankAt: string[] = []
   for (const chunk of city.chunks) {
     for (const s of [...(chunk.detailSolids ?? []), ...(chunk.nearSolids ?? [])]) {
-      if (s.t !== 'box' || s.surf?.k !== SURF.foliage || s.h > 0.65) continue
+      if (s.t !== 'box' || s.h > 0.65) continue
+      if (s.surf?.k !== SURF.foliage && s.top?.k !== SURF.foliage) continue
       if (s.life && (s.life.to <= w0 || s.life.from >= w1)) continue
       const longDim = Math.max(s.w, s.d), shortDim = Math.min(s.w, s.d)
       const isGroundPlank = longDim >= 4 && shortDim <= 1.6 && !(s.g !== undefined && s.y - s.g > 0.15)
       const isLongBedPlank = longDim >= 8 && shortDim <= 2.6
-      if (!isGroundPlank && !isLongBedPlank) continue
+      const isPrecinctFoliageSlab = longDim >= 3.0 && longDim * shortDim >= 8.0
+      if (!isGroundPlank && !isLongBedPlank && !isPrecinctFoliageSlab) continue
       planks++
-      if (plankAt.length < 4) plankAt.push(`(${s.x.toFixed(0)}, ${s.z.toFixed(0)}, ${longDim.toFixed(1)}x${shortDim.toFixed(1)})`)
+      if (plankAt.length < 6) plankAt.push(`(${s.x.toFixed(0)}, ${s.z.toFixed(0)}, ${longDim.toFixed(1)}x${shortDim.toFixed(1)})`)
     }
   }
-  console.log(`  planks (long low slabs of foliage): ${planks}${plankAt.length ? ` e.g. ${plankAt.join(' ')}` : ''}`)
-  if (planks > 0) fail(`${planks} long low slab(s) of foliage exist: beds and hedges must use earth/curb bases with organic shrub clusters, never raised green planks`)
+  console.log(`  planks/flat foliage slabs: ${planks}${plankAt.length ? ` e.g. ${plankAt.join(' ')}` : ''}`)
+  if (planks > 0) fail(`${planks} flat foliage plank/slab(s) exist: beds and courtyard gardens must use recessed earth with layered organic shrub domes (k.gardenBed), never flat green boxes`)
+
+  // 8b. No roof-mounted quay props (e.g., amphorae/dolia/cargo/carts teleported onto Emporium warehouse roofs at ~18.4 m)
+  const empSite = city.sites.find(st => st.id === 'a2-emporium' && year >= st.from && year < st.to)
+  if (empSite) {
+    let roofProps = 0
+    const roofAt: string[] = []
+    const cs = Math.cos(-empSite.rot), sn = Math.sin(-empSite.rot)
+    const gp = city.ground.positions
+    const gN = Math.round(Math.sqrt(gp.length / 3))
+    const gHalf = gN >= 2 ? -gp[0] : 1
+    const gCell = gN >= 2 ? gp[3] - gp[0] : 1
+    const gi = Math.max(0, Math.min(gN - 1, Math.round((empSite.x + gHalf) / gCell)))
+    const gj = Math.max(0, Math.min(gN - 1, Math.round((empSite.z + gHalf) / gCell)))
+    const empCenterGroundY = gp[(gj * gN + gi) * 3 + 1] ?? 0
+    for (const grp of city.props) {
+      if (['pigeon-flock', 'bird', 'seagull', 'wall-ivy'].includes(grp.kind)) continue
+      const d = grp.data
+      for (let i = 0; i < d.length; i += 7) {
+        const px = d[i], py = d[i + 1], pz = d[i + 2], pFrom = d[i + 5], pTo = d[i + 6]
+        if (year < pFrom || year >= pTo) continue
+        const dx = px - empSite.x, dz = pz - empSite.z
+        const u = dx * cs - dz * sn, v = dx * sn + dz * cs
+        if (Math.abs(u) <= empSite.L * 0.49 && Math.abs(v) <= empSite.W * 0.49) {
+          if (py > empCenterGroundY + 4.5) {
+            roofProps++
+            if (roofAt.length < 4) roofAt.push(`${grp.kind}@(${px.toFixed(0)},${py.toFixed(1)},${pz.toFixed(0)})`)
+          }
+        }
+      }
+    }
+    console.log(`  Emporium roof-mounted props: ${roofProps}${roofAt.length ? ` e.g. ${roofAt.join(' ')}` : ''}`)
+    if (roofProps > 0) fail(`${roofProps} Emporium prop(s) are standing on warehouse roofs (>4.5 m above quay center): clamp quay placement to the open deck`)
+  }
 
   // 1. untextured share of the near structure in the urban core
   const near = new Map<number, number>()

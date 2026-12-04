@@ -379,8 +379,13 @@ function buildSaeptaJulia(ctx: MonumentBuildCtx): Solid[] {
     for (const sv of [-1, 1]) {
       const gu = su * (courtL * 0.38);
       const gv = sv * (courtW * 0.36);
-      k.box(gu, gv, courtY, 7.2, 6.2, 0.48, P.travertine, S.travertineAshlar);
-      k.box(gu, gv, courtY + 0.48, 6.4, 5.4, 0.16, "#6f8a42", S.shrubFoliage);
+      k.gardenBed(gu, gv, courtY, 7.2, 6.2, {
+        curb: true,
+        curbColor: P.travertine,
+        curbHeight: 0.48,
+        earthHeight: 0.16,
+        density: 1.0,
+      });
       k.stonePine(gu, gv, courtY + 0.6, 11.8);
       k.cypress(gu - su * 2.2, gv - sv * 1.8, courtY + 0.6, 8.0);
     }
@@ -513,7 +518,13 @@ function buildBathsAgrippa(ctx: MonumentBuildCtx): Solid[] {
 
   for (const sv of [-1, 1]) {
     const gv = sv * Math.min(W / 2 - 7.8, stagW / 2 + 9.2);
-    k.box(stagU, gv, deckY, stagL * 0.92, 10.5, 0.28, "#789448", S.shrubFoliage);
+    k.gardenBed(stagU, gv, deckY, stagL * 0.92, 10.5, {
+      curb: true,
+      curbColor: P.travertine,
+      curbHeight: 0.24,
+      earthHeight: 0.14,
+      density: 0.9,
+    });
     k.stonePine(stagU - 2.0, gv, deckY + 0.26, 11.4);
     k.cypress(stagU + 5.2, gv - sv * 1.8, deckY + 0.26, 8.6);
     k.cypress(stagU - 6.8, gv + sv * 1.4, deckY + 0.26, 7.6);

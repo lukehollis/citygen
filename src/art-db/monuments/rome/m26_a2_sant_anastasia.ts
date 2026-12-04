@@ -645,19 +645,12 @@ function buildBathsOfCaracalla(ctx: MonumentBuildCtx): Solid[] {
   const terraceY = y + podH;
   const remH = Math.max(12, maxH - podH);
 
-  // Xystus garden parterres surrounding the central bath block
+  // Xystus garden terrace surrounding the central bath block (warm gravel earth & layered Mediterranean planting)
   const gardenPad = Math.min(12, pW * 0.06);
-  k.box(
-    0,
-    0,
-    terraceY,
-    pL - gardenPad * 2,
-    pW - gardenPad * 2,
-    0.18,
-    "#8ea055",
-    undefined,
-    TG_SURF.shrubFoliage
-  );
+  k.gardenBed(0, 0, terraceY, pL - gardenPad * 2, pW - gardenPad * 2, {
+    earthHeight: 0.18,
+    density: 0.65,
+  });
   // Axial marble walkways linking outer propylaea and exedrae to the central corpus
   k.box(0, 0, terraceY + 0.18, pL * 0.24, pW - gardenPad * 1.4, 0.08, trav, undefined, TG_SURF.marblePaving);
   k.box(0, -pW * 0.04, terraceY + 0.18, pL - gardenPad * 1.4, pW * 0.16, 0.08, trav, undefined, TG_SURF.marblePaving);

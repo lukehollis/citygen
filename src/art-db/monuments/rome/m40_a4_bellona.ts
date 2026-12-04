@@ -306,8 +306,13 @@ function buildPorticusOctaviae(ctx: MonumentBuildCtx): Solid[] {
     k.cyl(tu, sanctV + 19.5, courtY + 1.35, 0.45, 0.25, giltBronze, 8, 0.52, undefined, undefined, true);
 
     const gv = ringU - wingD * 0.5 - 5.2;
-    k.box(su * gv, 0, courtY, 4.6, sideSpan * 0.72, 0.34, trav, TG_SURF.travertineAshlar);
-    k.box(su * gv, 0, courtY + 0.3, 3.8, sideSpan * 0.7, 0.16, TG_ROMAN_PALETTE.mossCrown, TG_SURF.shrubFoliage);
+    k.gardenBed(su * gv, 0, courtY, 4.6, sideSpan * 0.72, {
+      curb: true,
+      curbColor: trav,
+      curbHeight: 0.34,
+      earthHeight: 0.14,
+      density: 0.9,
+    });
     for (let i = -2; i <= 2; i++) {
       const tv = i * (sideSpan * 0.155);
       if (i % 2 === 0) k.cypress(su * gv, tv, courtY + 0.42, 8.8);
@@ -530,8 +535,13 @@ function buildCryptaBalbi(ctx: MonumentBuildCtx): Solid[] {
     for (const sv of [-1, 1]) {
       const bu = su * (gardenW * 0.31);
       const bv = gardenV + sv * (gardenD * 0.28);
-      k.box(bu, bv, courtY + 0.16, gardenW * 0.28, gardenD * 0.26, 0.36, trav, TG_SURF.travertineAshlar);
-      k.box(bu, bv, courtY + 0.48, gardenW * 0.25, gardenD * 0.23, 0.14, TG_ROMAN_PALETTE.mossVelvet, TG_SURF.shrubFoliage);
+      k.gardenBed(bu, bv, courtY + 0.16, gardenW * 0.28, gardenD * 0.26, {
+        curb: true,
+        curbColor: trav,
+        curbHeight: 0.36,
+        earthHeight: 0.14,
+        density: 0.95,
+      });
       k.stonePine(bu, bv, courtY + 0.56, 10.6);
       k.cypress(bu - su * 4.2, bv - sv * 2.4, courtY + 0.56, 8.2);
     }

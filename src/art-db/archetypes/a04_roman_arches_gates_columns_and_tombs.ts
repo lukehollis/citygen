@@ -595,7 +595,7 @@ function buildRomanPortico(ctx: MonumentBuildCtx): Solid[] {
     k.statue(0, outerW / 2 - wingD * 0.18, y + podH + colH + entH * 1.35 + propRoofH, 2.2, TG_ROMAN_PALETTE.giltBronze, false, false);
 
     const courtL = outerL - wingD * 2 - 0.6, courtW = outerW - wingD * 2 - 0.6;
-    k.box(0, 0, y, courtL, courtW, 0.14, "#7a944a", undefined, TG_SURF.shrubFoliage);
+    k.gardenBed(0, 0, y, courtL, courtW, { earthHeight: 0.14, density: 0.8 });
     k.box(0, 0, y + 0.08, courtL, Math.min(3.2, courtW * 0.16), 0.1, marble, undefined, TG_SURF.marblePaving);
     k.box(0, 0, y + 0.08, Math.min(3.2, courtL * 0.16), courtW, 0.1, marble, undefined, TG_SURF.marblePaving);
     const fR = Math.max(1.6, Math.min(4.2, Math.min(courtL, courtW) * 0.16));

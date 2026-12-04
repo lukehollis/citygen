@@ -499,8 +499,13 @@ function buildPorticoOfPompey(ctx: MonumentBuildCtx): Solid[] {
     for (const sv of [-1, 1]) {
       const qu = su * (crossW * 0.5 + 1.8 + quadL * 0.5);
       const qv = sv * (axialW * 0.5 + 1.8 + quadW * 0.5);
-      k.box(qu, qv, baseY, quadL, quadW, 0.34, trav, TG_SURF.travertineAshlar);
-      k.box(qu, qv, baseY + 0.22, quadL - 1.1, quadW - 1.1, 0.22, "#63873a", TG_SURF.shrubFoliage, TG_SURF.mossVelvet);
+      k.gardenBed(qu, qv, baseY, quadL, quadW, {
+        curb: true,
+        curbColor: trav,
+        curbHeight: 0.34,
+        earthHeight: 0.16,
+        density: 0.85,
+      });
 
       const poolL = quadL * 0.68;
       const poolW = Math.min(8.5, quadW * 0.3);

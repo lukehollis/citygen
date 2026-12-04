@@ -1805,6 +1805,135 @@ export class TgCityKit {
   }
 
   /**
+   * Recessed Roman garden bed (*viridarium* / *xystus* / cloister garth): warm tilled earth
+   * (`TG_SURF.beatenEarth`) with layered muted sage/olive/myrtle shrub clusters and optional
+   * travertine curb and delicate blossom accents — never a flat lime-green rectangle.
+   */
+  gardenBed(
+    u: number,
+    v: number,
+    y: number,
+    L: number,
+    W: number,
+    opts: {
+      curb?: boolean;
+      curbColor?: string;
+      curbHeight?: number;
+      earthHeight?: number;
+      turn?: number;
+      blossoms?: boolean;
+      density?: number;
+      detail?: boolean;
+    } = {}
+  ): void {
+    const turn = opts.turn ?? 0;
+    const ct = Math.cos(turn);
+    const st = Math.sin(turn);
+    const atLocal = (lx: number, lz: number): V2 => [u + lx * ct - lz * st, v + lx * st + lz * ct];
+    const curbH = opts.curb ? (opts.curbHeight ?? 0.24) : 0;
+    const earthH = opts.earthHeight ?? 0.14;
+    if (opts.curb) {
+      this.box(
+        u,
+        v,
+        y,
+        L,
+        W,
+        curbH,
+        opts.curbColor ?? TG_ROMAN_PALETTE.travertine,
+        TG_SURF.travertineAshlar,
+        TG_SURF.marblePaving,
+        turn,
+        opts.detail ?? false
+      );
+    }
+    const pad = opts.curb ? Math.min(0.42, Math.min(L, W) * 0.08) : 0;
+    const innerL = Math.max(0.8, L - pad * 2);
+    const innerW = Math.max(0.8, W - pad * 2);
+    const soilY = y + Math.max(0, curbH - 0.08);
+    this.box(
+      u,
+      v,
+      soilY,
+      innerL,
+      innerW,
+      earthH,
+      "#6e5e49",
+      TG_SURF.beatenEarth,
+      TG_SURF.beatenEarth,
+      turn,
+      opts.detail ?? false
+    );
+    const topSoilY = soilY + earthH;
+    // Layered organic sage/olive/myrtle shrub pockets with breathing earth space between clusters
+    const area = innerL * innerW;
+    const density = opts.density ?? 1.0;
+    const target = Math.max(4, Math.min(26, Math.round(Math.sqrt(area) * 1.15 * density)));
+    const sageSwatches = ["#4f6b3e", "#5b7646", "#668050", "#476138", "#6d8354"];
+    const blossomSwatches = ["#c88374", "#d6aa6f", "#b68c9a", "#dfd0b4"];
+    const cols = Math.max(2, Math.round(Math.sqrt(target * (innerL / Math.max(1, innerW)))));
+    const rows = Math.max(2, Math.ceil(target / cols));
+    let placed = 0;
+    for (let ci = 0; ci < cols && placed < target; ci++) {
+      for (let ri = 0; ri < rows && placed < target; ri++) {
+        // Leave occasional organic open tilled-earth pockets inside larger courts
+        if (target >= 10 && ((ci * 7 + ri * 13) % 5 === 0) && ci > 0 && ci < cols - 1 && ri > 0 && ri < rows - 1) {
+          continue;
+        }
+        const fx = (ci + 0.5) / cols - 0.5;
+        const fz = (ri + 0.5) / rows - 0.5;
+        const jx = (this.rng() - 0.5) * (innerL / cols) * 0.58;
+        const jz = (this.rng() - 0.5) * (innerW / rows) * 0.58;
+        const lx = Math.max(-innerL * 0.44, Math.min(innerL * 0.44, fx * innerL * 0.84 + jx));
+        const lz = Math.max(-innerW * 0.44, Math.min(innerW * 0.44, fz * innerW * 0.84 + jz));
+        const maxR = Math.min(2.1, Math.max(0.42, Math.min(innerL / cols, innerW / rows) * 0.44));
+        const r = maxR * (0.68 + this.rng() * 0.42);
+        const h = Math.min(1.15, Math.max(0.28, r * (0.58 + this.rng() * 0.34)));
+        const [su, sv] = atLocal(lx, lz);
+        this.dome(
+          su,
+          sv,
+          topSoilY - 0.03,
+          r,
+          h,
+          sageSwatches[(ci * 3 + ri * 5 + placed) % sageSwatches.length],
+          7,
+          TG_SURF.shrubFoliage,
+          true
+        );
+        // Secondary offset foliage puff for soft irregular silhouette
+        const offAng = this.rng() * Math.PI * 2;
+        const [su2, sv2] = atLocal(lx + Math.cos(offAng) * r * 0.48, lz + Math.sin(offAng) * r * 0.48);
+        this.dome(
+          su2,
+          sv2,
+          topSoilY - 0.02,
+          r * 0.68,
+          h * 0.78,
+          sageSwatches[(ci * 5 + ri * 2 + 1) % sageSwatches.length],
+          6,
+          TG_SURF.shrubFoliage,
+          true
+        );
+        if ((opts.blossoms ?? true) && (ci + ri) % 3 === 0) {
+          this.dome(
+            su + Math.cos(offAng + 1.4) * r * 0.25,
+            sv + Math.sin(offAng + 1.4) * r * 0.25,
+            topSoilY + h * 0.68,
+            Math.min(0.32, r * 0.32),
+            Math.min(0.24, h * 0.34),
+            blossomSwatches[(ci + ri * 2) % blossomSwatches.length],
+            6,
+            TG_SURF.shrubFoliage,
+            true
+          );
+        }
+        placed++;
+      }
+    }
+  }
+
+  /**
    * Cantilevered Roman wooden balcony (*maenianum*) with oak brackets, timber balustrade, and terracotta flowerbox.
    */
   maenianum(

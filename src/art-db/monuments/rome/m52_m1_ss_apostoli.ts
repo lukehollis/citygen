@@ -480,7 +480,7 @@ function buildSanLorenzoFuori(ctx: MonumentBuildCtx): Solid[] {
   const [clL, clU, clW, clV] = [clU1 - clU0, (clU0 + clU1) * 0.5, clV1 - clV0, (clV0 + clV1) * 0.5];
   const [clGal, clH] = [Math.min(3.5, clW * 0.23), Math.min(4.5, H * 0.21)];
 
-  k.box(clU, clV, topY + 0.04, clL - clGal * 2, clW - clGal * 2, 0.12, "#738b47", TG_SURF.shrubFoliage);
+  k.gardenBed(clU, clV, topY + 0.04, clL - clGal * 2, clW - clGal * 2, { earthHeight: 0.12, density: 0.9 });
   k.ring(clU, clV, topY + 0.16, 1.35, 1.35, 0.38, 1.05, trav, { seg: 8, surf: TG_SURF.travertineAshlar, detail: true });
   k.cyl(clU, clV, topY + 0.16, 0.98, 0.68, TG_ROMAN_PALETTE.ceruleanWater, 12, undefined, undefined, undefined, true);
   const clBays = Math.max(5, Math.round((clL - clGal) / 3.4));

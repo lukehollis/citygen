@@ -83,6 +83,7 @@ import {
 } from "./quests";
 import {
   coinName,
+  coinShortName,
   computeEconomy,
   computeResources,
   computeWorldStatus,
@@ -844,23 +845,24 @@ function RomeHud(props: RomeHudProps) {
     });
   }, [api, ready, equipment, activeWeaponId]);
 
-  // Receive coin & loot rewards from Colosseum rounds and duels!
+  // Receive purse & loot rewards from Colosseum rounds and duels!
   useEffect(() => {
     if (!ready) return;
     api.setCombatRewardHandler((ev) => {
       if (ev.coins > 0) {
         setInventory((items) => addCoins(items, ev.coins));
       }
+      const msg = ev.message.replace(/\bcoins\b/gi, coinName(year));
       if (ev.gearDrop) {
         grantGearItems([ev.gearDrop], true);
         romeAnalytics.track("gear_found", { source: "arena", gear_id: ev.gearDrop, era: eraId });
-        say(`${ev.message} · Found ${gearDisplayName(ev.gearDrop)}!`);
+        say(`${msg} · Found ${gearDisplayName(ev.gearDrop)}!`);
       } else {
-        say(ev.message);
+        say(msg);
       }
     });
     return () => api.setCombatRewardHandler(null);
-  }, [api, ready, say, grantGearItems, eraId]);
+  }, [api, ready, say, grantGearItems, eraId, year]);
 
   // Poll live combat HUD snapshot cleanly while on foot or viewing the Arena panel.
   useEffect(() => {
@@ -2126,12 +2128,12 @@ function RomeHud(props: RomeHudProps) {
             <button
               type="button"
               className="rh-chip"
-              title={`Your coins: ${purse} ${coin}`}
+              title={year < -625 ? `Your barter pouch: ${purse} ${coin}` : `Your purse: ${purse} ${coin}`}
               onClick={() => setPanel("inventory")}
             >
               <Icon name="coins" size={16} />
               <b>{purse}</b>
-              <span>Coins</span>
+              <span>{coinShortName(year)}</span>
             </button>
           </li>
         </ul>

@@ -922,23 +922,36 @@ export class TreeLayer {
     }
   }
 
-  /** sort the visible trees between near painterly leaf-cards and far LOD for a camera position and frustum */
-  update(cam: Vector3, camera?: Camera, focusDistance = 0) {
+  /** sort the visible active-year trees between near painterly leaf-cards and far LOD for a camera position and frustum */
+  private lastYear = -1e9
+  private lastWalkMode = false
+  update(cam: Vector3, camera?: Camera, focusDistance = 0, year?: number) {
     if (camera) camera.getWorldDirection(this.dir)
-    if (Math.hypot(cam.x - this.last.x, cam.z - this.last.z) < 15 && Math.abs(cam.y - this.last.y) < 15 && (!camera || this.dir.distanceToSquared(this.lastDir) < 0.008)) return
+    const camY = Math.max(0, cam.y)
+    const walkMode = focusDistance > 0 && focusDistance < 14 && camY < 60
+    const yearMoved = year !== undefined && Math.abs(year - this.lastYear) >= 0.5
+    if (
+      !yearMoved &&
+      walkMode === this.lastWalkMode &&
+      Math.hypot(cam.x - this.last.x, cam.z - this.last.z) < 15 &&
+      Math.abs(cam.y - this.last.y) < 15 &&
+      (!camera || this.dir.distanceToSquared(this.lastDir) < 0.008)
+    ) return
     this.last.copy(cam)
+    this.lastWalkMode = walkMode
+    if (year !== undefined) this.lastYear = year
     if (camera) {
       this.lastDir.copy(this.dir)
       this.viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       this.frustum.setFromProjectionMatrix(this.viewProj)
     }
-    const camY = Math.max(0, cam.y)
-    // At high aerial / far-back altitudes, switch cleanly to calibrated volumetric far-LOD canopies
-    // (sharper crown silhouette from above & dramatically lower GPU overdraw!) and reach all outer forests.
-    const near2 = camY > 720 ? 0 : (this.nearDist + camY * 0.28) ** 2
+    // At high aerial / far-back altitudes, switch cleanly to calibrated volumetric far-LOD canopies;
+    // on foot, pull near high-poly leaf-card transition to 240 m so occluded background forests use far LOD cleanly.
+    const near2 = camY > 720 ? 0 : walkMode ? 240 * 240 : (this.nearDist + camY * 0.28) ** 2
     const farReach = Math.max(this.farDist + camY * 1.45, focusDistance * 4.2, camY > 900 ? 11800 : 0)
     const far2 = farReach * farReach
     const castShadows = camY < 320
+    const checkYear = year !== undefined
 
     for (const s of this.sets) {
       const wm = s.nearWood.instanceMatrix.array as Float32Array
@@ -953,6 +966,8 @@ export class TreeLayer {
       let a = 0, b = 0
       const count = s.lives.length / 2
       for (let i = 0; i < count; i++) {
+        const l0 = s.lives[i * 2], l1 = s.lives[i * 2 + 1]
+        if (checkYear && (year! < l0 || year! >= l1)) continue
         const x = s.xyz[i * 3], y = s.xyz[i * 3 + 1], z = s.xyz[i * 3 + 2]
         const dx = x - cam.x, dz = z - cam.z
         const d2 = dx * dx + dz * dz
@@ -963,7 +978,6 @@ export class TreeLayer {
         }
         if (d2 < near2) {
           const matSlice = s.matrices.subarray(i * 16, i * 16 + 16)
-          const l0 = s.lives[i * 2], l1 = s.lives[i * 2 + 1]
           wm.set(matSlice, a * 16)
           wl[a * 2] = l0; wl[a * 2 + 1] = l1
           if (cm && cl) {
@@ -977,7 +991,7 @@ export class TreeLayer {
           a++
         } else {
           fm.set(s.matrices.subarray(i * 16, i * 16 + 16), b * 16)
-          fl[b * 2] = s.lives[i * 2]; fl[b * 2 + 1] = s.lives[i * 2 + 1]
+          fl[b * 2] = l0; fl[b * 2 + 1] = l1
           b++
         }
       }

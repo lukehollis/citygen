@@ -1075,6 +1075,42 @@ export default function RomeTinyGladeApp() {
     }
   };
 
+  const interiorCameraSpec = (
+    view: MusedInteriorView,
+    fallbackX: number,
+    fallbackZ: number,
+    fallbackY: number,
+    fallbackRot: number,
+    fallbackW: number,
+    fallbackD: number,
+    isSite: boolean
+  ) => {
+    const floor = view.floors.find((f) => f.index === (view.activeFloor ?? 0));
+    const targetFloorY = floor?.y ?? fallbackY;
+    // buildSiteInterior clamps rendered cutaway geometry to 48 m × 44 m while preserving raw site.L/W on view.
+    const actualW = isSite ? Math.max(6, Math.min(48, view.w || fallbackW)) : Math.max(4, view.w || fallbackW);
+    const actualD = isSite ? Math.max(8, Math.min(44, view.d || fallbackD)) : Math.max(4, view.d || fallbackD);
+    const isRoundTemple = view.buildingKind === "round_temple" || view.siteId === "a4-pantheon";
+    const span = Math.max(actualW, actualD);
+    const distance = isRoundTemple
+      ? Math.max(36, Math.min(58, span * 1.12 + 4))
+      : isSite
+        ? Math.max(32, Math.min(68, span * 1.25 + 8))
+        : Math.max(22, Math.min(54, span * 1.55 + 9));
+    // Slight screen-left target nudge when the right-hand room dossier panel is open keeps the cutaway centered in the free viewport
+    const cx = view.center?.[0] ?? fallbackX;
+    const cz = view.center?.[1] ?? fallbackZ;
+    const rot = Number.isFinite(view.rot) ? view.rot : fallbackRot;
+    return {
+      x: cx,
+      z: cz,
+      targetY: targetFloorY + (isRoundTemple ? 2.2 : 1.25),
+      distance,
+      pitch: isRoundTemple ? -44 : -48,
+      heading: 24 + (rot * 180) / Math.PI,
+    };
+  };
+
   const openLotInterior = (lot: number, initialFloor = 0) => {
     const ctrl = controllerRef.current;
     if (!ctrl) return;
@@ -1087,17 +1123,9 @@ export default function RomeTinyGladeApp() {
     try {
       const view = ctrl.openInterior(lot, initialFloor);
       setInteriorView(view);
-      const targetFloorY =
-        view?.floors.find((f) => f.index === (view.activeFloor ?? 0))?.y ??
-        ctrl.heightAt(x, z);
-      flyToSpec({
-        x,
-        z,
-        targetY: targetFloorY + 1.1,
-        distance: Math.max(26, Math.max(w, d) * 1.85 + 12),
-        pitch: -50,
-        heading: 24 + (data[lot * 8 + 2] * 180) / Math.PI,
-      });
+      if (view) {
+        flyToSpec(interiorCameraSpec(view, x, z, ctrl.heightAt(x, z), data[lot * 8 + 2], w, d, false));
+      }
     } catch (error) {
       setInteriorError(error instanceof Error ? error.message : String(error));
     }
@@ -1111,18 +1139,9 @@ export default function RomeTinyGladeApp() {
     try {
       const view = ctrl.openInterior(siteId, initialFloor);
       setInteriorView(view);
-      const interiorSpan = Math.min(48, Math.max(site.L, site.W));
-      const targetFloorY =
-        view?.floors.find((f) => f.index === (view.activeFloor ?? 0))?.y ??
-        ctrl.heightAt(site.x, site.z);
-      flyToSpec({
-        x: site.x,
-        z: site.z,
-        targetY: targetFloorY + 1.25,
-        distance: Math.max(36, interiorSpan * 1.75 + 14),
-        pitch: -50,
-        heading: 24 + (site.rot * 180) / Math.PI,
-      });
+      if (view) {
+        flyToSpec(interiorCameraSpec(view, site.x, site.z, ctrl.heightAt(site.x, site.z), site.rot, site.L, site.W, true));
+      }
     } catch (error) {
       setInteriorError(error instanceof Error ? error.message : String(error));
     }
@@ -2321,15 +2340,18 @@ export default function RomeTinyGladeApp() {
             const view = ctrl.openInterior(lotOrSite, floor);
             if (!view) return false;
             setInteriorView(view);
-            const fl = view.floors.find((f) => f.index === view.activeFloor);
-            jumpTo({
-              x: view.center[0],
-              z: view.center[1],
-              targetY: (fl?.y ?? ctrl.heightAt(view.center[0], view.center[1])) + 1.1,
-              distance: Math.max(30, Math.max(view.w, view.d) * 1.85 + 12),
-              pitch: -52,
-              heading: 24 + (view.rot * 180) / Math.PI,
-            });
+            jumpTo(
+              interiorCameraSpec(
+                view,
+                view.center[0],
+                view.center[1],
+                ctrl.heightAt(view.center[0], view.center[1]),
+                view.rot,
+                view.w,
+                view.d,
+                typeof lotOrSite === "string"
+              )
+            );
             return true;
           },
           closeInterior: () => closeLotInterior(),
@@ -2888,7 +2910,10 @@ export default function RomeTinyGladeApp() {
           uiSyncAccum = 0;
           const cw = host.clientWidth || window.innerWidth;
           const ch = host.clientHeight || window.innerHeight;
-          setDisplayHour(curHour);
+          // Quantize React clock state to rendered minute boundaries so walking at 60 FPS doesn't trigger 12.5 Hz full-tree re-renders
+          setDisplayHour((prev) =>
+            Math.floor(prev * 60) === Math.floor(curHour * 60) ? prev : curHour
+          );
 
           const evSnap = eventStage.getSnapshot();
           const evKey = evSnap && evSnap.eventId

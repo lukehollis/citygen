@@ -264,11 +264,11 @@
   bottom: 0;
   box-sizing: border-box;
   overflow: hidden;
-  padding: 7px 6px 0;
+  padding: 7px 4px 0;
   border-right: 1px solid var(--rh-line, rgba(217, 176, 98, 0.2));
   color: var(--rh-ink-dim, #b9ab95);
-  font: 700 11px/1.3 var(--rh-font-display, inherit);
-  letter-spacing: 0.06em;
+  font: 700 10px/1.3 var(--rh-font-display, inherit);
+  letter-spacing: 0.03em;
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;

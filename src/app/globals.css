@@ -1193,7 +1193,7 @@ input[type="range"]:focus-visible {
   font-family: inherit;
   line-height: 1.18;
   white-space: nowrap;
-  max-width: 224px;
+  max-width: 340px;
   overflow: hidden;
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
