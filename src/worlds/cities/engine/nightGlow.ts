@@ -222,7 +222,7 @@ const CELL_SIZE = 36
 const MAX_CORONAS = 1400
 const MAX_POOLS = 1000
 const MAX_EMBERS = 220
-const POINT_LIGHT_COUNT = 6
+const POINT_LIGHT_COUNT = 12
 
 function hash2D(x: number, z: number, salt = 0): number {
   let h = (Math.imul(Math.floor(x * 13.7), 374761393) + Math.imul(Math.floor(z * 13.7), 668265263) + Math.imul(salt, 1274126177)) | 0
@@ -446,7 +446,7 @@ export class CityNightGlowLayer {
           vec3 tX = normalize(cross(n, refX));
           vec3 tZ = cross(tX, n);
           float rad = aPoolPosR.w * (0.97 + 0.03 * flick);
-          vec3 wp = aPoolPosR.xyz + n * 0.11 + (tX * position.x + tZ * position.z) * rad;
+          vec3 wp = aPoolPosR.xyz + n * 0.16 + (tX * position.x + tZ * position.z) * rad;
           vec4 mv = modelViewMatrix * vec4(wp, 1.0);
           float dist = max(1.0, -mv.z);
           float nightFade = smoothstep(0.10, 0.74, uNight);
@@ -468,11 +468,11 @@ export class CityNightGlowLayer {
           // Organic angular softness so pools read as painterly spilled lamplight, never geometric discs
           float ang = atan(vUv.y, vUv.x);
           float softWave = 0.92 + 0.08 * sin(ang * 3.0 + vPhase) * cos(ang * 2.0 - vPhase * 0.7);
-          float radial = exp(-r2 * 3.8) * smoothstep(1.0, 0.14, r) * softWave;
-          vec3 outerWarm = vColor * vec3(0.92, 0.56, 0.28);
-          vec3 col = mix(outerWarm, vColor * vec3(1.02, 0.84, 0.52), exp(-r2 * 4.8));
-          float alpha = radial * vStrength * 0.165;
-          gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.34));
+          float radial = exp(-r2 * 3.3) * smoothstep(1.0, 0.12, r) * softWave;
+          vec3 outerWarm = vColor * vec3(0.94, 0.58, 0.28);
+          vec3 col = mix(outerWarm, vColor * vec3(1.05, 0.86, 0.54), exp(-r2 * 4.4));
+          float alpha = radial * vStrength * 0.24;
+          gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.40));
         }
       `,
     })
@@ -806,14 +806,14 @@ export class CityNightGlowLayer {
 
       if (isPrehistoric) {
         // Iron Age Palatine village: warm golden hearth light spilling out of hut doors
-        keep = roll < 0.42
-        minSpace = 8.5
-        yOff = 0.90
-        haloR = 0.54
-        poolR = 4.2
-        col = [1.0, 0.55, 0.17]
-        embers = roll < 0.14
-        intensity = 0.92
+        keep = roll < 0.62
+        minSpace = 7.2
+        yOff = 0.92
+        haloR = 0.72
+        poolR = 5.6
+        col = [1.0, 0.58, 0.18]
+        embers = roll < 0.26
+        intensity = 1.24
       } else if (isMedieval) {
         // Medieval Rome (post-classical, after Roman lamp posts expired): lane & bottega doorway lanterns
         const chance = trade ? 0.34 : 0.14
@@ -838,9 +838,9 @@ export class CityNightGlowLayer {
       }
 
       if (!keep) continue
-      // Step just outside the lot's front face along local +Z or -Z
-      const outDist = Math.max(w, d) * 0.45 + 1.15
-      const sideSign = hash2D(lx, lz, 97) < 0.5 ? 1 : -1
+      // Step just outside the lot's front face (Iron Age huts always open toward local +Z street face)
+      const outDist = Math.max(w, d) * 0.42 + 0.95
+      const sideSign = isPrehistoric ? 1 : (hash2D(lx, lz, 97) < 0.5 ? 1 : -1)
       const px = lx - Math.sin(rot) * outDist * sideSign
       const pz = lz + Math.cos(rot) * outDist * sideSign
       if (city.wetAt([px, pz])) continue
@@ -873,36 +873,39 @@ export class CityNightGlowLayer {
       )
     }
 
-    // 4. Iron Age communal yard campfires near village smoke clusters (`-700-village-dusk`: "a fire in the yard")
-    if (isPrehistoric && city.smoke.length >= 5) {
-      const smokeCount = city.smoke.length / 5
-      for (let i = 0; i < smokeCount; i++) {
-        const o = i * 5
-        const sx = city.smoke[o]
-        const sz = city.smoke[o + 2]
-        const from = city.smoke[o + 3]
-        const to = city.smoke[o + 4]
+    // 4. Iron Age communal yard campfires placed right in village clearings beside hut clusters
+    //    (independent of city.smoke so prehistoric eras always glow warmly with real yard fires!)
+    if (isPrehistoric && lotCount > 0) {
+      for (let i = 0; i < lotCount; i++) {
+        const o = i * 8
+        const lx = lots[o]
+        const lz = lots[o + 1]
+        const rot = lots[o + 2]
+        const w = lots[o + 3]
+        const d = lots[o + 4]
+        const from = lots[o + 5]
+        const to = lots[o + 6]
         if (to <= from) continue
-        const h = hash2D(sx, sz, 151)
-        if (h > 0.28) continue
-        // Offset campfire cleanly into the adjoining yard clearing
-        const ang = h * Math.PI * 2 * 7.3
-        const fx = sx + Math.cos(ang) * 5.2
-        const fz = sz + Math.sin(ang) * 5.2
+        const h = hash2D(lx, lz, 151)
+        if (h > 0.24) continue
+        const outR = Math.max(w, d) * 0.58 + 2.6 + h * 1.8
+        const ang = rot + (h - 0.12) * 5.2
+        const fx = lx + Math.cos(ang) * outR
+        const fz = lz + Math.sin(ang) * outR
         if (city.wetAt([fx, fz])) continue
         const gy = heightAt(fx, fz)
         this.addEmitter(
           {
             x: fx,
-            y: gy + 0.82,
+            y: gy + 0.85,
             z: fz,
             groundY: gy,
-            haloR: 0.92,
-            poolR: 6.8,
+            haloR: 1.05,
+            poolR: 7.4,
             r: 1.0,
-            g: 0.54,
-            b: 0.16,
-            intensity: 1.12,
+            g: 0.56,
+            b: 0.17,
+            intensity: 1.38,
             flicker: 0.24,
             phase: h * Math.PI * 20,
             from: Math.max(eraFrom, from),
@@ -911,7 +914,7 @@ export class CityNightGlowLayer {
             embers: true,
           },
           occupied,
-          20.0,
+          16.5,
           heightAt,
           midYear,
         )
@@ -1036,7 +1039,7 @@ export class CityNightGlowLayer {
       // Pick up to POINT_LIGHT_COUNT well-spaced hero PointLights near the focus target
       heroCandidates.sort((a, b) => a.score - b.score)
       let picked = 0
-      const minSep2 = 12 * 12
+      const minSep2 = 9.5 * 9.5
       for (let i = 0; i < heroCandidates.length && picked < POINT_LIGHT_COUNT; i++) {
         const e = heroCandidates[i].emitter
         let tooClose = false
@@ -1169,8 +1172,8 @@ export class CityNightGlowLayer {
       const flick = 0.92 + 0.08 * Math.sin(t * 4.6 + ph) + 0.04 * Math.sin(t * 9.8 + ph * 1.7)
       this.pointLightScratch.copy(this.pointLightBaseColor).lerp(this.pointLightEmberColor, this.lightTargetEmber[i])
       pt.color.copy(this.pointLightScratch)
-      // Calibrated for Three.js physical decay=1.75 & night exposure ~2.38: cozy warm pools on walls & stone!
-      pt.intensity = this.lightSmoothInt[i] * nightAmt * 17.5 * flick
+      // Calibrated for Three.js physical decay=1.75 & night exposure ~2.28: rich warm pools on walls & stone!
+      pt.intensity = this.lightSmoothInt[i] * nightAmt * 23.0 * flick
     }
 
     if (this.activeEmberSources === 0) {

@@ -253,6 +253,10 @@ export interface MusedCitySceneController {
   readonly daySeconds: number
   /** Active shared Roman calendar day (season, Nundinae, Ludi/feast, Mare Clausum, horae length) */
   readonly calendar: RomanCalendarDay
+  /** Synchronized calendar-aware daylight factor [0..1] for post-processing exposure & bloom */
+  readonly dayFactor: number
+  /** Synchronized sun direction vector for post-processing volumetric light */
+  readonly sunDirection: Vector3
   /** Ground elevation at local meters (x east, z south) */
   heightAt: (x: number, z: number) => number
   /** Canonical baked walkable surface index (slabs, fora, steps, bridge decks, solid obstacles) */
@@ -344,18 +348,21 @@ const NEAR_CHUNK = 360
 const FAR_CHUNK = 920
 const SHADOW_CHUNK = 280
 
-const SUN_HIGH = new Color('#fff1d6')
-const SUN_LOW = new Color('#ff9b50')
-const HEMI_SKY = new Color('#98a7c6')
+const SUN_HIGH = new Color('#fff3dc')
+// Golden afternoon sun: warm honey-apricot rather than saturated orange so clay roofs keep quiet families
+const SUN_LOW = new Color('#ffbe78')
+const HEMI_SKY = new Color('#96a8c8')
 // a low sun's sky is hazed warm near the horizon: the fill on paving must not turn the squares lavender
-const HEMI_SKY_LOW = new Color('#c4b5ae')
+const HEMI_SKY_LOW = new Color('#c9bcaf')
 const HEMI_SCRATCH = new Color()
-const HEMI_GROUND = new Color('#aa7354')
+const HEMI_GROUND = new Color('#9c7358')
 // Tiny Glade twilight cobalt-teal (G clearly above R so stone & plazas never turn lavender-plum at night)
-const NIGHT_SKY = new Color('#386299')
-const NIGHT_GROUND = new Color('#1c3350')
-const NIGHT_BOUNCE = new Color('#2a4a70')
-const BOUNCE_WARM = new Color('#ffb98a')
+const NIGHT_SKY = new Color('#366096')
+const DUSK_SKY = new Color('#4c76ae')
+const NIGHT_GROUND = new Color('#1a314e')
+const DUSK_GROUND = new Color('#2a425e')
+const NIGHT_BOUNCE = new Color('#26476d')
+const BOUNCE_WARM = new Color('#f2c096')
 const SMOKE_HAZE_COLOR = new Color('#5a4942')
 const FIRE_SUN_COLOR = new Color('#e87b3a')
 const FIRE_HORIZON_GLOW = new Color('#b8441e')
@@ -819,7 +826,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       wetAt: city.wetAt,
       lots: city.lots,
     })
-    const livingNature = new CityLivingNatureLayer(city, heightAt)
+    const livingNature = new CityLivingNatureLayer(city, heightAt, walkSurface)
     const nightGlow = new CityNightGlowLayer(city, heightAt, walkSurface)
     const realityVisuals = new RealityVisualLayer(city, heightAt)
     eraGroup.add(livingNature.group, nightGlow.group, realityVisuals.group)
@@ -1760,9 +1767,14 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
         : Math.PI + ((currentHour + 24 - cal.duskHour) / nightSpan) * Math.PI
     const elev = Math.sin(a)
     const sunDir = skyState.sun.set(Math.cos(a), Math.max(-0.4, elev), 0.45).normalize()
-    const day = Math.max(0, Math.min(1, elev * 2.5 + 0.25))
+    // Keep 20.4h blue-hour twilight distinct from 23.0h deep night while keeping 16.6h bright golden afternoon
+    const twilightCarry = Math.max(0, Math.min(1, (elev + 0.74) / 0.74))
+    const day = elev >= 0
+      ? Math.max(0, Math.min(1, 0.42 + elev * 2.3))
+      : 0.42 * twilightCarry * Math.sqrt(twilightCarry)
+    const blueHour = elev < 0 ? Math.max(0, Math.min(1, (elev + 0.74) / 0.42)) : 0
     skyState.day = day
-    cityUniforms.uNight.value = Math.max(0, Math.min(1, (0.55 - day) * 2.2))
+    cityUniforms.uNight.value = Math.max(0, Math.min(1, (0.52 - day) * 2.05))
 
     const target = focusTarget ?? defaultFocus.set(0, runtime.heightAt(0, 0), 0)
     runtime.livingNature.update(target, currentYear)
@@ -1815,9 +1827,11 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       sunLight.target.position.copy(target)
       sunLight.target.updateMatrixWorld()
       const high = Math.max(0, Math.min(1, sunDir.y * 1.9))
-      sunLight.intensity = day > 0.02 ? 0.35 + day * (2.55 + Math.max(0, 1 - high) * 0.75) : 0.68
-      if (day > 0.02) sunLight.color.copy(SUN_LOW).lerp(SUN_HIGH, high)
-      else sunLight.color.setRGB(0.35, 0.59, 0.86)
+      sunLight.intensity = day > 0.08
+        ? 0.46 + day * (3.32 + Math.max(0, 1 - high) * 0.84)
+        : 0.58 + blueHour * 0.34
+      if (day > 0.14) sunLight.color.copy(SUN_LOW).lerp(SUN_HIGH, high)
+      else sunLight.color.setRGB(0.34 + blueHour * 0.10, 0.58 + blueHour * 0.08, 0.86 + blueHour * 0.04)
       if (rAtmo) {
         if (rAtmo.smokeHaze > 0.01) {
           sunLight.color.lerp(FIRE_SUN_COLOR, Math.min(0.55, rAtmo.smokeHaze * 0.5))
@@ -1854,14 +1868,14 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       bounceLight.intensity = (sunLight ? sunLight.intensity : 2.2) * (0.09 + 0.07 * Math.min(1, day * 2.5))
     }
     if (hemiLight) {
-      hemiLight.intensity = 0.54 + 0.84 * day
+      hemiLight.intensity = 0.46 + blueHour * 0.22 + 0.50 * day
       const lowSun = 1 - Math.max(0, Math.min(1, sunDir.y * 1.9))
-      HEMI_SCRATCH.copy(HEMI_SKY).lerp(HEMI_SKY_LOW, lowSun * 0.6)
-      hemiLight.color.copy(NIGHT_SKY).lerp(HEMI_SCRATCH, day)
-      hemiLight.groundColor.copy(NIGHT_GROUND).lerp(HEMI_GROUND, day)
+      HEMI_SCRATCH.copy(HEMI_SKY).lerp(HEMI_SKY_LOW, lowSun * 0.55)
+      hemiLight.color.copy(NIGHT_SKY).lerp(DUSK_SKY, blueHour).lerp(HEMI_SCRATCH, day)
+      hemiLight.groundColor.copy(NIGHT_GROUND).lerp(DUSK_GROUND, blueHour).lerp(HEMI_GROUND, day)
     }
     if (ambientLight) {
-      ambientLight.intensity = 0.13 + 0.23 * day
+      ambientLight.intensity = 0.11 + blueHour * 0.06 + 0.08 * day
     }
     cityUniforms.uSunDir.value.copy(sunDir)
     cityUniforms.uSunColor.value.copy(sunLight ? sunLight.color : SUN_HIGH)
@@ -2310,19 +2324,19 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
         if (c.kind === 'region' && counts.region >= 3) continue
         if (c.kind === 'road' && counts.road >= 4) continue
       }
-      // Pill half-width safe clamp against screen edges & open left/right HUD panels (zero edge/panel clipping!)
-      const estHalfW = Math.min(138, 34 + Math.max(c.name.length, c.subtitle.length * 0.78) * 3.9)
+      // Pill half-width safe clamp against screen edges & open left/right HUD panels (matches CSS max-width: 224px)
+      const estHalfW = Math.min(116, 32 + Math.max(c.name.length, c.subtitle.length * 0.78) * 3.8)
       if (c.x - estHalfW < leftSafe || c.x + estHalfW > width - rightSafe) continue
-      // Avoid overlapping visible Notable figure gold plates!
-      if (avoidBoxes.some(b => Math.abs(b.x - c.x) < b.hw + estHalfW * 0.72 && Math.abs(b.y - c.y) < b.hh + 24)) continue
-      // Deduplicate non-lot labels across ALL kinds so "Sacra Via" (zone vs street) NEVER renders twice!
-      const dedupeKey = c.name.trim().toLowerCase()
-      if (c.kind !== 'lot' && seenNames.has(dedupeKey)) continue
+      // Avoid overlapping visible HUD overlays & Notable figure gold plates!
+      if (avoidBoxes.some(b => Math.abs(b.x - c.x) < b.hw + estHalfW && Math.abs(b.y - c.y) < b.hh + 22)) continue
+      // Deduplicate labels across ALL kinds (including identical lot shop names in the same viewport)
+      const dedupeKey = c.kind === 'lot' ? `lot:${c.name.trim().toLowerCase()}` : c.name.trim().toLowerCase()
+      if (seenNames.has(dedupeKey)) continue
       const padX = c.kind === 'road' ? 148 : 196
       const padY = c.kind === 'road' ? 36 : 44
       const overlaps = accepted.some(o => Math.abs(o.x - c.x) < padX && Math.abs(o.y - c.y) < padY)
       if (overlaps) continue
-      if (c.kind !== 'lot') seenNames.add(dedupeKey)
+      seenNames.add(dedupeKey)
       if (c.kind === 'site' || c.kind === 'zone' || c.kind === 'park') counts.urban++
       else if (c.kind === 'village') counts.village++
       else if (c.kind === 'city') counts.city++
@@ -2432,6 +2446,12 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     },
     get calendar() {
       return romanCalendarFor(currentYear, calendarDayIndex)
+    },
+    get dayFactor() {
+      return skyState.day
+    },
+    get sunDirection() {
+      return skyState.sun
     },
     heightAt: (x: number, z: number) => runtime.heightAt(x, z),
     get walkSurface() {

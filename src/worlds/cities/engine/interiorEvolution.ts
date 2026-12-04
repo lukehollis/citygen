@@ -303,12 +303,23 @@ export function evolveSiteRoom(
   const effectiveType = isChristianBasilica({ type: siteType, name: siteName }) ? 'church' : siteType
 
   if (['temple', 'round_temple', 'shrine', 'altar'].includes(effectiveType)) {
-    // Pantheon (round_temple) was reconsecrated as Santa Maria ad Martyres in 609 CE; earlier Forum temples converted c. 527 CE
-    const churchYear = effectiveType === 'round_temple' ? 609 : 527
+    // Pantheon was reconsecrated as Santa Maria ad Martyres in 609 CE; earlier Forum temples converted c. 527 CE
+    const isPantheon = effectiveType === 'round_temple' || /\bpantheon\b/i.test(siteName ?? '')
+    const churchYear = isPantheon ? 609 : 527
     if (baseKind === 'cella_templi') {
-      pushPhase(start, 391, 'cella_templi', 'cella', 'Temple Sanctuary (Cella)', 'Inner sanctuary housing the cult statue, incense brazier, and votive offerings to the gods of Rome')
-      pushPhase(391, churchYear, 'cella_templi', 'cella-clausa', 'Shuttered Sanctuary (Templum Clausum)', 'Closed to pagan sacrifice by Theodosius in 391 CE; preserved as a civic marble monument')
-      pushPhase(churchYear, end, 'presbyterium', 'ecclesia-sanctuarium', 'Converted Christian Sanctuary', 'Ancient temple cella reconsecrated as a Christian sanctuary with altar and choir screen')
+      pushPhase(start, 391, 'cella_templi', isPantheon ? 'rotunda' : 'cella',
+        isPantheon ? 'Great Domed Rotunda (Pantheon)' : 'Temple Sanctuary (Cella)',
+        isPantheon
+          ? 'Circular coffered rotunda open to the sunlit oculus, lined with seven polychrome marble exedrae to all the gods'
+          : 'Inner sanctuary housing the cult statue, incense brazier, and votive offerings to the gods of Rome')
+      pushPhase(391, churchYear, 'cella_templi', 'cella-clausa',
+        isPantheon ? 'Closed Imperial Rotunda (Templum Clausum)' : 'Shuttered Sanctuary (Templum Clausum)',
+        'Closed to pagan sacrifice by Theodosius in 391 CE; preserved as a civic marble monument')
+      pushPhase(churchYear, end, 'presbyterium', 'ecclesia-sanctuarium',
+        isPantheon ? 'Santa Maria ad Martyres Rotunda' : 'Converted Christian Sanctuary',
+        isPantheon
+          ? 'Hadrian’s circular rotunda reconsecrated in 609 CE as the church of Santa Maria ad Martyres with high altar and choir'
+          : 'Ancient temple cella reconsecrated as a Christian sanctuary with altar and choir screen')
     } else if (baseKind === 'pronaos') {
       pushPhase(start, 391, 'pronaos', 'pronaos', 'Columned Porch & Altar (Pronaos)', 'Forecourt where priests perform libations and citizens leave votive tablets beneath the pediment')
       pushPhase(391, churchYear, 'pronaos', 'porticus-publica', 'Civic Columned Porch', 'Public shaded porch beside the shuttered sanctuary where townsfolk meet and read notices')

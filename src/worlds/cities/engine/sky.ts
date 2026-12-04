@@ -13,12 +13,12 @@ export interface SkyState {
   sun: Vector3
 }
 
-// Tiny Glade / Villa Rustica painterly sky: crisp cerulean midday transitioning smoothly into
-// lavender zenith + rose-peach sunset horizon + warm apricot glow at golden hour, and jewel indigo at dusk.
+// Tiny Glade painterly sky: crisp cerulean midday transitioning cleanly into cool cobalt-blue zenith
+// + warm apricot-cream golden hour (never violet/rose cast!) and deep cobalt-teal dusk/night.
 const ZENITH_DAY = new Color('#4786cc'), MID_DAY = new Color('#72a8db'), HORIZON_DAY = new Color('#c2e2f4')
-const ZENITH_SUNSET = new Color('#5b599c'), HORIZON_SUNSET = new Color('#ee98a2')
-const ZENITH_NIGHT = new Color('#101d40'), HORIZON_NIGHT = new Color('#213b6c')
-const GLOW = new Color('#ff9e58')
+const ZENITH_SUNSET = new Color('#3d6294'), HORIZON_SUNSET = new Color('#e8b88d')
+const ZENITH_NIGHT = new Color('#102042'), HORIZON_NIGHT = new Color('#1f3d6c')
+const GLOW = new Color('#f7b16a')
 
 /** the color the sky has at the horizon away from the sun: the fog's color */
 export function horizonColor(s: SkyState, out = new Color()): Color {
@@ -476,7 +476,7 @@ export function updateClouds(group: Group, s: SkyState, dt: number) {
     lm.uniforms['uDay'].value = s.day
   }
 }
-const LOBE_SHADE = new Color('#8f86ad')
+const LOBE_SHADE = new Color('#7d848e')
 
 // --- volumetric sunbeams, mist, weather motes & birds -------------------------------------------------
 
@@ -705,6 +705,11 @@ export class AtmosphereLayer {
     mistGeo.setIndex(mIdx)
     this.mistMat = new ShaderMaterial({
       transparent: true, depthWrite: false, depthTest: true, side: DoubleSide, fog: false,
+      blending: CustomBlending,
+      blendSrc: SrcAlphaFactor,
+      blendDst: OneMinusSrcAlphaFactor,
+      blendSrcAlpha: ZeroFactor,
+      blendDstAlpha: OneFactor,
       uniforms: {
         uTime: { value: 0 },
         uDay: { value: 1 },
@@ -744,8 +749,8 @@ export class AtmosphereLayer {
           if (r2 >= 1.0) discard;
           float rad = pow(max(1e-5, 1.0 - r2), 2.5);
           float wisp = 0.65 + 0.35 * sin(vUv.x * 6.28 + uTime * 0.25 + vSeed * 6.0);
-          float alpha = rad * wisp * uStrength * smoothstep(0.15, 0.55, uDay) * 0.05;
-          gl_FragColor = vec4(uColor, clamp(alpha, 0.0, 0.075));
+          float alpha = rad * wisp * uStrength * smoothstep(0.15, 0.55, uDay) * 0.018;
+          gl_FragColor = vec4(uColor * 0.55, clamp(alpha, 0.0, 0.024));
         }`,
     })
     const mistMesh = new Mesh(mistGeo, this.mistMat)

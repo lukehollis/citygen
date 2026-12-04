@@ -409,6 +409,60 @@ export interface CitizenRow {
   distance: number;
 }
 
+/** Clean any legacy truncated or unbalanced-parenthesis occupation string for crisp display. */
+function cleanOccupationLabel(raw: string): string {
+  let s = raw.trim();
+  // Remove stray trailing unmatched ')'
+  const opens = (s.match(/\(/g) ?? []).length;
+  const closes = (s.match(/\)/g) ?? []).length;
+  if (closes > opens && s.endsWith(")")) s = s.slice(0, -1).trim();
+  // Repair known mid-word slice suffixes if present
+  s = s.replace(/\bfire-watc$/i, "fire-watchman");
+  s = s.replace(/\bin Latin and Greek monasteries on t$/i, "in Latin and Greek monasteries");
+  s = s.replace(/\bSwiss Guard halb$/i, "Swiss Guard halberdier");
+  s = s.replace(/\bsacred civic hearth and mola$/i, "sacred civic hearth");
+  return s;
+}
+
+/** Build a concise, non-duplicative (activity, where) pair for resident directory rows. */
+function formatResidentActivityAndWhere(info: {
+  activity: string;
+  activityShown: string;
+  walking: boolean;
+  inside?: { roomShown: string; place?: string } | null;
+}): { activity: string; where: string } {
+  if (info.inside) {
+    const room = info.inside.roomShown.trim();
+    const raw = info.activityShown.trim();
+    const act = info.activity;
+    let concise = raw;
+    if (act === "home") concise = "At home";
+    else if (act === "work") concise = "At work";
+    else if (act === "market") concise = "Shopping & trading";
+    else if (act === "temple" || act === "church") concise = "At prayer";
+    else if (act === "bath") concise = "At the baths";
+    else if (act === "forum") concise = "Civic business";
+    else if (act === "tavern" || act === "dine") concise = "Dining & rest";
+    else if (room && raw.toLowerCase().includes(room.toLowerCase())) {
+      concise = raw.replace(new RegExp(`\\s*(?:in|inside|at)\\s+${room.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}.*$`, "i"), "").trim() || "Indoors";
+    }
+    // Extract outer place name from `at <Place>` or `(<Place>)` if distinct from room
+    let placeSuffix = "";
+    const atMatch = raw.match(/\bat\s+([^()]+?)(?:\s*\(|$)/i);
+    if (atMatch && atMatch[1]) {
+      const candidate = atMatch[1].trim();
+      if (candidate && !room.toLowerCase().includes(candidate.toLowerCase())) {
+        placeSuffix = ` · ${candidate}`;
+      }
+    }
+    return { activity: concise, where: `${room}${placeSuffix}` };
+  }
+  return {
+    activity: info.activityShown,
+    where: info.walking ? "on the street" : "outdoors",
+  };
+}
+
 /** The simulated residents nearest a point, optionally filtered by a search string. */
 export function listCitizens(
   ctrl: MusedCitySceneController,
@@ -417,32 +471,44 @@ export function listCitizens(
   limit = 80
 ): { rows: CitizenRow[]; total: number; outdoors: number } {
   const q = query.trim().toLowerCase();
-  const rows: CitizenRow[] = [];
+  const candidates: CitizenRow[] = [];
   let outdoors = 0;
   const total = ctrl.crowd.size;
   for (let i = 0; i < total; i++) {
-    const info = ctrl.crowd.agentInfo(i);
+    const info = ctrl.crowd.agentSummary(i);
     if (!info || info.absent) continue;
     if (info.active) outdoors++;
-    const name = info.citizen?.name ?? `${info.role} ${i + 1}`;
-    const occupation = info.citizen?.occupation ?? info.work?.occupation ?? info.role;
-    if (q && !`${name} ${occupation} ${info.activityShown}`.toLowerCase().includes(q)) continue;
-    rows.push({
+    const rawName = info.citizen?.name ?? `${info.role} ${i + 1}`;
+    const shortName = rawName.split(",")[0].trim();
+    const occupation = cleanOccupationLabel(info.citizen?.occupation ?? info.work?.occupation ?? info.role);
+    const { activity, where } = formatResidentActivityAndWhere(info);
+    if (q && !`${shortName} ${occupation} ${activity} ${where}`.toLowerCase().includes(q)) continue;
+    candidates.push({
       index: i,
       ref: info.citizen?.code ?? `agent-${i}`,
-      name: name.split(",")[0],
+      name: shortName,
       occupation,
       rank: info.citizen?.status ?? "",
-      activity: info.activityShown,
-      where: info.inside ? info.inside.roomShown : info.walking ? "on the street" : "outdoors",
+      activity,
+      where,
       out: info.active,
       x: info.x,
       z: info.z,
       distance: Math.hypot(info.x - near.x, info.z - near.z),
     });
   }
-  rows.sort((a, b) => a.distance - b.distance);
-  return { rows: rows.slice(0, limit), total, outdoors };
+  candidates.sort((a, b) => a.distance - b.distance);
+  // Deduplicate displayed resident names so the directory never shows the same citizen twice with two jobs
+  const rows: CitizenRow[] = [];
+  const seenNames = new Set<string>();
+  for (const row of candidates) {
+    const key = row.name.toLowerCase();
+    if (seenNames.has(key)) continue;
+    seenNames.add(key);
+    rows.push(row);
+    if (rows.length >= limit) break;
+  }
+  return { rows, total, outdoors };
 }
 
 /** What the coin or barter unit in a purse was called (synced with coinageForYear). */

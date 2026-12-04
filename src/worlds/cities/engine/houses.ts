@@ -13,7 +13,7 @@ import { clearSpan, Obstacles, rectSamples } from './obstacles'
 import type { Palette } from './palette'
 import { cellNoise, type Rng } from './rng'
 import { ruinify } from './ruins'
-import { FACADE, MASONRY, PAVING, ROOF, shade, stamp, SURF, type Solid, type Surface } from './solids'
+import { FACADE, MASONRY, PAVING, PLASTER, ROOF, shade, stamp, SURF, type Solid, type Surface } from './solids'
 import { pickTrade, streetTrade, tradesFor, type Trade } from './society'
 import type { PropSpot } from './props'
 import { houseWallsOf, type HouseWalls } from './planting'
@@ -153,7 +153,19 @@ export function districtHouses(
   renew?: { from: number; to: number; ctx: DistrictCtx }, frontageBudget = budget, laneIndex?: Obstacles,
 ): HouseOutput {
   const out: HouseOutput = { solids: [], lots: [], count: 0, trees: [], spots: [], smoke: [], streetIds: new Set(), walls: [], plants: [] }
-  const takeSmoke = (life: Life) => { for (let i = 0; i + 2 < chimneyTops.length; i += 3) out.smoke.push(chimneyTops[i], chimneyTops[i + 1], chimneyTops[i + 2], life.from, life.to); chimneyTops.length = 0 }
+  const HEARTH_TRADES = new Set(['bakery', 'pistrinum', 'smithy', 'blacksmith', 'foundry', 'pottery', 'kiln', 'fullery', 'dyeworks', 'glassworks', 'tavern', 'thermopolium', 'forno', 'osteria', 'fabbro', 'bathhouse'])
+  const takeSmoke = (life: Life, tradeId?: string) => {
+    const rate = tradeId && HEARTH_TRADES.has(tradeId) ? 0.34 : 0.11
+    let emitted = 0
+    for (let i = 0; i + 2 < chimneyTops.length && emitted < 1; i += 3) {
+      const sx = chimneyTops[i], sy = chimneyTops[i + 1], sz = chimneyTops[i + 2]
+      if (cellNoise(Math.round(sx * 3), Math.round(sz * 3), 991) < rate) {
+        out.smoke.push(sx, sy, sz, life.from, life.to)
+        emitted++
+      }
+    }
+    chimneyTops.length = 0
+  }
   const { d, pal } = ctx
   if (['garden', 'farmland'].includes(d.use ?? '')) return out
   const density = d.density ?? 0.85
@@ -332,7 +344,7 @@ export function districtHouses(
     chimneyTops.length = 0
     const romanRun = !!run && (ctx.culture === 'roman' || ctx.culture === 'byzantine')
     const parts = house(hc, run ? w : w - 0.15, romanRun ? hd : hd - 0.4, rot, front, ctx, ground, rng, { floors, shop: !!trade && !works, terrace: !!run, wall: run?.wall, trade: trade?.id, year: lifeNow.from, until: Math.min(lifeNow.to, ctx.until ?? ALWAYS) })
-    takeSmoke(lifeNow)
+    takeSmoke(lifeNow, trade?.id)
     for (const p of housePlants) out.plants.push({ ...p, life: lifeNow })
     housePlants.length = 0
     // a tree in a Chinese compound's court (the pagoda tree and the elm of Chang'an's courts)
@@ -382,7 +394,7 @@ export function districtHouses(
         const lotR2: Lot = { ...lotR, c: cR, d: grow > 1 ? lotR.d : hd }
         out.lots[out.lots.length - 1] = lotR2
         const partsR = house(cR, lotR2.w - 0.15, lotR2.d - 0.4, rot, front, laterCtx, ground, rng, { floors: floorsR, shop: !!trade && !works, year: lifeR.from, until: Math.min(lifeR.to, laterCtx.until ?? ALWAYS) })
-        takeSmoke(lifeR)
+        takeSmoke(lifeR, trade?.id)
         for (const p of housePlants) out.plants.push({ ...p, life: lifeR })
         housePlants.length = 0
         out.solids.push(...stamp(partsR, lifeR, partsR.length ? partsR[0].g ?? y : y))
@@ -869,10 +881,19 @@ export function house(c: V2, w: number, d: number, rot: number, front: V2, ctx: 
     (distFromCore < 1250 && (Boolean(info.trade) || floors >= 3 || rng() < 0.45))
   if (useCustomVernacular) {
     const builtYear = info.year ?? ctx.until ?? ctx.d.from ?? 0
-    // A medieval lot is not rebuilt in the plan, but its house was, over six centuries: it is drawn as it stood at the
-    // end of the era being generated (a house of 600 is a tower house in the Commune's era if its lot carries one, and
-    // still a plain house in the Carolingian era before the towers went up).
-    const seenYear = southernMedieval && info.until !== undefined && info.until < ALWAYS ? Math.max(builtYear, info.until - 1) : builtYear
+    // A long-lived lot is not rebuilt in the plan, but its house was, over the centuries: draw it as it stood at the
+    // end of the era being generated (both medieval lots and classical Roman infill lots whose `from` begins at
+    // `-100000` or `-27` BCE and stand into the High Empire).
+    const eraEnd = info.until !== undefined && info.until < ALWAYS
+      ? info.until - 1
+      : (ctx.until !== undefined && ctx.until < ALWAYS ? ctx.until - 1 : builtYear)
+    let seenYear = builtYear
+    if (southernMedieval) {
+      seenYear = Math.max(builtYear, eraEnd)
+    } else if (culture === 'roman' || culture === 'byzantine') {
+      const target = Math.max(builtYear, eraEnd)
+      seenYear = target > 409 ? 409 : target < -550 ? Math.max(-550, Math.min(409, eraEnd)) : target
+    }
     const vernacularCtx = {
       c,
       w,
@@ -967,14 +988,21 @@ export function house(c: V2, w: number, d: number, rot: number, front: V2, ctx: 
     doorway(gd, c, w, d, rot, front, y, ground, ctx, rng, false)
     trim(gd, c, w, d, rot, y, floors, fh, wall, culture)
     if (insula) {
-      // the tabernae along the street front: shop bays divided by travertine piers under a tiled pent roof, and balconies above
+      // the tabernae along the street front: warm recessed plaster backing, travertine piers, braced tiled pent roof
       const along: V2 = [Math.cos(rot), Math.sin(rot)]
       const q: V2 = [c[0] + front[0] * (d / 2 + 0.22), c[1] + front[1] * (d / 2 + 0.22)]
-      gd({ t: 'box', x: q[0], y, z: q[1], w: w * 0.9, d: 0.45, h: fh * 0.82, rot, c: shade(wall, 0.34) })
+      gd({ t: 'box', x: q[0], y, z: q[1], w: w * 0.9, d: 0.45, h: fh * 0.82, rot, c: shade(wall, 0.56), surf: { k: SURF.plaster, s: PLASTER.limewash } })
       tabernae(gd, q, along, front, rot, y, fh, w * 0.9, Math.max(3, Math.round(w / 3.4)), wall, pal.stone)
       const b: V2 = [c[0] + front[0] * (d / 2 + 0.9), c[1] + front[1] * (d / 2 + 0.9)]
-      gd({ t: 'box', x: b[0], y: y + fh * 1.02, z: b[1], w: w * 0.92, d: 1.6, h: 0.25, rot, c: BEAM })
-      gd({ t: 'gable', x: b[0], y: y + fh * 1.02 + 0.25, z: b[1], w: w * 0.92, d: 1.6, h: 0.38, rot, c: roof, surf: tiles })
+      const nBraces = Math.max(2, Math.round(w / 3.2))
+      for (let bi = 0; bi < nBraces; bi++) {
+        const bu = -w * 0.40 + (nBraces === 1 ? 0 : (bi / (nBraces - 1)) * w * 0.80)
+        const bx = c[0] + along[0] * bu + front[0] * (d / 2 + 0.58)
+        const bz = c[1] + along[1] * bu + front[1] * (d / 2 + 0.58)
+        gd({ t: 'box', x: bx, y: y + fh * 0.84, z: bz, w: 0.14, d: 0.92, h: 0.18, rot, c: shade(BEAM, 0.82), surf: { k: SURF.wood } })
+      }
+      gd({ t: 'box', x: b[0], y: y + fh * 1.02, z: b[1], w: w * 0.92, d: 1.56, h: 0.2, rot, c: BEAM, surf: { k: SURF.wood } })
+      gd({ t: 'gable', x: b[0], y: y + fh * 1.02 + 0.2, z: b[1], w: w * 0.92, d: 1.56, h: 0.42, rot, c: roof, surf: tiles })
       if (rng.chance(0.75)) {
         const by = y + fh * 2
         gd({ t: 'box', x: b[0], y: by, z: b[1], w: w * rng.range(0.45, 0.78), d: 1.25, h: 0.22, rot, c: BEAM })
@@ -1014,19 +1042,28 @@ export function house(c: V2, w: number, d: number, rot: number, front: V2, ctx: 
   if (!modern) doorway(gd, c, w, d, rot, front, y, ground, ctx, rng, !!info.shop)
   if (!modern || culture === 'industrial') trim(gd, c, w, d, rot, y, floors, fh, wall, culture, !!info.terrace)
 
-  // shops on the ground floor of busy streets (and under multi-storey Roman insulae): a darker opening band and an awning or a pent roof
+  // shops on the ground floor of busy streets (and under multi-storey Roman insulae): warm recessed plaster & braced pent roof / pitched awning
   if (info.shop || ((culture === 'roman' || culture === 'byzantine') && floors >= 3)) {
     const along: V2 = [Math.cos(rot), Math.sin(rot)]
     const q: V2 = [c[0] + front[0] * (d / 2 + 0.25), c[1] + front[1] * (d / 2 + 0.25)]
-    gd({ t: 'box', x: q[0], y, z: q[1], w: w * 0.92, d: 0.5, h: fh * 0.82, rot, c: shade(wall, 0.62) })
+    gd({ t: 'box', x: q[0], y, z: q[1], w: w * 0.92, d: 0.5, h: fh * 0.82, rot, c: shade(wall, 0.58), surf: { k: SURF.plaster, s: PLASTER.limewash } })
     const b: V2 = [c[0] + front[0] * (d / 2 + 0.9), c[1] + front[1] * (d / 2 + 0.9)]
+    const nBraces = Math.max(2, Math.round(w / 3.2))
+    for (let bi = 0; bi < nBraces; bi++) {
+      const bu = -w * 0.38 + (nBraces === 1 ? 0 : (bi / (nBraces - 1)) * w * 0.76)
+      const bx = c[0] + along[0] * bu + front[0] * (d / 2 + 0.56)
+      const bz = c[1] + along[1] * bu + front[1] * (d / 2 + 0.56)
+      gd({ t: 'box', x: bx, y: y + fh * 0.82, z: bz, w: 0.13, d: 0.88, h: 0.16, rot, c: shade(BEAM, 0.82), surf: { k: SURF.wood } })
+    }
     if (culture === 'roman' || culture === 'byzantine') {
       // stone jamb piers between the tabernae and a terracotta pent roof on wooden brackets
       tabernae(gd, q, along, front, rot, y, fh, w * 0.9, Math.max(2, Math.round(w / 3.6)), wall, pal.stone)
-      gd({ t: 'box', x: b[0], y: y + fh * 1.02, z: b[1], w: w * 0.9, d: 1.6, h: 0.25, rot, c: BEAM })
-      gd({ t: 'gable', x: b[0], y: y + fh * 1.02 + 0.25, z: b[1], w: w * 0.9, d: 1.6, h: 0.35, rot, c: roof, surf: tiles })
+      gd({ t: 'box', x: b[0], y: y + fh * 1.02, z: b[1], w: w * 0.9, d: 1.56, h: 0.2, rot, c: BEAM, surf: { k: SURF.wood } })
+      gd({ t: 'gable', x: b[0], y: y + fh * 1.02 + 0.2, z: b[1], w: w * 0.9, d: 1.56, h: 0.38, rot, c: roof, surf: tiles })
     } else {
-      gd({ t: 'box', x: b[0], y: y + fh * 0.95, z: b[1], w: w * 0.8, d: 1.4, h: 0.12, rot, c: rng.pick(AWNINGS) })
+      const cloth: Surface = { k: SURF.cloth }
+      gd({ t: 'box', x: b[0], y: y + fh * 0.94, z: b[1], w: w * 0.8, d: 0.12, h: 0.12, rot, c: shade(BEAM, 0.86), surf: { k: SURF.wood } })
+      gd({ t: 'gable', x: b[0], y: y + fh * 0.94, z: b[1], w: w * 0.8, d: 1.4, h: 0.34, rot, c: rng.pick(AWNINGS), surf: cloth })
     }
   }
 
@@ -1299,26 +1336,118 @@ function chimneys(g: Emit, c: V2, w: number, d: number, rot: number, y: number, 
     const q = rotate([rng.range(-w / 3, w / 3), rng.range(-d / 4, d / 4)], rot)
     const h = Math.min(w, d) * 0.45 + 1.6
     g({ t: 'box', x: c[0] + q[0], y, z: c[1] + q[1], w: 0.7, d: 0.7, h, rot, c: shade(wall, 0.85), surf: { k: SURF.masonry, s: MASONRY.brick, a: 0.25, b: 0.5 }, detail: true })
-    // a fire lit in about one house in three
-    if (rng.chance(0.35)) chimneyTops.push(c[0] + q[0], y + h + 0.3, c[1] + q[1])
+    // restrained domestic hearth smoke (~1 in 10 chimneys lit so roofs never drown in haze)
+    if (rng.chance(0.10)) chimneyTops.push(c[0] + q[0], y + h + 0.3, c[1] + q[1])
   }
 }
 
-/** round and long huts of wattle, daub and thatch: the Iron Age villages, the Eastern Woodlands */
+/** Round and oval Italic capanne of fieldstone plinth, warm lime-daub plaster, exposed timber posts,
+ * projecting porch eaves, recessed hearth doorway, and 2-tier overhanging bundled-reed thatch. */
 function hut(c: V2, w: number, d: number, rot: number, y: number, pal: Palette, culture: Culture, rng: Rng, g: Emit, out: Solid[]): Solid[] {
-  const thatch: Surface = { k: SURF.roof, s: ROOF.thatch, a: 0.4 }
+  const thatch: Surface = { k: SURF.roof, s: ROOF.thatch, a: 0.42 }
+  const daub: Surface = { k: SURF.plaster, s: PLASTER.tufaRender }
+  const plinthSurf: Surface = { k: SURF.masonry, s: MASONRY.rustic, a: 0.22, b: 0.42 }
+  const woodSurf: Surface = { k: SURF.wood }
   const wall = rng.pick(pal.walls), roof = rng.pick(pal.roofs)
+  const timber = rng.pick(['#694e34', '#5c432c', '#76593d'])
+  const stone = rng.pick(['#9d927c', '#8e8470', '#a69a84'])
   if (culture === 'native_american' && w > 9) {
     // a longhouse: a long barrel of bark over a low wall
     const L = Math.min(w, 22), W = Math.min(d, 6.5)
-    g({ t: 'box', x: c[0], y, z: c[1], w: L, d: W, h: 1.4, rot, c: wall })
-    g({ t: 'vault', x: c[0], y: y + 1.4, z: c[1], w: L, d: W, h: 2.6, rot, seg: 6, c: roof, surf: thatch })
+    g({ t: 'box', x: c[0], y, z: c[1], w: L, d: W, h: 1.4, rot, c: wall, surf: woodSurf })
+    g({ t: 'vault', x: c[0], y: y + 1.4, z: c[1], w: L, d: W, h: 2.6, rot, seg: 8, c: roof, surf: thatch })
     return out
   }
-  // a round (or oval) hut with a conical thatch roof
-  const r = Math.min(w, d) * 0.42
-  g({ t: 'cyl', x: c[0], y, z: c[1], r, h: 1.7, seg: 9, c: wall })
-  g({ t: 'cyl', x: c[0], y: y + 1.6, z: c[1], r: r * 1.18, r2: 0, h: r * 1.35 + 0.8, seg: 9, c: roof, surf: thatch })
+  const along: V2 = [Math.cos(rot), Math.sin(rot)]
+  const front: V2 = [-Math.sin(rot), Math.cos(rot)]
+  const at = (u: number, v: number): V2 => [c[0] + along[0] * u + front[0] * v, c[1] + along[1] * u + front[1] * v]
+  const ovalCapanna = rng.chance(0.55)
+  const wallH = rng.range(1.65, 2.05)
+
+  if (ovalCapanna) {
+    // Authentic Iron Age Palatine / Italic oval-rectangular capanna (like the Romulean hut-urns):
+    // fieldstone & beaten-clay footing, lime-daubed wattle walls, external oak wall-posts,
+    // front porch canopy on two posts, recessed doorway, and steep hipped reed-thatch roof with ridge pole & smoke vent
+    const L = Math.max(3.8, Math.min(w * 0.84, 6.4))
+    const W = Math.max(3.2, Math.min(d * 0.72, 4.9))
+    const roofH = W * 0.56 + rng.range(0.65, 0.95)
+    // Fieldstone & packed-earth footing plinth
+    g({ t: 'box', x: c[0], y, z: c[1], w: L + 0.34, d: W + 0.34, h: 0.42, rot, c: stone, surf: plinthSurf })
+    // Main warm wattle-and-daub plaster body
+    g({ t: 'box', x: c[0], y: y + 0.36, z: c[1], w: L, d: W, h: wallH, rot, c: wall, surf: daub })
+    // Corner and mid-wall timber uprights + eaves wall-plate beam
+    const postUs = [-L * 0.48, 0, L * 0.48]
+    for (const pu of postUs) {
+      for (const sv of [-1, 1]) {
+        const [px, pz] = at(pu, sv * (W * 0.5 + 0.04))
+        g({ t: 'cyl', x: px, y: y + 0.3, z: pz, r: 0.11, h: wallH + 0.06, seg: 6, c: timber, surf: woodSurf })
+      }
+    }
+    // Deep overhanging lower thatch skirt + steep hipped reed-thatch crown
+    const eavesY = y + 0.36 + wallH - 0.18
+    g({ t: 'hip', x: c[0], y: eavesY, z: c[1], w: L + 1.25, d: W + 1.35, h: roofH * 0.42, rot, c: shade(roof, 0.94), surf: thatch })
+    g({ t: 'hip', x: c[0], y: eavesY + roofH * 0.30, z: c[1], w: L + 0.48, d: W + 0.58, h: roofH * 0.72, rot, c: roof, surf: thatch })
+    // Timber ridge pole and crossed Latin hut-urn gable rafters at ridge ends
+    const ridgeL = Math.max(0.9, L - W * 0.55)
+    g({ t: 'box', x: c[0], y: eavesY + roofH + 0.02, z: c[1], w: ridgeL + 0.5, d: 0.16, h: 0.16, rot, c: shade(timber, 0.88), surf: woodSurf, detail: true })
+    for (const endS of [-1, 1]) {
+      const [rx, rz] = at(endS * (ridgeL * 0.5 + 0.08), 0)
+      g({ t: 'box', x: rx, y: eavesY + roofH - 0.06, z: rz, w: 0.12, d: 0.52, h: 0.36, rot, c: shade(timber, 0.92), surf: woodSurf, detail: true })
+    }
+    // Recessed +Z doorway with threshold slab, jamb posts, heavy oak lintel, and projecting porch canopy
+    const doorY = y + 0.36
+    const [dx, dz] = at(0, W * 0.5 + 0.06)
+    g({ t: 'box', x: dx, y, z: dz, w: 1.24, d: 0.46, h: 0.38, rot, c: shade(stone, 1.04), surf: plinthSurf })
+    g({ t: 'box', x: dx, y: doorY, z: dz, w: 0.86, d: 0.18, h: 1.34, rot, c: '#3a2a1e', surf: woodSurf })
+    for (const js of [-1, 1]) {
+      const [jx, jz] = at(js * 0.50, W * 0.5 + 0.11)
+      g({ t: 'box', x: jx, y: doorY, z: jz, w: 0.14, d: 0.22, h: 1.44, rot, c: timber, surf: woodSurf })
+      // Porch overhang posts
+      const [px, pz] = at(js * 0.95, W * 0.5 + 0.92)
+      g({ t: 'cyl', x: px, y: y + 0.05, z: pz, r: 0.10, h: wallH + 0.08, seg: 6, c: timber, surf: woodSurf })
+    }
+    g({ t: 'box', x: dx, y: doorY + 1.38, z: dz, w: 1.22, d: 0.26, h: 0.16, rot, c: shade(timber, 0.9), surf: woodSurf })
+    const [pcx, pcz] = at(0, W * 0.5 + 0.54)
+    g({ t: 'gable', x: pcx, y: eavesY - 0.04, z: pcz, w: 2.35, d: 1.28, h: 0.52, rot, c: shade(roof, 0.97), surf: thatch })
+    // Side detail: firewood stack or terracotta storage dolium outside wall
+    const [sx, sz] = at(L * 0.42, W * 0.5 + 0.42)
+    g({ t: 'cyl', x: sx, y: y + 0.02, z: sz, r: 0.30, r2: 0.22, h: 0.68, seg: 8, c: '#a96b47', surf: { k: SURF.masonry, s: MASONRY.brick, a: 0.15, b: 0.25 }, detail: true })
+    if (rng.chance(0.08)) chimneyTops.push(c[0], eavesY + roofH + 0.35, c[1])
+    return out
+  }
+
+  // Circular Iron Age wattle-and-daub roundhouse with stone plinth, timber posts, porch & 2-tier bell-flared reed thatch
+  const r = Math.max(1.9, Math.min(w, d) * 0.41)
+  const coneH = r * 1.22 + 0.78
+  // Fieldstone base ring
+  g({ t: 'cyl', x: c[0], y, z: c[1], r: r + 0.20, r2: r + 0.12, h: 0.42, seg: 12, c: stone, surf: plinthSurf })
+  // Warm clay-daub cylinder wall
+  g({ t: 'cyl', x: c[0], y: y + 0.36, z: c[1], r, r2: r * 0.98, h: wallH, seg: 12, c: wall, surf: daub })
+  // Ring of exposed external timber support posts (6 posts around perimeter, clearing front door)
+  for (let pi = 0; pi < 6; pi++) {
+    const a = rot + ((pi + 0.5) / 6) * Math.PI * 2
+    const px = c[0] + Math.cos(a) * (r + 0.05)
+    const pz = c[1] + Math.sin(a) * (r + 0.05)
+    g({ t: 'cyl', x: px, y: y + 0.28, z: pz, r: 0.095, h: wallH + 0.08, seg: 6, c: timber, surf: woodSurf })
+  }
+  // 2-tier bell-flared overhanging reed thatch roof (lower flared skirt + steeper upper cone + woven cap finial)
+  const eavesY = y + 0.36 + wallH - 0.22
+  g({ t: 'cyl', x: c[0], y: eavesY, z: c[1], r: r * 1.30, r2: r * 0.78, h: coneH * 0.40, seg: 12, c: shade(roof, 0.92), surf: thatch })
+  g({ t: 'cyl', x: c[0], y: eavesY + coneH * 0.36, z: c[1], r: r * 0.84, r2: 0.18, h: coneH * 0.66, seg: 12, c: roof, surf: thatch })
+  g({ t: 'cyl', x: c[0], y: eavesY + coneH * 0.96, z: c[1], r: 0.28, r2: 0.04, h: 0.36, seg: 8, c: shade(roof, 0.82), surf: thatch, detail: true })
+  // Front +Z porch doorway aligned with nightGlow doorway hearth
+  const doorY = y + 0.36
+  const [dx, dz] = at(0, r + 0.06)
+  g({ t: 'box', x: dx, y, z: dz, w: 1.18, d: 0.48, h: 0.38, rot, c: shade(stone, 1.04), surf: plinthSurf })
+  g({ t: 'box', x: dx, y: doorY, z: dz, w: 0.82, d: 0.22, h: 1.32, rot, c: '#3a2a1e', surf: woodSurf })
+  g({ t: 'box', x: dx, y: doorY + 1.34, z: dz, w: 1.14, d: 0.28, h: 0.15, rot, c: timber, surf: woodSurf })
+  for (const js of [-1, 1]) {
+    const [px, pz] = at(js * 0.78, r + 0.72)
+    g({ t: 'cyl', x: px, y: y + 0.05, z: pz, r: 0.095, h: wallH + 0.02, seg: 6, c: timber, surf: woodSurf })
+  }
+  const [pcx, pcz] = at(0, r + 0.42)
+  g({ t: 'gable', x: pcx, y: eavesY - 0.02, z: pcz, w: 1.92, d: 1.08, h: 0.48, rot, c: shade(roof, 0.96), surf: thatch })
+  if (rng.chance(0.08)) chimneyTops.push(c[0], eavesY + coneH + 0.35, c[1])
   void ASHLAR
   return out
 }

@@ -316,7 +316,9 @@ export class RomanPopulationRegistry {
     //    and then transitions cleanly to their living child / next generation in the same gens!
     const cohort = this.cohorts.get(opts.eraId)
     const buckets = this.eraBuckets.get(opts.eraId)
-    if (cohort && buckets && buckets.length) {
+    // Reserve cohort slots deterministically without crowding 6,800 agents onto 260 repeated names
+    const slotTakesCohort = (Math.abs(opts.slotSeed) % 10) < 2
+    if (slotTakesCohort && cohort && buckets && buckets.length) {
       const wantSex: 'm' | 'f' | null = opts.body === 'male' ? 'm' : opts.body === 'female' ? 'f' : null
       const wantChild = opts.body === 'child'
       const isConnected = (c: CompactCohortCitizen) =>
@@ -571,7 +573,8 @@ export class RomanPopulationRegistry {
       }
       const prae = pRng.pick(gens?.praenomina_m.length ? gens.praenomina_m : FALLBACK_PRAENOMINA)
       const cogPool = pStatus === 'freed' ? FALLBACK_SERVILE_M : (gens?.cognomina_m.length ? gens.cognomina_m : FALLBACK_COGNOMINA_M)
-      const cog = pRng.pick(cogPool)
+      let cog = pRng.pick(cogPool)
+      if (cog.toLowerCase() === activeNomen.toLowerCase()) cog = pRng.pick(FALLBACK_COGNOMINA_M)
       if (pYear >= 300 && pRng.chance(0.5)) return { full: `${activeNomen} ${cog}`, given: cog, nomen: activeNomen }
       return { full: `${prae} ${activeNomen} ${cog}`, given: prae, nomen: activeNomen }
     }

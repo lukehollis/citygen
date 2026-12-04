@@ -46,10 +46,11 @@ import type { GeneratedCity } from './generate'
 import { GroundSurface } from './land'
 import { cityUniforms } from './materials'
 import { PROP_KINDS } from './props'
+import type { WalkSurfaceIndex } from './walkSurface'
 
-const MAX_GRASS = 32000
-const MAX_FLORETS = 5200
-const MAX_SPIKES = 4000
+const MAX_GRASS = 44000
+const MAX_FLORETS = 6400
+const MAX_SPIKES = 4200
 const MAX_MOSS_CUSHIONS = 5500
 const MAX_IVY_STEMS = 16000
 const MAX_IVY_LEAVES = 56000
@@ -198,9 +199,9 @@ function createTinyGladeGrassTuftGeometry(): BufferGeometry {
     const radial = b === 0 ? 0.02 : 0.06 + rng() * 0.14
     const rootX = Math.cos(az) * radial
     const rootZ = Math.sin(az) * radial
-    const w0 = 0.064 + rng() * 0.024
-    const h = 0.28 + rng() * 0.22
-    const archReach = 0.095 + rng() * 0.105
+    const w0 = 0.024 + rng() * 0.011
+    const h = 0.15 + rng() * 0.13
+    const archReach = 0.055 + rng() * 0.065
     const yawBlade = az + (rng() - 0.5) * 0.6
     const dirX = Math.cos(yawBlade)
     const dirZ = Math.sin(yawBlade)
@@ -344,11 +345,11 @@ function createSculpted3DIvyBlossomGeometry(): BufferGeometry {
 }
 
 function createCrossedSpikeGeometry(): BufferGeometry {
-  const pa = new PlaneGeometry(0.46, 0.78)
-  pa.translate(0, 0.37, 0)
-  const pb = new PlaneGeometry(0.46, 0.78)
+  const pa = new PlaneGeometry(0.22, 0.38)
+  pa.translate(0, 0.18, 0)
+  const pb = new PlaneGeometry(0.22, 0.38)
   pb.rotateY(Math.PI * 0.5)
-  pb.translate(0, 0.37, 0)
+  pb.translate(0, 0.18, 0)
   const pos = new Float32Array(8 * 3)
   const nrm = new Float32Array(8 * 3)
   const uv = new Float32Array(8 * 2)
@@ -445,6 +446,7 @@ interface SiteEntry {
   hW: number
   from: number
   to: number
+  ruin: number
   open: boolean
   paved: boolean
 }
@@ -483,45 +485,45 @@ interface BrushCardInstance {
 }
 
 const CANOPY_PALETTES: [Color, Color, Color][] = [
-  // Villa Rustica Oak (lush sunlit chartreuse -> emerald -> deep forest)
-  [new Color('#b3ca56'), new Color('#638c3b'), new Color('#2d4f31')],
-  // Villa Rustica Golden Oak (honey-gold sunlit crown)
-  [new Color('#e6be58'), new Color('#9c9d3e'), new Color('#4c5c2c')],
-  // Villa Rustica Warm Autumnal Blush / Apricot Accent
-  [new Color('#ebb065'), new Color('#b37c42'), new Color('#5c4632')],
+  // Quiet Tiny Glade Sage-Mint Oak
+  [new Color('#9bb87c'), new Color('#587d47'), new Color('#294933')],
+  // Quiet Warm Olive-Honey Oak
+  [new Color('#c8b46d'), new Color('#858644'), new Color('#44522f')],
+  // Warm Autumnal Blush / Ochre Accent
+  [new Color('#d8a66a'), new Color('#a27245'), new Color('#544232')],
   // Mediterranean Silvery Olive & Holm Oak
-  [new Color('#b8c78a'), new Color('#6c8b52'), new Color('#365231')],
+  [new Color('#a5b88a'), new Color('#627f52'), new Color('#314c33')],
   // Classic Roman Laurel / Umbrella Pine
-  [new Color('#8fb54c'), new Color('#4d7c39'), new Color('#23442b')],
+  [new Color('#7ea260'), new Color('#46703f'), new Color('#22412c')],
 ]
 
 const SHRUB_PALETTES: [Color, Color, Color][] = [
-  [new Color('#8eb448'), new Color('#4f7c34'), new Color('#214025')],
-  [new Color('#7da846'), new Color('#477230'), new Color('#1e3b23')],
-  [new Color('#9bb36a'), new Color('#5d7f44'), new Color('#2d4a2a')],
-  [new Color('#729944'), new Color('#436b32'), new Color('#1c3823')],
+  [new Color('#7ea062'), new Color('#49703c'), new Color('#213d27')],
+  [new Color('#72945c'), new Color('#436738'), new Color('#1e3824')],
+  [new Color('#8da270'), new Color('#547344'), new Color('#2a442c')],
+  [new Color('#6c8d56'), new Color('#3e6237'), new Color('#1b3423')],
 ]
 
 const FLORET_PALETTE = [
-  new Color('#fff6e3'), // Wild white chamomile / daisy
-  new Color('#f7b2c9'), // Soft meadow clover pink
-  new Color('#ffd95e'), // Golden buttercup
-  new Color('#c9a3ff'), // Wild thyme violet
-  new Color('#f2a08c'), // Warm Roman pimpernel coral
+  new Color('#f5eedc'), // Wild white chamomile / daisy
+  new Color('#dfa4b7'), // Soft meadow clover pink
+  new Color('#e8c966'), // Golden buttercup
+  new Color('#b094d8'), // Wild thyme violet
+  new Color('#dc9382'), // Warm Roman pimpernel coral
 ]
 
 const SPIKE_PALETTE = [
-  new Color('#9b6be8'), // Lavender
-  new Color('#7f5fd9'), // Deep lupine
-  new Color('#d67ab8'), // Rose foxglove
-  new Color('#b584f2'), // Lilac
-  new Color('#f5e3b8'), // Warm cream snapdragon
-  new Color('#e36856'), // Roman red valerian
+  new Color('#8866c4'), // Soft lavender
+  new Color('#7059b4'), // Deep lupine
+  new Color('#be72a4'), // Rose foxglove
+  new Color('#9c79cc'), // Lilac
+  new Color('#eadbb5'), // Warm cream snapdragon
+  new Color('#cf6556'), // Roman red valerian
 ]
 
-const IVY_DEEP = new Color('#3f642c')
-const IVY_MID = new Color('#678840')
-const IVY_TIP = new Color('#9cb558')
+const IVY_DEEP = new Color('#2a4b21')
+const IVY_MID = new Color('#40662d')
+const IVY_TIP = new Color('#62843c')
 
 const BLOSSOM_PALETTE = [
   new Color('#e37e6b'), // Tiny Glade salmon-coral
@@ -534,6 +536,7 @@ export class CityLivingNatureLayer {
 
   private readonly city: GeneratedCity
   private readonly heightAt: (x: number, z: number) => number
+  private readonly walkSurface?: WalkSurfaceIndex
   private readonly groundN: number
   private readonly groundHalf: number
   private readonly groundCell: number
@@ -583,9 +586,10 @@ export class CityLivingNatureLayer {
   private lastFocusZ = 1e9
   private lastYear = 1e9
 
-  constructor(city: GeneratedCity, heightAt: (x: number, z: number) => number) {
+  constructor(city: GeneratedCity, heightAt: (x: number, z: number) => number, walkSurface?: WalkSurfaceIndex) {
     this.city = city
     this.heightAt = heightAt
+    this.walkSurface = walkSurface
     this.group.name = 'TinyGladeCityLivingNature'
 
     this.groundN = Math.round(Math.sqrt(city.ground.positions.length / 3))
@@ -620,6 +624,7 @@ export class CityLivingNatureLayer {
       this.siteList.push({
         x: s.x, z: s.z, c: Math.cos(s.rot), s: Math.sin(s.rot),
         hL: s.L * 0.5, hW: s.W * 0.5, from: s.built, to: s.to,
+        ruin: s.ruin ?? s.to,
         open: OPEN_SITE_TYPES.has(s.type),
         paved: PAVED_SITE_TYPES.has(s.type),
       })
@@ -670,9 +675,9 @@ export class CityLivingNatureLayer {
     this.group.add(this.grassMesh)
 
     // --- Layer 2: Dainty Meadow Florets (Daisies, Pink Clover, Buttercups) ---
-    const floretGeo = new PlaneGeometry(0.24, 0.24)
+    const floretGeo = new PlaneGeometry(0.13, 0.13)
     floretGeo.rotateX(-Math.PI * 0.36)
-    floretGeo.translate(0, 0.20, 0)
+    floretGeo.translate(0, 0.11, 0)
     this.floretColAttr = new InstancedBufferAttribute(new Float32Array(MAX_FLORETS * 3), 3)
     floretGeo.setAttribute('aFloretCol', this.floretColAttr)
     this.ownedGeometries.push(floretGeo)
@@ -825,12 +830,26 @@ export class CityLivingNatureLayer {
   private insideBlockedSite(x: number, z: number, year: number, pad = 0.35, blockPaved = true): boolean {
     for (const s of this.siteList) {
       if (year < s.from || year >= s.to) continue
+      // Ruined monuments are open to the sky with robbed earth paving: let patchy grass & wildflowers reclaim them!
+      if (year >= s.ruin) continue
       if (s.open && (!blockPaved || !s.paved)) continue
       const dx = x - s.x, dz = z - s.z
       if (Math.abs(dx) > s.hL + s.hW + pad || Math.abs(dz) > s.hL + s.hW + pad) continue
       const u = dx * s.c + dz * s.s
       const v = -dx * s.s + dz * s.c
       if (Math.abs(u) <= s.hL + pad && Math.abs(v) <= s.hW + pad) return true
+    }
+    return false
+  }
+
+  private insideRuinedSite(x: number, z: number, year: number): boolean {
+    for (const s of this.siteList) {
+      if (year < s.ruin || year >= s.to) continue
+      const dx = x - s.x, dz = z - s.z
+      if (Math.abs(dx) > s.hL + s.hW || Math.abs(dz) > s.hL + s.hW) continue
+      const u = dx * s.c + dz * s.s
+      const v = -dx * s.s + dz * s.c
+      if (Math.abs(u) <= s.hL && Math.abs(v) <= s.hW) return true
     }
     return false
   }
@@ -1041,13 +1060,13 @@ export class CityLivingNatureLayer {
             if (Math.abs(p.cy - gy) > 1.85) continue
             const baseY = Math.max(gy, p.cy)
 
-            // 3-5 tall lush wall-foot grass tufts hugging the masonry base
+            // 3-4 compact wall-foot grass tufts hugging the masonry base
             const tufts = atCorner ? 4 : 3
             for (let t = 0; t < tufts; t++) {
               const jx = wx + p.tx * (rng() - 0.5) * 1.15 + p.nx * rng() * 0.45
               const jz = wz + p.tz * (rng() - 0.5) * 1.15 + p.nz * rng() * 0.45
               if (this.city.wetAt([jx, jz])) continue
-              pushGrass(jx, baseY, jz, 0.95 + rng() * 0.58, 1.05 + rng() * 0.72, rng() * Math.PI * 2, rng(), rng())
+              pushGrass(jx, baseY, jz, 0.65 + rng() * 0.35, 0.68 + rng() * 0.38, rng() * Math.PI * 2, rng(), rng())
             }
             // Velvety 3D Tiny Glade bryophyte moss cushions nestled right into damp masonry corners & plinth edges!
             const mossN = atCorner ? 3 : 2
@@ -1085,8 +1104,8 @@ export class CityLivingNatureLayer {
     }
 
     // B. Plush Camera-Streamed Living Meadow, Garden, Park, Hillside & Verge Carpet!
-    const innerR = 122
-    const innerStep = 2.05
+    const innerR = 92
+    const innerStep = 1.90
     const iMinX = Math.floor((fx - innerR) / innerStep)
     const iMaxX = Math.ceil((fx + innerR) / innerStep)
     const iMinZ = Math.floor((fz - innerR) / innerStep)
@@ -1102,8 +1121,9 @@ export class CityLivingNatureLayer {
         if (this.city.wetAt([cellX, cellZ])) continue
 
         const surf = this.surfaceAt(cellX, cellZ, year)
+        const inRuin = this.insideRuinedSite(cellX, cellZ, year)
         const isLush = surf === GroundSurface.Meadow || surf === GroundSurface.Garden || surf === GroundSurface.Forest
-        const isVerge = surf === GroundSurface.Earth || surf === GroundSurface.Field || surf === GroundSurface.Gravel
+        const isVerge = surf === GroundSurface.Earth || surf === GroundSurface.Field || surf === GroundSurface.Gravel || inRuin
         if (!isLush && !isVerge) continue
 
         if (this.insideLot(cellX, cellZ, year, 0.25)) continue
@@ -1112,12 +1132,19 @@ export class CityLivingNatureLayer {
         const h0 = hash2i(cx, cz, 101)
         const patch = fbm2D(cellX * 0.085, cellZ * 0.085, 43)
 
-        if (isVerge) {
+        if (inRuin) {
+          // Organic weed/grass drifts colonizing robbed ruin earth (skipping intact travertine flagstones)
+          if (patch < 0.36 && h0 > 0.32) continue
+        } else if (isVerge) {
           // Organic grassy patches on earth yards, unpaved alleys & field headlands (not uniform turf!)
           if (patch < 0.46 && h0 > 0.24) continue
         }
 
-        const tuftsHere = isLush ? (dist < 72 ? 3 : 2) : (patch > 0.62 ? 2 : 1)
+        const tuftsHere = inRuin
+          ? (dist < 38 ? 4 : 2)
+          : isLush
+            ? (dist < 28 ? 8 : dist < 50 ? 5 : dist < 80 ? 3 : 2)
+            : (patch > 0.58 ? 2 : 1)
         for (let t = 0; t < tuftsHere; t++) {
           const r1 = hash2i(cx * 3 + t, cz * 5 + 11, 211)
           const r2 = hash2i(cx * 7 + 13, cz * 3 + t, 223)
@@ -1126,26 +1153,48 @@ export class CityLivingNatureLayer {
           const gx = (cx + r1) * innerStep
           const gz = (cz + r2) * innerStep
           if (this.city.wetAt([gx, gz]) || this.onPaving(gx, gz, year)) continue
-          const gy = this.heightAt(gx, gz)
-          const gardenBoost = surf === GroundSurface.Garden ? 1.18 : 1.0
-          const scXZ = (1.12 + r3 * 0.65) * gardenBoost
-          const scY = (0.95 + r4 * 0.68) * (isLush ? 1.12 : 0.82) * gardenBoost
+          let gy = this.heightAt(gx, gz)
+          if (inRuin && this.walkSurface) {
+            const ws = this.walkSurface.sample(gx, gz, year, gy, false)
+            if (ws.blocked || ws.y > gy + 2.2) continue
+            gy = ws.y
+          }
+          const gardenBoost = surf === GroundSurface.Garden ? 1.08 : 1.0
+          const scXZ = (0.72 + r3 * 0.36) * gardenBoost
+          const scY = (0.64 + r4 * 0.40) * (isLush ? 1.04 : 0.84) * gardenBoost
           pushGrass(gx, gy, gz, scXZ, scY, r3 * Math.PI * 2, r4, r1)
         }
 
-        // Clustered daisies, pink clover & buttercup florets in sunlit meadow/garden patches!
-        if (isLush && patch > 0.44 && h0 < 0.42) {
+        // Clustered daisies, pink clover & buttercup florets in sunlit meadow/garden/ruin patches!
+        if ((isLush || inRuin) && patch > 0.36 && h0 < 0.58) {
           const flx = (cx + hash2i(cx, cz, 307)) * innerStep
           const flz = (cz + hash2i(cx, cz, 311)) * innerStep
-          if (!this.onPaving(flx, flz, year)) pushFloret(flx, this.heightAt(flx, flz), flz, 0.85 + hash2i(cx, cz, 313) * 0.72, h0 * Math.PI * 2, hash2i(cx, cz, 317))
+          if (!this.onPaving(flx, flz, year)) {
+            let fly = this.heightAt(flx, flz)
+            let ok = true
+            if (inRuin && this.walkSurface) {
+              const ws = this.walkSurface.sample(flx, flz, year, fly, false)
+              if (ws.blocked || ws.y > fly + 2.2) ok = false
+              else fly = ws.y
+            }
+            if (ok) pushFloret(flx, fly, flz, 0.72 + hash2i(cx, cz, 313) * 0.48, h0 * Math.PI * 2, hash2i(cx, cz, 317))
+          }
         }
 
-        // Tall swaying lavender/lupine flower drifts in gardens, hill meadows & wildflower verges!
-        if ((surf === GroundSurface.Garden && h0 < 0.24) || (isLush && patch > 0.56 && h0 < 0.14)) {
+        // Dainty swaying lavender/lupine flower drifts in gardens, hill meadows, ruins & wildflower verges!
+        if ((surf === GroundSurface.Garden && h0 < 0.24) || ((isLush || inRuin) && patch > 0.54 && h0 < 0.16)) {
           const sx = (cx + hash2i(cx, cz, 401)) * innerStep
           const sz = (cz + hash2i(cx, cz, 409)) * innerStep
-          const sy = this.heightAt(sx, sz)
-          if (!this.onPaving(sx, sz, year)) pushSpike(sx, sy, sz, 0.82 + hash2i(cx, cz, 419) * 0.62, h0 * Math.PI * 2, (h0 - 0.5) * 0.14, (patch - 0.5) * 0.14, hash2i(cx, cz, 421))
+          if (!this.onPaving(sx, sz, year)) {
+            let sy = this.heightAt(sx, sz)
+            let ok = true
+            if (inRuin && this.walkSurface) {
+              const ws = this.walkSurface.sample(sx, sz, year, sy, false)
+              if (ws.blocked || ws.y > sy + 2.2) ok = false
+              else sy = ws.y
+            }
+            if (ok) pushSpike(sx, sy, sz, 0.65 + hash2i(cx, cz, 419) * 0.42, h0 * Math.PI * 2, (h0 - 0.5) * 0.14, (patch - 0.5) * 0.14, hash2i(cx, cz, 421))
+          }
         }
 
         // Fluffy Villa Rustica painterly brush-leaf shrubs dotted organically across gardens, forest edges & hillsides!
@@ -1182,7 +1231,7 @@ export class CityLivingNatureLayer {
         const r1 = hash2i(cx, cz, 601), r2 = hash2i(cx, cz, 607)
         const gx = (cx + r1) * outerStep, gz = (cz + r2) * outerStep
         if (this.onPaving(gx, gz, year)) continue
-        pushGrass(gx, this.heightAt(gx, gz), gz, 1.55 + r1 * 0.75, 1.20 + r2 * 0.70, r1 * Math.PI * 2, r2, r1)
+        pushGrass(gx, this.heightAt(gx, gz), gz, 0.95 + r1 * 0.45, 0.85 + r2 * 0.42, r1 * Math.PI * 2, r2, r1)
       }
     }
 
@@ -1426,7 +1475,7 @@ export class CityLivingNatureLayer {
 
             const ageFrac = ny / Math.max(1.0, maxClimb)
             // Root-bushiness to bare-shoot decay (Artboard 07 V04!): lush foliage low/mid, airy twigs at exploratory tips!
-            const leavesThisSeg = Math.max(1, Math.round((4.2 - ageFrac * 2.2) * lodScale))
+            const leavesThisSeg = Math.max(2, Math.round((5.8 - ageFrac * 2.6) * lodScale))
             for (let li = 0; li < leavesThisSeg; li++) {
               const t = (li + 0.3 + rng() * 0.4) / leavesThisSeg
               const lx = pA.x + (pB.x - pA.x) * t + panel.nx * (0.018 + rng() * 0.038)
@@ -1437,7 +1486,7 @@ export class CityLivingNatureLayer {
               const ldx = panel.tx * sideSign * spread + panel.nx * (0.20 + rng() * 0.25)
               const ldy = (rng() - 0.55) * 0.95
               const ldz = panel.tz * sideSign * spread + panel.nz * (0.20 + rng() * 0.25)
-              const lSize = (0.17 + rng() * 0.10) * (1.14 - 0.26 * ageFrac)
+              const lSize = (0.12 + rng() * 0.08) * (1.12 - 0.24 * ageFrac)
               pushLeaf(lx, ly, lz, ldx, ldy, ldz, panel.nx, 0.24 + rng() * 0.22, panel.nz, lSize, ageFrac, rng)
             }
 
@@ -1753,6 +1802,7 @@ export class CityLivingNatureLayer {
       shader.uniforms['uTime'] = cityUniforms.uTime
       shader.uniforms['uSunDir'] = cityUniforms.uSunDir
       shader.uniforms['uSunColor'] = cityUniforms.uSunColor
+      shader.uniforms['uNight'] = cityUniforms.uNight
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
@@ -1822,6 +1872,7 @@ export class CityLivingNatureLayer {
           varying float vGustHighlight;
           uniform vec3 uSunDir;
           uniform vec3 uSunColor;
+          uniform float uNight;
           ${GLSL_WIND_NOISE}
           `,
         )
@@ -1833,17 +1884,17 @@ export class CityLivingNatureLayer {
           float m2 = gNoise2(vGrassWorld.xz * 0.65);
           float patchTone = smoothstep(0.24, 0.78, m1 * 0.65 + m2 * 0.35);
 
-          vec3 rootLush = vec3(0.20, 0.38, 0.13);
-          vec3 rootWarm = vec3(0.34, 0.46, 0.16);
+          vec3 rootLush = vec3(0.16, 0.31, 0.14);
+          vec3 rootWarm = vec3(0.26, 0.38, 0.17);
           vec3 rootCol = mix(rootLush, rootWarm, patchTone);
 
-          vec3 tipEmerald = vec3(0.37, 0.58, 0.19);
-          vec3 tipGolden = vec3(0.60, 0.67, 0.24);
-          vec3 tipStraw = vec3(0.68, 0.65, 0.28);
+          vec3 tipEmerald = vec3(0.28, 0.46, 0.21);
+          vec3 tipGolden = vec3(0.42, 0.49, 0.24);
+          vec3 tipStraw = vec3(0.50, 0.48, 0.27);
           vec3 tipCol = mix(tipEmerald, tipGolden, clamp(patchTone * 0.65 + vTuftHue * 0.45, 0.0, 1.0));
-          tipCol = mix(tipCol, tipStraw, smoothstep(0.78, 0.98, vTuftHue) * 0.55);
-          tipCol += vec3(0.08, 0.09, 0.04) * vGustHighlight * vBladeH;
-          diffuseColor.rgb = mix(rootCol, tipCol, pow(max(vBladeH, 1e-4), 0.76));
+          tipCol = mix(tipCol, tipStraw, smoothstep(0.78, 0.98, vTuftHue) * 0.48);
+          tipCol += vec3(0.05, 0.06, 0.03) * vGustHighlight * vBladeH;
+          diffuseColor.rgb = mix(rootCol, tipCol, pow(max(vBladeH, 1e-4), 0.78));
           `,
         )
         .replace(
@@ -1860,13 +1911,14 @@ export class CityLivingNatureLayer {
           vec3 toCamG = cameraPosition - vGrassWorld;
           vec3 viewDirW = length(toCamG) > 1e-4 ? (toCamG / length(toCamG)) : vec3(0.0, 1.0, 0.0);
           vec3 sunG = length(uSunDir) > 1e-4 ? normalize(uSunDir) : vec3(0.0, 1.0, 0.0);
-          float backSun = pow(max(1e-5, clamp(dot(-viewDirW, sunG), 0.0, 1.0)), 2.8) * vBladeH;
-          gl_FragColor.rgb += uSunColor * backSun * 0.18;
+          float dayGateG = 1.0 - smoothstep(0.10, 0.55, uNight);
+          float backSun = pow(max(1e-5, clamp(dot(-viewDirW, sunG), 0.0, 1.0)), 2.8) * vBladeH * dayGateG;
+          gl_FragColor.rgb += uSunColor * backSun * 0.12;
           gl_FragColor.a = 0.25;
           `,
         )
     }
-    mat.customProgramCacheKey = () => 'tg-city-living-grass-v2'
+    mat.customProgramCacheKey = () => 'tg-city-living-grass-v3'
     return mat
   }
 
@@ -2057,6 +2109,7 @@ export class CityLivingNatureLayer {
       shader.uniforms['uTime'] = cityUniforms.uTime
       shader.uniforms['uSunDir'] = cityUniforms.uSunDir
       shader.uniforms['uSunColor'] = cityUniforms.uSunColor
+      shader.uniforms['uNight'] = cityUniforms.uNight
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
@@ -2105,6 +2158,7 @@ export class CityLivingNatureLayer {
           varying vec3 vIvySoftViewN;
           uniform vec3 uSunDir;
           uniform vec3 uSunColor;
+          uniform float uNight;
           `,
         )
         .replace(
@@ -2112,7 +2166,7 @@ export class CityLivingNatureLayer {
           /* glsl */ `
           #include <color_fragment>
           vec3 leafCol = vIvyCol;
-          float petioleAO = mix(0.70, 1.0, smoothstep(0.0, 0.25, vLeafUv.y));
+          float petioleAO = mix(0.68, 1.0, smoothstep(0.0, 0.28, vLeafUv.y));
           leafCol *= petioleAO;
           float dxLeaf = abs(vLeafUv.x - 0.5);
           float midVein = (1.0 - smoothstep(0.0, 0.035, dxLeaf)) * (1.0 - vLeafUv.y * 0.7);
@@ -2120,10 +2174,11 @@ export class CityLivingNatureLayer {
           float latDist = abs(vLeafUv.y - (0.14 + tLat * 0.21)) * 0.92;
           float latVein = (1.0 - smoothstep(0.0, 0.025, latDist)) * smoothstep(0.015, 0.075, dxLeaf) * (1.0 - tLat * 0.72) * step(dxLeaf, 0.50);
           float veinMask = clamp(midVein + latVein * 0.72, 0.0, 1.0);
-          vec3 veinTint = mix(leafCol * 1.32, vec3(0.48, 0.56, 0.28), 0.36);
-          leafCol = mix(leafCol, veinTint, veinMask * 0.48);
+          // Rich chlorophyll leaf veins (never pale grey paper lines)
+          vec3 veinTint = mix(leafCol * 1.18, vec3(0.22, 0.34, 0.16), 0.26);
+          leafCol = mix(leafCol, veinTint, veinMask * 0.38);
           float marginGlow = smoothstep(0.28, 0.50, dxLeaf + max(0.0, vLeafUv.y - 0.56) * 0.45);
-          leafCol *= (1.0 + marginGlow * 0.06);
+          leafCol *= (1.0 + marginGlow * 0.04);
           diffuseColor.rgb = leafCol;
           `,
         )
@@ -2142,13 +2197,14 @@ export class CityLivingNatureLayer {
           vec3 toCamI = cameraPosition - vIvyWorld;
           vec3 vDir = length(toCamI) > 1e-4 ? (toCamI / length(toCamI)) : vec3(0.0, 1.0, 0.0);
           vec3 sunI = length(uSunDir) > 1e-4 ? normalize(uSunDir) : vec3(0.0, 1.0, 0.0);
-          float sss = pow(max(1e-5, clamp(dot(-vDir, sunI), 0.0, 1.0)), 2.4) * (0.45 + 0.55 * vLeafUv.y);
-          gl_FragColor.rgb += uSunColor * sss * 0.18;
+          float dayGateI = 1.0 - smoothstep(0.10, 0.55, uNight);
+          float sss = pow(max(1e-5, clamp(dot(-vDir, sunI), 0.0, 1.0)), 2.6) * (0.45 + 0.55 * vLeafUv.y) * dayGateI;
+          gl_FragColor.rgb += uSunColor * sss * 0.11;
           gl_FragColor.a = 0.25;
           `,
         )
     }
-    mat.customProgramCacheKey = () => 'tg-city-living-ivy-leaf-v2'
+    mat.customProgramCacheKey = () => 'tg-city-living-ivy-leaf-v3'
     return mat
   }
 
@@ -2163,6 +2219,7 @@ export class CityLivingNatureLayer {
       shader.uniforms['uTime'] = cityUniforms.uTime
       shader.uniforms['uSunDir'] = cityUniforms.uSunDir
       shader.uniforms['uSunColor'] = cityUniforms.uSunColor
+      shader.uniforms['uNight'] = cityUniforms.uNight
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
@@ -2209,6 +2266,7 @@ export class CityLivingNatureLayer {
           varying vec3 vBlossomSoftN;
           uniform vec3 uSunDir;
           uniform vec3 uSunColor;
+          uniform float uNight;
           `,
         )
         .replace(
@@ -2238,13 +2296,14 @@ export class CityLivingNatureLayer {
           vec3 toCamB = cameraPosition - vBlossomWorld;
           vec3 vDir = length(toCamB) > 1e-4 ? (toCamB / length(toCamB)) : vec3(0.0, 1.0, 0.0);
           vec3 sunB = length(uSunDir) > 1e-4 ? normalize(uSunDir) : vec3(0.0, 1.0, 0.0);
-          float sss = pow(max(1e-5, clamp(dot(-vDir, sunB), 0.0, 1.0)), 2.4);
-          gl_FragColor.rgb += uSunColor * sss * 0.20;
+          float dayGateB = 1.0 - smoothstep(0.10, 0.55, uNight);
+          float sss = pow(max(1e-5, clamp(dot(-vDir, sunB), 0.0, 1.0)), 2.4) * dayGateB;
+          gl_FragColor.rgb += uSunColor * sss * 0.12;
           gl_FragColor.a = 0.25;
           `,
         )
     }
-    mat.customProgramCacheKey = () => 'tg-city-living-ivy-blossom-v2'
+    mat.customProgramCacheKey = () => 'tg-city-living-ivy-blossom-v3'
     return mat
   }
 
@@ -2359,30 +2418,33 @@ export class CityLivingNatureLayer {
 
           float ndl = dot(N, L) * 0.5 + 0.5;
           float topBias = clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
-          float leafStroke = (tex.r - 0.72) * 0.55;
-          float lightFactor = clamp((ndl * 0.70 + topBias * 0.30) * mix(0.74, 1.06, vOuterShell) + leafStroke * 0.32, 0.0, 1.0);
+          float leafStroke = (tex.r - 0.72) * 0.72;
+          float leafDepth = mix(0.72, 1.08, smoothstep(0.42, 0.96, tex.r));
+          float lightFactor = clamp((ndl * 0.68 + topBias * 0.32) * mix(0.68, 1.04, vOuterShell) + leafStroke * 0.44, 0.0, 1.0);
 
           vec3 col = mix(vColShade, vColMid, smoothstep(0.10, 0.58, lightFactor));
-          col = mix(col, vColLit, smoothstep(0.52, 0.94, lightFactor));
-          // gouache greens: the yellow a green carries over its blue moves out of red and into blue, lime to sage
-          // (the same shift as the tree and prop foliage in tinyGladeCityMaterials; blossom and autumn pass untouched)
-          {
-            float leafYellow = max(0.0, min(col.r, col.g) - col.b) * smoothstep(-0.03, 0.05, col.g - col.r);
-            col += vec3(-0.26, -0.08, 0.40) * leafYellow;
-          }
+          col = mix(col, vColLit, smoothstep(0.54, 0.95, lightFactor));
+          col *= leafDepth;
 
           float duskDim = smoothstep(0.35, 2.2, uSunIntensity);
-          float dayExposure = mix(0.24, 0.94, duskDim);
+          // Grounded exposure so unshadowed roadside shrubs stay rich & quiet inside shaded lanes (never glowing pastel lime!)
+          float dayExposure = mix(0.20, 0.76, duskDim);
           vec3 envTint = mix(
-            uSkyColor * 0.92,
-            mix(vec3(1.0), uSunColor * 1.08, 0.44),
-            smoothstep(0.25, 0.85, lightFactor) * duskDim
+            uSkyColor * 0.88,
+            mix(vec3(0.96), uSunColor * 1.02, 0.30),
+            smoothstep(0.28, 0.88, lightFactor) * duskDim
           );
-          col *= envTint * dayExposure * mix(0.78, 1.04, smoothstep(0.16, 0.92, vOuterShell));
+          col *= envTint * dayExposure * mix(0.66, 1.02, smoothstep(0.14, 0.92, vOuterShell)) * mix(0.80, 1.0, topBias);
+
+          // Apply sage shift AFTER warm sunlight tinting so low golden sun never pushes green crowns back into lime!
+          {
+            float leafYellow = max(0.0, min(col.r, col.g) - col.b) * smoothstep(-0.02, 0.05, col.g - col.r);
+            col += vec3(-0.30, -0.08, 0.42) * leafYellow;
+          }
 
           float backDot = max(1e-5, clamp(dot(-V, L), 0.0, 1.0));
-          float backScatter = pow(backDot, 2.6) * smoothstep(0.35, 0.98, vOuterShell);
-          col += uSunColor * backScatter * 0.20 * duskDim;
+          float backScatter = pow(backDot, 3.0) * smoothstep(0.40, 0.98, vOuterShell);
+          col += uSunColor * backScatter * 0.08 * duskDim;
 
           float dist = vLen;
           float fogF = smoothstep(260.0, 3200.0, dist) * 0.65;

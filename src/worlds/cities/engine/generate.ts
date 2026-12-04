@@ -993,7 +993,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       feather: g.kind === 'marsh' ? 28 : g.kind === 'meadow' ? 22 : (g.kind === 'garden' || g.kind === 'cemetery') ? 18 : 14,
     })
     const area = Math.abs(polygonArea(pts))
-    const density = ({ forest: 1 / 140, grove: 1 / 150, park: 1 / 300, garden: isRomanHorti ? 1 / 390 : 1 / 280, orchard: 1 / 90, vineyard: 0, field: 0, meadow: 1 / 2500, pasture: 1 / 3000, marsh: 1 / 480, scrub: 1 / 500, cemetery: 1 / 260 } as Record<string, number>)[g.kind] ?? 1 / 400
+    const density = ({ forest: 1 / 140, grove: 1 / 150, park: 1 / 300, garden: isRomanHorti ? 1 / 390 : 1 / 280, orchard: 1 / 90, vineyard: 0, field: 0, meadow: 1 / 2500, pasture: 1 / 3000, marsh: 1 / 2400, scrub: 1 / 500, cemetery: 1 / 260 } as Record<string, number>)[g.kind] ?? 1 / 400
     const kinds: TreeKind[] = g.trees?.length
       ? g.trees
       : isRomanHorti
@@ -1160,9 +1160,9 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
         cover.coverLine([tombNodes[ti - 1], tombNodes[ti]], 3.4, '#d2c4a6', life, 5, GroundSurface.Gravel)
       }
     }
-    // Natural shallow gleaming reed-ponds inside large marsh basins (`a5-forum-marsh`, `a5-palus-caprae`)
-    if (g.kind === 'marsh' && area > 10000) {
-      const poolCount = Math.min(3, Math.max(1, Math.round(area / 28000)))
+    // Natural shallow gleaming reed-ponds inside marsh basins (`a5-forum-marsh`, `a5-palus-caprae`)
+    if (g.kind === 'marsh' && area > 5000) {
+      const poolCount = Math.min(5, Math.max(2, Math.round(area / 14000)))
       for (let pi = 0; pi < poolCount; pi++) {
         const q = rotateV([grng.range(-box.L * 0.24, box.L * 0.24), grng.range(-box.W * 0.24, box.W * 0.24)], box.rot)
         const pc: V2 = [box.c[0] + q[0], box.c[1] + q[1]]
@@ -1698,9 +1698,14 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     pushAll(houseWalls, out.walls)
     pushAll(housePlants, out.plants)
     pushAll(smokeList, out.smoke)
-    // the yards' trees: fruit trees in a northern garden, the era's trees in a big one
+    // the yards' trees: fruit trees in a northern garden, the era's trees in a big one (never inside paved streets or lanes!)
     for (const t of out.trees) {
       if (treeList.length >= MAX_TREES) break
+      const p: V2 = [t.x, t.z]
+      const hitsRoad =
+        obstacles.at(p).some(o => (o.kind === 'street' || o.kind === 'landmark' || o.kind === 'building') && o.life.to > t.from && o.life.begun < t.to) ||
+        laneIndex.at(p).some(o => o.life.to > t.from && o.life.begun < t.to)
+      if (hitsRoad) continue
       const kind = t.fruit && biomeName !== 'desert' ? (biomeName === 'mediterranean' ? drng.pick(['olive', 'fig', 'citrus'] as const) : 'apple')
         : drng.pick(era.trees?.length ? era.trees : biome.trees)
       treeList.push({ kind, x: t.x, y: ground.height(t.x, t.z), z: t.z, s: t.s, r: drng() * Math.PI * 2, from: t.from, to: t.to })
@@ -1791,7 +1796,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     lots.push(lot)
     lotIndex.add(lot)
     lotDistrict.push(di)
-    if (((lots.length * 2654435761) >>> 0) % 10 < 5) {
+    if (((lots.length * 2654435761) >>> 0) % 10 < 1) {
       const sy = ground.height(lot.c[0], lot.c[1]) + lot.floors * 3.3 + 0.6
       smokeList.push(lot.c[0] + lot.w * 0.2, sy, lot.c[1] + lot.d * 0.2, lot.life.from, lot.life.to)
     }
@@ -1825,11 +1830,19 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
   // the open ground among the houses: kitchen gardens, orchards, work yards, wharves, car parks (gaps.ts)
   const gaps = fillGaps({
     lots, lotCulture: i => districts[lotDistrict[i]]?.culture ?? era.culture, lotUse: i => districts[lotDistrict[i]]?.d.use ?? 'residential',
-    obstacles, ground, waters, radius, seed, w0, w1, biome: biomeName, eraTrees: era.trees?.length ? era.trees : biome.trees,
+    obstacles, laneIndex, ground, waters, radius, seed, w0, w1, biome: biomeName, eraTrees: era.trees?.length ? era.trees : biome.trees,
   })
   pushAll(solids, gaps.solids)
   pushAll(propSpots, gaps.spots)
-  for (const t of gaps.trees) if (treeList.length < MAX_TREES) treeList.push(t)
+  for (const t of gaps.trees) {
+    if (treeList.length >= MAX_TREES) break
+    const p: V2 = [t.x, t.z]
+    if (
+      obstacles.at(p).some(o => (o.kind === 'street' || o.kind === 'landmark' || o.kind === 'building') && o.life.to > t.from && o.life.begun < t.to) ||
+      laneIndex.at(p).some(o => o.life.to > t.from && o.life.begun < t.to)
+    ) continue
+    treeList.push(t)
+  }
 
   // plane trees round the agoras and the gymnasia (Kimon planted the Agora's, Plutarch says; the Academy and the Lyceum
   // were groves), and round the squares of the 19th-century city

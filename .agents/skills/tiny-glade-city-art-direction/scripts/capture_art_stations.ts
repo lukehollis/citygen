@@ -130,8 +130,10 @@ for (const [year, list] of byYear) {
   await send('Page.navigate', { url: `${base}${file.route}?year=${year}&hour=${list[0].hour}&freeze=1&hud=0&labels=0` })
   await sleep(1500)
   await waitReady(Number(process.env.READY_MS ?? 180000))
+  await evaluate('window.__tgReview.setPaused(true)')
   await evaluate('window.__tgReview.setLabels(false)')
   for (const s of list) {
+    await evaluate('window.__tgReview.setPaused(true)')
     await evaluate(`window.__tgReview.setHour(${s.hour})`)
     const placed = s.cam
       ? await evaluate<boolean>(`(window.__tgReview.goto({ x: ${s.cam[0]}, z: ${s.cam[1]}, distance: ${s.cam[2]}, pitch: ${s.cam[3]}, heading: ${s.cam[4]} }), true)`)

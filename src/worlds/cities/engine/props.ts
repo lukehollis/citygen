@@ -16,7 +16,7 @@ import type { StreetLine } from './streets'
 import { ALWAYS, type Life } from './time'
 import type { Culture } from './types'
 import type { PropPolicy } from './urbanAtlas'
-import type { WalkSurfaceIndex } from './walkSurface'
+import { PROP_COLLIDERS, type WalkSurfaceIndex } from './walkSurface'
 
 export interface PropKind {
   file: string
@@ -72,7 +72,7 @@ export const PROP_KINDS: Record<string, PropKind> = {
   bench: { file: 'bench.glb', from: -ALWAYS, to: ALWAYS, scale: 0.92, view: 580, shadow: true },
   pump: { file: 'pump.glb', from: 1600, to: 1930, view: 500 },
   fountain: { file: 'fountain.glb', from: -312, to: 537, scale: 0.92, view: 840, shadow: true },
-  well: { file: 'period-well.glb', from: -ALWAYS, to: 1900, scale: 0.68, view: 660, shadow: true },
+  well: { file: 'period-well.glb', from: -600, to: 1900, scale: 0.68, view: 660, shadow: true },
   // markets and goods
   'stall-red': { file: 'stall-red.glb', from: 1100, to: ALWAYS, view: 900, shadow: true },
   'stall-blue': { file: 'stall-blue.glb', from: 1100, to: ALWAYS, view: 900, shadow: true },
@@ -323,7 +323,15 @@ export function placeProps(inp: PropInput): PropInstance[] {
     const u = key ? makeRng(hashString(key))() : rng()
     let n = 0
     for (const c of chain(opts, from, to, u)) {
-      out.push({ kind: c.id, x: p[0], y, z: p[1], s, r, from: c.from, to: c.to })
+      let py = y
+      if (inp.walkSurface && PROP_COLLIDERS[c.id]) {
+        const ws = inp.walkSurface.sample(p[0], p[1], (c.from + c.to) * 0.5)
+        if (ws.y > y + 0.16) {
+          if (ws.onStructure && !ws.walkable) continue
+          py = ws.y + 0.02
+        }
+      }
+      out.push({ kind: c.id, x: p[0], y: py, z: p[1], s, r, from: c.from, to: c.to })
       n++
     }
     return n
@@ -532,8 +540,19 @@ export function placeProps(inp: PropInput): PropInstance[] {
       filtered.push(o)
     }
     if (!filtered.length) return 0
+    // If a raised walkable architectural terrace/plaza sits above bare terrain here, seat the prop cleanly on the
+    // deck (never buried beneath a slab where WalkSurfaceBuilder.addProps would miss blocking the walkable surface!).
+    let placeY = y
+    if (inp.walkSurface) {
+      const sampleYr = (winFrom + winTo) * 0.5
+      const ws = inp.walkSurface.sample(p[0], p[1], sampleYr)
+      if (ws.onStructure && ws.y > y + 0.18) {
+        if (!ws.walkable) return 0
+        placeY = ws.y + 0.02
+      }
+    }
     const before = out.length
-    const n = put(filtered, life, p, y, r, s, key)
+    const n = put(filtered, life, p, placeY, r, s, key)
     if (n) {
       let maxR = radiusOf(footprint)
       for (let i = before; i < out.length; i++) {
@@ -836,16 +855,16 @@ export function placeProps(inp: PropInput): PropInstance[] {
         take(g)
         put(craneOpts, sq.life, g, deck, turn(out) + hr.range(-0.18, 0.18), 1, `${inp.seed}|quay-crane|${sq.c.join(',')}|${u}`)
       }
-      // Irregular working berth cargo clusters along the quay, densest near active cranes with open cart haul aisles
-      for (let u = -sq.L / 2 + 5; u < sq.L / 2 - 5; u += hr.range(5.2, 12.8)) {
-        const nearCrane = sq.quay.cranes.some(cu => Math.abs(cu - u) < 16)
-        const activity = nearCrane ? 0.82 : 0.36
+      // Irregular working berth & central work-yard cargo clusters along the quay, densest near active cranes
+      for (let u = -sq.L / 2 + 5; u < sq.L / 2 - 5; u += hr.range(4.4, 9.8)) {
+        const nearCrane = sq.quay.cranes.some(cu => Math.abs(cu - u) < 18)
+        const activity = nearCrane ? 0.90 : 0.64
         if (!hr.chance(activity)) continue
-        const clusterN = nearCrane ? hr.int(2, 4) : hr.int(1, 2)
-        const baseV = sq.quay.edge - hr.range(3.0, 8.2)
+        const clusterN = nearCrane ? hr.int(3, 5) : hr.int(2, 4)
+        const baseV = sq.quay.edge - hr.range(3.0, 14.5)
         for (let k = 0; k < clusterN; k++) {
-          const g = at(u + hr.range(-3.2, 3.2), baseV + hr.range(-1.9, 1.9))
-          if (!free(g, 2.5)) continue
+          const g = at(u + hr.range(-3.6, 3.6), baseV + hr.range(-2.8, 2.8))
+          if (!free(g, 2.3)) continue
           take(g)
           goods += put(
             cargo,
@@ -853,16 +872,34 @@ export function placeProps(inp: PropInput): PropInstance[] {
             g,
             deck,
             turn(along) + hr.range(-0.65, 0.65),
-            hr.range(0.86, 1.16),
+            hr.range(0.90, 1.22),
             `${inp.seed}|quay-goods|${sq.c.join(',')}|${u.toFixed(1)}|${k}`,
           )
         }
-        if (culture === 'roman' && carts.n < LIMIT.traffic && hr.chance(nearCrane ? 0.28 : 0.12)) {
-          const cart = at(u + hr.range(-2.2, 2.2), sq.quay.yard + hr.range(-1.1, 1.1))
-          if (free(cart, 4.4)) {
+        // Secondary stacked work-yard cargo pocket deeper back toward the horrea apron
+        if (hr.chance(0.55)) {
+          const yardV = sq.quay.yard + hr.range(-4.5, 4.5)
+          for (let k = 0; k < hr.int(2, 3); k++) {
+            const g = at(u + hr.range(-3.2, 3.2), yardV + hr.range(-2.2, 2.2))
+            if (!free(g, 2.6)) continue
+            take(g)
+            goods += put(
+              cargo,
+              sq.life,
+              g,
+              deck,
+              turn(along) + hr.range(-0.7, 0.7),
+              hr.range(0.92, 1.20),
+              `${inp.seed}|quay-yard-goods|${sq.c.join(',')}|${u.toFixed(1)}|${k}`,
+            )
+          }
+        }
+        if (culture === 'roman' && carts.n < LIMIT.traffic && hr.chance(nearCrane ? 0.36 : 0.18)) {
+          const cart = at(u + hr.range(-2.2, 2.2), sq.quay.yard + hr.range(-1.4, 1.4))
+          if (free(cart, 4.2)) {
             take(cart)
-            const yardOpts: Option[] = hr.chance(0.32)
-              ? [{ id: 'sculptor-mason-yard', w: 1.8 }, { id: 'harbor-cargo-stack', w: 2.2 }, { id: 'legionary-watchpost', w: 0.9 }]
+            const yardOpts: Option[] = hr.chance(0.36)
+              ? [{ id: 'sculptor-mason-yard', w: 1.8 }, { id: 'harbor-cargo-stack', w: 2.6 }, { id: 'legionary-watchpost', w: 0.9 }]
               : [{ id: 'handcart', from: -500, to: 500, w: 2 }, { id: 'ox-cart', from: -600, to: 600, w: 1.4 }, { id: 'covered-wagon', from: -500, to: 1900, w: 0.9 }]
             carts.n += put(
               yardOpts,
@@ -1885,7 +1922,9 @@ export function placeProps(inp: PropInput): PropInstance[] {
         // Major civic buildings, Christian church basilicas (zero pagan braziers/taverns!), palaces (serene aprons!), baths, markets & warehouses!
         const isChurch = sq.type === 'basilica' && isChristianBasilica({ id: sq.id ?? '', name: sq.name ?? '', type: sq.type })
         const isPalace = sq.type === 'palace'
-        const hasCommerce = !isChurch && !isPalace && ['portico', 'basilica', 'market', 'warehouse'].includes(sq.type)
+        // Ceremonial forum basilicas (Julia, Aemilia, Ulpia, Maxentius) stay strictly civic — zero commercial stalls spilling onto the Forum!
+        const isForumBasilica = sq.type === 'basilica' && /basilica-(julia|aemilia|ulpia|maxentius)|a-basilica|a3-basilica|a4-basilica/i.test(`${sq.id ?? ''} ${sq.name ?? ''}`)
+        const hasCommerce = !isChurch && !isPalace && !isForumBasilica && ['portico', 'market', 'warehouse'].includes(sq.type)
         const isWarehouse = sq.type === 'warehouse'
         const churchEdgeKit: Option[] = [
           { id: 'urn-olive', w: 2.4 },
@@ -2084,13 +2123,12 @@ export function placeProps(inp: PropInput): PropInstance[] {
         forum_approach: [
           { id: 'pergola-exedra', w: 2.2 },
           { id: 'plaza-tree-planter', w: 2.2 },
-          { id: 'plaza-fountain', w: 1.5 },
+          { id: 'plaza-fountain', w: 1.6 },
           { id: 'roman-garden-bed', w: 1.8 },
-          { id: 'civic-monument-cluster', w: 1.6 },
-          { id: 'market-pavilion', w: 1.5 },
-          { id: 'herbalist-apothecary-stall', w: 1.4 },
-          { id: 'tavern-cluster', w: 1.2 },
-          { id: 'sculptor-mason-yard', w: 0.9 },
+          { id: 'civic-monument-cluster', w: 2.4 },
+          { id: 'exedra-bench', w: 1.8 },
+          { id: 'flower-bed-stone', w: 1.5 },
+          { id: 'brazier-tripod', w: 1.4 },
         ],
         market_fish: [
           { id: 'fishmonger-butcher-stall', w: 4.2 },
@@ -2148,11 +2186,12 @@ export function placeProps(inp: PropInput): PropInstance[] {
           { id: 'plaza-fountain', w: 1.1 },
         ],
         guild_gold_bankers: [
-          { id: 'market-pavilion', w: 2.8 },
-          { id: 'herbalist-apothecary-stall', w: 2.2 },
-          { id: 'civic-monument-cluster', w: 1.8 },
-          { id: 'pergola-exedra', w: 1.8 },
-          { id: 'plaza-tree-planter', w: 1.5 },
+          { id: 'civic-monument-cluster', w: 2.4 },
+          { id: 'pergola-exedra', w: 2.2 },
+          { id: 'exedra-bench', w: 1.8 },
+          { id: 'plaza-tree-planter', w: 1.6 },
+          { id: 'flower-bed-stone', w: 1.4 },
+          { id: 'brazier-tripod', w: 1.2 },
         ],
         guild_bronze_crafts: [
           { id: 'smithy-forge-stall', w: 3.2 },
@@ -2220,12 +2259,12 @@ export function placeProps(inp: PropInput): PropInstance[] {
           { id: 'tavern-cluster', w: 1.2 },
         ],
         civic_archive_scribes: [
-          { id: 'civic-monument-cluster', w: 2.4 },
-          { id: 'pergola-exedra', w: 2.2 },
+          { id: 'civic-monument-cluster', w: 2.6 },
+          { id: 'pergola-exedra', w: 2.4 },
           { id: 'plaza-tree-planter', w: 2.0 },
-          { id: 'herbalist-apothecary-stall', w: 1.6 },
-          { id: 'market-pavilion', w: 1.4 },
-          { id: 'plaza-fountain', w: 1.3 },
+          { id: 'exedra-bench', w: 1.8 },
+          { id: 'plaza-fountain', w: 1.4 },
+          { id: 'flower-bed-stone', w: 1.4 },
         ],
         port_marble_cargo: [
           { id: 'harbor-cargo-stack', w: 3.8 },
@@ -2573,7 +2612,7 @@ export function placeProps(inp: PropInput): PropInstance[] {
     const corner = (i: number): V2 => at((i === 0 || i === 3 ? -1 : 1) * pc.w / 2, (i < 2 ? -1 : 1) * pc.d / 2)
     // Natural Mediterranean hillside borders: soft organic broken hedgerows & occasional low dry-stone wall runs
     // along 1-2 contour edges — NEVER rigid 4-cornered wireframe rectangles stamped randomly over open hills!
-    const fenced = pc.kind === 'pasture' ? 0.28 : pc.kind === 'olive' || pc.kind === 'orchard' || pc.kind === 'vineyard' ? 0.22 : 0
+    const fenced = pc.kind === 'pasture' ? 0.30 : pc.kind === 'olive' || pc.kind === 'orchard' || pc.kind === 'vineyard' ? 0.24 : pc.kind === 'field' ? 0.22 : 0
     if (fenceN < LIMIT.fences && pr.chance(fenced)) {
       const startEdge = pr.int(0, 3)
       const edgeCount = pr.chance(0.55) ? 1 : 2
@@ -2591,9 +2630,9 @@ export function placeProps(inp: PropInput): PropInstance[] {
         }
       }
     }
-    if (pc.kind === 'pasture' && herdN < LIMIT.herds) {
-      // a flock or a herd, grazing in a loose group or two
-      const n = Math.max(3, Math.min(22, Math.round((pc.w * pc.d) / 420)))
+    if ((pc.kind === 'pasture' || (pc.kind === 'field' && pr.chance(0.18))) && herdN < LIMIT.herds) {
+      // a flock or a herd, grazing on pastures or fallow arable stubble
+      const n = Math.max(4, Math.min(22, Math.round((pc.w * pc.d) / 420)))
       const groups = pr.chance(0.4) ? 2 : 1
       for (let g = 0; g < groups; g++) {
         const gc = [pr.range(-pc.w / 3, pc.w / 3), pr.range(-pc.d / 3, pc.d / 3)]
@@ -2605,11 +2644,13 @@ export function placeProps(inp: PropInput): PropInstance[] {
           herdN += put(herdOpts, { ...pc.life, to: Math.min(pc.life.to, l.to) }, p, ground.height(p[0], p[1]), pr() * Math.PI * 2, pr.range(0.9, 1.08), ukey)
         }
       }
-    } else if (pc.kind === 'field' && pr.chance(0.35)) {
-      for (let i = 0, n = pr.int(1, 3); i < n; i++) {
-        const p = at(pr.range(-pc.w / 3, pc.w / 3), pr.range(-pc.d / 3, pc.d / 3))
+    } else if (pc.kind === 'field' && pr.chance(0.58)) {
+      // Clustered hayricks & harvest stacks clearly readable at 300 m
+      const rickC: V2 = [pr.range(-pc.w / 3, pc.w / 3), pr.range(-pc.d / 3, pc.d / 3)]
+      for (let i = 0, n = pr.int(2, 4); i < n; i++) {
+        const p = at(rickC[0] + pr.range(-7, 7), rickC[1] + pr.range(-6, 6))
         const l = inp.lifeAt(p)
-        if (l) put([{ id: 'haystack', from: preContact }], { ...pc.life, to: Math.min(pc.life.to, l.to) }, p, ground.height(p[0], p[1]) - 0.1, pr() * 6.28, pr.range(0.8, 1.15))
+        if (l) put([{ id: 'haystack', from: preContact }], { ...pc.life, to: Math.min(pc.life.to, l.to) }, p, ground.height(p[0], p[1]) - 0.1, pr() * 6.28, pr.range(1.25, 1.85))
       }
     }
   }
@@ -2629,9 +2670,9 @@ export function placeProps(inp: PropInput): PropInstance[] {
   let farms = 0
   for (const [pi, pc] of parcels.entries()) {
     if (farms >= LIMIT.farms) break
-    // (on the pastures, and among the fields in the irrigated lands and China, where little land was left to grazing)
+    // Enable authentic Roman villae rusticae / farmsteads, barns, tracks & paddocks on arable Italian fields too!
     const arable = pc.kind === 'field' || pc.kind === 'paddy'
-    if (pc.kind !== 'pasture' && pc.kind !== 'meadow' && !(arable && (dry || region === 'china' || region === 'mexico' || region === 'japan'))) continue
+    if (pc.kind !== 'pasture' && pc.kind !== 'meadow' && !(arable && (dry || region === 'italy' || region === 'china' || region === 'mexico' || region === 'japan'))) continue
     const core = Math.hypot(...pc.c) / R
     if (core > 1.7 || pc.w < 50 || pc.d < 34) continue
     if (culture === 'prehistoric' && core < 0.22) continue
@@ -2643,9 +2684,10 @@ export function placeProps(inp: PropInput): PropInstance[] {
     const at = (u: number, v: number): V2 => { const uu = end * (pc.w / 2 - u), vv = v; return [pc.c[0] + uu * cs - vv * sn, pc.c[1] + uu * sn + vv * cs] }
     // (laid out tight round the yard, as the comparanda's farms are: the house and the barn facing each other across
     // it, the gardens and the orchard behind the house, the hay by the barn)
+    const isPrehistoric = culture === 'prehistoric'
     const spots: [string, Option[], number, number, number][] = [
       ['house', houseOpts, 10, -8, 0],
-      ['yard', [{ id: 'farmyard' }], 17, 0, 0],
+      ['yard', isPrehistoric ? [{ id: 'logs' }] : [{ id: 'farmyard' }], 17, 0, 0],
       ['barn', barnOpts, 22, 9, Math.PI / 2],
       ['garden', [{ id: 'kitchen-garden' }], 5, 9, Math.PI / 2],
       ['garden2', [{ id: 'kitchen-garden' }], 12, 13.5, 0],
@@ -2655,11 +2697,11 @@ export function placeProps(inp: PropInput): PropInstance[] {
       ['hens', [{ id: 'hens' }, ...(region === 'mexico' ? [{ id: 'turkeys', w: 2 }] : [])], 14, -1, 0],
       ['dog', [{ id: 'dog' }], 17, -3, 1],
       ['logs', dry ? [{ id: null }] : [{ id: 'logs' }], 4, -6, 0],
-      ['line', [{ id: dry || region === 'italy' ? 'linen-line' : 'washing-line' }], 3, 1, Math.PI / 2],
+      ['line', isPrehistoric ? [{ id: 'jars' }] : [{ id: dry || region === 'italy' ? 'linen-line' : 'washing-line' }], 3, 1, Math.PI / 2],
       ['hay1', dry ? [{ id: null }] : [{ id: 'haystack', from: preContact }], 29, 13, 0],
       ['hay2', dry ? [{ id: null }] : [{ id: 'haystack', from: preContact }], 31, 5, 0],
       // (the shaduf on the Nile and the Euphrates; the Levant's farms drew on cisterns and wells)
-      ['extra', region === 'italy' || region === 'france' ? [{ id: 'dovecote' }] : region === 'levant' ? [{ id: 'well' }] : dry ? [{ id: 'shaduf' }] : [{ id: 'haystack', from: preContact }, { id: 'washing-line', w: 0.6 }], 24, 8, 0],
+      ['extra', isPrehistoric ? [{ id: 'haystack' }] : region === 'italy' || region === 'france' ? [{ id: 'dovecote' }] : region === 'levant' ? [{ id: 'well' }] : dry ? [{ id: 'shaduf' }] : [{ id: 'haystack', from: preContact }, { id: 'washing-line', w: 0.6 }], 24, 8, 0],
     ]
     // (a farm on level ground only: a yard on a slope floats)
     if ([[10, -8], [17, 0], [22, 9], [5, 9], [30, 8]].some(([u, v]) => { const q = at(u, v); return ground.slope(q[0], q[1]) > 0.1 })) continue
@@ -2814,20 +2856,38 @@ export function placeProps(inp: PropInput): PropInstance[] {
       }
     }
   }
-  // the parks, gardens & wetlands: lush Tiny Glade grass tufts/wildflowers in parks, lush reeds/moss cushions/bushes in marshes!
+  // the parks, gardens & wetlands: lush Tiny Glade grass tufts/wildflowers in parks; naturally clumped reeds/sedge/bushes in marshes
   for (const [i, pk] of inp.parks.entries()) {
     const box = orientedBox(pk.pts)
     const isMarsh = pk.kind === 'marsh'
-    const n = Math.min(isMarsh ? 260 : 420, Math.round((box.L * box.W) / (isMarsh ? 120 : 54)))
+    const n = Math.min(isMarsh ? 220 : 420, Math.round((box.L * box.W) / (isMarsh ? 130 : 54)))
     const cr = makeRng(hashString(`${inp.seed}|park${i}`))
+    if (isMarsh) {
+      // Natural wetland tufts grow in reed-beds & willow-edge clumps separated by open damp meadow/water clearings
+      const clusters = Math.max(4, Math.min(18, Math.round(n / 12)))
+      for (let cl = 0; cl < clusters && cover < LIMIT.cover; cl++) {
+        const cu = cr.range(-box.L * 0.44, box.L * 0.44), cv = cr.range(-box.W * 0.44, box.W * 0.44)
+        const cc: V2 = [box.c[0] + cu * Math.cos(box.rot) - cv * Math.sin(box.rot), box.c[1] + cu * Math.sin(box.rot) + cv * Math.cos(box.rot)]
+        if (!pointInPolygon(cc, pk.pts)) continue
+        const clumpR = cr.range(3.5, 9.5)
+        const members = cr.int(6, 15)
+        const marshKind = cr.chance(0.65) ? 'reeds' : cr.chance(0.55) ? 'bush' : 'moss-cushion'
+        for (let m = 0; m < members && cover < LIMIT.cover; m++) {
+          const ang = cr() * Math.PI * 2, rad = Math.sqrt(cr()) * clumpR
+          const p: V2 = [cc[0] + Math.cos(ang) * rad, cc[1] + Math.sin(ang) * rad]
+          if (!pointInPolygon(p, pk.pts)) continue
+          const opts = cr.chance(0.75) ? [{ id: marshKind }] : [{ id: 'reeds' }]
+          cover += put(opts, pk.life, p, ground.height(p[0], p[1]) - 0.12, cr() * 6.28, cr.range(0.68, 1.15))
+        }
+      }
+      continue
+    }
     for (let k = 0; k < n && cover < LIMIT.cover; k++) {
       const u = cr.range(-box.L / 2, box.L / 2), v = cr.range(-box.W / 2, box.W / 2)
       const p: V2 = [box.c[0] + u * Math.cos(box.rot) - v * Math.sin(box.rot), box.c[1] + u * Math.sin(box.rot) + v * Math.cos(box.rot)]
       if (!pointInPolygon(p, pk.pts)) continue
-      const opts = isMarsh
-        ? (cr.chance(0.58) ? [{ id: 'reeds' }] : cr.chance(0.55) ? [{ id: 'bush' }] : [{ id: 'moss-cushion' }])
-        : (cr.chance(0.14) ? [{ id: 'bush', w: 0.75 }, { id: 'bush-dry', w: 0.25 }] : cr.chance(0.24) ? flowerOpts : cr.chance(0.18) ? [{ id: 'moss-cushion' }] : tuftOpts)
-      cover += put(opts, pk.life, p, ground.height(p[0], p[1]) - (isMarsh ? 0.12 : 0.04), cr() * 6.28, cr.range(0.72, 1.18))
+      const opts = cr.chance(0.14) ? [{ id: 'bush', w: 0.75 }, { id: 'bush-dry', w: 0.25 }] : cr.chance(0.24) ? flowerOpts : cr.chance(0.18) ? [{ id: 'moss-cushion' }] : tuftOpts
+      cover += put(opts, pk.life, p, ground.height(p[0], p[1]) - 0.04, cr() * 6.28, cr.range(0.72, 1.18))
     }
   }
   // reeds & mossy bank cushions along riverbanks and lakes, skipping busy quays & bridge approaches
@@ -2889,7 +2949,10 @@ export function placeProps(inp: PropInput): PropInstance[] {
       continue
     }
     if (s.slot === 'earth') {
-      put([{ id: 'farmyard' }], s.life, [s.x, s.z], ground.height(s.x, s.z) - 0.03, s.r, 0.45)
+      // Never stamp flat polygonal brown octagon farmyard.glb mats inside Iron Age prehistoric villages
+      if (s.culture !== 'prehistoric' && inp.culture !== 'prehistoric') {
+        put([{ id: 'farmyard' }], s.life, [s.x, s.z], ground.height(s.x, s.z) - 0.03, s.r, 0.45)
+      }
       continue
     }
     if (s.slot === 'boat') {
@@ -2909,6 +2972,13 @@ export function placeProps(inp: PropInput): PropInstance[] {
     }
     const opts: Option[] = s.slot === 'hens' ? [{ id: 'hens' }, ...(region === 'mexico' ? [{ id: 'turkeys', w: 1.5 }] : []), { id: 'geese', w: 0.3 }]
       : s.slot === 'woodpile' ? [{ id: 'logs', to: woodTo }]
+      : s.culture === 'prehistoric' ? [
+          { id: 'logs', w: 2.6 },
+          { id: 'jars', w: 2.2 },
+          { id: 'sacks', w: 1.6 },
+          { id: 'haystack', w: 1.4 },
+          { id: 'fence-wattle', w: 1.8 },
+        ]
       : s.culture === 'roman' ? [
           { id: 'laundry-alley-line', w: 2.6 },
           { id: 'pergola-exedra', w: 1.6 },

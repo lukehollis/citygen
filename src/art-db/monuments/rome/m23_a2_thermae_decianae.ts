@@ -1213,10 +1213,10 @@ const SACK_LINENS = ["#d9c9a3", "#cdb98f", "#e0d2b0", "#c4ad80"] as const;
 function emporiumCargo(k: TgCityKit, mu: number, plan: { modW: number; horreaFront: number }, quayEdgeV: number, quayY: number, m: number): void {
   const v0 = plan.horreaFront + 6.8, v1 = quayEdgeV - 1.8;
   if (v1 - v0 < 4) return;
-  // Leave some bays open as cart-turning and customs clearings so the quay reads lived-in, never tiled
+  // Leave occasional cart-turning pockets while keeping the active river quay richly stocked
   const bayMode = (m * 7 + 3) % 5;
-  if (bayMode === 4 && k.rng() < 0.72) return;
-  const clusterCount = bayMode === 4 ? 1 : k.rng() < 0.45 ? 2 : 3;
+  if (bayMode === 4 && k.rng() < 0.25) return;
+  const clusterCount = bayMode === 4 ? 2 : k.rng() < 0.45 ? 3 : 4;
   const halfU = plan.modW * 0.36;
   for (let c = 0; c < clusterCount; c++) {
     const cu = mu + (k.rng() - 0.5) * 2 * halfU;
@@ -1307,16 +1307,27 @@ function emporiumHorreaFront(k: TgCityKit, ru: number, faceV: number, quayY: num
     const du = ru - rangeW / 2 + (b + 0.5) * bayW;
     if (b === mid) continue;
     const dw = Math.min(2.3, bayW * 0.5);
-    // the store door: a dark leaf in a brick reveal, a flat arch of radiating brick over it, a worn threshold
-    k.box(du, faceV + 0.05, quayY, dw, 0.12, doorH, "#2f241e", undefined, undefined, 0, true);
-    k.box(du, faceV + 0.1, quayY + doorH, dw + 0.5, 0.24, 0.42, shade(brick, 0.86), TG_SURF.opusTestaceum, undefined, 0, true);
-    k.box(du, faceV + 0.32, quayY, dw + 0.4, 0.62, 0.12, shade(trav, 0.96), TG_SURF.travertineAshlar, undefined, 0, true);
+    // Recessed paneled timber store double-door with stone jambs, iron cross-straps, brick flat arch & threshold
+    k.box(du, faceV + 0.03, quayY, dw, 0.12, doorH, "#5b422d", TG_SURF.timberGrain, undefined, 0, true);
+    k.box(du, faceV + 0.10, quayY + 0.04, 0.07, 0.04, doorH - 0.08, "#3a291c", TG_SURF.timberGrain, undefined, 0, true);
+    for (const bandY of [0.55, doorH * 0.52, doorH - 0.42]) {
+      k.box(du, faceV + 0.10, quayY + bandY, dw - 0.16, 0.03, 0.09, "#48423d", undefined, undefined, 0, true);
+    }
+    for (const js of [-1, 1]) {
+      k.box(du + js * (dw / 2 + 0.11), faceV + 0.12, quayY, 0.22, 0.24, doorH, shade(trav, 0.94), TG_SURF.travertineAshlar, undefined, 0, true);
+    }
+    k.box(du, faceV + 0.12, quayY + doorH, dw + 0.52, 0.26, 0.42, shade(brick, 0.88), TG_SURF.opusTestaceum, undefined, 0, true);
+    k.box(du, faceV + 0.32, quayY, dw + 0.44, 0.62, 0.12, shade(trav, 0.96), TG_SURF.travertineAshlar, undefined, 0, true);
   }
   // the portal of the middle bay
   const pu = ru - rangeW / 2 + (mid + 0.5) * bayW;
   const pw = Math.min(3.4, bayW * 0.7);
   const ph = Math.min(storeyH * 0.95, 4.4);
-  k.box(pu, faceV + 0.05, quayY, pw * 0.62, 0.12, ph * 0.82, "#2a201b", undefined, undefined, 0, true);
+  k.box(pu, faceV + 0.03, quayY, pw * 0.62, 0.12, ph * 0.82, "#513a27", TG_SURF.timberGrain, undefined, 0, true);
+  k.box(pu, faceV + 0.10, quayY + 0.05, 0.08, 0.04, ph * 0.78, "#35261a", TG_SURF.timberGrain, undefined, 0, true);
+  for (const bandY of [0.7, ph * 0.45]) {
+    k.box(pu, faceV + 0.10, quayY + bandY, pw * 0.56, 0.03, 0.10, "#46403b", undefined, undefined, 0, true);
+  }
   k.arcade(pu, faceV + 0.2, quayY, pw + 0.4, 0.34, ph, 1, pw * 0.62, ph * 0.55, shade(brick, 0.95), 0, TG_SURF.opusTestaceum, true);
   for (const side of [-1, 1]) {
     const cu = pu + side * (pw / 2 + 0.38);
@@ -1603,21 +1614,31 @@ function buildEmporium(ctx: MonumentBuildCtx): Solid[] {
         0,
         true
       );
-      for (let aIdx = -1; aIdx <= 1; aIdx++) {
-        k.cyl(
-          mu + aIdx * 1.35,
-          yardV,
-          quayY + 0.16,
-          0.42,
-          0.95,
-          brick,
-          8,
-          0.22,
-          undefined,
-          undefined,
-          true
+      // Under-awning customs tally bench, stacked annona grain sacks, and nested terracotta amphorae (no bare cones)
+      k.box(mu - 1.15, yardV - 0.12, quayY + 0.16, 1.55, 0.82, 0.72, TG_ROMAN_PALETTE.agedOak, TG_SURF.timberGrain, undefined, 0.08, true);
+      k.box(mu - 1.15, yardV - 0.12, quayY + 0.88, 1.68, 0.92, 0.08, travWarm, TG_SURF.travertineAshlar, TG_SURF.marblePaving, 0.08, true);
+      for (let sIdx = 0; sIdx < 3; sIdx++) {
+        k.chamferedBlock(
+          mu + 0.25 + (sIdx % 2) * 0.62,
+          yardV + (sIdx === 2 ? 0.05 : (sIdx - 0.5) * 0.46),
+          quayY + 0.16 + (sIdx === 2 ? 0.40 : 0),
+          0.78, 0.54, 0.42,
+          SACK_LINENS[(m + sIdx) % SACK_LINENS.length],
+          { bevel: 0.12, detail: true, turn: (sIdx - 1) * 0.18 }
         );
       }
+      for (let jIdx = 0; jIdx < 3; jIdx++) {
+        const ju = mu + 1.35 + (jIdx === 2 ? -0.22 : (jIdx - 0.5) * 0.44);
+        const jv = yardV + (jIdx === 2 ? 0.34 : -0.24);
+        const jCol = AMPHORA_CLAYS[(m + jIdx) % AMPHORA_CLAYS.length];
+        k.cyl(ju, jv, quayY + 0.16, 0.20, 0.52, jCol, 10, 0.22, TG_SURF.terracottaRoof, undefined, true);
+        k.cyl(ju, jv, quayY + 0.68, 0.22, 0.24, shade(jCol, 0.96), 10, 0.09, TG_SURF.terracottaRoof, undefined, true);
+        k.cyl(ju, jv, quayY + 0.92, 0.11, 0.08, shade(jCol, 0.88), 10, 0.13, TG_SURF.terracottaRoof, undefined, true);
+      }
+      // Flanking wooden cargo crates & coiled hemp mooring hawsers beside the awning pier
+      k.box(mu - 3.6, yardV + 2.4, quayY + 0.16, 1.15, 0.92, 0.78, TG_ROMAN_PALETTE.agedOak, TG_SURF.timberGrain, undefined, 0.22, true);
+      k.box(mu - 2.4, yardV + 2.7, quayY + 0.16, 0.84, 0.76, 0.58, shade(TG_ROMAN_PALETTE.agedOak, 0.88), TG_SURF.timberGrain, undefined, -0.15, true);
+      k.cyl(mu + 3.4, yardV + 2.5, quayY + 0.16, 0.52, 0.26, "#a48c62", 12, 0.46, TG_SURF.linenCloth, undefined, true);
     }
 
     // (the treadwheel cranes are the city's polyspastos props, set on this quay at plan.cranes)

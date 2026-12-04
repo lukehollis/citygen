@@ -1331,9 +1331,9 @@ export class BoneGeometryBuilder {
     const thick = opts.thickness;
 
     const gridVerts = rows * cols;
-    const positions = new Float32Array(gridVerts * 2 * 3);
-    const normals = new Float32Array(gridVerts * 2 * 3);
-    const bevels = new Float32Array(gridVerts * 2);
+    const posList: number[] = new Array(gridVerts * 2 * 3);
+    const norList: number[] = new Array(gridVerts * 2 * 3);
+    const bevList: number[] = new Array(gridVerts * 2);
     const indices: number[] = [];
 
     const evalOuterPoint = (
@@ -1393,22 +1393,22 @@ export class BoneGeometryBuilder {
 
         const oIdx = iv * cols + is;
         const iIdx = gridVerts + oIdx;
-        positions[oIdx * 3 + 0] = pCur.x;
-        positions[oIdx * 3 + 1] = pCur.y;
-        positions[oIdx * 3 + 2] = pCur.z;
-        normals[oIdx * 3 + 0] = nVec.x;
-        normals[oIdx * 3 + 1] = nVec.y;
-        normals[oIdx * 3 + 2] = nVec.z;
-        bevels[oIdx] = Math.max(cMask * 0.65, edgeRim);
+        posList[oIdx * 3 + 0] = pCur.x;
+        posList[oIdx * 3 + 1] = pCur.y;
+        posList[oIdx * 3 + 2] = pCur.z;
+        norList[oIdx * 3 + 0] = nVec.x;
+        norList[oIdx * 3 + 1] = nVec.y;
+        norList[oIdx * 3 + 2] = nVec.z;
+        bevList[oIdx] = Math.max(cMask * 0.65, edgeRim);
 
         // Inner wall inset smoothly toward torso center along horizontal contour normal
-        positions[iIdx * 3 + 0] = pCur.x - nx2d * thick;
-        positions[iIdx * 3 + 1] = pCur.y;
-        positions[iIdx * 3 + 2] = pCur.z - nz2d * thick;
-        normals[iIdx * 3 + 0] = -nVec.x;
-        normals[iIdx * 3 + 1] = -nVec.y;
-        normals[iIdx * 3 + 2] = -nVec.z;
-        bevels[iIdx] = Math.max(cMask * 0.45, edgeRim * 0.8);
+        posList[iIdx * 3 + 0] = pCur.x - nx2d * thick;
+        posList[iIdx * 3 + 1] = pCur.y;
+        posList[iIdx * 3 + 2] = pCur.z - nz2d * thick;
+        norList[iIdx * 3 + 0] = -nVec.x;
+        norList[iIdx * 3 + 1] = -nVec.y;
+        norList[iIdx * 3 + 2] = -nVec.z;
+        bevList[iIdx] = Math.max(cMask * 0.45, edgeRim * 0.8);
       }
     }
 
@@ -1429,19 +1429,47 @@ export class BoneGeometryBuilder {
       }
     }
 
+    // Dedicated rim-wall vertices with outward edge normals (zero antiparallel +n/-n seam interpolation!)
+    const pushRimVert = (srcIdx: number, nx: number, ny: number, nz: number): number => {
+      const idx = posList.length / 3;
+      posList.push(posList[srcIdx * 3], posList[srcIdx * 3 + 1], posList[srcIdx * 3 + 2]);
+      norList.push(nx, ny, nz);
+      bevList.push(bevList[srcIdx]);
+      return idx;
+    };
+    const pushRimQuad = (
+      aSrc: number,
+      bSrc: number,
+      cSrc: number,
+      dSrc: number,
+      nx: number,
+      ny: number,
+      nz: number
+    ) => {
+      const len = Math.hypot(nx, ny, nz);
+      const ux = len > 1e-6 ? nx / len : 0;
+      const uy = len > 1e-6 ? ny / len : 1;
+      const uz = len > 1e-6 ? nz / len : 0;
+      const va = pushRimVert(aSrc, ux, uy, uz);
+      const vb = pushRimVert(bSrc, ux, uy, uz);
+      const vc = pushRimVert(cSrc, ux, uy, uz);
+      const vd = pushRimVert(dSrc, ux, uy, uz);
+      indices.push(va, vb, vc, va, vc, vd);
+    };
+
     // Stitch bottom hem (v = 0) & top selvedge border (v = segsY)
     for (let is = 0; is < segsS; is++) {
       const ob0 = is;
       const ob1 = is + 1;
       const ib0 = gridVerts + ob0;
       const ib1 = gridVerts + ob1;
-      indices.push(ob0, ib0, ib1, ob0, ib1, ob1);
+      pushRimQuad(ob0, ib0, ib1, ob1, 0, -1, 0);
 
       const ot0 = segsY * cols + is;
       const ot1 = ot0 + 1;
       const it0 = gridVerts + ot0;
       const it1 = gridVerts + ot1;
-      indices.push(ot0, ot1, it1, ot0, it1, it0);
+      pushRimQuad(ot0, ot1, it1, it0, 0, 1, 0);
     }
 
     // Stitch open vertical start/end lapels when wrap is a C-cloak, jerkin, or apron
@@ -1451,20 +1479,24 @@ export class BoneGeometryBuilder {
         const os1 = (iv + 1) * cols;
         const is0 = gridVerts + os0;
         const is1 = gridVerts + os1;
-        indices.push(os0, os1, is1, os0, is1, is0);
+        const tsx = posList[os0 * 3] - posList[(os0 + 1) * 3];
+        const tsz = posList[os0 * 3 + 2] - posList[(os0 + 1) * 3 + 2];
+        pushRimQuad(os0, os1, is1, is0, tsx, 0, tsz);
 
         const oe0 = iv * cols + segsS;
         const oe1 = (iv + 1) * cols + segsS;
         const ie0 = gridVerts + oe0;
         const ie1 = gridVerts + oe1;
-        indices.push(oe0, ie1, oe1, oe0, ie0, ie1);
+        const tex = posList[oe0 * 3] - posList[(oe0 - 1) * 3];
+        const tez = posList[oe0 * 3 + 2] - posList[(oe0 - 1) * 3 + 2];
+        pushRimQuad(oe0, ie0, ie1, oe1, tex, 0, tez);
       }
     }
 
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    geo.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
-    geo.setAttribute("aBevelMask", new THREE.BufferAttribute(bevels, 1));
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(posList, 3));
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute(norList, 3));
+    geo.setAttribute("aBevelMask", new THREE.Float32BufferAttribute(bevList, 1));
     geo.setIndex(indices);
     this.addGeometry(geo, opts, true);
   }
@@ -1582,9 +1614,9 @@ export class BoneGeometryBuilder {
     };
 
     const gridVerts = rows * cols;
-    const positions = new Float32Array(gridVerts * 2 * 3);
-    const normals = new Float32Array(gridVerts * 2 * 3);
-    const bevels = new Float32Array(gridVerts * 2);
+    const posList: number[] = new Array(gridVerts * 2 * 3);
+    const norList: number[] = new Array(gridVerts * 2 * 3);
+    const bevList: number[] = new Array(gridVerts * 2);
     const indices: number[] = [];
 
     const p0 = new THREE.Vector3();
@@ -1614,26 +1646,28 @@ export class BoneGeometryBuilder {
           evalSurf(uSigned, v - 0.05, pV);
           dV.subVectors(p0, pV);
         }
-        nV.crossVectors(dU, dV).normalize();
+        nV.crossVectors(dU, dV);
+        if (nV.lengthSq() < 1e-10) nV.set(0, 0, frontSign);
+        else nV.normalize();
 
         const oIdx = iv * cols + iu;
         const iIdx = gridVerts + oIdx;
-        positions[oIdx * 3 + 0] = p0.x;
-        positions[oIdx * 3 + 1] = p0.y;
-        positions[oIdx * 3 + 2] = p0.z;
-        normals[oIdx * 3 + 0] = nV.x;
-        normals[oIdx * 3 + 1] = nV.y;
-        normals[oIdx * 3 + 2] = nV.z;
+        posList[oIdx * 3 + 0] = p0.x;
+        posList[oIdx * 3 + 1] = p0.y;
+        posList[oIdx * 3 + 2] = p0.z;
+        norList[oIdx * 3 + 0] = nV.x;
+        norList[oIdx * 3 + 1] = nV.y;
+        norList[oIdx * 3 + 2] = nV.z;
         const isEdge = iv === 0 || iu === 0 || iu === segsU ? 0.72 : 0.22;
-        bevels[oIdx] = isEdge;
+        bevList[oIdx] = isEdge;
 
-        positions[iIdx * 3 + 0] = p0.x - nV.x * thick;
-        positions[iIdx * 3 + 1] = p0.y - nV.y * thick;
-        positions[iIdx * 3 + 2] = p0.z - nV.z * thick;
-        normals[iIdx * 3 + 0] = -nV.x;
-        normals[iIdx * 3 + 1] = -nV.y;
-        normals[iIdx * 3 + 2] = -nV.z;
-        bevels[iIdx] = isEdge * 0.7;
+        posList[iIdx * 3 + 0] = p0.x - nV.x * thick;
+        posList[iIdx * 3 + 1] = p0.y - nV.y * thick;
+        posList[iIdx * 3 + 2] = p0.z - nV.z * thick;
+        norList[iIdx * 3 + 0] = -nV.x;
+        norList[iIdx * 3 + 1] = -nV.y;
+        norList[iIdx * 3 + 2] = -nV.z;
+        bevList[iIdx] = isEdge * 0.7;
       }
     }
 
@@ -1653,18 +1687,45 @@ export class BoneGeometryBuilder {
       }
     }
 
+    const pushRimVert = (srcIdx: number, nx: number, ny: number, nz: number): number => {
+      const idx = posList.length / 3;
+      posList.push(posList[srcIdx * 3], posList[srcIdx * 3 + 1], posList[srcIdx * 3 + 2]);
+      norList.push(nx, ny, nz);
+      bevList.push(bevList[srcIdx]);
+      return idx;
+    };
+    const pushRimQuad = (
+      aSrc: number,
+      bSrc: number,
+      cSrc: number,
+      dSrc: number,
+      nx: number,
+      ny: number,
+      nz: number
+    ) => {
+      const len = Math.hypot(nx, ny, nz);
+      const ux = len > 1e-6 ? nx / len : 0;
+      const uy = len > 1e-6 ? ny / len : 1;
+      const uz = len > 1e-6 ? nz / len : 0;
+      const va = pushRimVert(aSrc, ux, uy, uz);
+      const vb = pushRimVert(bSrc, ux, uy, uz);
+      const vc = pushRimVert(cSrc, ux, uy, uz);
+      const vd = pushRimVert(dSrc, ux, uy, uz);
+      indices.push(va, vb, vc, va, vc, vd);
+    };
+
     for (let iu = 0; iu < segsU; iu++) {
       const ob0 = iu;
       const ob1 = iu + 1;
       const ib0 = gridVerts + ob0;
       const ib1 = gridVerts + ob1;
-      indices.push(ob0, ib0, ib1, ob0, ib1, ob1);
+      pushRimQuad(ob0, ib0, ib1, ob1, 0, -1, 0);
 
       const ot0 = segsV * cols + iu;
       const ot1 = ot0 + 1;
       const it0 = gridVerts + ot0;
       const it1 = gridVerts + ot1;
-      indices.push(ot0, ot1, it1, ot0, it1, it0);
+      pushRimQuad(ot0, ot1, it1, it0, 0, 1, 0);
     }
 
     for (let iv = 0; iv < segsV; iv++) {
@@ -1672,19 +1733,23 @@ export class BoneGeometryBuilder {
       const os1 = (iv + 1) * cols;
       const is0 = gridVerts + os0;
       const is1 = gridVerts + os1;
-      indices.push(os0, os1, is1, os0, is1, is0);
+      const tsx = posList[os0 * 3] - posList[(os0 + 1) * 3];
+      const tsz = posList[os0 * 3 + 2] - posList[(os0 + 1) * 3 + 2];
+      pushRimQuad(os0, os1, is1, is0, tsx, 0, tsz);
 
       const oe0 = iv * cols + segsU;
       const oe1 = (iv + 1) * cols + segsU;
       const ie0 = gridVerts + oe0;
       const ie1 = gridVerts + oe1;
-      indices.push(oe0, ie1, oe1, oe0, ie0, ie1);
+      const tex = posList[oe0 * 3] - posList[(oe0 - 1) * 3];
+      const tez = posList[oe0 * 3 + 2] - posList[(oe0 - 1) * 3 + 2];
+      pushRimQuad(oe0, ie0, ie1, oe1, tex, 0, tez);
     }
 
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    geo.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
-    geo.setAttribute("aBevelMask", new THREE.BufferAttribute(bevels, 1));
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(posList, 3));
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute(norList, 3));
+    geo.setAttribute("aBevelMask", new THREE.Float32BufferAttribute(bevList, 1));
     geo.setIndex(indices);
     this.addGeometry(geo, spec, true);
   }

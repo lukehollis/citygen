@@ -1193,6 +1193,8 @@ input[type="range"]:focus-visible {
   font-family: inherit;
   line-height: 1.18;
   white-space: nowrap;
+  max-width: 224px;
+  overflow: hidden;
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.36);
@@ -1209,6 +1211,15 @@ input[type="range"]:focus-visible {
   font-size: 0.67rem;
   font-weight: 680;
   letter-spacing: 0.01em;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.glade-atlas-label span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .glade-atlas-label small {

@@ -360,17 +360,42 @@ export function ruinify(solids: Solid[], rng: Rng, ground: number, decay = 0.5):
       k = n === 1 ? rng.range(0.25, 0.85) : clamp(k + rng.range(-0.26, 0.26), 0.15, 0.9)
       if (rng.chance(0.15 + decay * 0.25)) continue
       const a = -long / 2 + (long / n) * (i + 0.5)
+      const pieceH = Math.max(0.6, s.h * k * (1 - decay * 0.45))
+      const segLen = (long / n) * 0.98
+      const px = s.x + (alongX ? a * cs : -a * sn)
+      const pz = s.z + (alongX ? a * sn : a * cs)
       const piece = {
-        x: s.x + (alongX ? a * cs : -a * sn), y: s.y, z: s.z + (alongX ? a * sn : a * cs),
-        w: alongX ? (long / n) * 0.98 : s.w, d: alongX ? s.d : (long / n) * 0.98, h: Math.max(0.6, s.h * k * (1 - decay * 0.45)), rot,
+        x: px, y: s.y, z: pz,
+        w: alongX ? segLen : s.w, d: alongX ? s.d : segLen, h: pieceH, rot,
         c: n > 1 ? shade(face.c, rng.range(0.95, 1.04)) : face.c, surf: face.surf, top: s.top ?? CORE_TOP, g: s.g, life: s.life,
       }
       if (s.t === 'bevel') pushOut({ ...piece, t: 'bevel', bevel: s.bevel, detail: s.detail }, s)
       else pushOut({ ...piece, t: 'box' }, s)
+      // Jagged masonry cresting courses on top of broken stretches so wall tops step naturally instead of flat lids
+      if (pieceH > 1.8 && segLen > 2.2 && rng.chance(0.55)) {
+        const crestLen = segLen * rng.range(0.32, 0.56)
+        const shift = (rng.chance(0.5) ? -1 : 1) * (segLen * 0.5 - crestLen * 0.5)
+        const crestH = Math.min(1.15, Math.max(0.38, pieceH * rng.range(0.14, 0.28)))
+        pushOut({
+          t: 'box',
+          x: px + (alongX ? shift * cs : -shift * sn),
+          y: s.y + pieceH,
+          z: pz + (alongX ? shift * sn : shift * cs),
+          w: alongX ? crestLen : s.w * 0.92,
+          d: alongX ? s.d * 0.92 : crestLen,
+          h: crestH,
+          rot,
+          c: shade(face.c, rng.range(0.92, 1.02)),
+          surf: face.surf,
+          top: CORE_TOP,
+          g: s.g,
+          life: s.life,
+        }, s)
+      }
     }
-    if (s.w * s.d > 60 && mounds < 8 && s.y <= gY + 0.7) {
+    if (s.w * s.d > 42 && mounds < 18 && s.y <= gY + 0.7) {
       mounds++
-      heap(s.x + rng.range(-2, 2), s.z + rng.range(-2, 2), gY, Math.min(s.w, s.d) * 0.5, s.g)
+      heap(s.x + rng.range(-2, 2), s.z + rng.range(-2, 2), gY, Math.min(Math.min(s.w, s.d) * 0.5, 4.6), s.g)
     }
   }
   /** The outer walls of a hall, open to the sky: corners outlast the middles, one side is often down to its footing */
@@ -412,36 +437,39 @@ export function ruinify(solids: Solid[], rng: Rng, ground: number, decay = 0.5):
         }
       }
     }
-    if (s.w * s.d > 60 && mounds < 8 && s.y <= gY + 0.7) {
+    if (s.w * s.d > 48 && mounds < 18 && s.y <= gY + 0.7) {
       mounds++
       // fallen vault and wall lie against the inside of a standing side
       const side = rng.chance(0.5) ? -1 : 1
-      const r = clamp(Math.min(s.w, s.d) * 0.3, 2.2, 7)
+      const r = clamp(Math.min(s.w, s.d) * 0.28, 1.8, 5.2)
       const u = rng.range(-0.28, 0.28) * s.w, v = side * (s.d / 2 - th - r * 0.45)
       heap(s.x + u * cs - v * sn, s.z + u * sn + v * cs, gY, r, s.g)
     }
   }
   /**
-   * Soil and moss on the top of a platform or a pavement: several small rounded patches where it has gathered, in the
-   * dull olive of the ground, never a bright lawn cut to a polygon (which reads as camouflage from the air).
+   * Subtle soil and moss drifts tucked into corners of a ruined platform or pavement: compact irregular patches
+   * (never giant 10-20m flat discs) in dull olive-earth tones.
    */
   const turfOn = (host: BlockSolid) => {
     const rot = host.rot ?? 0, cs = Math.cos(rot), sn = Math.sin(rot)
     const area = host.w * host.d
-    const patches = area > 1500 ? rng.int(6, 9) : area > 400 ? rng.int(3, 5) : rng.int(1, 3)
+    const patches = area > 1500 ? rng.int(3, 5) : area > 400 ? rng.int(2, 4) : rng.int(1, 2)
     const size = Math.min(host.w, host.d)
     for (let p = 0; p < patches; p++) {
-      const cu = rng.range(-0.44, 0.44) * host.w, cv = rng.range(-0.44, 0.44) * host.d
-      const r = clamp(size * rng.range(0.07, 0.17), 0.9, 6.5)
-      const stretch = rng.range(0.8, 1.5)
+      // Bias drifts near edges/corners where windblown soil gathers against broken curbs
+      const edgeU = (rng.chance(0.5) ? -1 : 1) * rng.range(0.20, 0.44)
+      const edgeV = (rng.chance(0.5) ? -1 : 1) * rng.range(0.18, 0.44)
+      const cu = edgeU * host.w, cv = edgeV * host.d
+      const r = clamp(size * rng.range(0.035, 0.085), 0.55, 1.85)
+      const stretch = rng.range(0.8, 1.4)
       const pts: V2[] = []
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2, rr = r * rng.range(0.78, 1.12)
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2, rr = r * rng.range(0.72, 1.16)
         const u = clamp(cu + Math.cos(a) * rr * stretch, -host.w / 2 + 0.2, host.w / 2 - 0.2)
         const v = clamp(cv + Math.sin(a) * rr / stretch, -host.d / 2 + 0.2, host.d / 2 - 0.2)
         pts.push([host.x + u * cs - v * sn, host.z + u * sn + v * cs])
       }
-      turf.push({ host, patch: { t: 'ext', pts, y: host.y + host.h - 0.02, h: 0.07, c: shade(TURF, rng.range(0.88, 1.08)), surf: { k: SURF.paving, s: PAVING.earth, a: 0.5 }, g: host.g, life: host.life } })
+      turf.push({ host, patch: { t: 'ext', pts, y: host.y + host.h - 0.015, h: 0.035, c: shade(TURF, rng.range(0.86, 1.04)), surf: { k: SURF.paving, s: PAVING.earth, a: 0.5 }, g: host.g, life: host.life } })
     }
   }
 

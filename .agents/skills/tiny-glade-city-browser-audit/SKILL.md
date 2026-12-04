@@ -35,14 +35,14 @@ bun scripts/verify_<slug>_network_sync.ts
 bun scripts/bake_city_worlds.ts --city <slug> --verify
 pnpm build
 
-# 7. Art gate: headless surface & assemblage audit, 22 review stations, pixel gate + reference sheets
+# 7. Art gate: headless surface & assemblage audit, 32 review stations, pixel gate + reference sheets
 bun .agents/skills/tiny-glade-city-art-direction/scripts/art_surface_audit.ts --city <slug> --years <founding>,<peak>,<medieval>
 bun .agents/skills/tiny-glade-city-art-direction/scripts/capture_art_stations.ts --out scratch/art-review/<date>
 uv run --with pillow --with numpy python \
   .agents/skills/tiny-glade-city-art-direction/scripts/art_frame_gate.py scratch/art-review/<date> --sheets
 ```
 
-Step 7 belongs to `tiny-glade-city-art-direction`: read "The bar" in its skill first, then the limits (set from the reference frames), the dated debts (`open` entries) and the scored reference review that follows the pixel gate. A browser audit that only looks from above has not audited the look: capture each era at walking distance and at dusk as well, open every frame at full size, and name the three worst things in each. The era shards below check that the city is whole and correct; the art stations check that it looks right. For staged historical events, living district vignettes (such as the 13 March 44 BC Forum Romanum scenes), bespoke event costumes, and gameplay onboarding, ALSO read `.agents/skills/tiny-glade-cinematic-scenes-and-onboarding/SKILL.md`, run `bun scripts/verify_historical_events.ts` against real baked eras, and complete multi-round close-up action & line-of-sight visual inspection (`0 P0`, `0 P1`).
+Step 7 belongs to `tiny-glade-city-art-direction`: read "The bar" in its skill first, then the limits (set from the reference frames), the dated debts (`open` entries) and the scored reference review that follows the pixel gate. A browser audit that only looks from above has not audited the look: capture each era at walking distance and at dusk as well, open every frame at full size, and name the three worst things in each. Verify deterministic `?year=&hour=&freeze=1` clock lock (never drifting into starry night during settle), zero real-pointer fall-through on onboarding guide / event director / HUD overlays, zero black screens after gear pickup or arena entry (NaN-safe armory/rig normals + post-bloom HDR sanitization), non-blocking People > Residents tab switching, zero truncated/duplicate resident copy, zero clipped/overlapping labels, and monument-specific cutaways (e.g. circular Pantheon rotunda). The era shards below check that the city is whole and correct; the art stations check that it looks right. For staged historical events, living district vignettes (such as the 13 March 44 BC Forum Romanum scenes), bespoke event costumes, and gameplay onboarding, ALSO read `.agents/skills/tiny-glade-cinematic-scenes-and-onboarding/SKILL.md`, run `bun scripts/verify_historical_events.ts` against real baked eras, and complete multi-round close-up action & line-of-sight visual inspection (`0 P0`, `0 P1`).
 
 ## Stage 2 — Parallel Sharded Multi-Era Browser Audit
 

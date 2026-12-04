@@ -1489,13 +1489,19 @@ function buildPalatineStadium(ctx: MonumentBuildCtx): Solid[] {
           y + 0.88,
           bedLen - 0.8,
           bedW - 0.8,
-          0.36,
-          TG_ROMAN_PALETTE.mossVelvet,
-          TG_SURF.shrubFoliage,
-          TG_SURF.shrubFoliage,
+          0.22,
+          "#786a4e",
+          TG_SURF.beatenEarth,
+          TG_SURF.beatenEarth,
           rotOff
         );
-        k.statue(bu, bv, y + 1.24, 2.3, TG_ROMAN_PALETTE.carraraMarble, false, true);
+        const nDomes = Math.max(3, Math.min(8, Math.round((bedLen - 1.4) / 2.2)));
+        for (let di = 0; di < nDomes; di++) {
+          const t = (di + 0.5) / nDomes - 0.5;
+          const [du, dv] = [bu + Math.cos(rotOff) * t * (bedLen - 1.8), bv + Math.sin(rotOff) * t * (bedLen - 1.8)];
+          k.dome(du, dv, y + 1.06, Math.min(0.65, bedW * 0.28), 0.36 + (di % 2) * 0.12, di % 2 === 0 ? "#5a7545" : "#4d673b", 7, TG_SURF.shrubFoliage, true);
+        }
+        k.statue(bu, bv, y + 1.12, 2.3, TG_ROMAN_PALETTE.carraraMarble, false, true);
       }
     }
 

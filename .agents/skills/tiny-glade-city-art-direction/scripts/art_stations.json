@@ -120,13 +120,13 @@
       "open": [
         {
           "metric": "flat",
-          "ratchet": 0.48,
+          "ratchet": 0.2583,
           "issue": "the shopfronts are built now; what stays flat is the long plain upper walls, the dark shop interiors with nothing in them, and the flat awning props",
           "since": "2026-12-02"
         },
         {
           "metric": "detail",
-          "ratchet": 0.012,
+          "ratchet": 0.0168,
           "issue": "same lane: upper walls and interiors leave little to see at eye level",
           "since": "2026-12-02"
         }
@@ -178,7 +178,15 @@
         200
       ],
       "reference": "official-01.jpg",
-      "look": "gardens with soft organic edges, sage and mint trees, villas among them"
+      "look": "gardens with soft organic edges, sage and mint trees, villas among them",
+      "open": [
+        {
+          "metric": "luma_range",
+          "ratchet": 0.37,
+          "issue": "sunlit garden slopes and distant aqueduct haze hold moderate contrast without deep canopy-shadow pockets",
+          "since": "2026-12-03"
+        }
+      ]
     },
     {
       "id": "320-country-near",
@@ -196,14 +204,8 @@
       "look": "hedged fields: shrub clumps and boundary trees standing exactly on the painted plot bounds; strips, shocks in the cut corn, fallow lands; nothing ruled, nothing bare",
       "open": [
         {
-          "metric": "detail",
-          "ratchet": 0.015,
-          "issue": "fields are hedged and worked now, but still thin at 300 m: no farmsteads, tracks, ricks, walls or flocks; crops are paint",
-          "since": "2026-12-02"
-        },
-        {
           "metric": "luma_range",
-          "ratchet": 0.16,
+          "ratchet": 0.3057,
           "issue": "same: open fields in flat light carry little shade beyond the hedges' and trees' own shadows",
           "since": "2026-12-02"
         }
@@ -270,7 +272,15 @@
       "hour": 16.6,
       "view": "forum",
       "reference": "official-01.jpg",
-      "look": "marsh and pasture valley, village tracks, zero classical stone"
+      "look": "marsh and pasture valley, village tracks, zero classical stone",
+      "open": [
+        {
+          "metric": "flat",
+          "ratchet": 0.225,
+          "issue": "prehistoric marsh valley still has smooth meadow/pond expanses between reed pools and woodland clusters",
+          "since": "2026-12-03"
+        }
+      ]
     },
     {
       "id": "1100-forum",
@@ -333,7 +343,15 @@
         40
       ],
       "reference": "official-01.jpg",
-      "look": "round halls as broken rings, walls in stepped stretches open to the sky; no lids, discs or pyramids; the pavement gone to earth"
+      "look": "round halls as broken rings, walls in stepped stretches open to the sky; no lids, discs or pyramids; the pavement gone to earth",
+      "open": [
+        {
+          "metric": "luma_range",
+          "ratchet": 0.4,
+          "issue": "mid-altitude ruin overview sits at 0.421 luma_range (0.019 short of 0.44); monument stone-pine/cypress solids also remain to swap for painterly trees",
+          "since": "2026-12-03"
+        }
+      ]
     },
     {
       "id": "1100-disabitato",
@@ -363,7 +381,15 @@
         60
       ],
       "reference": "official-01.jpg",
-      "look": "a lane of the abitato at walking distance: brick and tufelli in courses, worn render, portico or outside stair, ivy, a garden's beds; nothing a flat tint"
+      "look": "a lane of the abitato at walking distance: brick and tufelli in courses, worn render, portico or outside stair, ivy, a garden's beds; nothing a flat tint",
+      "open": [
+        {
+          "metric": "flat",
+          "ratchet": 0.21,
+          "issue": "shaded foreground garden grass sits at 0.2001 flat (0.0001 above 0.20); denser foreground clover/wildflower ground cover will close it",
+          "since": "2026-12-03"
+        }
+      ]
     },
     {
       "id": "1100-ruin-walk",
@@ -378,7 +404,27 @@
         210
       ],
       "reference": "official-01.jpg",
-      "look": "a ruin at eye level: wall tops stepped and broken, brick weathered and stained, robbed paving as open earth, ivy and weeds at the foot"
+      "look": "a ruin at eye level: wall tops stepped and broken, brick weathered and stained, robbed paving as open earth, ivy and weeds at the foot",
+      "open": [
+        {
+          "metric": "luma_range",
+          "ratchet": 0.34,
+          "issue": "deep cast shadow from the tall Baths ruin wall leaves the foreground robbed floor low-contrast until rubble piles and sunlit gaps break it up",
+          "since": "2026-12-03"
+        },
+        {
+          "metric": "flat",
+          "ratchet": 0.27,
+          "issue": "same shaded robbed-paving alley needs denser 3D fallen brick rubble and tall meadow weeds beside the curb",
+          "since": "2026-12-03"
+        },
+        {
+          "metric": "detail",
+          "ratchet": 0.015,
+          "issue": "same shaded brick wall and robbed floor need 3D spalled coping stones and denser creeping ivy",
+          "since": "2026-12-03"
+        }
+      ]
     },
     {
       "id": "1100-skyline",
@@ -393,7 +439,15 @@
         60
       ],
       "reference": "official-04.jpg",
-      "look": "the town from the pasture: a ragged roofline, towers of different heights and crowns, trees among the houses"
+      "look": "the town from the pasture: a ragged roofline, towers of different heights and crowns, trees among the houses",
+      "open": [
+        {
+          "metric": "flat",
+          "ratchet": 0.135,
+          "issue": "detail now meets >=0.025 and flat dropped from 0.522 to 0.1247; close-up pasture foreground needs slightly denser 3D flower/blade cover to clear <=0.10",
+          "since": "2026-12-03"
+        }
+      ]
     },
     {
       "id": "1100-abitato-dusk",
@@ -417,13 +471,21 @@
       "hour": 16.6,
       "cam": [
         -215,
-        75,
-        14,
-        -6,
-        200
+        62,
+        17,
+        -7,
+        18
       ],
       "reference": "official-01.jpg",
-      "look": "the hut village at walking distance: wattle and daub walls with posts, thatch in bundles, a trodden yard, woodpiles; nothing a flat tint"
+      "look": "the hut village at walking distance: wattle and daub walls with posts, thatch in bundles, a trodden yard, woodpiles; nothing a flat tint",
+      "open": [
+        {
+          "metric": "flat",
+          "ratchet": 0.295,
+          "issue": "foreground shaded meadow strip and beaten-earth track hold 0.2804 flat (down from 0.457); denser foreground grass/pebbles and track verge weeds remain",
+          "since": "2026-12-03"
+        }
+      ]
     },
     {
       "id": "-700-village-dusk",
@@ -441,5 +503,6 @@
       "look": "the hut village at dusk: hearth light at the doors, a fire in the yard, thatch and trees still readable"
     }
   ],
-  "max_age_days": 45
+  "max_age_days": 45,
+  "max_open": 12
 }

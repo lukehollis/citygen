@@ -387,7 +387,7 @@ function buildRomanPistrinum(ctx: VernacularBuildCtx): {
   for (let i = 0; i < awningStripes; i++) {
     const su = counterBayU - awningW * 0.5 + (i + 0.5) * stripeW;
     const sc = i % 2 === 0 ? awningColor : TG_ROMAN_PALETTE.awningLinen;
-    k.box(su, canopyV, upperBaseY - 0.36, stripeW + 0.01, canopyProj + 0.06, 0.1, sc, TG_SURF.linenCloth, TG_SURF.linenCloth, 0, true);
+    k.gable(su, canopyV, upperBaseY - 0.38, stripeW + 0.01, canopyProj + 0.08, 0.28, sc, TG_SURF.linenCloth, shade(sc, 0.88), 0, true);
   }
   for (const side of [-1, 1]) {
     const postU = counterBayU + side * (bayW * 0.42);

@@ -1511,6 +1511,9 @@ function RomeHud(props: RomeHudProps) {
           : promptRef.current?.kind === "notable"
             ? promptRef.current.id
             : null;
+      const takenPlates: { x: number; y: number }[] = [];
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
       for (const n of api.getNotables()) {
         const el = plateRefs.current.get(n.now.notable.id);
         if (!el) continue;
@@ -1522,12 +1525,15 @@ function RomeHud(props: RomeHudProps) {
           continue;
         }
         const p = api.project(n.x, n.y + 2.1, n.z);
-        // on foot a named figure is marked within a few streets of you, and never under the HUD's corners
+        // keep named figure plates clear of HUD corners, viewport edges, and neighboring plates in both walk and aerial modes
         const away = walk ? Math.hypot(n.x - walk.x, n.z - walk.z) : 0;
-        const crowded = p && walk ? away > 600 || inHudCorner(p.x, p.y) : false;
+        const offEdge = !p || p.x < 104 || p.x > vw - 104 || p.y < 76 || p.y > vh - 104;
+        const collides = p ? takenPlates.some((t) => Math.abs(t.x - p.x) < 168 && Math.abs(t.y - p.y) < 48) : true;
+        const crowded = offEdge || collides || (p ? inHudCorner(p.x, p.y) : true) || (walk ? away > 600 : false);
         if (!p || !p.visible || crowded) {
           el.style.display = "none";
         } else {
+          takenPlates.push({ x: p.x, y: p.y });
           el.style.display = "";
           el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
           const dist = el.querySelector("small > i");
@@ -2179,7 +2185,10 @@ function RomeHud(props: RomeHudProps) {
               onboardingStep === "welcome" ||
               onboardingStep === "launch"
           )}
-          onSwitchView={(mode) => api.setEventView(mode)}
+          onSwitchView={(mode) => {
+            setEyes(mode === "eyes");
+            api.setEventView(mode);
+          }}
           onTogglePlay={() => api.setEventPlaying(!activeEvent.playing)}
           onJumpAct={(actIdx) => api.jumpEventAct(actIdx)}
           onRestart={() => api.restartEvent()}
@@ -2562,6 +2571,7 @@ function RomeHud(props: RomeHudProps) {
             setPanel("events");
           }}
           onSwitchView={(mode) => {
+            setEyes(mode === "eyes");
             if (activeEvent) api.setEventView(mode);
             else api.setView(mode);
           }}

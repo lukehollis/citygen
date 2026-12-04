@@ -376,7 +376,7 @@ function buildPatricianPeristyleDomus(ctx: VernacularBuildCtx): {
   // --- 6. Viridarium Parterres, Fountain Labrum, Bronze Statue & Spindle Cypresses -----------------
   const gardenSoilY = floorY + 0.06;
   const pathW = clamp(Math.min(gardenW, gardenD) * 0.18, 0.85, 1.35);
-  k.box(0, vOf(gardenCenterS), floorY, gardenW, gardenD, 0.08, "#6a843f", TG_SURF.shrubFoliage, TG_SURF.shrubFoliage);
+  k.box(0, vOf(gardenCenterS), floorY, gardenW, gardenD, 0.08, "#7b6c50", TG_SURF.beatenEarth, TG_SURF.beatenEarth);
   k.box(0, vOf(gardenCenterS), gardenSoilY, pathW, gardenD - 0.12, 0.05, "#e1d6c0", undefined, TG_SURF.cobbleCourt, 0, true);
   k.box(0, vOf(gardenCenterS), gardenSoilY, gardenW - 0.12, pathW, 0.046, "#e1d6c0", undefined, TG_SURF.cobbleCourt, 0, true);
 
@@ -387,8 +387,19 @@ function buildPatricianPeristyleDomus(ctx: VernacularBuildCtx): {
       for (const sd of [-1, 1]) {
         const qu = su * (pathW / 2 + 0.25 + quadW / 2);
         const qs = gardenCenterS + sd * (pathW / 2 + 0.25 + quadD / 2);
-        k.box(qu, vOf(qs), gardenSoilY + 0.02, quadW, quadD, 0.34, "#4f6f33", TG_SURF.shrubFoliage, TG_SURF.shrubFoliage, 0, true);
-        k.box(qu, vOf(qs), gardenSoilY + 0.1, Math.max(0.28, quadW - 0.46), Math.max(0.26, quadD - 0.46), 0.3, "#789545", TG_SURF.shrubFoliage, TG_SURF.shrubFoliage, 0, true);
+        // Low stone-edged tilled earth parterre topped with organic clipped boxwood/sage shrub mounds
+        k.box(qu, vOf(qs), gardenSoilY + 0.02, quadW, quadD, 0.18, "#726348", TG_SURF.beatenEarth, TG_SURF.beatenEarth, 0, true);
+        const cols = Math.max(2, Math.min(5, Math.round(quadW / 1.3)));
+        const rows = Math.max(1, Math.min(3, Math.round(quadD / 1.2)));
+        for (let ci = 0; ci < cols; ci++) {
+          for (let ri = 0; ri < rows; ri++) {
+            const du = cols === 1 ? 0 : (-0.36 + (0.72 * ci) / (cols - 1)) * quadW;
+            const ds = rows === 1 ? 0 : (-0.32 + (0.64 * ri) / (rows - 1)) * quadD;
+            const rShrub = Math.min(0.46, Math.min(quadW / (cols * 1.6), quadD / (rows * 1.6)) * 0.95);
+            const hShrub = 0.28 + ((ci + ri) % 3) * 0.08;
+            k.dome(qu + du, vOf(qs + ds), gardenSoilY + 0.18, Math.max(0.20, rShrub), hShrub, (ci + ri) % 2 === 0 ? "#4f6f33" : "#5e7d41", 7, TG_SURF.shrubFoliage, true);
+          }
+        }
       }
     }
   }

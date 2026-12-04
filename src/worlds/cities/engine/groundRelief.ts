@@ -41,10 +41,10 @@ export interface ReliefStone {
 // overlaps or gaps across street segments, crossroads, chunk borders and successive focus patches. The colours are the
 // ones the paving shader paints beyond the patch (tinyGladeCityMaterials, kind 3 style 0): keep the two in step.
 const FITTED = {
-  [PAVING.basalt]: { step: 0.62, joint: 0.034, seed: 71, rise: [0.022, 0.05] as const },
-  [PAVING.cobbles]: { step: 0.42, joint: 0.04, seed: 173, rise: [0.02, 0.042] as const },
+  [PAVING.basalt]: { step: 0.50, joint: 0.026, seed: 71, rise: [0.020, 0.044] as const },
+  [PAVING.cobbles]: { step: 0.38, joint: 0.032, seed: 173, rise: [0.018, 0.038] as const },
 } as const
-const SILEX = ['#62636b', '#6b6968', '#75706a', '#5a5a62', '#6d645c', '#7d7870', '#676a6c', '#716c69']
+const SILEX = ['#75706a', '#7e776e', '#867f74', '#6d6b69', '#7d7368', '#8d8478', '#777673', '#817a71']
 const SILEX_JOINT = '#3b352e'
 const SILEX_JOINT_MOSS = '#47512f'
 // near 1 the cells lose the honeycomb a low jitter leaves: fitted silex is big stones beside small, no two alike
@@ -140,12 +140,23 @@ export function meshGroundRelief(m: MeshBuilder, stone: ReliefStone) {
     }
     return
   }
-  // a fitted stone: a fan to its raised middle. No sides: the bed a few centimetres under the rim is the dark joint
-  // from every angle, and sides would double the triangles of a street
+  // a fitted stone: a fan to its raised middle PLUS beveled side skirts down to the bed so sloped streets never
+  // expose floating hollow gaps under the stone rims at walking pitch.
   const top = [mid[0], yRim + stone.crown, mid[1]]
+  const yBase = stone.y + 0.002
+  const rimShade: [number, number, number] = [color[0] * 0.72, color[1] * 0.71, color[2] * 0.69]
   for (let k = 0; k < n; k++) {
     const a = pts[k], b = pts[(k + 1) % n]
     face(top, [a[0], yRim, a[1]], [b[0], yRim, b[1]], 0, 1, 0, color)
+    const ex = b[0] - a[0], ez = b[1] - a[1]
+    const mx = (a[0] + b[0]) * 0.5 - mid[0], mz = (a[1] + b[1]) * 0.5 - mid[1]
+    // Outward horizontal edge normal
+    let nx = ez, nz = -ex
+    if (nx * mx + nz * mz < 0) { nx = -nx; nz = -nz }
+    const aTop = [a[0], yRim, a[1]], bTop = [b[0], yRim, b[1]]
+    const aBot = [a[0], yBase, a[1]], bBot = [b[0], yBase, b[1]]
+    face(aTop, aBot, bBot, nx, 0, nz, rimShade)
+    face(aTop, bBot, bTop, nx, 0, nz, rimShade)
   }
 }
 

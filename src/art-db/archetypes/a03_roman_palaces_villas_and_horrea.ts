@@ -62,11 +62,16 @@ function gardenParterrePool(
   k: TgCityKit, u: number, v: number, y: number, courtL: number, courtW: number, marble: string, stone: string
 ): void {
   const cL = Math.max(2.0, courtL), cW = Math.max(2.0, courtW);
-  k.box(u, v, y, cL, cW, 0.18, "#7c9448", TG_SURF.shrubFoliage);
+  k.box(u, v, y, cL, cW, 0.18, "#7b6c50", TG_SURF.beatenEarth, TG_SURF.beatenEarth);
   const hedgeT = Math.min(0.55, Math.min(cL, cW) * 0.08);
   const hedgeH = Math.min(0.72, Math.max(0.32, Math.min(cL, cW) * 0.045));
+  const nBushes = Math.max(4, Math.min(12, Math.round((cL - hedgeT * 1.4) / 1.5)));
   for (const sv of [-1, 1]) {
-    k.box(u, v + sv * (cW / 2 - hedgeT * 0.7), y + 0.18, cL - hedgeT * 1.4, hedgeT, hedgeH, "#4f6d34", TG_SURF.shrubFoliage, undefined, 0, true);
+    const hv = v + sv * (cW / 2 - hedgeT * 0.7);
+    for (let bi = 0; bi < nBushes; bi++) {
+      const bu = u - (cL - hedgeT * 2.2) / 2 + ((cL - hedgeT * 2.2) * bi) / Math.max(1, nBushes - 1);
+      k.dome(bu, hv, y + 0.18, Math.max(0.34, hedgeT * 0.9), hedgeH * (0.85 + (bi % 3) * 0.12), bi % 2 === 0 ? "#4f6d34" : "#5c7940", 7, TG_SURF.shrubFoliage, true);
+    }
   }
   const poolL = Math.max(1.1, cL * 0.46), poolW = Math.max(0.95, cW * 0.34);
   k.box(u, v, y + 0.18, poolL + 0.62, poolW + 0.62, 0.36, stone, TG_SURF.travertineAshlar, TG_SURF.marblePaving);

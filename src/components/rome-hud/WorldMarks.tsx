@@ -840,8 +840,9 @@ export default function WorldMarks({
         if (dist && walk) dist.textContent = formatDistance(Math.hypot(s.x - walk.x, s.z - walk.z));
       }
 
-      // what sight names: nearest first, and a label gives way rather than sit on another or on a corner
+      // what sight names: nearest first, and a label gives way rather than sit on another, a site mark, or clip the right edge
       const named: { x: number; y: number }[] = [];
+      const vw = window.innerWidth;
       for (const n of nearLive.current) {
         const el = nearRefs.current.get(n.id);
         if (!el) continue;
@@ -849,16 +850,24 @@ export default function WorldMarks({
         const p = pos
           ? api.project(pos.x, pos.y + 1.15, pos.z)
           : api.project(n.x, n.y + (n.kind === "person" ? 1.15 : 0), n.z);
+        const flipLeft = Boolean(p && p.x > vw - 220);
+        const cx = p ? (flipLeft ? p.x - 95 : p.x + 95) : 0;
         const blocked = p
-          ? inHudCorner(p.x, p.y) || named.some((t) => Math.abs(t.x - p.x) < 190 && Math.abs(t.y - p.y) < 34)
+          ? inHudCorner(p.x, p.y) ||
+            inHudCorner(cx, p.y) ||
+            (flipLeft ? p.x < 210 : p.x > vw - 18) ||
+            taken.some((t) => Math.abs(t.x - cx) < 150 && Math.abs(t.y - p.y) < 42) ||
+            named.some((t) => Math.abs(t.x - cx) < 190 && Math.abs(t.y - p.y) < 36)
           : true;
         if (!p || !p.visible || blocked) {
           el.style.display = "none";
           continue;
         }
-        named.push(p);
+        named.push({ x: cx, y: p.y });
         el.style.display = "";
-        el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-4.5px, -50%)`;
+        el.style.transform = flipLeft
+          ? `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(calc(-100% + 4.5px), -50%)`
+          : `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-4.5px, -50%)`;
       }
 
       const g = goalLive.current;

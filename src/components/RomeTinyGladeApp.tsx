@@ -1424,11 +1424,15 @@ export default function RomeTinyGladeApp() {
     }
     if (hourParam !== null)
       liveRef.current.initialHour = ((hourParam % 24) + 24) % 24;
-    if (freezeParam) liveRef.current.isPaused = true;
+    if (freezeParam) {
+      liveRef.current.isPaused = true;
+      setIsPaused(true);
+    }
     const startLive =
       clockParam === "live" ||
       (hourParam === null && !freezeParam && clockParam !== "local" && yearParam !== null);
     liveRef.current.clockMode = startLive ? "live" : "local";
+    setClockMode(liveRef.current.clockMode);
     const hudRaw = params.get("hud");
     const wantHudHidden = hudRaw === "0" || hudRaw === "false" || hudRaw === "off";
     const labelsRaw = params.get("labels");
@@ -1932,9 +1936,14 @@ export default function RomeTinyGladeApp() {
     };
 
     const onPointerDown = (e: PointerEvent) => {
+      if (e.target !== renderer.domElement) return;
       pointerDownPos = { x: e.clientX, y: e.clientY };
     };
     const onPointerUp = (e: PointerEvent) => {
+      if (e.target !== renderer.domElement) {
+        pointerDownPos = null;
+        return;
+      }
       if (!pointerDownPos || !cityCtrl) return;
       if (walk.enabled || liveRef.current.timeControl) {
         // on foot the pointer turns the view; people are met with the interact key.
@@ -2569,12 +2578,8 @@ export default function RomeTinyGladeApp() {
         cityCtrl.update(dt, camera, controls.target);
 
         const curHour = cityCtrl.hour;
-        const hourRad = ((curHour - 6) / 12) * Math.PI;
-        const elev = Math.sin(hourRad);
-        sunDirVec
-          .set(Math.cos(hourRad), Math.max(-0.35, elev), 0.45)
-          .normalize();
-        const dayFactor = Math.max(0, Math.min(1, elev * 2.5 + 0.25));
+        sunDirVec.copy(cityCtrl.sunDirection);
+        const dayFactor = cityCtrl.dayFactor;
 
         const camDist = walking ? 6 : camera.position.distanceTo(controls.target);
         heroGroup.visible = camDist < 420 && liveRef.current.year <= 600;
@@ -2776,7 +2781,7 @@ export default function RomeTinyGladeApp() {
 
           const evSnap = eventStage.getSnapshot();
           const evKey = evSnap && evSnap.eventId
-            ? `${evSnap.eventId}:${evSnap.actIndex}:${evSnap.playing ? 1 : 0}:${Math.round(evSnap.progress * 200)}:${evSnap.playerDistanceM ?? -1}:${evSnap.reachedHeart ? 1 : 0}:${evSnap.completed ? 1 : 0}:${evSnap.actsWitnessed.length}:${evSnap.activeVignetteId ?? ""}`
+            ? `${evSnap.eventId}:${evSnap.actIndex}:${evSnap.playing ? 1 : 0}:${Math.round(evSnap.progress * 40)}:${evSnap.playerDistanceM !== null ? Math.round(evSnap.playerDistanceM) : -1}:${evSnap.reachedHeart ? 1 : 0}:${evSnap.completed ? 1 : 0}:${evSnap.actsWitnessed.length}:${evSnap.activeVignetteId ?? ""}`
             : "";
           if (evKey !== lastEventUiKeyRef.current) {
             lastEventUiKeyRef.current = evKey;
@@ -2848,8 +2853,8 @@ export default function RomeTinyGladeApp() {
           } else {
             setRouteBadges((prev) => (prev.length ? [] : prev));
           }
-          const leftInset = liveRef.current.leftPanelOpen ? 410 : 24;
-          const rightInset = liveRef.current.rightPanelOpen ? 390 : 24;
+          const leftInset = liveRef.current.leftPanelOpen ? 454 : 24;
+          const rightInset = liveRef.current.rightPanelOpen ? 404 : 24;
           if (cityCtrl.interior) {
             setRoomLabels(
               cityCtrl.projectInteriorRoomLabels(camera, cw, ch, {
@@ -2862,17 +2867,18 @@ export default function RomeTinyGladeApp() {
             setRoomLabels((prev) => (prev.length ? [] : prev));
             if (liveRef.current.showLabels && !walking) {
               const avoidBoxes: { x: number; y: number; hw: number; hh: number }[] = [];
-              if (liveRef.current.timeControl) {
-                // the time control's reading and timeline lie over the city: no name sits under them
-                for (const card of document.querySelectorAll(".tm-read, .tm-slab")) {
-                  const r = card.getBoundingClientRect();
-                  avoidBoxes.push({
-                    x: r.left + r.width / 2,
-                    y: r.top + r.height / 2,
-                    hw: r.width / 2 + 8,
-                    hh: r.height / 2 + 8,
-                  });
-                }
+              // Keep world labels cleanly clear of ALL active HUD chrome (guide card, director bar, corners, dock, time machine)
+              for (const el of document.querySelectorAll(
+                ".tm-read, .tm-slab, .rh-guide-card, .rh-guide-popover, .rh-evbar, .rh-figures, .rh-tl, .rh-tr, .rh-bl, .rh-br, .rh-dock"
+              )) {
+                const r = el.getBoundingClientRect();
+                if (r.width < 2 || r.height < 2) continue;
+                avoidBoxes.push({
+                  x: r.left + r.width / 2,
+                  y: r.top + r.height / 2,
+                  hw: r.width / 2 + 8,
+                  hh: r.height / 2 + 8,
+                });
               }
               if (stage.group.visible) {
                 const pv = new THREE.Vector3();
@@ -3315,14 +3321,16 @@ export default function RomeTinyGladeApp() {
     if (!snap) return;
     if (mode === "above") {
       const spec = evStage.resolveWatchCameraSpec(snap.activeVignetteId);
+      const wasWalking = Boolean(walkRef.current?.enabled);
       if (spec) {
-        const wasWalking = Boolean(walkRef.current?.enabled);
         if (wasWalking) {
           pendingAerialSpecRef.current = spec;
           changeViewMode("aerial");
         } else {
           flyToSpec(spec);
         }
+      } else if (wasWalking) {
+        changeViewMode("aerial");
       }
       return;
     }

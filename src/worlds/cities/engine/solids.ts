@@ -546,6 +546,7 @@ export function meshSolid(m: MeshBuilder, s: Solid, lod = 0) {
       return
     }
     case 'cyl': {
+      if (side.k === SURF.roof) m.surface = roofGrade(side, s.y, s.h)
       const seg = s.seg ?? 10
       const r2 = s.r2 ?? s.r
       const bot: number[][] = [], tp: number[][] = []
@@ -612,8 +613,12 @@ export function meshSolid(m: MeshBuilder, s: Solid, lod = 0) {
       return
     }
     case 'dome': {
-      const seg = s.seg ?? 16
-      const rings = 5
+      if (side.k === SURF.roof) m.surface = roofGrade(side, s.y, s.h)
+      const seg = s.seg ?? (s.r >= 5 ? 28 : 16)
+      const rings = s.r >= 5 ? 12 : s.r >= 2 ? 7 : 5
+      // Monumental architectural domes (Pantheon, baths, sanctuaries) need clean curved facets without
+      // noisy per-quad vertex brightness jitter; foliage domes keep organic color scatter.
+      const smoothArch = s.r >= 5 && side.k !== SURF.foliage
       const ring = (k: number) => {
         const phi = (k / rings) * (Math.PI / 2)
         const rr = Math.cos(phi) * s.r, y = s.y + Math.sin(phi) * s.h
@@ -624,14 +629,15 @@ export function meshSolid(m: MeshBuilder, s: Solid, lod = 0) {
       }
       for (let k = 0; k < rings; k++) {
         const lo = ring(k)
+        const bandCol = smoothArch ? rgb(shade(s.c, 0.94 + (k / rings) * 0.08)) : null
         if (k === rings - 1) {
           const apex = [s.x, s.y + s.h, s.z]
-          for (let i = 0; i < seg; i++) m.tri(lo[i], apex, lo[(i + 1) % seg], faceColor(s.c, faceSeed++))
+          for (let i = 0; i < seg; i++) m.tri(lo[i], apex, lo[(i + 1) % seg], bandCol ?? faceColor(s.c, faceSeed++))
         } else {
           const hi = ring(k + 1)
           for (let i = 0; i < seg; i++) {
             const j = (i + 1) % seg
-            m.quad(lo[i], hi[i], hi[j], lo[j], faceColor(s.c, faceSeed++))
+            m.quad(lo[i], hi[i], hi[j], lo[j], bandCol ?? faceColor(s.c, faceSeed++))
           }
         }
       }

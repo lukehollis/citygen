@@ -10,7 +10,7 @@ import type { TreeInstance } from './land'
 import type { Obstacles } from './obstacles'
 import type { PropSpot } from './props'
 import { hashString, makeRng } from './rng'
-import { shade, SURF, PAVING, type Solid } from './solids'
+import { shade, SURF, PAVING, ROOF, type Solid } from './solids'
 import type { Life } from './time'
 import type { Culture, TreeKind } from './types'
 
@@ -40,6 +40,8 @@ export interface GapInput {
   lotCulture: (i: number) => Culture
   lotUse: (i: number) => string
   obstacles: Obstacles
+  /** Auto-generated district lanes so gap gardens, sheds, woodpiles, and trees never land inside streets */
+  laneIndex?: Obstacles
   ground: Ground
   /** the water of the era, for wharves */
   waters: { kind: string; pts: V2[]; width: number }[]
@@ -57,7 +59,7 @@ const MAX_CELLS = 26000
 
 export function fillGaps(inp: GapInput): GapOutput {
   const out: GapOutput = { solids: [], trees: [], spots: [], cells: 0 }
-  const { lots, ground, obstacles } = inp
+  const { lots, ground, obstacles, laneIndex } = inp
   // the lots in cells of 30 m
   const H = 30
   const hash = new Map<number, number[]>()
@@ -119,13 +121,15 @@ export function fillGaps(inp: GapInput): GapOutput {
       const nb = near(c, 34)
       if (nb.length < 4) continue
       if (nb.some(i => inLot(c, lots[i], 3))) continue
-      // open only where nothing else stands (a street, a landmark, a wall, water, a park, a mapped building)
+      // open only where nothing else stands (a street, auto lane, landmark, wall, water, park, or mapped building)
       const life = neighbourhoodLife(nb.map(i => lots[i].life))
       if (obstacles.at(c).some(o => o.life.to > life.from && o.life.begun < life.to)) continue
+      if (laneIndex?.at(c).some(o => o.life.to > life.from && o.life.begun < life.to)) continue
       if (ground.wet(c[0], c[1])) continue
-      // the corners too: a cell half over a street is no garden
-      const corners: V2[] = [[c[0] - 4, c[1] - 4], [c[0] + 4, c[1] - 4], [c[0] + 4, c[1] + 4], [c[0] - 4, c[1] + 4]]
+      // the corners too: a cell half over a street or lane is no garden
+      const corners: V2[] = [[c[0] - 4.4, c[1] - 4.4], [c[0] + 4.4, c[1] - 4.4], [c[0] + 4.4, c[1] + 4.4], [c[0] - 4.4, c[1] + 4.4]]
       if (corners.some(q => obstacles.at(q).some(o => (o.kind === 'street' || o.kind === 'landmark' || o.kind === 'building') && o.life.to > life.from && o.life.begun < life.to))) continue
+      if (laneIndex && corners.some(q => laneIndex.at(q).some(o => o.life.to > life.from && o.life.begun < life.to))) continue
       if (corners.some(q => nb.some(i => inLot(q, lots[i], 0.5)))) continue
       out.cells++
       // the nearest house sets the culture, the use and the lie of the plot
@@ -185,47 +189,52 @@ function plot(out: GapOutput, inp: GapInput, c: V2, rot: number, culture: Cultur
       if (rng.chance(0.65)) tree(at(rng.range(-2, 2), rng.range(-2, 2)), rng.range(0.8, 1.1), false)
     }
   } else if (!noKitchenBeds && pick < 0.42) {
-    // a kitchen garden: 2-3 soft irregular tilled-earth patches (never 5 tight barcode stripes)
-    // with fuller leafy clumps, a small herb/stone corner, and a hedge or low wall on one side.
-    const beds = Math.max(2, Math.min(3, Math.floor((S - 0.8) / 2.6)))
-    const greens = dry ? ['#8a9a55', '#96a362', '#7d8c4c'] : ['#6f8746', '#82934f', '#7a9068', '#647d43', '#8c9b59']
+    // a kitchen garden: 2-3 soft irregular tilled-earth patches with typed earth surface (never dark SURF.plain planks)
+    // and varied multi-lobe sage/olive herb & brassica clumps plus an organic grown hedgerow.
+    const beds = Math.max(2, Math.min(3, Math.floor((S - 0.8) / 2.9)))
+    const greens = dry ? ['#7c8a55', '#889460', '#6d7c4c'] : ['#5d7648', '#6e8250', '#6a8060', '#546c44', '#788856']
+    const earthSurf = { k: SURF.paving, s: PAVING.earth, a: 0.4 }
     for (let i = 0; i < beds; i++) {
-      const v = -S / 2 + 1.3 + i * ((S - 2.2) / Math.max(1, beds - 1)) * 0.88 + rng.range(-0.45, 0.45)
-      const parts: [number, number][] = rng.chance(0.48)
-        ? [[-S / 2 + 0.8 + rng.range(0, 0.6), -0.45 + rng.range(-0.4, 0.3)], [0.6 + rng.range(-0.2, 0.5), S / 2 - 0.8 - rng.range(0, 0.7)]]
-        : [[-S / 2 + 0.8 + rng.range(0, 1.6), S / 2 - 0.8 - rng.range(0, 1.6)]]
-      const crop = rng.pick(greens), fallow = rng.chance(0.22)
+      const v = -S / 2 + 1.4 + i * ((S - 2.6) / Math.max(1, beds - 1)) * 0.86 + rng.range(-0.55, 0.55)
+      const parts: [number, number][] = rng.chance(0.55)
+        ? [[-S / 2 + 0.9 + rng.range(0, 0.7), -0.45 + rng.range(-0.4, 0.3)], [0.65 + rng.range(-0.2, 0.5), S / 2 - 0.9 - rng.range(0, 0.8)]]
+        : [[-S / 2 + 1.0 + rng.range(0, 1.8), S / 2 - 1.0 - rng.range(0, 1.8)]]
+      const crop = rng.pick(greens), fallow = rng.chance(0.24)
       for (const [u0, u1] of parts) {
         const len = u1 - u0
         if (len < 1.3) continue
-        const hw = rng.range(0.54, 0.78)
-        const outline: V2[] = ([[u0 + 0.16, -hw], [u1 - 0.18, -hw * 0.92], [u1, -hw * 0.44], [u1 - 0.05, hw * 0.54], [u1 - 0.2, hw], [u0 + 0.18, hw * 0.94], [u0, hw * 0.46], [u0 + 0.04, -hw * 0.52]] as [number, number][])
+        const hw = rng.range(0.48, 0.72)
+        const outline: V2[] = ([[u0 + 0.22, -hw * 0.85], [u1 - 0.24, -hw * 0.92], [u1, -hw * 0.38], [u1 - 0.08, hw * 0.56], [u1 - 0.26, hw * 0.92], [u0 + 0.24, hw * 0.88], [u0 + 0.02, hw * 0.42], [u0 + 0.06, -hw * 0.46]] as [number, number][])
           .map(([du, dv]) => at(du, v + dv))
-        g.push({ t: 'ext', pts: outline, y: y - 0.12, h: 0.16, c: shade('#8a785c', rng.range(0.92, 1.07)), detail: true })
+        g.push({ t: 'ext', pts: outline, y: y - 0.06, h: 0.09, c: shade('#8a775c', rng.range(0.92, 1.08)), top: earthSurf, surf: earthSurf, detail: true })
         if (fallow) continue
-        const n = Math.max(2, Math.min(5, Math.round(len / rng.range(0.95, 1.35))))
+        const n = Math.max(3, Math.min(7, Math.round(len / rng.range(0.65, 0.95))))
         for (let j = 0; j < n; j++) {
           if (rng.chance(0.14)) continue
-          const p = at(u0 + 0.32 + ((len - 0.64) * (j + 0.5)) / n + rng.range(-0.22, 0.22), v + rng.range(-0.26, 0.26))
-          const r = rng.range(0.26, 0.42)
-          g.push({ t: 'dome', x: p[0], y: y + 0.04, z: p[1], r, h: r * rng.range(0.72, 1.08), seg: 7, c: shade(crop, rng.range(0.91, 1.09)), surf: { k: SURF.foliage, s: 0, a: 0 }, detail: true })
+          const p = at(u0 + 0.24 + ((len - 0.48) * (j + 0.5)) / n + rng.range(-0.22, 0.22), v + rng.range(-0.28, 0.28))
+          const r = rng.range(0.14, 0.26)
+          g.push({ t: 'dome', x: p[0], y: y + 0.015, z: p[1], r, h: r * rng.range(0.55, 0.95), seg: 7, c: shade(crop, rng.range(0.86, 1.14)), surf: { k: SURF.foliage, s: 0, a: 0 }, detail: true })
         }
       }
     }
     const side = at(0, S / 2)
-    const hedge = !med && rng.chance(0.5)
+    const hedge = culture === 'prehistoric' || (!med && rng.chance(0.65))
     if (hedge) {
-      // a grown hedge: bushes of different heights run together, with a gap where one has died (never one clipped
-      // green box the length of the plot)
-      const hedgeC = shade('#5f7a44', rng.range(0.9, 1.08))
-      for (let u = -S / 2 + 0.6; u < S / 2 - 0.3; u += rng.range(0.8, 1.15)) {
-        if (rng.chance(0.1)) continue
-        const p = at(u, S / 2 + rng.range(-0.12, 0.12))
-        const r = rng.range(0.55, 0.82)
-        g.push({ t: 'dome', x: p[0], y: y - 0.15, z: p[1], r, h: rng.range(0.9, 1.45), seg: 7, c: shade(hedgeC, rng.range(0.9, 1.1)), surf: { k: SURF.foliage, s: 0, a: 0 }, detail: true })
+      // Irregular grown hedgerow: real painterly brush-leaf shrub instances (never giant faceted solid plastic domes!)
+      let u = -S / 2 + 0.7
+      while (u < S / 2 - 0.6) {
+        const step = rng.range(1.15, 1.85)
+        if (!rng.chance(0.22)) {
+          const p = at(u, S / 2 + rng.range(-0.35, 0.35))
+          if (!ground.wet(p[0], p[1])) {
+            out.trees.push({ kind: 'shrub', x: p[0], y: ground.height(p[0], p[1]), z: p[1], s: rng.range(0.85, 1.35), r: rng() * 6.28, from: life.from, to: life.to })
+          }
+        }
+        u += step
       }
     } else {
-      g.push({ t: 'box', x: side[0], y: y - 0.1, z: side[1], w: S, d: 0.35, h: med ? 1.8 : 1.1, rot, c: med ? '#c9b99a' : '#8a6d4c', surf: med ? { k: SURF.masonry, s: 0, a: 0.6, b: 1.2 } : { k: SURF.wood, s: 0, a: 0 }, detail: true })
+      // Weathered stone garden wall for Mediterranean plots
+      g.push({ t: 'box', x: side[0], y: y - 0.1, z: side[1], w: S * 0.85, d: 0.34, h: med ? 1.55 : 1.05, rot, c: '#c5b79c', surf: { k: SURF.masonry, s: 0, a: 0.55, b: 1.1 }, detail: true })
     }
     if (rng.chance(0.45)) tree(at(rng.range(-S / 3, S / 3), S / 2 - 2), rng.range(0.55, 0.8), true)
     if (rng.chance(0.2)) spot('hens', at(rng.range(-S / 3, S / 3), -S / 3))
@@ -238,15 +247,27 @@ function plot(out: GapOutput, inp: GapInput, c: V2, rot: number, culture: Cultur
   } else if (pick < 0.84) {
     // a work yard of beaten earth: a woodpile, a cart, washing, hens, a shed
     // (its trodden ground an irregular patch that lies on the ground, where the ground is level)
-    if (ground.slope(c[0], c[1]) < 0.08) spot('earth', c, rot)
+    if (culture !== 'prehistoric' && ground.slope(c[0], c[1]) < 0.08) spot('earth', c, rot)
     if (!dry) spot('woodpile', at(-S / 3, S / 3), rot)
     if (rng.chance(0.6)) spot('yard', at(rng.range(-1, 1), rng.range(-1.5, 1.5)), rot)
     if (rng.chance(0.4)) spot('hens', at(S / 4, -S / 4))
     if (rng.chance(0.5)) spot('goods', at(S / 3, S / 3), rot)
     if (rng.chance(0.35)) {
       const sp = at(-S / 4, -S / 4)
-      g.push({ t: 'box', x: sp[0], y, z: sp[1], w: 3, d: 2.4, h: 2.3, rot, c: med ? '#d8c9a8' : '#8a6d4c', surf: { k: SURF.wood, s: 0, a: 0 } })
-      g.push({ t: med ? 'hip' : 'gable', x: sp[0], y: y + 2.3, z: sp[1], w: 3.4, d: 2.8, h: 0.9, rot, c: med ? '#b8603a' : '#7c6650' })
+      if (culture === 'prehistoric') {
+        // Open-sided Iron Age timber & reed-thatch hay/wood shelter (eaves >= 2.25 m so walking cameras clear cleanly)
+        const postC = '#6b5139'
+        for (const [pu, pv] of [[-1.1, -0.9], [1.1, -0.9], [-1.1, 0.9], [1.1, 0.9]]) {
+          const pp = at(-S / 4 + pu, -S / 4 + pv)
+          g.push({ t: 'cyl', x: pp[0], y, z: pp[1], r: 0.11, h: 2.28, seg: 6, c: postC, surf: { k: SURF.wood, s: 0, a: 0 }, detail: true })
+        }
+        g.push({ t: 'box', x: sp[0], y: y + 2.18, z: sp[1], w: 2.45, d: 2.05, h: 0.14, rot, c: postC, surf: { k: SURF.wood, s: 0, a: 0 }, detail: true })
+        g.push({ t: 'gable', x: sp[0], y: y + 2.28, z: sp[1], w: 2.8, d: 2.3, h: 1.05, rot, c: '#a48e5e', surf: { k: SURF.roof, s: ROOF.thatch, a: 0.4, b: 1.05 } })
+        g.push({ t: 'box', x: sp[0], y, z: sp[1], w: 1.6, d: 1.1, h: 0.72, rot, c: '#8b7148', surf: { k: SURF.wood, s: 0, a: 0 }, detail: true })
+      } else {
+        g.push({ t: 'box', x: sp[0], y, z: sp[1], w: 3, d: 2.4, h: 2.3, rot, c: med ? '#d4c6ab' : '#9c8669', surf: { k: SURF.plaster, s: 1, a: 0.3 } })
+        g.push({ t: med ? 'hip' : 'gable', x: sp[0], y: y + 2.3, z: sp[1], w: 3.4, d: 2.8, h: 0.9, rot, c: med ? '#b5724e' : '#8a745b', surf: { k: SURF.roof, s: med ? ROOF.terracotta : ROOF.thatch, a: 0.4, b: 0.9 } })
+      }
     }
   } else {
     // rough grass with a bush, a tree, flowers

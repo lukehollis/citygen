@@ -1346,45 +1346,53 @@ function buildTemplumPacis(ctx: MonumentBuildCtx): Solid[] {
       for (const bSide of [-1, 1]) {
         const bv = ev + bSide * (euripusW / 2 + roseBedW / 2 + 0.45);
         if (Math.abs(bv) > courtHalfV - 1.4 || Math.abs(bv) < 4.2) continue;
+        // Low recessed travertine-rimmed garden earth bed (never a continuous 55 m raised green plank!)
         k.box(
           euripusU,
           bv,
           baseY,
           euripusLen * 0.94,
           roseBedW,
-          0.26,
+          0.22,
           trav,
           TG_SURF.travertineAshlar
         );
         k.box(
           euripusU,
           bv,
-          baseY + 0.26,
-          euripusLen * 0.91,
-          roseBedW - 0.24,
-          0.42,
-          "#4c7437",
-          TG_SURF.shrubFoliage
+          baseY + 0.14,
+          euripusLen * 0.90,
+          roseBedW - 0.34,
+          0.12,
+          "#6f5f49",
+          TG_SURF.beatenEarth
         );
-        // Rose blossom clusters along the hedge top
-        const nRoses = Math.max(5, Math.min(14, Math.round(euripusLen / 7.5)));
-        for (let rIdx = 0; rIdx < nRoses; rIdx++) {
-          const ru =
-            euripusU -
-            euripusLen * 0.42 +
-            ((euripusLen * 0.84) * rIdx) / Math.max(1, nRoses - 1);
-          const rc = roseSwatches[(rIdx + idx + (sv > 0 ? 1 : 0)) % roseSwatches.length];
-          k.dome(
-            ru,
-            bv + ((rIdx % 2) - 0.5) * (roseBedW * 0.35),
-            baseY + 0.64,
-            0.34,
-            0.22,
-            rc,
-            6,
-            TG_SURF.shrubFoliage,
-            true
-          );
+        // Varied organic Rosa gallica & laurel shrub clusters grouped asymmetrically along the garden bed
+        const nClumps = Math.max(9, Math.min(22, Math.round(euripusLen / 3.4)));
+        const sageLeaf = ["#5c7848", "#4e6a3e", "#698252", "#526e44"];
+        for (let rIdx = 0; rIdx < nClumps; rIdx++) {
+          const frac = (rIdx + 0.5) / nClumps;
+          const jitterU = (((rIdx * 73 + idx * 19) % 11) / 11 - 0.5) * 1.4;
+          const ru = euripusU - euripusLen * 0.43 + euripusLen * 0.86 * frac + jitterU;
+          const jitterV = ((((rIdx * 41 + idx * 13) % 9) / 9) - 0.5) * (roseBedW * 0.42);
+          const bushR = 0.52 + ((rIdx * 31 + idx * 7) % 5) * 0.08;
+          const bushH = 0.42 + ((rIdx * 17 + idx * 11) % 6) * 0.07;
+          const lc = sageLeaf[(rIdx + idx) % sageLeaf.length];
+          k.dome(ru, bv + jitterV, baseY + 0.24, bushR, bushH, lc, 7, TG_SURF.shrubFoliage, true);
+          if ((rIdx + idx) % 2 === 0) {
+            const rc = roseSwatches[(rIdx + idx + (sv > 0 ? 1 : 0)) % roseSwatches.length];
+            k.dome(
+              ru + (rIdx % 3 - 1) * 0.24,
+              bv + jitterV * 0.7,
+              baseY + 0.24 + bushH * 0.72,
+              0.26,
+              0.18,
+              rc,
+              6,
+              TG_SURF.shrubFoliage,
+              true
+            );
+          }
         }
       }
 

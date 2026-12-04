@@ -137,8 +137,14 @@ function buildGardenTerrace(k: TgCityKit, L: PavilionLayout): void {
   const gMidV = (gardenRearEdge + bodyRearEdge) / 2;
   const gW = Math.max(3.2, w - 0.96);
 
-  // Suburban turf parterre & low travertine rear garden wall with marble coping and corner urns
-  k.box(0, gMidV, plinthTopY + 0.01, gW, Math.max(1.2, gSpan - 0.28), 0.09, "#6d8741", TG_SURF.shrubFoliage, TG_SURF.shrubFoliage);
+  // Suburban tilled-earth & gravel garden parterre framed by organic sage-laurel clusters & rear travertine garden wall
+  k.box(0, gMidV, plinthTopY + 0.01, gW, Math.max(1.2, gSpan - 0.28), 0.09, "#7d6f54", TG_SURF.beatenEarth, TG_SURF.beatenEarth);
+  const nBorderShrubs = Math.max(4, Math.min(8, Math.round(gW / 1.9)));
+  for (let si = 0; si < nBorderShrubs; si++) {
+    const su = -gW * 0.42 + (gW * 0.84 * si) / Math.max(1, nBorderShrubs - 1);
+    const sv = gMidV - fv * Math.min(0.45, (gSpan - 0.5) * 0.34);
+    k.dome(su, sv, plinthTopY + 0.09, 0.38 + (si % 3) * 0.08, 0.34 + (si % 2) * 0.12, si % 2 === 0 ? "#5a7545" : "#4e6a3d", 7, TG_SURF.shrubFoliage, true);
+  }
   const wallV = -fv * (d / 2 - 0.36);
   k.box(0, wallV, plinthTopY, w - 0.52, 0.24, 0.58, shade(travertineC, 0.95), TG_SURF.travertineAshlar, undefined, 0, true);
   k.box(0, wallV, plinthTopY + 0.58, w - 0.44, 0.32, 0.09, marbleC, undefined, undefined, 0, true);

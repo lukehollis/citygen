@@ -2421,10 +2421,11 @@ export function createTimeMachineView(
       if (tmpV.z < -1 || tmpV.z > 1) continue;
       const sx = (tmpV.x * 0.5 + 0.5) * viewW;
       const sy = (-tmpV.y * 0.5 + 0.5) * viewH;
-      // Keep cleanly outside the top-left readout card, top-right chronicle card (including pill half-width!), and bottom console!
-      if (sx < 110 || sx > viewW - 110 || sy < 72 || sy > viewH - 235) continue;
-      if (sx < 455 && sy < 410) continue;
-      if (sx > viewW - 475 && sy < 410) continue;
+      // Keep cleanly outside the top-left readout card, top-right chronicle card (including actual pill half-width!), and bottom console!
+      const estHalfW = Math.min(118, 32 + Math.max(name.length, subtitle.length * 0.8) * 3.8);
+      if (sx - estHalfW < 18 || sx + estHalfW > viewW - 18 || sy < 72 || sy > viewH - 235) continue;
+      if (sx - estHalfW < 420 && sy < 410) continue;
+      if (sx + estHalfW > viewW - 435 && sy < 410) continue;
       const baseScore = kind === "village" ? 90 : kind === "city" ? 86 : kind === "forest" ? 80 : kind === "road" ? 72 : 68;
       cands.push({ id: zn.id, kind, name, subtitle, x: sx, y: sy, score: baseScore - tmpV.z * 20 });
     }

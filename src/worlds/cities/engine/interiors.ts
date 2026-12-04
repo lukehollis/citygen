@@ -1719,6 +1719,170 @@ function buildBaths(b: SolidBrush, rng: Rng, W: number, D: number, y: number, fh
   return completeFloor(b, specs, y, fh, true, true, rng, false, 0, year, 'roman')
 }
 
+function buildPantheonRotunda(
+  b: SolidBrush, rng: Rng, W: number, D: number, y: number, fh: number,
+  fromYear: number, toYear: number, year: number, siteName?: string,
+): InteriorRoom[] {
+  // Hadrian's Pantheon cutaway: octastyle marble pronaos (+v), bronze portal vestibule, and great circular
+  // rotunda with polychrome opus sectile floor, seven alternating columned exedrae, sunlit oculus focus,
+  // and cutaway rear drum + coffered dome spring-ring. Reconsecrated as Santa Maria ad Martyres in 609 CE.
+  const pronaosD = Math.min(D * 0.28, 10.5)
+  const rotAvailD = Math.max(8, D - pronaosD)
+  const rotR = Math.max(4.5, Math.min(W * 0.48, rotAvailD * 0.48))
+  const rotV = -D / 2 + rotR + 0.4
+  const pronaosV = rotV + rotR + pronaosD * 0.5 - 0.6
+  const pronaosW = Math.min(W * 0.78, rotR * 1.56)
+  const wallH = Math.min(6.4, Math.max(4.6, fh * 1.18))
+  const isChurch = year >= 609
+  const isClosed = year >= 391 && year < 609
+  const marble = '#efe6d5', porphyry = '#75383e', giallo = '#d9b574', bronze = '#7d6844'
+
+  const makeRoom = (
+    spec: RoomSpec,
+    draw: () => void,
+  ): InteriorRoom => {
+    const startIdx = b.out.length
+    draw()
+    const solids = b.out.slice(startIdx)
+    const evo = evolveSiteRoom('round_temple', spec.kind, spec.name, spec.nameShown, fromYear, toYear, year, siteName ?? 'Pantheon')
+    return {
+      id: `f0:${evo.name}`,
+      name: evo.name,
+      nameShown: evo.nameShown,
+      kind: evo.kind,
+      purpose: evo.purpose,
+      purposeHistory: evo.history,
+      center: b.at(spec.u, spec.v),
+      w: spec.w,
+      d: spec.d,
+      solids,
+    }
+  }
+
+  const rooms: InteriorRoom[] = []
+
+  // 1. Octastyle Pronaos (+v entrance)
+  rooms.push(makeRoom(
+    { name: 'pronaos', nameShown: 'Octastyle Porch (Pronaos)', kind: 'pronaos', u: 0, v: pronaosV, w: pronaosW, d: pronaosD },
+    () => {
+      // Three-stepped travertine stylobate & marble porch deck
+      b.box(0, pronaosV, y, pronaosW + 0.8, pronaosD + 0.6, 0.16, C.stone, MARBLE)
+      b.box(0, pronaosV - 0.1, y + 0.16, pronaosW + 0.2, pronaosD, 0.16, marble, MARBLE)
+      // Eight monolithic granite columns across the front + two inner aisle pairs
+      const frontCols = 8
+      for (let i = 0; i < frontCols; i++) {
+        const cu = -pronaosW * 0.44 + (pronaosW * 0.88 * i) / (frontCols - 1)
+        b.column(cu, pronaosV + pronaosD * 0.36, y + 0.32, 0.36, wallH * 0.78, i % 2 === 0 ? '#a8a096' : '#b7afa4')
+      }
+      for (const side of [-1, 1]) {
+        for (const row of [0.06, -0.22]) {
+          b.column(side * pronaosW * 0.44, pronaosV + pronaosD * row, y + 0.32, 0.36, wallH * 0.78, '#b5ada1')
+          b.column(side * pronaosW * 0.18, pronaosV + pronaosD * row, y + 0.32, 0.34, wallH * 0.78, '#afa69b')
+        }
+      }
+      // Bronze-studded monumental portal flanked by marble vestibule piers
+      const doorV = rotV + rotR - 0.1
+      for (const side of [-1, 1]) {
+        b.softBox(side * (pronaosW * 0.32), doorV, y + 0.32, pronaosW * 0.28, 1.5, wallH * 0.88, marble, STONE)
+      }
+      b.box(0, doorV + 0.1, y + 0.32, 2.8, 0.32, wallH * 0.72, bronze, WOOD)
+    },
+  ))
+
+  // 2. Great Circular Rotunda (opus sectile floor, open front cutaway drum, coffered spring-ring, sunlit oculus)
+  rooms.push(makeRoom(
+    { name: 'rotunda', nameShown: 'Great Domed Rotunda (Pantheon)', kind: 'cella_templi', u: 0, v: rotV, w: rotR * 1.9, d: rotR * 1.9 },
+    () => {
+      // Circular marble floor slab (32-sided polygon)
+      const floorPts: V2[] = Array.from({ length: 32 }, (_, i) => {
+        const a = (i / 32) * Math.PI * 2
+        return [Math.cos(a) * rotR, Math.sin(a) * rotR]
+      })
+      b.polygon(0, rotV, y, floorPts, 0.24, marble, MARBLE)
+      // Polychrome opus sectile alternating porphyry & giallo antico geometric floor squares/discs
+      const tileStep = Math.max(2.2, rotR * 0.28)
+      const gridN = Math.min(3, Math.floor((rotR * 0.68) / tileStep))
+      for (let gx = -gridN; gx <= gridN; gx++) {
+        for (let gz = -gridN; gz <= gridN; gz++) {
+          const tu = gx * tileStep, tv = gz * tileStep
+          if (Math.hypot(tu, tv) > rotR * 0.72) continue
+          const even = ((gx + gz) & 1) === 0
+          if (even) {
+            b.box(tu, rotV + tv, y + 0.24, tileStep * 0.56, tileStep * 0.56, 0.03, giallo, MARBLE)
+          } else {
+            b.cyl(tu, rotV + tv, y + 0.24, tileStep * 0.28, 0.03, porphyry, tileStep * 0.28, 12, MARBLE)
+          }
+        }
+      }
+      // Sunlit oculus light-disc in the center of the rotunda floor
+      b.cyl(0, rotV, y + 0.265, rotR * 0.21, 0.02, '#f7f0db', rotR * 0.21, 20, MARBLE)
+
+      // Cutaway circular masonry drum: rear 250° sweep left standing so the front stays wide open for inspection
+      // (a0..a1 leaves the +v front arc open toward the pronaos/camera)
+      const drumTh = Math.max(1.25, rotR * 0.14)
+      const outerR = rotR + drumTh
+      b.ellipseRing(0, rotV, y, outerR, outerR, drumTh, wallH, C.brick, BRICK, Math.PI * 0.72, Math.PI * 2.28)
+      // Inner marble revetment cornice ring & attic frieze
+      b.ellipseRing(0, rotV, y + wallH * 0.56, rotR + 0.35, rotR + 0.35, 0.45, 0.34, marble, STONE, Math.PI * 0.72, Math.PI * 2.28)
+      b.ellipseRing(0, rotV, y + wallH, outerR + 0.2, outerR + 0.2, drumTh + 0.4, 0.42, marble, STONE, Math.PI * 0.72, Math.PI * 2.28)
+      // Stepped cutaway coffered dome spring-ring curving inward over the rear half (shows the dome's curve cleanly)
+      for (let tier = 0; tier < 3; tier++) {
+        const tierR = outerR - tier * (drumTh * 0.55 + 0.55)
+        const tierTh = Math.max(0.65, drumTh * 0.72 - tier * 0.14)
+        b.ellipseRing(0, rotV, y + wallH + 0.42 + tier * 0.72, tierR, tierR, tierTh, 0.68, tier === 1 ? '#dfd3be' : '#d5c7b0', STONE, Math.PI * 0.96, Math.PI * 2.04)
+      }
+      // Central altar / focus beneath the oculus
+      if (isChurch) {
+        // Christian Santa Maria ad Martyres marble choir enclosure & high altar toward rear apse
+        b.box(0, rotV - rotR * 0.52, y + 0.24, 4.6, 2.8, 0.38, marble, MARBLE)
+        b.softBox(0, rotV - rotR * 0.56, y + 0.62, 2.4, 1.15, 1.05, marble, STONE)
+        b.box(0, rotV - rotR * 0.56, y + 1.67, 2.48, 1.22, 0.08, C.linen, CLOTH)
+        b.cyl(0, rotV - rotR * 0.56, y + 1.75, 0.08, 0.75, C.ochre, 0.06, 8)
+        b.box(0, rotV - rotR * 0.56, y + 2.26, 0.48, 0.08, 0.10, C.ochre)
+      } else {
+        // Classical marble incense altar & bronze tripods
+        b.softBox(0, rotV - rotR * 0.48, y + 0.24, 2.2, 1.4, 0.34, marble, MARBLE)
+        b.softBox(0, rotV - rotR * 0.48, y + 0.58, 1.4, 0.95, 1.08, marble, STONE)
+        if (!isClosed) {
+          b.cyl(0, rotV - rotR * 0.48, y + 1.66, 0.34, 0.22, bronze, 0.26, 10)
+          b.cyl(0, rotV - rotR * 0.48, y + 1.88, 0.22, 0.14, C.ember, 0.08, 8)
+        }
+      }
+    },
+  ))
+
+  // 3. Seven Columned Exedrae & Aediculae ringing the drum perimeter
+  rooms.push(makeRoom(
+    { name: 'exedrae', nameShown: 'Seven Columned Niches (Exedrae)', kind: 'porticus', u: 0, v: rotV - rotR * 0.45, w: rotR * 1.55, d: rotR * 0.9 },
+    () => {
+      // 7 niches positioned around the rear & flank circumference (angles from 150° to 390° = -150° to +30° on -v rear arc)
+      const nicheAngles = [Math.PI * 0.85, Math.PI * 1.08, Math.PI * 1.28, Math.PI * 1.5, Math.PI * 1.72, Math.PI * 1.92, Math.PI * 2.15]
+      for (let ni = 0; ni < nicheAngles.length; ni++) {
+        const a = nicheAngles[ni]
+        const nu = Math.cos(a) * (rotR - 0.65), nv = rotV + Math.sin(a) * (rotR - 0.65)
+        const tangU = -Math.sin(a), tangV = Math.cos(a)
+        const colColor = ni % 2 === 0 ? giallo : '#dcd0c4'
+        // Paired fluted columns screening each exedra
+        for (const s of [-1, 1]) {
+          b.column(nu + tangU * s * 0.95, nv + tangV * s * 0.95, y + 0.24, 0.24, wallH * 0.56, colColor)
+        }
+        // Statue pedestal + gilt-bronze / marble figure inside the niche
+        const pedU = Math.cos(a) * (rotR - 0.15), pedV = rotV + Math.sin(a) * (rotR - 0.15)
+        b.softBox(pedU, pedV, y + 0.24, 1.05, 0.85, 1.15, marble, STONE, a + Math.PI / 2)
+        b.cyl(pedU, pedV, y + 1.39, 0.28, 1.45, ni === 3 ? C.ochre : marble, 0.22, 8)
+        b.cyl(pedU, pedV, y + 2.84, 0.18, 0.28, ni === 3 ? C.ochre : marble, 0.16, 8)
+      }
+      // Subtle votive marble benches around the perimeter
+      for (const side of [-1, 1]) {
+        b.softBox(side * rotR * 0.62, rotV - rotR * 0.20, y + 0.24, 2.2, 0.62, 0.52, marble, STONE, side * 0.35)
+      }
+      void rng
+    },
+  ))
+
+  return rooms
+}
+
 function buildMonumentPlan(
   b: SolidBrush, rng: Rng, siteType: string, W: number, D: number, y: number, fh: number,
   fromYear: number, toYear: number, year: number, siteName?: string, siteCulture?: Culture,
@@ -1729,7 +1893,11 @@ function buildMonumentPlan(
   const mk = (kind: string, name: string, label: string, u: number, v: number, w: number, d: number, door: DoorSide = 'front', doorWidth?: number) =>
     siteRoom(effectiveType, kind, name, label, fromYear, toYear, year, u, v, w, d, door, doorWidth, siteName)
 
-  if (['temple', 'round_temple', 'shrine', 'altar'].includes(effectiveType)) {
+  if (effectiveType === 'round_temple' || /\bpantheon\b/i.test(siteName ?? '')) {
+    return buildPantheonRotunda(b, rng, W, D, y, fh, fromYear, toYear, year, siteName)
+  }
+
+  if (['temple', 'shrine', 'altar'].includes(effectiveType)) {
     const pronaosD = D * 0.28, cellaD = D * 0.46, rearD = D - pronaosD - cellaD
     const sideW = W * 0.22, midW = W - sideW * 2
     const specs: RoomSpec[] = [

@@ -56,6 +56,11 @@ export function EventDirectorBar({
     <section
       className={`rh-evbar${view === "above" ? " is-aerial" : " is-street"}`}
       aria-label={`Live historical event: ${ev.title}`}
+      onPointerDown={(e) => e.stopPropagation()}
+      onPointerUp={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+      onWheel={(e) => e.stopPropagation()}
     >
       <div className="rh-evbar-top">
         <div className="rh-evbar-id">

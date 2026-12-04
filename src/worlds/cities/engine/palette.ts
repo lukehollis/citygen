@@ -56,8 +56,8 @@ const PUBLIC = ['forum', 'plaza', 'market', 'temple', 'baths', 'basilica', 'harb
 
 const roman: Palette = {
   walls: ['#f0e2ce', '#e8d0ae', '#ebd8be', '#dfc29c', '#e6c6a2', '#d9b28c', '#eedec8', '#dfb992'],
-  // terracotta that reads as terracotta from above (Nova Roma's and Pax Augusta's roofscapes)
-  roofs: ['#c96a3e', '#bf6038', '#d07646', '#b85a35', '#c46e45'],
+  // quiet Mediterranean clay patchwork: sun-bleached buff, dusty rose-ochre, faded sienna, and weathered terracotta
+  roofs: ['#b8714f', '#c28862', '#aa6348', '#b58464', '#9e5d45', '#c89b74'],
   flatRoofs: 0.15,
   stone: '#d7cdbb', marble: '#f3efe7', accent: ['#a8432f', '#c9a227', '#2f5f8f'],
   grass: '#8a9a4e', dirt: '#d6c6a4', field: '#d0bc72', sand: '#e6d6ae', water: '#4a8fa8',
@@ -338,11 +338,11 @@ const indian: Palette = {
   ],
 }
 
-// Iron Age and Bronze Age villages: wattle-and-daub huts under thatch
+// Iron Age and Bronze Age villages: warm lime-washed & ochre clay wattle-and-daub huts under bundled reed thatch
 const prehistoric: Palette = {
   ...roman,
-  walls: ['#8a6a4a', '#7a5c3e', '#9a7b55', '#a08463', '#6e5a44'],
-  roofs: ['#a8905a', '#b39b62', '#9a8452', '#8f7a4a'],
+  walls: ['#d8c7a8', '#cbb48e', '#dfd0b4', '#c2aa84', '#cfb996'],
+  roofs: ['#b69e6a', '#a8905c', '#c1aa76', '#9a8455', '#8f7b52'],
   flatRoofs: 0, floors: [1, 1], frontage: [5, 8], depth: [5, 8], streetSpacing: 60, pattern: 'organic',
   streetMajor: '#8f7a5a', streetMinor: '#8f7a5a', plaza: '#9a8a6a',
   roles: {

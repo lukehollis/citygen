@@ -101,8 +101,21 @@ export function buildRomanWindowedWall(options: RomanWindowedWallOptions): {
     box(u, 0, y + opening.bottom + opening.height, w, thickness, height - opening.bottom - opening.height, color, strip);
   }
   const anchors: RomanOpeningAnchor[] = openings.map(opening => {
+    const isShopBay = opening.bottom <= 0.25 && opening.height >= 1.9 && opening.width >= 1.35;
     if (opening.leafColor) {
-      box(opening.u, -front * thickness * 0.24, y + opening.bottom, opening.width, 0.045, opening.height, opening.leafColor, { k: 0 });
+      if (isShopBay) {
+        // Warm recessed taberna interior wall + timber counter/shelf + terracotta wares (never a pitch-black void!)
+        const backV = -front * Math.max(thickness * 0.42, 0.32);
+        box(opening.u, backV, y + opening.bottom, opening.width, 0.08, opening.height, "#856f57", { k: SURF.plaster, s: 1, a: 0.35 });
+        // Interior shop counter & warm timber shelving visible through the open bay
+        box(opening.u, -front * 0.08, y + opening.bottom, opening.width * 0.88, 0.42, 0.92, "#b8a78c", { k: SURF.masonry, s: 0, a: 0.35, b: 0.7 });
+        box(opening.u, -front * 0.08, y + opening.bottom + 0.92, opening.width * 0.92, 0.48, 0.09, "#d6c8b0", { k: SURF.paving, s: 1, a: 0.5 });
+        box(opening.u, backV + front * 0.14, y + opening.bottom + 1.48, opening.width * 0.82, 0.22, 0.08, "#6f533a", { k: SURF.wood, s: 0, a: 0 });
+        box(opening.u - opening.width * 0.22, backV + front * 0.14, y + opening.bottom + 1.56, 0.26, 0.20, 0.34, "#a86949", { k: SURF.roof, s: 0, a: 0.3 });
+        box(opening.u + opening.width * 0.18, backV + front * 0.14, y + opening.bottom + 1.56, 0.24, 0.18, 0.28, "#c29968", { k: SURF.roof, s: 0, a: 0.3 });
+      } else {
+        box(opening.u, -front * thickness * 0.24, y + opening.bottom, opening.width, 0.045, opening.height, opening.leafColor, { k: 0 });
+      }
     }
     if (opening.frame) {
       const frameDepth = thickness + 0.1;

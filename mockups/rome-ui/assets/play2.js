@@ -2,11 +2,9 @@
 // with data-part="sel|cmd|cbar|hot9|vitals|log|keys|age|lenses|rings|objective|found|tabstrip" and
 // they are filled for the current view (bird's-eye or on foot). The sidebar bodies live in sidebar.js.
 (function () {
-  var M = RomeMock, D = RomeData, I = RomeIcon, P = RomePlay;
+  var M = RomeMock, D = RomeData, I = RomeIcon;
   var c = M.city, s = M.selected, Y = c.year;
   var KIND = { home: "#4b3a33", errand: "#a8843f", work: "#d9b062", meal: "#e0694d", leisure: "#f4ebdc" };
-  var clock = function (h) { var m = Math.round((h % 1) * 60); return String(Math.floor(h)).padStart(2, "0") + ":" + String(m).padStart(2, "0"); };
-  var view = function () { return document.getElementById("stage").dataset.view === "street" ? "street" : "aerial"; };
   var target = M.residents[3]; // the person in front of you on foot
   var era = M.eraAt(Y);
 

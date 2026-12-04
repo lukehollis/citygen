@@ -608,7 +608,12 @@ function buildSuburaTallInsula(ctx: VernacularBuildCtx): {
     const awBay = Math.min(nShops - 1, k.rng.int(0, Math.max(0, nShops - 1)));
     const awU = shopStartU + (awBay + 0.5) * shopBayW;
     const awD = Math.min(0.88, pentD * 0.86);
-    k.box(awU, vFront + fv * (awD * 0.5 + 0.04), pentY - 0.24, Math.max(1.2, shopBayW * 0.84), awD, 0.08, awningC, TG_SURF.linenCloth, undefined, 0, true);
+    const awW = Math.max(1.2, shopBayW * 0.84);
+    for (const sSide of [-1, 1]) {
+      k.box(awU + sSide * (awW * 0.44), vFront + fv * (awD * 0.45 + 0.04), pentY - 0.34, 0.07, awD * 0.88, 0.08, TG_ROMAN_PALETTE.darkTimber, TG_SURF.timberGrain, undefined, 0, true);
+    }
+    k.box(awU, vFront + fv * (awD + 0.04), pentY - 0.32, awW + 0.08, 0.07, 0.07, TG_ROMAN_PALETTE.agedOak, TG_SURF.timberGrain, undefined, 0, true);
+    k.gable(awU, vFront + fv * (awD * 0.5 + 0.04), pentY - 0.30, awW, awD, 0.24, awningC, TG_SURF.linenCloth, shade(awningC, 0.88), 0, true);
   }
 
   // 5. Staggered Cantilevered Oak Maenianum Balconies with Flowerboxes & Travertine Corbel Pads

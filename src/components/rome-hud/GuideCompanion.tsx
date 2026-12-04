@@ -207,6 +207,11 @@ export function GuideCompanion({
           className="rh-guide-card rh-frame"
           role="dialog"
           aria-label="Aurelia's guide to Rome"
+          onPointerDown={(e) => e.stopPropagation()}
+          onPointerUp={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          onWheel={(e) => e.stopPropagation()}
         >
           <div className="rh-guide-card-avatar">
             <AureliaMiniFigure mood={mood} speaking size={76} />
@@ -411,6 +416,11 @@ export function GuideCompanion({
           className="rh-guide-popover rh-frame"
           role="dialog"
           aria-label="Aurelia's guide menu"
+          onPointerDown={(e) => e.stopPropagation()}
+          onPointerUp={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          onWheel={(e) => e.stopPropagation()}
         >
           <div className="rh-guide-card-head">
             <div>

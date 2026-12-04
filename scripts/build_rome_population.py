@@ -405,13 +405,30 @@ def main() -> None:
         trades = gens.get("hereditary_trades") or ["taberna"]
         trade_id = rng.choice(trades)
         raw_occ = pick_occupation(era, gens, sex, status, trade_id)
-        # Keep occupation crisp & readable for UI badges and civs personas
-        if len(raw_occ) > 54 and "(" in raw_occ:
-            head, tail = raw_occ.split("(", 1)
-            short_tail = tail.rstrip(")").split(",")[0].split(" serving ")[0].split(" treating ")[0].split(" who ")[0].strip()
-            occupation = f"{head.strip()} ({short_tail})" if short_tail and len(short_tail) <= 32 else head.strip()
+        # Keep occupation crisp & readable without mid-word slices or unbalanced parentheses
+        clean_occ = " ".join(raw_occ.split()).strip()
+        if len(clean_occ) > 60:
+            if "(" in clean_occ and ")" in clean_occ:
+                p_open = clean_occ.index("(")
+                p_close = clean_occ.index(")", p_open)
+                head = clean_occ[:p_open].strip().rstrip(",")
+                inner = clean_occ[p_open + 1:p_close].split(",")[0].strip()
+                if inner and len(head) + len(inner) + 3 <= 60:
+                    occupation = f"{head} ({inner})"
+                else:
+                    occupation = head
+            else:
+                parts = [p.strip() for p in clean_occ.split(",") if p.strip()]
+                occupation = parts[0]
+                for p in parts[1:]:
+                    if len(occupation) + len(p) + 2 <= 60:
+                        occupation = f"{occupation}, {p}"
+                    else:
+                        break
+                if len(occupation) > 60:
+                    occupation = occupation[:60].rsplit(" ", 1)[0].rstrip(",;:- ")
         else:
-            occupation = raw_occ[:64].strip()
+            occupation = clean_occ
         religion = religion_for(gens.get("religion_shift", ""), birth_year + 20, status, rng)
 
         manumission_year: int | None = None

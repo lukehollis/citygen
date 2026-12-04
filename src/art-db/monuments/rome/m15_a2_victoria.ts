@@ -1639,19 +1639,11 @@ function buildHouseOfAugustus(ctx: MonumentBuildCtx): Solid[] {
 
   for (const sv of [-1, 1]) {
     const hv = sv * (poolW / 2 + Math.max(0.55, (colInsetV - poolW / 2) * 0.52));
-    k.box(
-      courtCenterU,
-      hv,
-      lowerCourtY,
-      poolL * 0.88,
-      0.52,
-      0.48,
-      "#4d7238",
-      TG_SURF.shrubFoliage,
-      TG_SURF.shrubFoliage,
-      0,
-      true
-    );
+    const nShrubs = Math.max(4, Math.min(10, Math.round((poolL * 0.86) / 1.4)));
+    for (let si = 0; si < nShrubs; si++) {
+      const su = courtCenterU - poolL * 0.40 + (poolL * 0.80 * si) / Math.max(1, nShrubs - 1);
+      k.dome(su, hv, lowerCourtY, 0.38 + (si % 3) * 0.07, 0.42 + (si % 2) * 0.12, si % 2 === 0 ? "#4d7238" : "#5c7d44", 7, TG_SURF.shrubFoliage, true);
+    }
   }
 
   // 4. Lateral Painted Residential Wings along Lower Court (Room of the Masks & Room of the Pine Garlands)

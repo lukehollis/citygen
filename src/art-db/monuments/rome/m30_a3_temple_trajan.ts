@@ -508,6 +508,19 @@ function buildColosseum(ctx: MonumentBuildCtx): Solid[] {
     return k.at(Math.cos(a) * arenaRx, Math.sin(a) * arenaRz);
   });
   k.push({ t: "ext", pts: arenaPts, y, h: 0.55, c: ARENA_SAND_HEX, surf: ARENA_SAND_SURF, top: ARENA_SAND_SURF });
+  // Podium marble coping rim, bronze defensive net-posts around the elliptical arena edge, and raked sand track ring
+  k.ring(0, 0, y + stepH + podWallH - 0.08, arenaRx + podiumTh + 0.18, arenaRz + podiumTh + 0.18, podiumTh + 0.36, 0.22, shade(carrara, 1.04), {
+    seg: arenaSegs, surf: TG_SURF.grandAshlar, top: TG_SURF.marblePaving,
+  });
+  k.ring(0, 0, y + 0.55, arenaRx - 1.2, arenaRz - 1.2, 2.6, 0.035, shade(ARENA_SAND_HEX, 0.92), {
+    seg: 48, surf: ARENA_SAND_SURF, top: ARENA_SAND_SURF, detail: true,
+  });
+  const postCount = 24;
+  for (let pi = 0; pi < postCount; pi++) {
+    const a = (pi / postCount) * Math.PI * 2;
+    const pu = Math.cos(a) * (arenaRx + 0.32), pv = Math.sin(a) * (arenaRz + 0.32);
+    k.cyl(pu, pv, y + stepH + podWallH + 0.12, 0.09, 1.05, TG_ROMAN_PALETTE.agedBronze, 8, 0.08, undefined, undefined, true);
+  }
   const pulpW = Math.min(13.5, arenaRx * 0.48);
   const pulpD = Math.min(5.2, arenaRz * 0.24);
   const pulpColH = Math.min(4.1, Math.max(2.2, atticH * 0.34));
@@ -523,10 +536,18 @@ function buildColosseum(ctx: MonumentBuildCtx): Solid[] {
     }
     k.box(0, pv, seatBaseY + pulpPlatformH + pulpColH, pulpW + 0.7, pulpD + 0.6, 0.16, velariumC, TG_SURF.linenCloth, TG_SURF.linenCloth);
   }
-  const hatchW = Math.min(4.2, arenaRx * 0.12);
-  const hatchD = Math.min(2.1, arenaRz * 0.09);
-  for (const hu of [-arenaRx * 0.28, 0, arenaRx * 0.28]) {
-    k.box(hu, 0, y + 0.55, hatchW, hatchD, 0.07, shade(TG_ROMAN_PALETTE.agedOak, 0.9), TG_SURF.timberGrain, TG_SURF.timberGrain, 0, true);
+  // Hypogeum timber trapdoor hatches framed in iron-strapped beams + gladiatorial training palus near north edge
+  const hatchW = Math.min(4.4, arenaRx * 0.13);
+  const hatchD = Math.min(2.2, arenaRz * 0.095);
+  for (const hu of [-arenaRx * 0.30, 0, arenaRx * 0.30]) {
+    k.box(hu, 0, y + 0.55, hatchW + 0.32, hatchD + 0.32, 0.05, TG_ROMAN_PALETTE.darkTimber, TG_SURF.timberGrain, TG_SURF.timberGrain, 0, true);
+    k.box(hu, 0, y + 0.59, hatchW, hatchD, 0.06, shade(TG_ROMAN_PALETTE.agedOak, 0.92), TG_SURF.timberGrain, TG_SURF.timberGrain, 0, true);
+    k.box(hu, 0, y + 0.65, 0.12, hatchD, 0.03, "#443d38", undefined, undefined, 0, true);
+  }
+  for (const sv of [-1, 1]) {
+    for (const hu of [-arenaRx * 0.18, arenaRx * 0.18]) {
+      k.box(hu, sv * arenaRz * 0.44, y + 0.55, hatchW * 0.68, hatchD * 0.62, 0.06, shade(TG_ROMAN_PALETTE.agedOak, 0.86), TG_SURF.timberGrain, TG_SURF.timberGrain, 0, true);
+    }
   }
   for (const a of [0.68, 2.45, 3.82, 5.6]) {
     k.mossCushions(Math.cos(a) * (rx + 1.1), Math.sin(a) * (rz + 1.1), y + 0.08, 2.2, 2.2, 3, 0.45);

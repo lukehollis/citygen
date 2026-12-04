@@ -52,17 +52,21 @@ export function gridStreets(
   const reach = Math.hypot(box.L, box.W) / 2 + spacing
   const c = box.c
   let n = 0
-  for (const [dirAng, sp] of [[angle, spacing], [angle + Math.PI / 2, spacing * (organic ? 1.25 : 1.5)]] as [number, number][]) {
+  const dirs: [number, number, boolean][] = [
+    [angle, spacing, false],
+    [angle + Math.PI / 2 + (organic ? rng.range(-0.14, 0.14) : 0), spacing * (organic ? 1.28 : 1.5), true],
+  ]
+  for (const [dirAng, sp, isCross] of dirs) {
     const dir: V2 = [Math.cos(dirAng), Math.sin(dirAng)], nrm: V2 = [-dir[1], dir[0]]
-    for (let o = -reach + rng.range(0, sp); o < reach; o += sp * (organic ? rng.range(0.75, 1.3) : 1)) {
+    for (let o = -reach + rng.range(0, sp); o < reach; o += sp * (organic ? rng.range(0.72, 1.38) : 1)) {
       const a: V2 = [c[0] + nrm[0] * o - dir[0] * reach, c[1] + nrm[1] * o - dir[1] * reach]
       const b: V2 = [c[0] + nrm[0] * o + dir[0] * reach, c[1] + nrm[1] * o + dir[1] * reach]
       for (const [p, q] of clipLineToPolygon(a, b, poly)) {
-        let pts: V2[] = resample([p, q], organic ? 14 : 1e9).map(s => s.p)
+        let pts: V2[] = resample([p, q], organic ? 13 : 1e9).map(s => s.p)
         if (organic) {
-          const phase = rng() * 10, amp = sp * 0.12
+          const phase = rng() * 10, phase2 = rng() * 10, amp = sp * (isCross ? 0.20 : 0.22)
           pts = pts.map((pt, i) => {
-            const k = Math.sin(i * 0.7 + phase) * amp + rng.range(-1.5, 1.5)
+            const k = Math.sin(i * 0.55 + phase) * amp + Math.cos(i * 1.15 + phase2) * (amp * 0.35) + rng.range(-2.2, 2.2)
             return [pt[0] + nrm[0] * k, pt[1] + nrm[1] * k] as V2
           })
         }
@@ -76,8 +80,8 @@ export function gridStreets(
           else run.push(s.p)
         }
         flush()
-        // the odd lane is left out, so blocks vary in size
-        if (organic && out.length && rng.chance(0.18)) out.pop()
+        // Drop more organic cross-lanes so medieval quarters form irregular T-junctions instead of a 90° grid
+        if (organic && out.length && rng.chance(isCross ? 0.30 : 0.20)) out.pop()
       }
     }
   }

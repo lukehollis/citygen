@@ -239,9 +239,13 @@ function buildArgiletumTabernaRow(ctx: VernacularBuildCtx): {
 
   for (let i = 0; i < bayCount; i++) {
     const uBay = -bodyW / 2 + (i + 0.5) * bayW;
-    // Grooved travertine shop threshold (*limen*), shadowed doorway recess, stone jambs & oak shutters
+    // Grooved travertine shop threshold (*limen*), warm recessed plaster shop interior, stone jambs & oak shutters
     k.box(uBay, vShopFront + fv * 0.14, y + 0.24, shopOpenW + 0.34, 0.34, 0.16, travertineLight, TG_SURF.travertineAshlar, undefined, 0, true);
-    k.box(uBay, vShopFront + fv * 0.02, y + 0.36, shopOpenW, 0.14, shopOpenH, "#291d19", undefined, undefined, 0, true);
+    k.box(uBay, vShopFront + fv * 0.02, y + 0.36, shopOpenW, 0.14, shopOpenH, "#7d6750", TG_SURF.limewashRender, undefined, 0, true);
+    k.box(uBay, vShopFront + fv * 0.09, y + 0.36, shopOpenW * 0.68, 0.14, 0.72, travertineWarm, TG_SURF.travertineAshlar, TG_SURF.marblePaving, 0, true);
+    k.box(uBay, vShopFront + fv * 0.09, y + 1.48, shopOpenW * 0.78, 0.12, 0.07, TG_ROMAN_PALETTE.agedOak, TG_SURF.timberGrain, undefined, 0, true);
+    k.cyl(uBay - shopOpenW * 0.2, vShopFront + fv * 0.10, y + 1.55, 0.10, 0.34, TG_ROMAN_PALETTE.opusBrick, 7, 0.06, TG_SURF.terracottaRoof, undefined, true);
+    k.cyl(uBay + shopOpenW * 0.16, vShopFront + fv * 0.10, y + 1.55, 0.11, 0.30, "#c89d6b", 7, 0.07, TG_SURF.terracottaRoof, undefined, true);
     for (const sj of [-1, 1]) {
       k.box(uBay + sj * (shopOpenW / 2 + 0.11), vShopFront + fv * 0.05, y + 0.34, 0.22, 0.18, shopOpenH + 0.06, travertineWarm, TG_SURF.travertineAshlar, undefined, 0, true);
     }

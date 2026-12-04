@@ -382,10 +382,14 @@ function buildStreetTabernaeFront(k: TgCityKit, f: InsulaFrame, hasShop: boolean
           detail: true,
         });
       }
-      // Projecting striped linen awning or terracotta pent-eaves strictly inside lot boundary
+      // Projecting striped linen awning on timber arms or terracotta pent-eaves strictly inside lot boundary
       if (hasShop && k.rng.chance(0.45)) {
         const awningC = k.rng.pick([TG_ROMAN_PALETTE.awningLinen, TG_ROMAN_PALETTE.awningMadder, TG_ROMAN_PALETTE.awningSaffron]);
-        k.box(bu, vFront + fv * 0.35, y + openH + 0.18, spanW + 0.1, 0.66, 0.12, awningC, TG_SURF.linenCloth, undefined, 0, true);
+        for (const sSide of [-1, 1]) {
+          k.box(bu + sSide * (spanW * 0.44), vFront + fv * 0.32, y + openH + 0.06, 0.07, 0.62, 0.08, TG_ROMAN_PALETTE.darkTimber, TG_SURF.timberGrain, undefined, 0, true);
+        }
+        k.box(bu, vFront + fv * 0.66, y + openH + 0.08, spanW + 0.14, 0.07, 0.07, TG_ROMAN_PALETTE.agedOak, TG_SURF.timberGrain, undefined, 0, true);
+        k.gable(bu, vFront + fv * 0.35, y + openH + 0.10, spanW + 0.1, 0.68, 0.24, awningC, TG_SURF.linenCloth, shade(awningC, 0.88), 0, true);
       } else {
         k.box(bu, vFront + fv * 0.34, y + fh - 0.16, spanW + 0.16, 0.64, 0.14, TG_ROMAN_PALETTE.agedOak, TG_SURF.timberGrain, undefined, 0, true);
         k.gable(bu, vFront + fv * 0.34, y + fh - 0.02, spanW + 0.2, 0.66, 0.26, mix(roofBase, k.pickKilnTile(), 0.4), TG_SURF.terracottaRoof, TG_ROMAN_PALETTE.agedOak, frontTurn, true);

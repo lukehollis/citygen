@@ -644,10 +644,10 @@ export function countryside(inp: CountrysideInput): Countryside {
 }
 
 const MAX_COUNTRYSIDE_SOLIDS = 240000
-/** hedgerow plants in all, the campagna nearest the city first; how far out they go; a plant every so many metres */
-const HEDGE_BUDGET = 11000
+/** hedgerow plants in all, the campagna nearest the city first; tight overlapping clump spacing so hedges read continuous */
+const HEDGE_BUDGET = 19000
 const HEDGE_REACH = 4300
-const HEDGE_STEP = 5.8
+const HEDGE_STEP = 2.9
 
 /** Hedgerows on the bounds of the arable plots the ground shader paints (fieldPlots.ts mirrors its plot layout): clumps
  * of shrub with an elm, oak or poplar every so often (the Roman arbustum), broken where the shader breaks the hedge,
@@ -699,7 +699,7 @@ function plotHedgerows(trees: TreeInstance[], inp: CountrysideInput, eraTrees: T
         trees.push({
           kind: tall ? species[Math.floor(cellNoise(key, cell.j + k, 623) * species.length)] : 'shrub',
           x: q[0], y: ground.height(q[0], q[1]), z: q[1],
-          s: tall ? 0.55 + size * 0.4 : 1.25 + size * 1.15,
+          s: tall ? 0.60 + size * 0.45 : 1.55 + size * 1.25,
           r: cellNoise(key + k, cell.j, 641) * Math.PI * 2, from: -ALWAYS, to: life.to,
         })
         if (++planted >= HEDGE_BUDGET) return

@@ -170,7 +170,11 @@ function buildSantaMariaMaggiore(ctx: MonumentBuildCtx): Solid[] {
     k.box(courtU, pv + sv * 1.4, y0 + portH, courtL + 0.6, 3.6, 0.55, P.travertine, TG_SURF.travertineAshlar);
     k.saggingGableRoof(courtU, pv + sv * 1.4, y0 + portH + 0.55, courtL, 3.2, 1.05, { roofColor: shade(roofC, 0.96), gableWallColor: P.travertine, segments: 2, eaveOverhang: 0.28 });
     const gv = sv * W * 0.375;
-    k.box(courtU, gv, y0, courtL * 0.9, W * 0.13, 0.34, P.mossCrown, TG_SURF.mossVelvet, TG_SURF.mossVelvet);
+    k.box(courtU, gv, y0, courtL * 0.9, W * 0.13, 0.24, "#77684c", TG_SURF.beatenEarth, TG_SURF.beatenEarth);
+    for (let bi = 0; bi < 4; bi++) {
+      const bu = courtU - courtL * 0.34 + (courtL * 0.68 * bi) / 3;
+      k.dome(bu, gv, y0 + 0.22, 0.62 + (bi % 2) * 0.14, 0.45 + (bi % 3) * 0.1, bi % 2 === 0 ? "#597445" : "#4d673b", 7, TG_SURF.shrubFoliage, true);
+    }
     k.cypress(L * 0.305, gv, y0 + 0.3, Math.min(9.6, H * 0.32));
     k.stonePine(L * 0.375, gv, y0 + 0.3, Math.min(11.0, W * 0.14));
   }

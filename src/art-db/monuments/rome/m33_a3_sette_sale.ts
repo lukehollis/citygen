@@ -480,10 +480,15 @@ function buildAuditoriumMaecenas(ctx: MonumentBuildCtx): Solid[] {
   });
   for (const sv of [-1, 1]) k.statue(porchU + porchL * 0.65, sv * (porchW * 0.56), baseY, 2.3, marble, false, true);
 
-  // Horti Maecenatis terraced garden strips, climbing ivy, damp moss, cypresses & corner stone pine
+  // Horti Maecenatis terraced garden strips: curbed earth beds with organic sage/laurel shrub mounds (no green planks)
   for (const sv of [-1, 1]) {
     const stripV = sv * (hallW / 2 + (W / 2 - hallW / 2 - 0.9) * 0.52);
-    k.box(hallU, stripV, baseY, hallL * 0.82, 1.5, 0.28, P.mossVelvet, S.shrubFoliage, S.shrubFoliage, 0, true);
+    k.box(hallU, stripV, baseY, hallL * 0.82, 1.5, 0.24, "#74644b", S.beatenEarth, S.beatenEarth, 0, true);
+    const nBushes = Math.max(4, Math.min(8, Math.round((hallL * 0.72) / 1.9)));
+    for (let bi = 0; bi < nBushes; bi++) {
+      const bu = hallU - hallL * 0.34 + (hallL * 0.68 * bi) / Math.max(1, nBushes - 1);
+      k.dome(bu, stripV + ((bi % 3) - 1) * 0.16, baseY + 0.22, 0.44 + (bi % 3) * 0.08, 0.38 + (bi % 2) * 0.14, bi % 2 === 0 ? "#5a7545" : "#4d673b", 7, S.shrubFoliage, true);
+    }
     k.climbingIvy(hallU - hallL * 0.28, sv * (hallW / 2 + 0.68), baseY + 0.2, wallH * 0.82, sv > 0 ? Math.PI / 2 : -Math.PI / 2);
     k.climbingIvy(hallU + hallL * 0.26, sv * (hallW / 2 + 0.68), baseY + 0.2, wallH * 0.72, sv > 0 ? Math.PI / 2 : -Math.PI / 2);
     k.mossCushions(hallU, sv * (hallW / 2 + 0.72), baseY + 0.15, hallL * 0.6, 0.4, 4, 0.34);

@@ -524,11 +524,11 @@ function buildMedievalRowHouse(ctx: VernacularBuildCtx): { solids: Solid[]; chim
   const faceTurn = fv > 0 ? 0 : Math.PI;
   const pal = buildCasaTorrePalette(ctx, k);
 
-  // the wall: bare tufelli, bare reused brick, or what is left of a lime render over them
-  const wallKind: "tufelli" | "brick" | "render" = u2 < 0.3 ? "tufelli" : u2 < 0.52 ? "brick" : "render";
-  const tufa = mix(pal.tufelli, u4 < 0.5 ? "#9c9079" : "#b3a288", 0.25 + u5 * 0.4);
+  // the wall: bare tufelli, reused brick, or aged lime render (weighted toward warm lime/tufelli so the Abitato isn't flat orange brick)
+  const wallKind: "tufelli" | "brick" | "render" = u2 < 0.38 ? "tufelli" : u2 < 0.54 ? "brick" : "render";
+  const tufa = mix(pal.tufelli, u4 < 0.5 ? "#9c9079" : "#b5a68e", 0.25 + u5 * 0.4);
   const baseWall = ctx.wallColor.length > 0 ? ctx.wallColor : "#b9a48a";
-  const render = mix(baseWall, k.rng.pick(["#d3bf9c", "#c9ae86", "#d8c6a8", "#c2a783", "#cbb497"]), 0.45 + u4 * 0.35);
+  const render = mix(baseWall, k.rng.pick(["#d6c4a4", "#ccb38c", "#dcd0b6", "#c4ab88", "#cfc0a4"]), 0.48 + u4 * 0.34);
   const wall = wallKind === "tufelli" ? tufa : wallKind === "brick" ? pal.brickMain : render;
   const footWall = wallKind === "brick" || (wallKind === "render" && u5 < 0.45) ? pal.brickDeep : shade(tufa, 0.94);
   const footSurf = footWall === pal.brickDeep ? TG_SURF.opusTestaceum : TUFELLI_SURF;
@@ -615,7 +615,10 @@ function buildMedievalRowHouse(ctx: VernacularBuildCtx): { solids: Solid[]; chim
           k.box(shopU - doorSide * shopW * 0.16, vFront + fv * 0.1, y + 0.1, shopW * 0.62, 0.34, 0.82, shade(footWall, 1.05), footSurf, TG_SURF.marblePaving, 0, true);
           if (apron >= 0.86) {
             const awn = k.rng.pick([TG_ROMAN_PALETTE.awningMadder, TG_ROMAN_PALETTE.awningSaffron, TG_ROMAN_PALETTE.awningLinen, TG_ROMAN_PALETTE.awningWoad]);
-            k.box(shopU, vFront + fv * 0.42, y + gh - 0.5, shopW + 0.5, 0.78, 0.08, awn, TG_SURF.linenCloth, undefined, 0, true);
+            for (const aSide of [-1, 1]) {
+              k.box(shopU + aSide * ((shopW + 0.3) * 0.44), vFront + fv * 0.38, y + gh - 0.58, 0.07, 0.72, 0.08, TG_ROMAN_PALETTE.darkTimber, TG_SURF.timberGrain, undefined, 0, true);
+            }
+            k.gable(shopU, vFront + fv * 0.42, y + gh - 0.54, shopW + 0.5, 0.80, 0.26, awn, TG_SURF.linenCloth, shade(awn, 0.88), 0, true);
           }
         } else {
           k.romanOpening(shopU, vFront, y + 1.25, 0.56, 0.7, { turn: faceTurn, frameColor: trim, frameWidth: 0.1, shutters: u5 < 0.5 ? "closed" : "half" });
@@ -660,6 +663,31 @@ function buildMedievalRowHouse(ctx: VernacularBuildCtx): { solids: Solid[]; chim
       const nHoles = Math.max(2, Math.min(4, Math.floor(bw / 1.6)));
       for (let h = 0; h < nHoles; h++) {
         k.box(bu - bw * 0.36 + (bw * 0.72 * h) / Math.max(1, nHoles - 1), vFront + fv * 0.01, upY + uh - 0.62, 0.13, 0.08, 0.13, pal.recess, undefined, undefined, 0, true);
+      }
+    }
+    // Articulate side flanks & rear of medieval row houses with small shuttered windows and timber floor-beam ends
+    // so oblique district views (Abitato / Campus Martius) never show blank flat brick boxes.
+    const sideWinCount = bd >= 6.8 ? 2 : 1;
+    for (const flank of [-1, 1]) {
+      const flankU = bu + flank * (bw / 2);
+      const flankTurn = flank > 0 ? -Math.PI / 2 : Math.PI / 2;
+      for (let f = 0; f < upperFloors; f++) {
+        const wy = upY + f * upperFh + 0.96;
+        for (let si = 0; si < sideWinCount; si++) {
+          const wv = bv - bd * 0.28 + (sideWinCount === 1 ? bd * 0.28 : (si / (sideWinCount - 1)) * bd * 0.56);
+          const shut = lotUnit(ctx, 41 + f * 7 + si * 3 + (flank > 0 ? 1 : 0)) < 0.5 ? "closed" : "half";
+          k.romanOpening(flankU, wv, wy, 0.50, 0.74, {
+            turn: flankTurn,
+            frameColor: trim,
+            frameWidth: 0.08,
+            depth: 0.12,
+            shutters: shut,
+          });
+        }
+      }
+      // Corner stone quoins on exposed flanks
+      for (let q = 0; q < Math.min(4, Math.floor((gh + uh) / 1.4)); q++) {
+        k.box(flankU - flank * 0.12, vFront - fv * 0.16, y + 0.4 + q * 1.45, 0.32, 0.36, 0.42, shade(trim, 0.95), TG_SURF.travertineAshlar, undefined, 0, true);
       }
     }
     if (front !== "profferlo" && bw >= 3.4 && apron >= 0.9 && u5 > 0.72) {

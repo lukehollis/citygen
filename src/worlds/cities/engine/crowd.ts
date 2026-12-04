@@ -2451,6 +2451,27 @@ export class Crowd {
     this.evaluateAgentAt(a, i, this.lastHour, true)
   }
 
+  /** Lightweight non-blocking snapshot of a person for list/search UIs (zero synchronous A* solving). */
+  agentSummary(i: number) {
+    const a = this.agents[i]
+    if (!a) return null
+    return {
+      index: i,
+      role: a.role,
+      work: a.work,
+      activity: a.activity,
+      activityShown: a.activityShown,
+      x: a.x,
+      y: a.y,
+      z: a.z,
+      active: !a.hidden && !a.absent && !this.hiddenFromView(a),
+      absent: a.absent,
+      walking: a.walking,
+      inside: a.inside,
+      citizen: a.citizen,
+    }
+  }
+
   /** everything about a person, for their info panel */
   agentInfo(i: number) {
     const a = this.agents[i]

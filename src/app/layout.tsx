@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import { Geist, Geist_Mono } from "next/font/google";
+import { withBasePath } from "@/lib/appBasePath";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -14,17 +15,70 @@ const geistMono = Geist_Mono({
 });
 
 const IS_ROME_ROOT = process.env.NEXT_PUBLIC_ROOT_WORLD === "rome";
+const SITE_ORIGIN = (process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "https://mused.com").replace(/\/+$/, "");
+
+const ROME_TITLE = "Rome — City Simulations | Mused";
+const ROME_DESCRIPTION =
+  "Walk the streets of Ancient, Imperial, and Medieval Rome from 700 BCE to 1420 CE, explore buildings and monuments, and talk with the people who lived there.";
+const ROME_OG_IMAGE = withBasePath("/capsules/rome-og-1200x630.jpg");
+const ROME_OG_ALT =
+  "ROMA · S·P·Q·R — Roblox-inspired 3D Imperial Roman Legionary striding through the Forum Romanum before the Temple of Vesta and Colosseum on Mused.";
 
 export const metadata: Metadata = IS_ROME_ROOT
   ? {
-      title: "Rome — City Simulations | Mused",
-      description:
-        "Walk the streets of Ancient, Imperial, and Medieval Rome from 700 BCE to 1420 CE, explore buildings and monuments, and talk with the people who lived there.",
+      metadataBase: new URL(SITE_ORIGIN),
+      title: ROME_TITLE,
+      description: ROME_DESCRIPTION,
+      icons: {
+        icon: [
+          { url: withBasePath("/capsules/rome-favicon.ico"), sizes: "any" },
+          { url: withBasePath("/capsules/rome-icon-192x192.png"), sizes: "192x192", type: "image/png" },
+          { url: withBasePath("/capsules/rome-icon-512x512.png"), sizes: "512x512", type: "image/png" },
+        ],
+        apple: [
+          { url: withBasePath("/capsules/rome-apple-icon-180x180.png"), sizes: "180x180", type: "image/png" },
+        ],
+      },
+      openGraph: {
+        title: ROME_TITLE,
+        description: ROME_DESCRIPTION,
+        siteName: "Mused",
+        type: "website",
+        images: [
+          {
+            url: ROME_OG_IMAGE,
+            width: 1200,
+            height: 630,
+            alt: ROME_OG_ALT,
+          },
+        ],
+      },
+      twitter: {
+        card: "summary_large_image",
+        title: ROME_TITLE,
+        description: ROME_DESCRIPTION,
+        images: [
+          {
+            url: ROME_OG_IMAGE,
+            alt: ROME_OG_ALT,
+          },
+        ],
+      },
     }
   : {
+      metadataBase: new URL(SITE_ORIGIN),
       title: "Villa Rustica in Silva — Roman Woodland Estate | Mused",
       description:
         "Interactive 3D Roman villa rustica in a sunlit woodland clearing with working estate courtyards, olive press, bakery, and household life.",
+      icons: {
+        icon: [
+          { url: withBasePath("/capsules/rome-favicon.ico"), sizes: "any" },
+          { url: withBasePath("/capsules/rome-icon-192x192.png"), sizes: "192x192", type: "image/png" },
+        ],
+        apple: [
+          { url: withBasePath("/capsules/rome-apple-icon-180x180.png"), sizes: "180x180", type: "image/png" },
+        ],
+      },
     };
 
 const MUSED_ANALYTICS_BOOTSTRAP = `

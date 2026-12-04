@@ -69,10 +69,9 @@ const minHedgerow = Number(option('min-hedgerow', '8000'))
 const maxTowerShare = Number(option('max-tower-share', '0.05'))
 const minTowers = Number(option('min-towers', '150'))
 const maxGenericShare = Number(option('max-generic-share', '0.08'))
-/** DEBT: Roman lots that get the generic block. Target: what a quarter built from blueprints would have. Ceiling: today's
- * share, which may only come down (41.7% of 21,864 Roman houses at 320 on 2026-12-03) */
+/** DEBT: Roman lots that get the generic block. Target: <= 10%. Locked down from 41.7% to 8% after Roman seenYear fix. */
 const targetGenericRoman = Number(option('target-generic-roman', '0.10'))
-const ceilingGenericRoman = Number(option('ceiling-generic-roman', '0.43'))
+const ceilingGenericRoman = Number(option('ceiling-generic-roman', '0.08'))
 /** the year the tower house appears (its blueprint's era) */
 const TOWER_AGE = 1084
 
@@ -84,8 +83,8 @@ registerAllTinyGladeArtShards()
 
 const SURF_NAME = Object.fromEntries(Object.entries(SURF).map(([name, id]) => [id, name])) as Record<number, string>
 const IMPERIAL_FORUM = /forum of (trajan|augustus|caesar|nerva|peace|transitorium|julius|vespasian)|forum (julium|august|transitorium|pacis|traiani)|templum pacis/i
+const CEREMONIAL_BASILICAS = new Set(['a-basilica-julia', 'a-basilica-aemilia', 'a4-basilica-ulpia', 'a3-basilica-maxentius'])
 const STALL_KIND = /stall|goods-table|produce-baskets|thermopolium-counter|market-pavilion|tavern-cluster/
-const FOOD_STALL_KIND = /stall|goods-table|produce-baskets|thermopolium-counter/
 const FORUM_ROMANUM = 'a-forum-square'
 const FORUM_MARKET_ENDS = -46
 
@@ -134,7 +133,7 @@ function reliefFit(): { stones: number; coverage: number; maxTop: number; overla
 function ruinForms() {
   const stone = { k: SURF.masonry, s: MASONRY.ashlar, a: 0.5, b: 1.1 }
   const brick = { k: SURF.masonry, s: MASONRY.brick, a: 0.16, b: 0.44 }
-  const r = { trials: 0, lids: 0, discs: 0, pyramids: 0, levelled: 0, rings: 0, podiums: 0, arcadesLevel: 0 }
+  const r = { trials: 0, lids: 0, discs: 0, pyramids: 0, levelled: 0, rings: 0, podiums: 0, arcadesLevel: 0, giantTurf: 0 }
   for (let seed = 1; seed <= 40; seed++) {
     const parts: Solid[] = [
       { t: 'box', x: 0, y: 0, z: 0, w: 30, d: 18, h: 3.6, c: '#d8cfbf', surf: stone },
@@ -151,6 +150,11 @@ function ruinForms() {
     for (const s of out) {
       if (s.t === 'cyl' && s.r > 6) r.discs++
       if (s.t === 'pyr') r.pyramids++
+      if (s.t === 'ext' && s.surf?.k === SURF.paving && s.surf.s === PAVING.earth && s.pts.length >= 6) {
+        const xs = s.pts.map(p => p[0]), zs = s.pts.map(p => p[1])
+        const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs))
+        if (span > 6.0) r.giantTurf++
+      }
     }
     if (out.some(s => s.t === 'ring' && Math.abs(s.x - 120) < 1)) r.rings++
     if (out.some(s => s.t === 'box' && Math.abs(s.x) < 1 && s.w === 30 && s.h === 3.6)) r.podiums++
@@ -172,12 +176,25 @@ if (forms.levelled < forms.trials) fail(`only ${forms.levelled} of ${forms.trial
 if (forms.rings < forms.trials) fail(`${forms.trials - forms.rings} ruined round hall(s) left no ring of wall`)
 if (forms.podiums < forms.trials) fail(`${forms.trials - forms.podiums} podium(s) carrying a colonnade were hollowed out or cut down: a podium is solid through and stands`)
 if (forms.arcadesLevel > 0) fail(`${forms.arcadesLevel} of ${forms.trials} long arcades stand level from end to end: an arcade falls in runs`)
+if (forms.giantTurf > 0) fail(`${forms.giantTurf} ruined platform turf patch(es) exceed 6 m diameter: keep turfOn drifts subtle (r <= 1.9 m)`)
 
-// 9. the ground shader draws the boundary between two surfaces itself
+// 9 & 13. Shader & grade invariants (per-fragment ground paint, textured relief stones, organic robbed paving, non-plum AO, day-gated night SSS, NaN-proof finish)
 const groundShader = readFileSync(path.join(ROOT, 'src/art-db/materials/tinyGladeCityMaterials.ts'), 'utf8')
+const postShader = readFileSync(path.join(ROOT, 'src/art-db/materials/tinyGladeCityPostPipeline.ts'), 'utf8')
+const natureSrc = readFileSync(path.join(ROOT, 'src/worlds/cities/engine/livingNature.ts'), 'utf8')
 const perFragment = groundShader.includes('vGs0[k]') && !/float surface = floor\(vGroundSurface/.test(groundShader)
-console.log(`ground paint: surface chosen ${perFragment ? 'per fragment' : 'per triangle of the coarse grid'}`)
+const reliefPavingTextured = /else if \(style == 3\.0\)\s*\{[\s\S]*?grainA[\s\S]*?crackLine/.test(groundShader)
+const robbedNotChecker = !/float gone = step\(h21\(floor\(/.test(groundShader)
+const nonPlumAo = !/aoDayColor\s*=\s*['"]#3d3037['"]/i.test(postShader)
+const nanSafeFinish = postShader.includes('sanitizeFinish') && postShader.includes('isnan(')
+const dayGatedSss = natureSrc.includes('dayGate') && natureSrc.includes('uNight')
+console.log(`shader & grade gates: perFragment=${perFragment}, reliefPaving=${reliefPavingTextured}, organicRobbed=${robbedNotChecker}, nonPlumAo=${nonPlumAo}, nanSafeFinish=${nanSafeFinish}, dayGatedSss=${dayGatedSss}`)
 if (!perFragment) fail('the ground shader takes each triangle\'s surface from one corner (flat vGroundSurface): every edge of paving, earth and field becomes saw teeth the size of the land grid')
+if (!reliefPavingTextured) fail('SURF.paving style == 3.0 (PAVING.asphalt used by fitted relief stones) is missing procedural mineral stone texturing in tinyGladeCityMaterials.ts')
+if (!robbedNotChecker) fail('robbed ruin paving uses a hard axis-aligned grid checkerboard (step(h21(floor(...)))) instead of organic domain-warped erosion')
+if (!nonPlumAo) fail('tinyGladeCityPostPipeline.ts uses plum aoDayColor (#3d3037); daytime contact AO must be warm umber or cool grey')
+if (!nanSafeFinish) fail('tinyGladeCityPostPipeline.ts must sanitize NaN/Inf both pre-bloom and post-bloom (sanitizeFinish)')
+if (!dayGatedSss) fail('livingNature.ts must gate grass/ivy/blossom SSS by daytime factor (uNight / dayGate) so night foliage never glows neon green')
 
 // 7, 10. which blueprint each medieval and each Roman lot gets (counted as the city is generated)
 const medievalHouses = new Map<string, number>()
@@ -245,21 +262,23 @@ for (const year of years) {
     }
   }
 
-  // 8. no planks: a long low slab of foliage on the ground
+  // 8. no planks: no long low slab of foliage (on ground OR raised green hedge planks like old Templum Pacis beds)
   let planks = 0
   const plankAt: string[] = []
   for (const chunk of city.chunks) {
     for (const s of [...(chunk.detailSolids ?? []), ...(chunk.nearSolids ?? [])]) {
-      if (s.t !== 'box' || s.surf?.k !== SURF.foliage || s.h > 0.6 || Math.max(s.w, s.d) < 4 || Math.min(s.w, s.d) > 1.6) continue
+      if (s.t !== 'box' || s.surf?.k !== SURF.foliage || s.h > 0.65) continue
       if (s.life && (s.life.to <= w0 || s.life.from >= w1)) continue
-      // (a clipped bed raised inside the stone kerb of a peristyle garden is a designed thing, not a plank on the grass)
-      if (s.g !== undefined && s.y - s.g > 0.15) continue
+      const longDim = Math.max(s.w, s.d), shortDim = Math.min(s.w, s.d)
+      const isGroundPlank = longDim >= 4 && shortDim <= 1.6 && !(s.g !== undefined && s.y - s.g > 0.15)
+      const isLongBedPlank = longDim >= 8 && shortDim <= 2.6
+      if (!isGroundPlank && !isLongBedPlank) continue
       planks++
-      if (plankAt.length < 4) plankAt.push(`(${s.x.toFixed(0)}, ${s.z.toFixed(0)})`)
+      if (plankAt.length < 4) plankAt.push(`(${s.x.toFixed(0)}, ${s.z.toFixed(0)}, ${longDim.toFixed(1)}x${shortDim.toFixed(1)})`)
     }
   }
   console.log(`  planks (long low slabs of foliage): ${planks}${plankAt.length ? ` e.g. ${plankAt.join(' ')}` : ''}`)
-  if (planks > 0) fail(`${planks} long low slab(s) of foliage lie on the ground: a bed or a crop row is tilled earth with plants on it, never a raised green box`)
+  if (planks > 0) fail(`${planks} long low slab(s) of foliage exist: beds and hedges must use earth/curb bases with organic shrub clusters, never raised green planks`)
 
   // 1. untextured share of the near structure in the urban core
   const near = new Map<number, number>()
@@ -335,8 +354,11 @@ for (const year of years) {
   console.log(`  hedgerows: ${onBound} of ${shrubs} shrubs stand on a painted plot bound${farms ? '' : ' (an era that does not farm: none wanted)'}`)
   if (farms && onBound < minHedgerow) fail(`only ${onBound} hedge plants stand on the painted plot bounds (want >= ${minHedgerow}): the fields would lie bare, or the plot mirror has left the shader`)
 
-  // 3. ceremonial squares clear of market stalls
-  const ceremonial = city.sites.filter(s => (s.id === FORUM_ROMANUM || (s.type === 'forum' && IMPERIAL_FORUM.test(s.name))) && s.built < w1 && (s.ruin ?? s.to) > w0)
+  // 3. ceremonial squares & flanking Forum basilicas stay completely clear of ALL market stalls, pavilions & taverns
+  const ceremonial = city.sites.filter(
+    s => (s.id === FORUM_ROMANUM || CEREMONIAL_BASILICAS.has(s.id) || (s.type === 'forum' && IMPERIAL_FORUM.test(s.name)))
+      && s.built < w1 && (s.ruin ?? s.to) > w0,
+  )
   let stalls = 0
   const where = new Set<string>()
   for (const group of city.props) {
@@ -344,15 +366,48 @@ for (const year of years) {
     for (let i = 0; i + 6 < group.data.length; i += 7) {
       const x = group.data[i], z = group.data[i + 2], from = group.data[i + 5], to = group.data[i + 6]
       for (const site of ceremonial) {
-        if (site.id === FORUM_ROMANUM && !FOOD_STALL_KIND.test(group.kind)) continue
-        if (!insideBox(x, z, site, -2)) continue
-        const clearFrom = site.id === FORUM_ROMANUM ? Math.max(w0, FORUM_MARKET_ENDS) : w0
+        if (!insideBox(x, z, site, 4)) continue
+        const clearFrom = site.id === FORUM_ROMANUM || CEREMONIAL_BASILICAS.has(site.id) ? Math.max(w0, FORUM_MARKET_ENDS) : w0
         if (to > clearFrom && from < w1 && clearFrom < w1) { stalls++; where.add(`${site.name}: ${group.kind}`) }
       }
     }
   }
-  console.log(`  ceremonial fora: ${ceremonial.length} standing, market stalls on them ${stalls}${stalls ? ` (${[...where].slice(0, 6).join('; ')})` : ''}`)
-  if (stalls > 0) fail(`${stalls} market stall(s) stand on a ceremonial forum`)
+  console.log(`  ceremonial fora & basilicas: ${ceremonial.length} standing, stalls/pavilions on or flanking them ${stalls}${stalls ? ` (${[...where].slice(0, 6).join('; ')})` : ''}`)
+  if (stalls > 0) fail(`${stalls} market stall(s)/pavilion(s) stand on or flank a ceremonial forum or basilica`)
+
+  // 14. Restrained smoke emitter share (<= 18% of active lots so rooftops never drown in fog)
+  let activeLots = 0
+  const lf = city.lots.f
+  for (let i = 0; i + 7 < lf.length; i += 8) {
+    if (year >= lf[i + 5] && year < lf[i + 6]) activeLots++
+  }
+  let activeSmoke = 0
+  for (let i = 0; i + 4 < city.smoke.length; i += 5) {
+    if (year >= city.smoke[i + 3] && year < city.smoke[i + 4]) activeSmoke++
+  }
+  const smokeShare = activeLots > 0 ? activeSmoke / activeLots : 0
+  console.log(`  smoke emitters: ${activeSmoke} active across ${activeLots} standing lots (${(smokeShare * 100).toFixed(1)}%, limit <= 18%)`)
+  if (activeLots >= 100 && smokeShare > 0.18) {
+    fail(`${activeSmoke} smoke emitters across ${activeLots} lots (${(smokeShare * 100).toFixed(1)}% > 18%): cut domestic chimney emission rates`)
+  }
+
+  // 15. Zero anachronistic modern/masonry yard props in prehistoric eras
+  if (city.era.culture === 'prehistoric') {
+    const bannedPrehistoric = new Set(['washing-line', 'farmyard', 'well'])
+    let preAnach = 0
+    const badKinds = new Set<string>()
+    for (const group of city.props) {
+      if (!bannedPrehistoric.has(group.kind)) continue
+      for (let i = 0; i + 6 < group.data.length; i += 7) {
+        if (year >= group.data[i + 5] && year < group.data[i + 6]) {
+          preAnach++
+          badKinds.add(group.kind)
+        }
+      }
+    }
+    console.log(`  prehistoric anachronistic yard props (washing-line/farmyard/well): ${preAnach}${badKinds.size ? ` (${[...badKinds].join(', ')})` : ''}`)
+    if (preAnach > 0) fail(`${preAnach} anachronistic yard prop(s) (${[...badKinds].join(', ')}) placed in prehistoric era ${year}`)
+  }
 
   // 11. organic clustered prop assemblage (zero ruler-straight conveyor rows + zero props clipping Saepta balustrades/basin)
   const openCourts = city.sites.filter(

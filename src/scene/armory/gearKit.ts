@@ -443,6 +443,11 @@ export class GearSculptor {
         const o = new THREE.Vector3();
         for (const [i, j] of cells) {
           outward(i, j, o);
+          if (o.lengthSq() < 1e-10) {
+            const k = (j * cols + i) * 3;
+            o.set(N[k], N[k + 1], N[k + 2]);
+            if (o.lengthSq() < 1e-10) o.set(0, 1, 0);
+          }
           o.normalize();
           pushVert(i, j, 0, o.x, o.y, o.z);
           pushVert(i, j, 1, o.x, o.y, o.z);

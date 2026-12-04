@@ -268,8 +268,8 @@ function buildNeckGuard(g: GearSculptor, s: BowlSpec, n: NeckGuardSpec): void {
   const point = (u: number, v: number, out: THREE.Vector3): THREE.Vector3 => {
     const th = lerp(th0, th1, u);
     const y0 = s.rimY(wrapPi(th));
-    // the guard is widest at the nape and runs into the bowl at its ends
-    const taper = Math.pow(Math.sin(Math.PI * clamp(u, 0, 1)), 0.55);
+    // the guard is widest at the nape and tapers cleanly into the bowl at its ends without collapsing to zero-area walls
+    const taper = 0.08 + 0.92 * Math.pow(Math.sin(Math.PI * clamp(u, 0, 1)), 0.55);
     const reach = n.reach * taper;
     const rib = n.ribs > 0 ? 0.003 * Math.sin(v * Math.PI * n.ribs) * smoothstep(0.05, 0.3, v) * (1 - smoothstep(0.75, 1, v)) : 0;
     const r = domeR(d, y0) - 0.002 + reach * Math.pow(v, 0.85);
