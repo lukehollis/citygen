@@ -63,6 +63,7 @@ Compiling, passing a flat-plane unit test, or taking one wide aerial screenshot 
   - **Every merged geometry** MUST normalize indexed/non-indexed attributes and throw loudly on `null`.
   - **Clearance:** Headwear (laurel wreaths, Vestal *infula* veils, Carolingian crown) mounts in `neck` space clear of the skull (`r >= 0.145 m` at `HEAD_CENTER_Y`) with zero hair/skull clipping; cloaks/togas (`toga_picta`, `toga_praetexta`, `haruspex_mantle`) drape over `chest` contours with `>= 14 mm` offset; held items (`fasces`, `lit_torch`, `volumen_scroll`, `wax_tablet`, `patera_bowl`, `bread_basket`) align to `handR` / `handL` grip axes.
   - **Beat-timed prop visibility:** Weapons/props that only appear mid-event (e.g., conspirators' `pugio` daggers in the Ides of March) MUST be hidden during peaceful Act I and drawn cleanly on the exact Act II beat.
+  - **Held vessels stay upright in every state they are shown in.** A bowl or basket is built in hand space (rim axis = the hand's `+Y`) and reads level only in the pose it was tuned for; every state that lifts the forearm stands it on its edge. Before giving a costumed actor a `baseAnim`, a choreography state or a portrait pose, run `audit_held_vessels.ts --costume <id> --anims <states>` (limit `30°` from upright). Measured 2026-12-03: the bread basket is `12°` at rest and `22–25°` waving, but `107°` talking, `104°` in `inspect_tablet`, `62°` walking; the Vestals' *patera* is `84°` in `scatter_feed`, `116°` talking and `175°` (upside down) waving. **Open in the city:** `bakery_host` (Aurelia) and `crowd_listener` (the triumph spectator) alternate `wave`/`chat`, and the Vestals are staged in `scatter_feed`/`chat`, so those vessels still stand on edge in the Forum. Fix by levelling the vessel on its hand each frame (keep the hand's yaw, drop its pitch and roll) or by swapping the offending states for `idle`, never by re-tuning the mesh to one pose.
 
 ### 4. Camera Line-of-Sight & Default Onboarding Experience
 - **Default starting state:** Fresh sessions open on **13 March, 44 BC** (`year = -44`, Late Republic Rome) hovering above the sunlit **Forum Romanum** with rising hearth/oven smoke, living streets, Aurelia's onboarding guide, and **5 concurrent scripted Forum mini-scenes** (`Caesar & Lictors on the Via Sacra`, `Conspirators' Whispering Huddle`, `Spurinna & the Vestals at Vesta's Shrine`, `Cicero & Citizens at the Rostra`, `Aurelia's Bread Basket in the Argiletum`) that players can watch smoothly from above (stepping between them with the event card's one scene stepper) OR drop in On Foot and walk right up to them.
@@ -89,6 +90,14 @@ The audience is Roblox age and up. Everything on screen answers "what is happeni
 - **Keys:** One or two keys that matter right now in the corner; the rest behind "?". Never say a key twice (the person in front of you carries their own "E Talk").
 - **Plain words:** "Famous days", "Go there", "Watch from above", "You have seen 3 of 11", "Coins". No Latin or jargon in buttons; Latin belongs in the text.
 - **Play it yourself:** at 1280 × 860, from above, on foot, talking, and in every dock panel, at least two rounds, and log what overlapped.
+- **The gate holds the numbers:** `scripts/hud_simplicity_gate.ts` (under a second, static) fails on any `role="tablist"`/`role="tab"`, any "first person" / "1st person" words in `src/components` or `src/app` (API prompt routes excepted), a view switch that is not exactly From above / On foot, a `setFirstPerson` that hides the player, an ambient label cap above 5 / 10, more than one event bubble, more than 3 top-bar numbers (each needs its word) plus Coins, or more than 6 dock medals. It was checked by putting each mistake back into a scratch copy and watching it fail. Raise a limit only when the owner asks; never to get a change through.
+- **Why the gate exists:** every one of these crept back in one reasonable-looking step at a time (one more chip, one more tab, one more mode, one more label), each passing `tsc` and the screenshots of the agent who added it. Before adding anything to the screen, name what it replaces.
+
+### 7. Characters in the HUD are their 3D figures (`AureliaMiniFigure.tsx`)
+- **Never hand-draw a character who exists in the world.** No SVG, CSS, emoji or canvas-drawn figurine for Aurelia or any other named figure: in a game whose people are 3D figures, a flat illustration reads as clip art pasted on top (the December 2026 SVG Aurelia, flat gradients and stick arms, was called "terrible" by the owner). A portrait is drawn from the same rig role, seed and costume the figure has in the city (`AURELIA_ROLE`/`AURELIA_SEED`/`AURELIA_COSTUME`: `vilica`, `4480`, `baker_bread_basket`), through `WardrobeStage` (`transparent`, a fixed `frameBox` so the camera never breathes with the pose, a three-quarter `yaw` near `0.3`).
+- **One context for every portrait:** one shared offscreen stage draws each portrait in turn and copies the frame into the portrait's own 2D canvas; never a `WebGLRenderer` per portrait. Draw at 12 fps at rest and 24 fps while waving, skip when `document.hidden` or the canvas is off screen (`IntersectionObserver`), pass the frame's `dt` so pose changes blend, and release the stage a few seconds after the last portrait unmounts (the card hands over to the button as the tour ends). Cost measured: `0.2 ms` median, `0.4 ms` max per frame.
+- **Poses that keep the props right:** a portrait may only use states in which everything she holds stays upright (`AURELIA_PORTRAIT_ANIMS = ["wave", "idle"]`, held to it by `audit_held_vessels.ts --portrait`). One body serves every portrait on screen, so they all strike one pose.
+- **Framing by slot:** the round guide button is a waist-up bust clipped to a circle (no drop shadow); the guide card is the whole figure with the whole basket inside the frame. Judge both at slot size and at 2× (the Browser pane screenshots at 1×: read the canvas back with `drawImage`, enlarge it, and force `devicePixelRatio = 2` on a review page), never only enlarged.
 
 ## Anti-Patterns (Every One Was Shipped in Pass 1)
 
@@ -106,6 +115,8 @@ The audience is Roblox age and up. Everything on screen answers "what is happeni
 | A first-person button and an "eyes" event mode | Three camera modes for one walk | Two views only; the walk camera is always third person |
 | Panels with rows of tabs and pill strips (Events 4, Armory 7 + 13, People 3) | Every filter made a tab | One list per panel, detail one step inside behind a link with a back arrow |
 | Clicking Opening Guide or Event Director buttons selects Basilica Julia behind the card or drops clicks | Pointer events bubbled onto the 3D canvas, `evKey` remounted the director bar mid-click, or `setEventView("above")` didn't sync `setEyes` | Stop pointer/mouse/wheel propagation on guide/director overlays, key `EventDirectorBar` solely on `eventId`, sync `setEventView` with `setEyes`/`viewMode`, and assert real `locator.click()` E2E passes |
+| A hand-drawn SVG Aurelia (flat gradients, stick arms, a painted loaf) in the guide card and the round guide button, beside a city of 3D figures | The guide was drawn as a 2D illustration instead of shown as the figure who stands in the Forum | Draw every portrait from the character's own rig, seed and costume through one shared `WardrobeStage` (section 7) |
+| Aurelia's bread basket standing on its edge beside her face while she talks; the Vestals' *patera* on its edge or upside down | Vessel built in hand space and tuned for one pose; choreography and portraits switched to `chat`/`wave`/`scatter_feed`, which lift or turn the forearm | `audit_held_vessels.ts` before any new state; portraits use only `wave`/`idle`; level the vessel per frame in the city (open) |
 
 ## Hard Gates (Run Sequentially — Exit 0 Required)
 
@@ -113,9 +124,13 @@ The audience is Roblox age and up. Everything on screen answers "what is happeni
 # 1. Static safety
 pnpm exec tsc --noEmit
 pnpm exec eslint <touched-files> --max-warnings=0
+bun .agents/skills/tiny-glade-cinematic-scenes-and-onboarding/scripts/hud_simplicity_gate.ts   # tabs, first person, two views, label/bubble/number/dock caps
 
 # 2. Real-city spatial, zero-penetration, kinematic, biomechanics & LOS audit across ALL events & Forum vignettes
 bun scripts/verify_historical_events.ts
+pnpm exec tsc -p .agents/skills/tiny-glade-cinematic-scenes-and-onboarding/scripts/tsconfig.json --noEmit
+bun .agents/skills/tiny-glade-cinematic-scenes-and-onboarding/scripts/audit_held_vessels.ts --portrait
+# (no flag: report of every held vessel in every state; --costume <id> --anims a,b before a new baseAnim)
 
 # 3. Combat, living city, and Rome simulation regression gates
 bun scripts/verify_combat_system.ts

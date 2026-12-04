@@ -35,6 +35,7 @@ Soft Presence & Sanitized District Rumors (/api/rome/world-clock) + AI Persona G
 Read the focused references before editing specific subsystems:
 - Historical regimes, seasonal *horae*, *Nundinae*, *Mare Clausum*, crisis shocks, and non-anachronism rules: [references/historical_economy_and_social_modeling.md](references/historical_economy_and_social_modeling.md)
 - Zero-drift math, cache-independent routing, path-independent year jumps, 3D clustering invariants, and soft sync: [references/networked_determinism_and_kinematics.md](references/networked_determinism_and_kinematics.md)
+- Stochastic Semi-Markov inner lives, 3D urban furniture affordances, multi-person social circles, expressive GLB/R15 postures, and anti-drone quality gate: `tiny-glade-npc-inner-lives` (`.agents/skills/tiny-glade-npc-inner-lives/SKILL.md`)
 
 ## Non-Negotiable Engineering Contracts
 
@@ -104,6 +105,9 @@ pnpm exec eslint <touched-files> --max-warnings=0
 
 # 2. 8-Gate Living City Society Quality Audit (6 historical eras + lockstep + clustering + API + daytime street/hub crowd density)
 bun .agents/skills/tiny-glade-living-city-society/scripts/living_city_quality_gate.ts
+
+# 2b. 7-Check Stochastic NPC Inner Lives & Anti-Drone Audit (see tiny-glade-npc-inner-lives)
+bun .agents/skills/tiny-glade-npc-inner-lives/scripts/audit_npc_inner_lives.ts --city rome
 
 # 3. Core Rome simulation & interior/genealogy regression check
 bun scripts/verify_rome_simulation.ts

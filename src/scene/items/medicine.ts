@@ -120,26 +120,6 @@ function glint(th: number, at: number, y: number, y0: number, y1: number, width 
   return gauss(arc(th, at), width) * smoothstep(y0, y0 + 0.03, y) * (1 - smoothstep(y1 - 0.03, y1, y));
 }
 
-/** A fine chain along a path: round links, each turned a quarter to the one before, each its own tone. */
-function chain(g: GearSculptor, pts: readonly V3[], linkR: number, wire: number, color: string): void {
-  const curve = new THREE.CatmullRomCurve3(pts.map(v3), false, "centripetal");
-  const n = Math.max(2, Math.round(curve.getLength() / (linkR * 1.5)));
-  const P = new THREE.Vector3();
-  const T = new THREE.Vector3();
-  const N = new THREE.Vector3();
-  const B = new THREE.Vector3();
-  for (let i = 0; i <= n; i++) {
-    curve.getPointAt(i / n, P);
-    curve.getTangentAt(i / n, T);
-    N.set(0, 1, 0);
-    if (Math.abs(T.y) > 0.9) N.set(1, 0, 0);
-    N.addScaledVector(T, -N.dot(T)).normalize();
-    B.crossVectors(T, N);
-    const ax = i % 2 === 0 ? N : B;
-    g.ring(arr(P), arr(ax), linkR, wire, { color: g.tone(color, 0.05), materialType: MAT_BRONZE, plumMask: 0.15, sides: 4, segs: 8 });
-  }
-}
-
 /** A cord tied round a neck of radius r: the turn, the knot on the side `at`, and its two cut ends hanging. */
 function tied(g: GearSculptor, o: V3, y: number, r: number, at: number, color: string, wire = 0.0038, drop = 0.045): void {
   g.ring([o[0], o[1] + y, o[2]], [0, 1, 0], r + wire * 0.5, wire, { color, materialType: MAT_HAIR, plumMask: 0.2, sides: 5, segs: 16 });
@@ -359,185 +339,307 @@ function waxCake(g: GearSculptor, pos: V3, rot: V3, seed: number, print: boolean
   );
 }
 
-export const ITEMS: ItemSet = {
-  // The bather's kit: a bronze scraper, its channelled blade hooked round, threaded with a flask of oil
-  // on the ring it is carried to the baths by.
-  bronze_strigil: {
-    view: { yaw: 0.25, pitch: 0.66 },
-    build: (g) => {
-      const BRZ = col(BRZ_UMBER);
-      const BRZ_B = col(BRZ_OCHRE);
-      const BRZ_D = col(BRZ_SHADE);
-      const VERD = col(BRZ_SAGE);
-      // the scraper lies on its side, its handle end riding up on the ring
-      const lift = (z: number): number => 0.1 * Math.max(0, z + 0.02);
-      const spine = new THREE.CatmullRomCurve3(
-        (
-          [
-            [0.124, 0.0],
-            [0.118, -0.045],
-            [0.098, -0.088],
-            [0.055, -0.12],
-            [-0.02, -0.138],
-            [-0.12, -0.133],
-            [-0.21, -0.103],
-            [-0.272, -0.056],
-          ] as const
-        ).map(([x, z]) => new THREE.Vector3(x * 0.82, 0, z)),
-        false,
-        "centripetal"
-      );
-      const K = 1.3;
-      const W = 0.105;
-      const P = new THREE.Vector3();
-      const T = new THREE.Vector3();
-      const widthAt = (u: number): number => (u > 0.86 ? W * (0.55 + 0.45 * Math.sqrt(Math.max(0, 1 - Math.pow((u - 0.86) / 0.14, 2)))) : lerp(0.062, W, smoothstep(0, 0.22, u)));
-      // the blade is a solid, thick scoop: a channelled section swept along the sickle, tilted so the
-      // key light grazes it, its tip rounded off and closed
-      const TILT = 0.3;
-      const UPV: V3 = [0, Math.cos(TILT), 0];
-      g.blade({
-        color: BRZ_UMBER,
-        materialType: MAT_BRONZE,
-        segs: 40,
-        section: "fuller",
-        plumMask: 0.2,
-        edgeBevel: 0.0,
-        frame: (t) => {
-          spine.getPointAt(t, P);
-          spine.getTangentAt(t, T);
-          const nx = -T.z;
-          const nz = T.x;
-          return {
-            c: [K * P.x, 0.03 + K * lift(P.z), K * P.z],
-            w: [nx * Math.cos(TILT), -Math.sin(TILT), nz * Math.cos(TILT)],
-            th: [nx * Math.sin(TILT), UPV[1], nz * Math.sin(TILT)],
-          };
-        },
-        halfWidth: (t) => 0.5 * K * widthAt(t) * (t > 0.93 ? Math.max(0.12, Math.sqrt(Math.max(0, 1 - Math.pow((t - 0.93) / 0.07, 2)))) : 1),
-        halfThick: (t) => 0.011 * (t > 0.93 ? Math.max(0.15, 1 - (t - 0.93) / 0.07) : 1),
-        paint: (t, w) => {
-          const edge = Math.abs(w);
-          // rubbed ochre at the lips, umber on the back, sage where the damp sat in the channel
-          return BRZ.clone()
-            .lerp(BRZ_D, 0.25 + 0.3 * vnoise(t * 14, 3, 2))
-            .lerp(BRZ_B, 0.55 * smoothstep(0.6, 1, edge))
-            .lerp(VERD, 0.0 * smoothstep(0.5, 0.75, vnoise(t * 11 + w * 2, 5, 9)) * (1 - edge));
-        },
-      });
-      // two mouldings where the handle becomes the blade
-      for (const u of [0.035, 0.075]) {
-        spine.getPointAt(u, P);
-        spine.getTangentAt(u, T);
-        g.box(0.018, 0.07, 0.025, 0.006, { color: g.tone(BRZ_UMBER), topColor: BRZ_OCHRE, materialType: MAT_BRONZE, pos: [K * P.x, 0.037 + K * lift(P.z), K * P.z], rot: [0, Math.atan2(-T.z, T.x), 0], plumMask: 0.2, bevelBoost: 1.4 });
-      }
-      // the handle: the strap doubled back on itself into a long loop and soldered to the back of the blade
-      const loop: V3[] = (
-        [
-          [0.12, -0.035],
-          [0.131, 0.05],
-          [0.142, 0.14],
-          [0.16, 0.172],
-          [0.183, 0.148],
-          [0.176, 0.06],
-          [0.164, -0.02],
-          [0.142, -0.078],
-        ] as const
-      ).map(([x, z]) => [K * x, K * (0.02 + lift(z)), K * z]);
-      g.ribbon(loop, (_t, p) => [p.x - K * 0.152, 0, p.z - K * 0.05], 0.055, 0.009, {
-        color: g.tone(BRZ_UMBER),
-        materialType: MAT_BRONZE,
-        plumMask: 0.2,
-        closed: true,
-        samples: 48,
-        bevelBoost: 1.2,
-        // polished by the hand along its two long sides
-        paint: (t) => BRZ.clone().lerp(BRZ_B, 0.55 * Math.pow(Math.abs(Math.sin(t * TAU)), 2)),
-      });
-      for (const z of [-0.07, -0.05]) g.rivet([K * (0.151 - (z + 0.07) * 0.3), K * 0.02, K * z], [1, 0, -0.35], 0.009, { color: PAL.bronzeBright, materialType: MAT_BRONZE, plumMask: 0.1 });
-      // the carrying ring, through the handle's loop
-      g.ring([K * 0.212, 0.02, K * 0.17], [0.03, 1, 0.04], 0.1, 0.011, { color: PAL.brass, topColor: PAL.brassBright, bottomColor: PAL.brassDark, materialType: MAT_BRONZE, plumMask: 0.2, sides: 7, segs: 30, bevelBoost: 1.3 });
+/** The strigil's bronze: a dark oxidised umber on the back, rubbed warm in the channel, bright at the lips. */
+const STRIGIL = {
+  back: "#4e4236",
+  backDark: "#382f28",
+  verd: "#66806f",
+  rub: "#6c5742",
+  lip: "#a68c5e",
+  grime: "#352c25",
+} as const;
 
-      // the oil flask: a globe of sea-green glass with a disc lip and two ears, half full
-      const AX = -0.14;
-      const AZ = 0.16;
-      const GLASS = col(ITEM_PAL.glass);
-      const PALE = col(ITEM_PAL.glassLight);
-      const DEEP = col(ITEM_PAL.glassDeep);
-      const OIL = col("#a89a4e");
+/**
+ * A gutter swept along a spine: the strigil's blade. The section is a closed loop (the convex back from
+ * one lip to the other, a rounded lip, the hollow channel back again, the other lip), so the blade is a
+ * solid you can see from every side, and each vertex knows whether it is back, lip or channel.
+ * `frame(t)` gives the centre, the width axis `w` and the axis `o` the channel opens toward; `hw` is the
+ * half width, `depth` how deep the channel is, `th` the metal's thickness, all in metres at t.
+ */
+function gutter(
+  g: GearSculptor,
+  nv: number,
+  frame: (t: number) => { c: THREE.Vector3; w: THREE.Vector3; o: THREE.Vector3; hw: number; depth: number; th: number },
+  spec: {
+    paint: (kind: "back" | "lip" | "channel", x: number, t: number, p: THREE.Vector3) => THREE.Color;
+    crease: (kind: "back" | "lip" | "channel", x: number, t: number) => number;
+  }
+): void {
+  const NB = 10;
+  // section points: [x across (-1..1 of the outer half width), o (metres along o), kind]
+  type Sec = { x: number; kind: "back" | "lip" | "channel"; outer: boolean; bead: boolean };
+  const sec: Sec[] = [];
+  for (let i = 0; i <= NB; i++) sec.push({ x: -1 + (2 * i) / NB, kind: i === 0 || i === NB ? "lip" : "back", outer: true, bead: false });
+  sec.push({ x: 1, kind: "lip", outer: false, bead: true });
+  for (let i = 0; i <= NB; i++) sec.push({ x: 1 - (2 * i) / NB, kind: i === 0 || i === NB ? "lip" : "channel", outer: false, bead: false });
+  sec.push({ x: -1, kind: "lip", outer: false, bead: true });
+  const nu = sec.length;
+  const at = (u: number): Sec => sec[Math.round(u * nu) % nu];
+  const place = (s: Sec, t: number, out: THREE.Vector3): THREE.Vector3 => {
+    const f = frame(t);
+    const prof = (x: number): number => Math.pow(Math.max(0, 1 - x * x), 0.8);
+    let across: number;
+    let o: number;
+    if (s.bead) {
+      across = Math.sign(s.x) * (f.hw + f.th * 0.5);
+      o = f.th * 0.4;
+    } else if (s.outer) {
+      across = s.x * (f.hw + f.th);
+      o = -(f.depth + f.th) * prof(s.x);
+    } else {
+      across = s.x * f.hw;
+      o = -f.depth * prof(s.x);
+    }
+    return out.copy(f.c).addScaledVector(f.w, across).addScaledVector(f.o, o);
+  };
+  g.patch(nu, nv, (u, v, out) => void place(at(u), v, out), {
+    color: STRIGIL.back,
+    materialType: MAT_BRONZE,
+    closeU: true,
+    flip: true,
+    plumMask: 0.15,
+    paint: (u, v, p) => {
+      const s = at(u);
+      return spec.paint(s.kind, s.x, v, p);
+    },
+    crease: (u, v) => {
+      const s = at(u);
+      return spec.crease(s.kind, s.x, v);
+    },
+    bevel: (u) => {
+      const s = at(u);
+      return s.kind === "lip" ? (s.bead ? 1.0 : 0.6) : s.kind === "channel" ? 0.1 : 0.05;
+    },
+  });
+}
+
+export const ITEMS: ItemSet = {
+  // The bather's kit: a bronze strigil, its long channelled blade hooked round from a looped handle,
+  // lying on its side as it falls on a bench, and the sea-green glass oil flask tied to it by a thong
+  // run through the handle's loop.
+  bronze_strigil: {
+    view: { yaw: 0.2, pitch: 0.62 },
+    build: (g) => {
+      const BACK = col(STRIGIL.back);
+      const BACK_D = col(STRIGIL.backDark);
+      const VERD = col(STRIGIL.verd);
+      const RUB = col(STRIGIL.rub);
+      const LIP = col(STRIGIL.lip);
+      const GRIME = col(STRIGIL.grime);
+      const OX = -0.01;
+      const OZ = -0.11;
+      // --- the blade (ligula). Its spine in plan leaves the handle heading -X and turns round toward +Z
+      // through 125 degrees, the bend tightest a little past the middle; the channel opens toward the
+      // inside of the bend. Lying on a bench it rolls onto its back until the channel looks half up.
+      const L = 0.31;
+      const SWEEP = 2.18;
+      const N = 64;
+      const spinePts: THREE.Vector3[] = [new THREE.Vector3(OX, 0, OZ)];
+      {
+        const ks: number[] = [];
+        let ksum = 0;
+        for (let i = 0; i < N; i++) {
+          const k = 0.3 + Math.pow(Math.sin(Math.PI * Math.min(1, ((i + 0.5) / N) * 1.1)), 1.2);
+          ks.push(k);
+          ksum += k;
+        }
+        let x = OX;
+        let z = OZ;
+        let phi = Math.PI;
+        for (let i = 0; i < N; i++) {
+          phi -= (ks[i] / ksum) * SWEEP;
+          x += Math.cos(phi) * (L / N);
+          z += Math.sin(phi) * (L / N);
+          spinePts.push(new THREE.Vector3(x, 0, z));
+        }
+      }
+      const spine = new THREE.CatmullRomCurve3(spinePts, false, "centripetal");
+      const HW = 0.025;
+      const HW0 = 0.0085;
+      const D0 = 0.013;
+      const TH = 0.0042;
+      const TILT = 0.48;
+      const halfW = (t: number): number => {
+        const grow = lerp(HW0, HW * (1 - 0.1 * t), smoothstep(0, 0.28, t));
+        return t > 0.86 ? grow * Math.sqrt(Math.max(0, 1 - Math.pow((t - 0.86) / 0.14, 2))) : grow;
+      };
+      const Y = new THREE.Vector3(0, 1, 0);
+      const frame = (t: number): { c: THREE.Vector3; w: THREE.Vector3; o: THREE.Vector3; hw: number; depth: number; th: number } => {
+        const c = spine.getPointAt(clamp(t, 0, 1));
+        const T = spine.getTangentAt(clamp(t, 0, 1));
+        const k = new THREE.Vector3(T.z, 0, -T.x).normalize();
+        const a = TILT * smoothstep(0.02, 0.22, t);
+        const o = k.clone().multiplyScalar(Math.cos(a)).addScaledVector(Y, Math.sin(a));
+        const w = Y.clone().multiplyScalar(Math.cos(a)).addScaledVector(k, -Math.sin(a));
+        const hw = halfW(t);
+        const depth = D0 * (hw / HW) * (0.55 + 0.45 * smoothstep(0, 0.3, t));
+        const th = TH * Math.min(1, hw / (0.35 * HW));
+        // it rests on the bench: the lowest point of the section touches y = 0
+        let lowest = 0;
+        for (let i = 0; i <= 20; i++) {
+          const x = -1 + i / 10;
+          lowest = Math.min(lowest, w.y * x * (hw + th) - o.y * (depth + th) * Math.pow(Math.max(0, 1 - x * x), 0.8));
+        }
+        // (the root stands a little proud, so its collar clears the bench)
+        c.y = -lowest + 0.0004 + 0.0025 * (1 - smoothstep(0, 0.12, t));
+        return { c, w, o, hw, depth, th };
+      };
+      gutter(g, 60, frame, {
+        paint: (kind, x, t, p) => {
+          if (kind === "back") {
+            const c = BACK.clone().lerp(BACK_D, 0.2 + 0.5 * vnoise(p.x * 22, p.z * 22 + t * 3, 4));
+            // verdigris where it lay damp: crisp-edged islands, most toward the root and along the low lip
+            const n = vnoise(p.x * 34 + 3, p.z * 34 + p.y * 50, 9) * 0.7 + vnoise(p.x * 90, p.z * 90, 2) * 0.3;
+            const reach = 0.42 + 0.25 * (1 - smoothstep(0.1, 0.5, t)) + 0.22 * smoothstep(0.2, -0.9, x);
+            return c.lerp(VERD, smoothstep(1 - reach * 0.55, 1.03 - reach * 0.55, n) * 0.85);
+          }
+          if (kind === "lip") return LIP.clone().lerp(RUB, 0.4 * vnoise(t * 40, x, 3));
+          // the channel: rubbed warm by skin and oil, the scrapings gathered dark down its middle in streaks
+          const c = RUB.clone().lerp(LIP, 0.3 * smoothstep(0.55, 0.95, Math.abs(x)));
+          const streak = smoothstep(0.6, 0.1, Math.abs(x)) * (0.4 + 0.45 * vnoise(t * 26, 1.5, 5));
+          return c.lerp(GRIME, streak * smoothstep(0.06, 0.22, t) * 0.85);
+        },
+        crease: (kind, x) => (kind === "channel" ? -0.15 * smoothstep(0.6, 0.1, Math.abs(x)) : 0),
+      });
+      // --- the root: a moulded collar where the handle's strip is soldered to the blade, and a palmette
+      // chased on the back of the blade
+      const RY = frame(0).c.y;
+      for (const [t, w, h, d] of [
+        [0.0, 0.011, 0.03, 0.019],
+        [0.05, 0.006, 0.026, 0.015],
+      ] as const) {
+        const f = frame(t);
+        g.box(w, h, d, 0.003, { color: g.tone(STRIGIL.back, 0.03), topColor: STRIGIL.rub, bottomColor: STRIGIL.backDark, materialType: MAT_BRONZE, pos: [f.c.x, Math.max(f.c.y, h / 2 + 0.0002), f.c.z - 0.0015], plumMask: 0.15, bevelBoost: 1.2 });
+      }
+      leaf(g, [OX - 0.022, RY, OZ - 0.0058], [-1, 0, 0.06], [0, 0, 1], 0.05, 0.02, STRIGIL.rub, { tip: STRIGIL.back, curl: 0.12, mat: MAT_BRONZE, thick: 0.0016 });
+      // --- the handle (capulus): the strip runs out from the blade, bends round and runs back, a loop the
+      // fingers go through. Its far end rides up on the thong.
+      const G = 0.023;
+      const LH = 0.165;
+      const CX = OX + LH - G;
+      const lift = (x: number): number => 0.006 * smoothstep(OX + 0.09, OX + LH, x);
+      const SW = 2 * (HW0 + TH);
+      const hp: V3[] = [];
+      const run = (x: number, side: number): number => side * lerp(0.004, G, smoothstep(OX + 0.004, OX + 0.034, x));
+      for (const x of [0.004, 0.018, 0.034, 0.07, 0.11]) hp.push([OX + x, RY + lift(OX + x), OZ + run(OX + x, -1)]);
+      for (let i = 0; i <= 8; i++) {
+        const th = -Math.PI / 2 + (i / 8) * Math.PI;
+        const x = CX + G * Math.cos(th);
+        hp.push([x, RY + lift(x), OZ + G * Math.sin(th)]);
+      }
+      for (const x of [0.11, 0.07, 0.034, 0.018, 0.004]) hp.push([OX + x, RY + lift(OX + x), OZ + run(OX + x, 1)]);
+      g.ribbon(
+        hp,
+        (_t, p) => (p.x > CX ? [p.x - CX, 0, p.z - OZ] : [0, 0, Math.sign(p.z - OZ) || 1]),
+        SW,
+        0.0042,
+        {
+          color: STRIGIL.back,
+          materialType: MAT_BRONZE,
+          plumMask: 0.15,
+          samples: 64,
+          // rubbed warm where the fingers hold the two runs; green where it meets the collar
+          paint: (t) => BACK.clone().lerp(RUB, 0.6 * Math.pow(Math.sin(Math.PI * t), 0.6) * (0.75 + 0.25 * Math.sin(t * 40))).lerp(VERD, 0.7 * (1 - smoothstep(0.02, 0.07, Math.min(t, 1 - t)))),
+        }
+      );
+      for (const s of [-1, 1] as const) g.rivet([OX + 0.024, RY, OZ + s * (run(OX + 0.024, 1) + 0.0042)], [0, 0, s], 0.0042, { color: STRIGIL.lip, materialType: MAT_BRONZE, plumMask: 0.1 });
+
+      // --- the oil flask (aryballos): a globe of sea-green blown glass, a short neck, the rim folded out
+      // flat, two loop handles from shoulder to rim; turned so one handle faces the strigil
+      const FX = 0.085;
+      const FZ = 0.075;
+      const FYAW = 0.55;
+      const FS = 0.8;
+      const fpt = (x: number, y: number, z: number): V3 => [FX + (Math.cos(FYAW) * x + Math.sin(FYAW) * z) * FS, y * FS, FZ + (-Math.sin(FYAW) * x + Math.cos(FYAW) * z) * FS];
+      const GL = col("#6f988a");
+      const GD = col(ITEM_PAL.glassDeep);
+      const GLL = col(ITEM_PAL.glassLight);
+      const OIL = col("#8a9466");
+      const WEATHER = col("#c3cdbe");
       turned(
         g,
         [
-          [0, 0.006],
-          [0.03, 0.004],
-          [0.062, 0.03],
-          [0.084, 0.078],
-          [0.08, 0.126],
-          [0.05, 0.16],
-          [0.027, 0.172],
-          [0.022, 0.188],
-          [0.03, 0.198],
-          [0.052, 0.201],
-          [0.054, 0.209],
-          [0.03, 0.213],
-          [0.012, 0.213],
+          [0, 0.004],
+          [0.02, 0.002],
+          [0.04, 0.01],
+          [0.054, 0.03],
+          [0.058, 0.052],
+          [0.054, 0.074],
+          [0.042, 0.091],
+          [0.024, 0.101],
+          [0.015, 0.106],
+          [0.0135, 0.118],
+          [0.016, 0.123],
+          [0.032, 0.126],
+          [0.034, 0.13],
+          [0.029, 0.133],
+          [0.011, 0.131],
+          [0, 0.127],
         ],
         {
-          color: ITEM_PAL.glass,
+          color: "#6f988a",
           materialType: MAT_GLASS,
-          segs: 26,
+          segs: 24,
           rows: 40,
-          wobble: 0.008,
-          pos: [AX, 0, AZ],
-          plumMask: 0.4,
-          cuts: [0.1, 0.106],
-          paint: (_v, th, y) => {
-            const c = y < 0.1 ? GLASS.clone().lerp(OIL, 0.8) : y < 0.106 ? PALE.clone() : GLASS.clone().lerp(PALE, 0.45);
-            c.lerp(DEEP, smoothstep(0.15, 0.19, y) * 0.5 * (1 - smoothstep(0.196, 0.2, y)) + smoothstep(0.03, 0, y) * 0.6);
-            return c.lerp(col(C.white), glint(th, -0.8, y, 0.03, 0.16) * 0.65);
+          wobble: 0.01,
+          pos: [FX, 0, FZ],
+          rot: [0, FYAW, 0],
+          scale: [FS, FS, FS],
+          plumMask: 0.3,
+          cuts: [0.048],
+          paint: (_v, th, y, r) => {
+            const c = GL.clone();
+            // the oil seen through the wall in the lower belly, its surface a level line
+            c.lerp(OIL, 0.45 * (1 - smoothstep(0.047, 0.049, y)) * smoothstep(0.004, 0.02, y));
+            // glass thick and dark at the foot and in the neck
+            c.lerp(GD, 0.5 * smoothstep(0.02, 0, y) + 0.45 * smoothstep(0.09, 0.105, y) * (1 - smoothstep(0.12, 0.124, y)));
+            // the window's light down one side, and the fire-polished rim
+            c.lerp(GLL, glint(th, -0.9, y, 0.015, 0.1, 0.2) * 0.75 + 0.45 * smoothstep(0.124, 0.13, y) * smoothstep(0.012, 0.02, r));
+            // the burial's weathering: whitish iridescent flakes
+            c.lerp(WEATHER, 0.45 * smoothstep(0.72, 0.76, ringNoise(th, 4, y * 30, 6)) * (1 - smoothstep(0.1, 0.12, y)));
+            // the mouth, dark down into the neck
+            return c.lerp(col("#2c3530"), smoothstep(0.016, 0.008, r) * smoothstep(0.124, 0.129, y));
           },
         }
       );
-      for (const sx of [-1, 1] as const) {
+      for (const s of [-1, 1] as const) {
         g.cord(
-          [
-            [AX + sx * 0.046, 0.158, AZ],
-            [AX + sx * 0.068, 0.178, AZ],
-            [AX + sx * 0.06, 0.198, AZ],
-            [AX + sx * 0.036, 0.2, AZ],
-          ],
-          0.008,
-          { color: ITEM_PAL.glassDeep, topColor: ITEM_PAL.glassLight, materialType: MAT_GLASS, segs: 10, sides: 6, plumMask: 0.4 }
+          [fpt(s * 0.047, 0.087, 0), fpt(s * 0.064, 0.1, 0), fpt(s * 0.06, 0.117, 0), fpt(s * 0.034, 0.1235, 0)],
+          (t) => (0.0068 - 0.0018 * t + 0.0015 * Math.exp(-t * 12)) * FS,
+          { color: ITEM_PAL.glassDeep, topColor: ITEM_PAL.glass, materialType: MAT_GLASS, segs: 12, sides: 6, plumMask: 0.3 }
         );
       }
-      // a bronze stopper, a wire collar under the lip, and the chain that hangs the flask from the ring
-      turned(
-        g,
+      // --- the thong: a loop of dark leather through the near handle and the strigil's handle, knotted
+      const E = fpt(0.059, 0.106, 0);
+      const K = fpt(0.075, 0.088, 0.01);
+      const xEnd = CX + G;
+      g.cord(
         [
-          [0.012, 0.206],
-          [0.02, 0.215],
-          [0.012, 0.223],
-          [0.017, 0.233],
-          [0.008, 0.241],
-          [0, 0.242],
+          K,
+          [E[0], E[1] + 0.008, E[2]],
+          fpt(0.05, 0.11, -0.004),
+          fpt(0.062, 0.096, -0.012),
+          [K[0] + 0.02, 0.05, K[2] - 0.02],
+          [K[0] + 0.024, 0.016, K[2] - 0.04],
+          [xEnd + 0.016, 0.0045, OZ + 0.035],
+          [xEnd + 0.01, 0.0036, OZ + 0.006],
+          [xEnd - 0.006, 0.0034, OZ - 0.002],
+          [xEnd - 0.02, 0.0045, OZ + 0.002],
+          [CX - 0.012, 0.034, OZ + G + 0.002],
+          [CX - 0.02, 0.0065, OZ + G + 0.018],
+          [lerp(CX - 0.02, K[0] - 0.01, 0.5), 0.0045, lerp(OZ + G + 0.018, K[2] - 0.03, 0.5)],
+          [K[0] - 0.01, 0.0045, K[2] - 0.03],
+          [K[0] - 0.007, 0.018, K[2] - 0.014],
+          [K[0] - 0.004, 0.05, K[2] - 0.004],
+          K,
         ],
-        { color: PAL.brass, topColor: PAL.brassBright, materialType: MAT_BRONZE, segs: 10, rows: 10, wobble: 0, pos: [AX, 0, AZ], plumMask: 0.15 }
+        0.0028,
+        { color: PAL.leatherDark, topColor: PAL.leather, materialType: MAT_LEATHER, segs: 60, sides: 5, plumMask: 0.2 }
       );
-      g.ring([AX, 0.186, AZ], [0, 1, 0], 0.0265, 0.0035, { color: PAL.bronze, materialType: MAT_BRONZE, plumMask: 0.15, sides: 5, segs: 14 });
-      chain(
-        g,
-        [
-          [AX + 0.03, 0.188, AZ + 0.006],
-          [AX + 0.064, 0.16, AZ + 0.01],
-          [AX + 0.094, 0.092, AZ + 0.02],
-          [AX + 0.107, 0.045, AZ + 0.035],
-          [0.0, 0.034, 0.24],
-          [0.13, 0.034, 0.24],
-        ],
-        0.0095,
-        0.003,
-        PAL.brass
-      );
+      g.blob(K, [0.0065, 0.0055, 0.0065], { color: PAL.leatherDark, materialType: MAT_LEATHER, plumMask: 0.2, segs: 7 });
+      for (const s of [-1, 1] as const) {
+        g.cord([K, [K[0] + 0.012 + s * 0.004, K[1] - 0.02, K[2] + s * 0.008], [K[0] + 0.016 + s * 0.007, K[1] - 0.04, K[2] + s * 0.012]], (t) => lerp(0.0026, 0.0018, t), { color: g.tone(PAL.leatherDark, 0.04), materialType: MAT_LEATHER, segs: 6, sides: 4, plumMask: 0.2 });
+      }
     },
   },
 

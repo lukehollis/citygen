@@ -134,3 +134,13 @@ After round 2 there is no `role="tablist"` left under `src/components`; every pa
 Open (P2): Aurelia's card portrait appears about two seconds after the card (the stage loads on first use); the
 reply list can cover the person you are meeting when they stand right of a farther anchor; cache marks carry long
 names; the City panel's prose is still dense for young readers.
+
+### Follow-up, 4 December: held vessels measured everywhere
+
+`scripts/audit_held_vessels.ts` (new) measures every held vessel in every non-combat state. Worst tilt from upright
+over 4 s, limit 30°: bread basket `idle 12`, `wave 22–25`, `chat 107`, `inspect_tablet 104`, `walk 62`; Vestal
+*patera* `idle 13`, `scatter_feed 84`, `chat 116`, `wave 175`. The portrait gate (`--portrait`) passes. **Open P1 in
+the city:** `bakery_host` (Aurelia, wave/chat), the triumph spectator (`crowd_listener`: wave/chat/idle) and both
+Vestals (`scatter_feed`, ritual `chat`) show their vessels on edge or upside down part of every cycle. The rule and
+the fix options are in SKILL.md section 3; AGENTS.md and the Roblox characters skill (anti-patterns 12 and 13) carry
+the portrait and vessel rules.

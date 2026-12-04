@@ -16,9 +16,9 @@ export type AureliaMood = "welcome" | "point" | "drama" | "proud" | "idle";
 /** `bust`: waist up, for the round button; `figure`: head to foot, for the guide card */
 export type AureliaFraming = "bust" | "figure";
 
-const AURELIA_ROLE = "vilica";
-const AURELIA_SEED = 4480;
-const AURELIA_COSTUME = "baker_bread_basket";
+export const AURELIA_ROLE = "vilica";
+export const AURELIA_SEED = 4480;
+export const AURELIA_COSTUME = "baker_bread_basket";
 
 interface FramingSpec {
   /** height / width of the portrait */
@@ -40,10 +40,12 @@ const ANIM_TIME_SCALE: Partial<Record<CharacterAnimState, number>> = { wave: 0.5
 
 /**
  * Only two of the body's states suit her: the wave she greets the Forum with, and standing at rest. Both
- * keep the bread basket level at her hip; the talking and working states lift the forearms and stand the
- * basket on its edge beside her face.
+ * keep the bread basket level at her hip (12° and 25° from upright); talking lifts the forearms and stands the
+ * basket on its edge beside her face (107°). `audit_held_vessels.ts --portrait` holds this list to that.
  */
-function animFor(mood: AureliaMood): CharacterAnimState {
+export const AURELIA_PORTRAIT_ANIMS = ["wave", "idle"] as const satisfies readonly CharacterAnimState[];
+
+function animFor(mood: AureliaMood): (typeof AURELIA_PORTRAIT_ANIMS)[number] {
   return mood === "welcome" || mood === "proud" ? "wave" : "idle";
 }
 

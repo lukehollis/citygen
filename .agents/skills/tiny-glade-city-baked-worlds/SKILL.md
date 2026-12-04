@@ -105,6 +105,12 @@ Keep every visitor synchronized without streaming per-NPC position packets:
   - `/opt/citygen-rome/current` → active release symlink.
   - `/opt/citygen-rome/shared/public/worlds/cities/` — canonical `baked/rome/` (+ `baked/rome-prev/` for instant rollback), `plans/rome.json`, `item-icons/`, `population/`, `props/`, `tours/rome.json`.
 
+### Before You Build: Who Else Is Deploying, and What Actually Changed
+- **Several agents share this checkout and deploy from it.** First read the live state (read-only): `readlink -f /opt/citygen-rome/current` and `ls -lt /opt/citygen-rome/releases | head` on `struct26`, and `git log -3`. If a release went out after the last commit you are shipping, your code is already live: deploy only what came after it. Two agents cutting over the baked swap one after the other leaves `rome-prev` holding the *current* bake, so rollback is lost.
+- **Compare the bake before swapping it.** `curl -s https://mused.com/city/cXNFjbGOE44r/rome/api/rome/world` → `manifest.planHash` / `generatedAt` against local `public/worlds/cities/baked/rome/manifest.json`. Equal → skip step 3's `baked/rome-next` upload and step 4's `rome`/`rome-prev` swap entirely; ship the app release and the changed public files only (`item-icons/`, `props/`, `population/`).
+- **Never build in the shared checkout.** `rm -rf .next` + `next build` there wipes the `.next` other sessions' dev servers are serving from. Build in an isolated copy: `git worktree add <scratch>/deploy-<REL> HEAD` (or `rsync -a --exclude node_modules --exclude .next --exclude scratch --exclude public/worlds/cities/baked ./ <scratch>/deploy-<REL>/`), `pnpm install --frozen-lockfile --prefer-offline` inside it, then run the build below there. Only committed code ships, so commit first and build from that commit.
+- **Gates before shipping NPC or crowd code:** `living_city_quality_gate.ts` and `audit_npc_inner_lives.ts` must exit 0 on the tree you build. On 2026-12-04 an in-progress `crowd.ts` meander change put one walker at `368 m/s` (a `552 m` jump at the Saepta Julia portico); shipping it would have teleported citizens across the Campus Martius.
+
 ### Mandatory Build Environment Variables (Never Omit Either!)
 Build cleanly with **both** public build-time flags:
 ```bash

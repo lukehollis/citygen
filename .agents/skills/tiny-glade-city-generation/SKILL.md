@@ -21,9 +21,10 @@ Execute a full historical city in sequence by loading each specialized companion
 | 6. Offline Baking | `tiny-glade-city-baked-worlds` | Schema v2 quantized binary bundles, palette-indexed chunk solids, double-gzip-proof API routes, `bakedOnly: true` client + UTC clock sync |
 | 7. Counterfactual Realities | `tiny-glade-counterfactual-realities` | Recursive timeline forks (`baseline` → invasion, plague, infinite money, fire, famine, renewal), coupled urban/SEIR/demographic dynamics, live 3D visual states & GPU spatial fields (zero re-baking) |
 | 8. Multi-Era QA | `tiny-glade-city-browser-audit` | Deterministic spatial/simulation gates, parallel `flash` browser audits per era, defect closure loop |
-| 9. Living Society & Sync | `tiny-glade-living-city-society` | UTC lockstep crowds, seasonal calendars (*Nundinae*, *Ludi*, *Mare Clausum*), closed-loop economies, bidirectional social graphs, 3D clustering, carried props, sanitized district rumors, and 7-gate automated audit |
-| 11. Art Direction & Visual Gate | `tiny-glade-city-art-direction` | The reference read, the detail ladder (what must read on foot, from the street, across a district, from the air), weathering grammar, street/square/forum/ruin/hut/monument/countryside assemblage rules, anti-pattern catalogue, and the hard art gate (surface audit, 32 review stations across walk/street/district/city/dusk/night, pixel gate, scored reference review) |
+| 9. Living Society & Sync | `tiny-glade-living-city-society` | UTC lockstep crowds, seasonal calendars (*Nundinae*, *Ludi*, *Mare Clausum*), closed-loop economies, bidirectional social graphs, 3D clustering, carried props, sanitized district rumors, and 8-gate automated audit |
+| 9b. NPC Inner Lives | `tiny-glade-npc-inner-lives` | Stochastic Semi-Markov micro-behavior chains, innate temperaments & circadian homeostatic drives, `UrbanAffordanceIndex` over baked 3D props (benches, dining, fountains, stalls, notices, shrines), 3–5 person turn-taking social circles, full GLB/R15 animation mapping (sit/eat/sleep/pray/cheer/dally), inner-life HUD & AI grounding, and 7-check anti-drone audit |
 | 10. Navmesh & Grounding | `tiny-glade-city-navmesh-and-grounding` | Offline-baked `WalkSurfaceData`/`WalkSurfaceIndex` (Schema v2), Recast-style headroom solver, decomposed arches/porticoes, BFS plaza navmesh & bridge crossings, 24 m `roadQuadCells` spatial grid, and baked triangle-vs-NPC grounding gate |
+| 11. Art Direction & Visual Gate | `tiny-glade-city-art-direction` | The reference read, the detail ladder (what must read on foot, from the street, across a district, from the air), weathering grammar, street/square/forum/ruin/hut/monument/countryside assemblage rules, anti-pattern catalogue, and the hard art gate (surface audit, 32 review stations across walk/street/district/city/dusk/night, pixel gate, scored reference review) |
 | 12. Capsules & Launch Assets | `tiny-glade-mused-capsules` | Roblox-inspired high-CTR 16:9 capsules, 1:1 icons, lapidary titled `1200×630` OpenGraph cards, 160px light/dark squint-test review, web-fast rollover GIF/WebP/MP4 sequencing, Next.js 16 `basePath` metadata wiring, and verified `mused23`/`struct26` deployment |
 
 For the step-by-step greenfield city blueprint (Constantinople, Kyoto, Tenochtitlan, Alexandria, Florence, Baghdad, London, etc.), see [references/end_to_end_city_checklist.md](references/end_to_end_city_checklist.md).
@@ -39,7 +40,8 @@ City Build Progress:
 - [ ] Phase 5: Time-evolving Urban Atlas, guild trades & canonical street/lot/room stories (`tiny-glade-city-atlas-and-stories`)
 - [ ] Phase 6: Offline Schema v2 canonical baking, SHA-256 verification & `bakedOnly: true` routes (`tiny-glade-city-baked-worlds`)
 - [ ] Phase 7: Deterministic gates + parallel multi-era browser visual audit (`tiny-glade-city-browser-audit`)
-- [ ] Phase 8: Networked living society, era-authentic economy, calendar, 3D social clustering & 7-gate quality audit (`tiny-glade-living-city-society`)
+- [ ] Phase 8: Networked living society, era-authentic economy, calendar, 3D social clustering & 8-gate quality audit (`tiny-glade-living-city-society`)
+- [ ] Phase 8b: Stochastic NPC inner lives, 3D urban furniture affordances, multi-person social circles, expressive GLB/R15 postures & anti-drone audit (`tiny-glade-npc-inner-lives`)
 - [ ] Phase 9: Art direction pass: surface audit, review stations, pixel gate & scored reference review against the Tiny Glade frames (`tiny-glade-city-art-direction`)
 ```
 

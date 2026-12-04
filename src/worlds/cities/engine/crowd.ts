@@ -2619,8 +2619,8 @@ export class Crowd {
 
     const pickPlazaTarget = (
       fromX: number,
-      fromZ: number,
       fromY: number,
+      fromZ: number,
       ep: (typeof episodes)[number],
     ): { x: number; y: number; z: number; heading: number | null; anchorKind?: string; seatOutward: boolean } => {
       const walkMode = isFleeing || isWalkBehavior(ep.behavior)
@@ -2700,7 +2700,7 @@ export class Crowd {
     const dz = target.z - curZ
     const dist = Math.hypot(dx, dz)
     const speedMult = isFleeing ? 1.35 : activeEp.behavior === 'meandering' ? 0.84 : 1.0
-    const legSpeed = Math.min(2.1, strollSpeed * speedMult)
+    const legSpeed = Math.min(1.85, strollSpeed * speedMult)
     const walkDur = dist / Math.max(0.55, legSpeed)
     const walkHeading = dist > 0.15 ? Math.atan2(dx, dz) : curHeading
 
@@ -2842,12 +2842,17 @@ export class Crowd {
       return { nb: -1, len: 0 }
     }
 
+    const edgeSpeedFor = (beh: NpcMicroBehavior) =>
+      Math.min(2.05, Math.max(0.75, vBase * (beh === 'meandering' ? 0.72 : 0.88)))
+    const canCompleteEdge = (len: number, ep: (typeof episodes)[number]) =>
+      len >= 2.5 && len <= Math.min(26, edgeSpeedFor(ep.behavior) * ep.durationSec * 0.86)
+
     for (let k = 0; k < episodes.length - 1; k++) {
       const ep = episodes[k]
       if (!isFleeing && !isWalkBehavior(ep.behavior)) continue
       const { nb, len } = chooseNeighbor(curNode, prevNode, ep.episodeSeed, hopsFromAnchor >= 2)
-      // Only advance topological node when edge completes cleanly in one episode (<= 26 m)
-      if (nb >= 0 && len >= 2.5 && len <= 26) {
+      // Only advance topological node when edge completes cleanly at natural walking speed within the episode
+      if (nb >= 0 && canCompleteEdge(len, ep)) {
         prevNode = curNode
         curNode = nb
         hopsFromAnchor = curNode === anchorNode ? 0 : Math.min(2, hopsFromAnchor + 1)
@@ -2855,7 +2860,7 @@ export class Crowd {
     }
 
     const activeEp = episodes[episodes.length - 1]
-    const curBase = this.resolveWalkableOffset(pos[curNode * 3], pos[curNode * 3 + 2], 1, 0, a.offset * 0.65)
+    const curBase = this.resolveWalkableOffset(pos[curNode * 3], pos[curNode * 3 + 2], 1, 0, 0)
     const walkMode = isFleeing || isWalkBehavior(activeEp.behavior)
 
     if (walkMode) {
@@ -2878,16 +2883,17 @@ export class Crowd {
       const x1 = pos[nb * 3], z1 = pos[nb * 3 + 2]
       const dx = (x1 - x0) / len
       const dz = (z1 - z0) / len
-      const vWalk = Math.min(2.15, Math.max(0.75, vBase * (activeEp.behavior === 'meandering' ? 0.72 : 0.88)))
+      const vWalk = edgeSpeedFor(activeEp.behavior)
       const elapsed = activeEp.elapsedInEpisode
 
-      if (len <= 26) {
-        // Complete connected edge walk `curNode -> nb`, followed by a brief natural glance pause at the corner
-        const walkDur = Math.max(2.5, Math.min(activeEp.durationSec * 0.92, len / vWalk))
+      if (canCompleteEdge(len, activeEp)) {
+        // Complete connected edge walk `curNode -> nb` at bounded natural speed, followed by a brief glance pause
+        const walkDur = Math.max(2.0, len / vWalk)
         const effSpeed = len / walkDur
         if (elapsed < walkDur) {
           const u = elapsed / walkDur
-          const placed = this.resolveWalkableOffset(x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, -dz, dx, a.offset * 0.65)
+          const latShift = a.offset * 0.65 * Math.min(1, u * 5, (1 - u) * 5)
+          const placed = this.resolveWalkableOffset(x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, -dz, dx, latShift)
           a.x = placed.x; a.y = placed.y; a.z = placed.z
           a.heading = Math.atan2(dx, dz)
           a.walking = true
@@ -2905,7 +2911,7 @@ export class Crowd {
           return
         }
         // Brief unhurried pause at `nb` glancing down the crossing lane before the next episode
-        const endPlaced = this.resolveWalkableOffset(x1, z1, -dz, dx, a.offset * 0.65)
+        const endPlaced = this.resolveWalkableOffset(x1, z1, 1, 0, 0)
         const pauseT = elapsed - walkDur
         a.x = endPlaced.x; a.y = endPlaced.y; a.z = endPlaced.z; a.node = nb
         a.heading = Math.atan2(dx, dz) + Math.sin(pauseT * 0.7 + a.animPhase) * 0.42
@@ -2920,7 +2926,7 @@ export class Crowd {
         return
       }
 
-      // Long avenue edge (> 26 m): take a smooth out-and-back meander that finishes back at `curNode` (zero jump!)
+      // Long avenue edge: take a smooth out-and-back meander that finishes back at `curNode` (zero jump!)
       const maxSpan = Math.min(18, len * 0.48, vWalk * Math.max(3, activeEp.durationSec * 0.40))
       const legDur = Math.max(2.5, maxSpan / vWalk)
       const midPause = Math.max(1.5, activeEp.durationSec - legDur * 2)
@@ -2942,7 +2948,8 @@ export class Crowd {
         walking = backU < 0.99
       }
       const u = distAlong / len
-      const placed = this.resolveWalkableOffset(x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, -dz, dx, a.offset * 0.65)
+      const latShift = a.offset * 0.65 * Math.min(1, (distAlong / Math.max(1.5, maxSpan)) * 4)
+      const placed = this.resolveWalkableOffset(x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, -dz, dx, latShift)
       a.x = placed.x; a.y = placed.y; a.z = placed.z
       a.walking = walking
       a.talking = false
@@ -2983,18 +2990,20 @@ export class Crowd {
     let anchorKind: string | undefined
     let seatOutward = false
 
-    const aff = this.affordances.findSpotNear(
+    const vStep = Math.min(1.35, Math.max(0.70, vBase * 0.72))
+    const maxAffDist = Math.min(8.5, vStep * activeEp.durationSec * 0.24)
+    const aff = maxAffDist >= 0.8 ? this.affordances.findSpotNear(
       curBase.x,
       curBase.z,
-      11.5,
+      maxAffDist,
       this.year,
       activeEp.preferredAffordances,
       activeEp.episodeSeed,
       this.walkSurface,
-    )
+    ) : null
     if (
       aff &&
-      Math.hypot(aff.x - curBase.x, aff.z - curBase.z) <= 8.5 &&
+      Math.hypot(aff.x - curBase.x, aff.z - curBase.z) <= maxAffDist &&
       Math.abs(aff.y - curBase.y) <= 0.85 &&
       this.walkSurface.isSegmentClear(curBase.x, curBase.z, aff.x, aff.z, this.year, 0.55, 0.34, 0.75)
     ) {
@@ -3006,9 +3015,10 @@ export class Crowd {
       seatOutward = aff.seatOutward
     } else {
       // Quiet alley fallback: step 0.8..2.2 m aside onto clear curb/paving so they don't stand dead center in traffic
-      for (let k = 0; k < 5; k++) {
+      const maxFallbackR = Math.min(2.2, maxAffDist)
+      for (let k = 0; k < 5 && maxFallbackR >= 0.8; k++) {
         const ang = behHashUnit(activeEp.episodeSeed, 621 + k * 2) * Math.PI * 2
-        const r = 0.8 + behHashUnit(activeEp.episodeSeed, 622 + k * 2) * 1.4
+        const r = 0.8 + behHashUnit(activeEp.episodeSeed, 622 + k * 2) * Math.max(0, maxFallbackR - 0.8)
         const tx = curBase.x + Math.cos(ang) * r
         const tz = curBase.z + Math.sin(ang) * r
         const cl = this.walkSurface.isClearPoint(tx, tz, this.year, 0.34, 0.75)
@@ -3023,7 +3033,6 @@ export class Crowd {
     const dx = spotX - curBase.x
     const dz = spotZ - curBase.z
     const dist = Math.hypot(dx, dz)
-    const vStep = Math.min(1.35, Math.max(0.70, vBase * 0.72))
     const rawWalk = dist > 0.35 ? dist / vStep : 0
     const walkOut = Math.min(rawWalk, activeEp.durationSec * 0.24)
     const walkBack = walkOut

@@ -2802,20 +2802,20 @@ export class LivingRomanWorld {
         } else if (isMilitaryRole(ca.input.role)) {
           const mil = militaryProfileFor(this.year, ca.input.seed)
           const baseWatch = mil.nightDutyBias >= 0.7
-            ? (isDeepNight ? 0.60 : 0.45)
-            : (isIronAge ? 0.14 : isDeepNight ? 0.22 : 0.14)
-          const watchChance = walking ? baseWatch : baseWatch * 0.22
+            ? (isDeepNight ? 0.68 : 0.48)
+            : (isIronAge ? 0.14 : isDeepNight ? 0.24 : 0.14)
+          const watchChance = walking ? baseWatch : baseWatch * 0.28
           if (roll < watchChance) return 'lantern'
         } else if (ca.input.flow >= 0) {
           // Night supply porters set down lanterns while loading/unloading; lead walking carriers hold one
           const carrierChance = !walking
             ? 0.04
             : carryingGood
-              ? (isIronAge ? 0.05 : isDeepNight ? 0.10 : 0.07)
-              : (isIronAge ? 0.07 : isDeepNight ? 0.15 : 0.10)
+              ? (isIronAge ? 0.05 : isDeepNight ? 0.12 : 0.07)
+              : (isIronAge ? 0.07 : isDeepNight ? 0.18 : 0.10)
           if (roll < carrierChance) return 'lantern'
         } else if (walking) {
-          const walkChance = isIronAge ? 0.06 : isDeepNight ? 0.11 : 0.05
+          const walkChance = isIronAge ? 0.06 : isDeepNight ? 0.16 : 0.06
           if (roll < walkChance) return 'lantern'
         } else {
           // Standing / gathering in lit squares, shrines, or assemblies rarely hold handheld lanterns

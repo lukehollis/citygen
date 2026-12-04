@@ -1801,11 +1801,11 @@ export const ITEMS: ItemSet = {
     build: (g) => {
       const SKIN_HEX = "#4b423b";
       const SKIN = col(SKIN_HEX);
-      const SKIN_B = col("#2f2b29");
+      const SKIN_B = col("#3d3733");
       const VERD = col("#34443b");
-      const OCHRE = col("#7f6a47");
-      const CUT = col("#86605a");
-      const CUT_L = col("#94695f");
+      const OCHRE = col("#74634a");
+      const CUT = col("#6e5448");
+      const CUT_L = col("#7b5e50");
       const hash = (a: number, b: number): number => {
         const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
         return x - Math.floor(x);
@@ -1827,7 +1827,7 @@ export const ITEMS: ItemSet = {
         if (cut) {
           cutN = new THREE.Vector3(...cut).normalize();
           const support = Math.hypot(radii[0] * cutN.x, radii[1] * cutN.y, radii[2] * cutN.z);
-          const dCut = support * 0.58;
+          const dCut = support * 0.66;
           pts = pts.filter((q) => q.dot(cutN as THREE.Vector3) <= dCut - 0.004);
           cutC = cutN.clone().multiplyScalar(dCut);
           const u = new THREE.Vector3().crossVectors(cutN, new THREE.Vector3(0, 1, 0)).normalize();
@@ -1836,7 +1836,7 @@ export const ITEMS: ItemSet = {
           for (let k = 0; k < na; k++) {
             const a = ((k + hash(k, seed + 11) * 0.5) / na) * TAU;
             const ra = lerp(0.8, 1.0, hash(k, seed + 12));
-            pts.push(cutC.clone().addScaledVector(u, Math.cos(a) * radii[0] * 0.78 * ra).addScaledVector(v, Math.sin(a) * radii[1] * 0.74 * ra));
+            pts.push(cutC.clone().addScaledVector(u, Math.cos(a) * radii[0] * 0.66 * ra).addScaledVector(v, Math.sin(a) * radii[1] * 0.6 * ra));
           }
         }
         const raw = new ConvexGeometry(pts);
@@ -1889,7 +1889,7 @@ export const ITEMS: ItemSet = {
           let c: THREE.Color;
           if (isCut) c = CUT.clone().lerp(CUT_L, hash(group[f], seed) * 0.4);
           else {
-            c = SKIN.clone().lerp(SKIN_B, 0.1 + 0.7 * hash(group[f], seed + 7));
+            c = SKIN.clone().lerp(SKIN_B, 0.05 + 0.5 * hash(group[f], seed + 7));
             if (n.y < 0.2 && ctr.y - minY < radii[1] * 0.9 && hash(group[f], seed + 9) > 0.6) c.lerp(VERD, 0.5);
           }
           const hard: boolean[] = [0, 1, 2].map((k) => {
@@ -1942,7 +1942,7 @@ export const ITEMS: ItemSet = {
         const up = new THREE.Vector3(0, 1, 0);
         return { c: cutC.clone().applyAxisAngle(up, yaw).add(new THREE.Vector3(cx, py, cz)), n: cutN.clone().applyAxisAngle(up, yaw) };
       };
-      const fr = hull(-0.03, -0.02, [0.19, 0.15, 0.16], 2, 12, -0.15, [0.15, 0.25, 1]);
+      const fr = hull(-0.03, -0.02, [0.19, 0.15, 0.16], 2, 15, -0.15, [0.15, 0.25, 1]);
       hull(0.21, 0.09, [0.1, 0.09, 0.085], 5, 10, 2.1);
       hull(-0.19, 0.13, [0.075, 0.066, 0.07], 9, 9, 4.0);
       // scratches: fine cuts the chisel left, lying flush on the flat fracture
@@ -2267,7 +2267,7 @@ export const ITEMS: ItemSet = {
   silver_ingot: {
     view: { yaw: 0.45, pitch: 0.42 },
     build: (g) => {
-      const m: Metal = { base: "#46515c", bright: "#b4c0c8", dark: "#14191e", mat: MAT_METAL, recess: 0.35 };
+      const m: Metal = { base: "#76838f", bright: "#c3ccd3", dark: "#2f373f", mat: MAT_METAL, recess: 0.3 };
       const L = 0.4;
       const W = 0.2;
       const T = 0.07;
@@ -2319,8 +2319,8 @@ export const ITEMS: ItemSet = {
             const n = vnoise(a.x * 13 + seed, a.y * 13, seed + 6);
             // tarnish lies in patches with an edge, black in the dish; the rim the hand held is bright
             const trough = 0.5 - 0.5 * Math.sin(Math.hypot(a.x * 0.8, a.y * 1.6) * 230 + vnoise(a.x * 6, a.y * 6, seed) * 5);
-            c.lerp(col("#171c21"), (smoothstep(0.5, 0.54, vnoise(a.x * 16 + 2, a.y * 16, seed + 9)) * 0.7 + smoothstep(0.55, 0.8, trough) * 0.45) * smoothstep(0.1, 0.3, a.t));
-            c.lerp(col(m.dark), 0.3 + 0.3 * n * smoothstep(0.1, 0.5, a.t));
+            c.lerp(col("#232a30"), (smoothstep(0.58, 0.62, vnoise(a.x * 16 + 2, a.y * 16, seed + 9)) * 0.45 + smoothstep(0.6, 0.85, trough) * 0.4) * smoothstep(0.1, 0.3, a.t));
+            c.lerp(col(m.dark), 0.06 + 0.12 * n * smoothstep(0.1, 0.5, a.t));
             c.lerp(col(m.bright), 0.9 * (1 - smoothstep(0.03, 0.07, a.t)) * smoothstep(0.62, 0.72, vnoise(a.x * 24 + 7, a.y * 24, seed + 12)));
             return c;
           },
@@ -2338,9 +2338,9 @@ export const ITEMS: ItemSet = {
   // An oxhide ingot: the copper of Cyprus cast as a hide with a handle at each corner, blistered and green
   // where the damp lay; a smaller one laid across it.
   copper_oxhide_ingot: {
-    view: { yaw: 0.5, pitch: 0.3 },
+    view: { yaw: 0.5, pitch: 0.9 },
     build: (g) => {
-      const m: Metal = { base: "#4c3a33", bright: "#76594a", dark: "#2e211b", mat: MAT_METAL, recess: 0.08 };
+      const m: Metal = { base: "#58423a", bright: "#85695a", dark: "#33241e", mat: MAT_METAL, recess: 0.08 };
       const quad: P2[] = [
         [0.185, 0],
         [0.192, 0.05],
@@ -2359,7 +2359,7 @@ export const ITEMS: ItemSet = {
       const hide: P2[] = [...quad.slice(0, -1), ...[...quad].reverse().map(([x, y]) => [-x, y] as P2), ...quad.slice(1, -1).map(([x, y]) => [-x, -y] as P2), ...[...quad].reverse().slice(0, -1).map(([x, y]) => [x, -y] as P2)];
       void half;
       void left;
-      const T = 0.06;
+      const T = 0.075;
       const VERD = col("#6f8d78");
       const make = (F: Frame, s: number, seed: number, stamp = false): void => {
         const sx = 0.02;
@@ -2383,9 +2383,9 @@ export const ITEMS: ItemSet = {
             // verdigris in the hollows beside the handles and along the waist, tongues with an edge
             const waist = smoothstep(0.55, 0.9, vnoise(a.x * 14 / s + 3, a.y * 14 / s, seed + 9) + 0.25 * Math.abs(a.x) / (0.25 * s) * 0.7);
             const edgeMask = 1 - smoothstep(0.12, 0.3, a.t);
-            c.lerp(VERD, smoothstep(0.7, 0.74, vnoise(a.x * 9 / s + 2, a.y * 9 / s + 5, seed + 11)) * 0.8 * edgeMask * (0.5 + 0.5 * waist));
+            c.lerp(VERD, smoothstep(0.7, 0.74, vnoise(a.x * 9 / s + 2, a.y * 9 / s + 5, seed + 11)) * 0.45 * edgeMask * (0.5 + 0.5 * waist));
             // verdigris also gathers in the bubbles
-            c.lerp(VERD, smoothstep(0.78, 0.82, vnoise(a.x * 70 / s, a.y * 70 / s, seed)) * 0.7);
+            c.lerp(VERD, smoothstep(0.78, 0.82, vnoise(a.x * 70 / s, a.y * 70 / s, seed)) * 0.4);
             if (stamp) c.lerp(col("#1f1510"), 0.8 * (1 - smoothstep(0.034, 0.04, Math.hypot(a.x - sx, a.y - sy))));
             // the handles are rubbed bright by every hand that dragged them
             c.lerp(col(m.bright), 0.65 * smoothstep(0.8 * s * 0.2, 0.9 * s * 0.24, Math.hypot(a.x, a.y * 1.3)) * (1 - 0.3 * n));
@@ -2393,18 +2393,12 @@ export const ITEMS: ItemSet = {
           },
         });
       };
-      // one lies at the back; the other stands on its lower edge, leant on it so its whole outline shows
-      const sL = 0.82;
-      const sS = 0.78;
-      const lean = 0.62;
-      const hyS = 0.175 * sS;
-      const footZ = 0.12;
-      const zEdge = restZ({ R: hyS, T, off: 0, m, seed: 1 }, footZ, lean, T * 0.98);
-      make(Frame.of([0.0, T / 2, zEdge - 0.175 * sL], ["z", 0.04], ["x", -Math.PI / 2]), sL, 7);
-      const FS = standing({ R: hyS, T, off: 0, m, seed: 1 }, [0.0, footZ], lean, 0.05, 0);
-      make(FS, sS, 13, true);
+      // one slab lying flat, seen from above so the four-handled outline is the picture
+      const sL = 0.98;
+      const F0 = Frame.of([0, T / 2, 0], ["x", -Math.PI / 2]);
+      make(F0, sL, 13, true);
       // the stamp of the foundry sunk in its face: a cross standing from the floor of a round recess
-      const Ff = FS.local([0.02, 0.0, T * 0.5 + 0.0045]);
+      const Ff = F0.local([0.02 * sL, 0.0, T * 0.5 + 0.0045]);
       stroke(g, Ff, [-0.026, 0], [0.026, 0], 0.008, 0.004, { color: "#a9836c", materialType: MAT_BRONZE });
       stroke(g, Ff, [0, -0.026], [0, 0.026], 0.008, 0.004, { color: "#a9836c", materialType: MAT_BRONZE });
     },

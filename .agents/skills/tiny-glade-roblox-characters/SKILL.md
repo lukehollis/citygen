@@ -84,7 +84,7 @@ Reuse `createRomanCharacterRigFactory()` across **all 17 historical cultures** (
 
 ---
 
-## 2. Eleven Mandatory Character Anti-Patterns (Never Ship)
+## 2. Thirteen Mandatory Character Anti-Patterns (Never Ship)
 
 | Anti-Pattern | Why It Breaks the Scene | Mandatory Solution in This Skill |
 | :--- | :--- | :--- |
@@ -99,6 +99,8 @@ Reuse `createRomanCharacterRigFactory()` across **all 17 historical cultures** (
 | **9. Distance-Zero Gate Braking (`desiredSpeed = 0`) or Narrow-Alley Chats** | Braking to `0` inside `MIN_PEER_SEP` freezes oncoming walkers nose-to-nose in `1.06 m` gates; chatting in alleys blocks traffic. | Enforce **`yieldFactor >= 0.48`** with velocity-space right-hand sidestep, single-token `inGateThroat` mutex, **`1.05 s` `ghostPassTimer` watchdog**, and `isInNarrowWorkZone` chat suppression. |
 | **10. Unguarded Alley Unblocking Trampling Crop Beds or Carts** | Coarse `blocked = false` alley boxes or sub-cell steering push villagers into raised *Hortus* beds, *Horreum* steps, or parked ox-carts. | Gate alley unblocking AND continuous `isWalkableWorld(x, z)` with `!isInsideHortusBed` & `!isInsideOutbuildingSolid`, using `arriveRadius = 0.12 m < cellSize / 2`. |
 | **11. Period Anachronisms or Photo `Freeze` Drift** | Forum togas in muddy fields, post-1492 crops, or `performance.now()` motion during HUD `Freeze`. | Ground every role via `tiny-glade-historical-autoresearch` / `cultureTheme.ts` and step strictly via `dt = clamp(frozenElapsed - lastElapsed, 0, 0.1)` (`dt === 0` freezes 100% of motion). |
+| **12. A Hand-Drawn 2D Stand-In for a Character Who Has a Figure** | An SVG/CSS figurine in a HUD card, button or panel (the December 2026 guide Aurelia: flat gradients, stick arms) reads as clip art beside the 3D city and looks nothing like the person the player meets in the Forum. | Render the portrait from the same `createActor(role, seed)` + costume through one shared transparent `WardrobeStage` (`src/scene/wardrobeStage.ts`, `role`/`seed` options, fixed `frameBox`, live `dt`), as in `AureliaMiniFigure.tsx`; see the onboarding skill, section 7. |
+| **13. A Held Vessel Tuned for One Pose** | A bowl or basket built in hand space is level in the pose it was modelled in and stands on its edge in any state that lifts the forearm (bread basket `107°` in `chat`; *patera* `175°` in `wave`). | Measure every state you will show with `audit_held_vessels.ts` (onboarding skill) and keep the rim within `30°` of upright: restrict the states, or level the vessel on its hand each frame (keep yaw, drop pitch and roll). Same family as #6's spilling feed bowls. |
 
 ---
 

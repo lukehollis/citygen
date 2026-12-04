@@ -41,7 +41,7 @@ The wardrobe was first shipped as placeholders because the work stopped after on
 | `src/scene/armory/weapons.ts`, `shields.ts`, `helmets.ts`, `cuirasses.ts`, `legArmor.ts`, `footArmor.ts`, `projectiles.ts`, `gearCaches.ts` | the pieces |
 | `src/scene/romanArmoryMeshes.ts` | one shared geometry per piece, mounted on a wearer's bones; `carryOfWeapon` / `carryOfOffHand` |
 | `src/scene/romanCharacterRig.ts` | the gouache material's gear surfaces (`MAT_BRONZE`, `MAT_PAINT`, `MAT_MAIL`, `MAT_HAIR`, `MAT_WOOD_Z`), `setWornGear` (the body under armour and the carry stance), `bones.skirtFront` / `skirtBack` |
-| `src/scene/wardrobeStage.ts`, `src/components/RomanWardrobeStudioApp.tsx` (`/items/wardrobe`) | the studio: the real meshes alone, worn and in sheets; `window.__wardrobe` drives it |
+| `src/scene/wardrobeStage.ts`, `src/components/RomanWardrobeStudioApp.tsx` (`/items/wardrobe`) | the studio: the real meshes alone, worn and in sheets; `window.__wardrobe` drives it. It also draws other people for the HUD (`role`/`seed` options; Aurelia's guide portraits in `AureliaMiniFigure.tsx`): a live caller passes `dt` so pose changes blend, while icons and sheets leave it unset and settle at once, so their bakes do not change |
 | `src/components/rome-hud/gearIconSheet.ts`, `ItemIcon.tsx`, `scripts/bake_roman_gear_icons.ts` | gear icons baked from the meshes |
 | `src/components/rome-hud/WardrobeFigure.tsx`, the wear section of `CombatPanels.tsx`, `.rh-wear*` in `rome-hud.css` | the equipment panel's living figure and slots |
 | `src/scene/items/<category>.ts`, `itemKit.ts` (`turned`, `orb`, `coin`, `leaf`, `wicker`, `claySkin`) | every catalog item that is not worn, modelled once; its icon is baked from that mesh (see `references/item_modelling_guide.md`) |
