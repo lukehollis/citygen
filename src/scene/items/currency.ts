@@ -6,11 +6,11 @@
 // obverse to the viewer among a few fellows, and told from the others by metal, thickness and device. A
 // device is real low relief (see `pillow`, `stroke`, `legend`): painted devices smear to blotches.
 import * as THREE from "three";
+import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
 import type { PartColorSpec } from "../romanCharacterRig";
 import {
   clamp,
   col,
-  ITEM_PAL,
   leaf,
   lerp,
   MAT_BRONZE,
@@ -20,8 +20,8 @@ import {
   MAT_LEATHER,
   MAT_METAL,
   MAT_ORGANIC,
+  MAT_SKIN_CLAY,
   MAT_TEXTILE,
-  MAT_WOOD_Z,
   mixHex,
   orb,
   PAL,
@@ -32,6 +32,7 @@ import {
   vnoise,
   type GearSculptor,
   type ItemSet,
+  LAID_X,
   type V3,
 } from "./itemKit";
 
@@ -427,17 +428,15 @@ interface Metal {
 }
 
 /** Gold leans ochre and never tarnishes green. */
-const GOLD: Metal = { base: "#b8974f", bright: "#dfc98f", dark: "#77592c", mat: MAT_BRONZE, recess: 0.1 };
+const GOLD: Metal = { base: "#93794c", bright: "#bfa86f", dark: "#573f23", mat: MAT_BRONZE, recess: 0.1 };
 /** Silver is a cool grey, toned dark in every recess. */
-const SILVER: Metal = { base: "#b3b8b9", bright: "#e0e3e1", dark: "#555b61", mat: MAT_METAL, recess: 0.12 };
+const SILVER: Metal = { base: "#9aa1a4", bright: "#cfd4d3", dark: "#454c53", mat: MAT_METAL, recess: 0.12 };
 /** Orichalcum, the brass of the sestertius: paler and greener than gold. */
-const ORICHALCUM: Metal = { base: "#b7ab6c", bright: "#dbd3a2", dark: "#76693a", mat: MAT_BRONZE, recess: 0.3 };
+const ORICHALCUM: Metal = { base: "#827650", bright: "#aba070", dark: "#443b24", mat: MAT_BRONZE, recess: 0.35 };
 /** Copper: a dull red-brown, green in the letters. */
-const COPPER: Metal = { base: "#925b46", bright: "#bd8870", dark: "#5a3528", mat: MAT_BRONZE, recess: 0.5 };
+const COPPER: Metal = { base: "#5d3d35", bright: "#85604f", dark: "#37221b", mat: MAT_BRONZE, recess: 0.5 };
 /** Cast bronze of the early Republic: brown, pitted, green wherever damp has sat. */
 const AES: Metal = { base: "#806c49", bright: "#aa976c", dark: "#4d412e", mat: MAT_BRONZE, recess: 0.75 };
-/** Lead: soft blue-grey, chalky where it has oxidised. */
-const LEAD: Metal = { base: "#777b7f", bright: "#adb2b2", dark: "#4b4f54", mat: MAT_METAL, recess: 0.25 };
 
 /** A relief in a coin's own metal: this piece's tone, rubbed bright on top, toned at the foot. */
 function raised(g: GearSculptor, m: Metal, h: number, dl = 0): Relief {
@@ -1146,14 +1145,14 @@ function mint(g: GearSculptor, F: Frame, c: Coinage, lod = 0, faces: "both" | "o
 
 /** The frame of a coin stood on its edge at `foot` (x, z on the table), leant back by `lean`, turned by `yaw`, rolled by `roll`. */
 function standing(c: Coinage, foot: P2, lean: number, yaw = 0, roll = 0): Frame {
-  const cy = c.R * (1 + (c.off ?? 0.03) * 0.5) * Math.cos(lean) + (c.T / 2) * Math.sin(lean);
+  const cy = c.R * (1 + (c.off ?? 0.03) * 1.1) * Math.cos(lean) + (c.T / 2) * Math.sin(lean) + c.T * 0.12;
   const back = c.R * Math.sin(lean) - (c.T / 2) * Math.cos(lean);
   return Frame.of([foot[0] - Math.sin(yaw) * back, cy, foot[1] - Math.cos(yaw) * back], ["z", roll], ["x", -lean], ["y", yaw]);
 }
 
 /** A coin lying flat, its underside at height y, one face up. */
 function lying(g: GearSculptor, c: Coinage, at: V3, spin: number, up: "obverse" | "reverse" | "blank", lod = 1): void {
-  const F = Frame.of([at[0], at[1] + c.T / 2, at[2]], ["z", spin], ["x", up === "reverse" ? Math.PI / 2 : -Math.PI / 2]);
+  const F = Frame.of([at[0], at[1] + c.T / 2 + (c.rough ?? 0.0012) + (c.bent ?? 0) * 1.2, at[2]], ["z", spin], ["x", up === "reverse" ? Math.PI / 2 : -Math.PI / 2]);
   mint(g, F, c, lod, up === "blank" ? "none" : up);
 }
 
@@ -1187,9 +1186,9 @@ function restZ(c: Coinage, footZ: number, lean: number, high: number): number {
 }
 
 // The seven coins. Each is told from the others by its metal first, then its thickness, then its device.
-const AUREUS: Coinage = { R: 0.15, T: 0.024, m: GOLD, seed: 3, off: 0.028, cracks: [0.87], die: [0.004, -0.003], obverse: aureusObverse, reverse: aureusReverse };
-const DENARIUS: Coinage = { R: 0.15, T: 0.018, m: SILVER, seed: 11, off: 0.045, cracks: [0.13, 0.58], die: [-0.008, 0.005], obverse: denariusObverse, reverse: denariusReverse };
-const SESTERTIUS: Coinage = { R: 0.15, T: 0.036, m: ORICHALCUM, seed: 17, off: 0.022, cracks: [0.42], die: [0.003, 0.004], obverse: sestertiusObverse, reverse: sestertiusReverse };
+const AUREUS: Coinage = { R: 0.13, T: 0.024, m: GOLD, seed: 3, off: 0.028, cracks: [0.87], die: [0.004, -0.003], obverse: aureusObverse, reverse: aureusReverse };
+const DENARIUS: Coinage = { R: 0.14, T: 0.018, m: SILVER, seed: 11, off: 0.045, cracks: [0.13, 0.58], die: [-0.008, 0.005], obverse: denariusObverse, reverse: denariusReverse };
+const SESTERTIUS: Coinage = { R: 0.185, T: 0.036, m: ORICHALCUM, seed: 17, off: 0.022, cracks: [0.42], die: [0.003, 0.004], obverse: sestertiusObverse, reverse: sestertiusReverse };
 const AS: Coinage = { R: 0.15, T: 0.026, m: COPPER, seed: 23, off: 0.04, cracks: [0.2, 0.71], die: [0.009, 0.004], obverse: asObverse, reverse: asReverse };
 const SOLIDUS: Coinage = { R: 0.15, T: 0.011, m: GOLD, seed: 31, off: 0.02, cracks: [], die: [-0.003, 0.002], bent: 0.0012, obverse: solidusObverse, reverse: solidusReverse };
 const AES_GRAVE: Coinage = { R: 0.15, T: 0.05, m: AES, seed: 41, off: 0.025, rim: 0.007, rimIn: 0.13, rough: 0.003, obverse: aesGraveObverse, reverse: aesGraveReverse };
@@ -1278,7 +1277,6 @@ interface Dye {
  */
 function skein(g: GearSculptor, a: V3, b: V3, R: number, dye: Dye, o: { twist?: number; lift?: number; tieAt?: number } = {}): void {
   const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-  const len = d.length();
   d.normalize();
   const side = new THREE.Vector3(-d.z, 0, d.x).normalize();
   const pts: V3[] = [];
@@ -1296,7 +1294,7 @@ function skein(g: GearSculptor, a: V3, b: V3, R: number, dye: Dye, o: { twist?: 
     [b, 1],
   ] as const) {
     const c: V3 = [p[0] + d.x * s * R * 0.62, p[1] + d.y * s * R * 0.62, p[2] + d.z * s * R * 0.62];
-    g.ring(c, [side.x * 0.25, 1, side.z * 0.25], R * 0.6, R * 0.3, { color: g.tone(dye.base, 0.03), topColor: dye.light, bottomColor: dye.dark, materialType: MAT_HAIR, plumMask: 0.2, sides: 7, segs: 14 });
+    g.ring(c, [side.x * 0.25, 1, side.z * 0.25], R * 0.46, R * 0.22, { color: g.tone(dye.base, 0.03), topColor: dye.light, bottomColor: dye.dark, materialType: MAT_HAIR, plumMask: 0.2, sides: 7, segs: 14 });
   }
   // the tie: three turns of linen thread and its knot
   const tt = o.tieAt ?? 0.5;
@@ -1310,12 +1308,238 @@ function skein(g: GearSculptor, a: V3, b: V3, R: number, dye: Dye, o: { twist?: 
 
 // --- blocks ------------------------------------------------------------------------------------------------
 
-const MADDER: Dye = { base: "#9a4136", dark: "#6a2a24", light: "#b85e4e" };
-const SAFFRON: Dye = { base: "#c49a4a", dark: "#93702e", light: "#dcbd78" };
-const WOAD: Dye = { base: "#56708a", dark: "#384c62", light: "#7d95aa" };
+const MADDER: Dye = { base: "#8c3d34", dark: "#5f2823", light: "#a95a4c" };
+const SAFFRON: Dye = { base: "#9c7d3d", dark: "#725826", light: "#bda468" };
+const WOAD: Dye = { base: "#506880", dark: "#364a5f", light: "#7790a4" };
 const PURPLE: Dye = { base: "#743450", dark: PAL.tyrianDark, light: "#9a5876" };
 /** Eastern silk: a dulled sea-green that shines pale on every fold. */
 const SILK = { base: "#6f9f98", dark: "#44706d", light: "#bfdcd2" };
+
+// --- tokens, tesserae and ingots: flat things cut or cast with an outline of their own -------------------------
+
+/** Dulled lead: blue-grey, chalky where it has oxidised. */
+const LEADM: Metal = { base: "#4f5a66", bright: "#8593a0", dark: "#2c353f", mat: MAT_EARTH, recess: 0.15 };
+/** Ivory worked flat: warm cream, yellowed at the edges and where hands held it. */
+const IVORY: Metal = { base: "#d9ccb0", bright: "#eee5cf", dark: "#a69677", mat: MAT_ORGANIC, recess: 0.2 };
+const INK = "#4a3a2c";
+
+function ovalPts(cx: number, cy: number, rx: number, ry: number, rot = 0, n = 8): P2[] {
+  const out: P2[] = [];
+  const c = Math.cos(rot);
+  const s = Math.sin(rot);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU;
+    const x = Math.cos(a) * rx;
+    const y = Math.sin(a) * ry;
+    out.push([cx + x * c - y * s, cy + x * s + y * c]);
+  }
+  return out;
+}
+
+interface Tok {
+  hx: number;
+  hy: number;
+  r: number;
+  T: number;
+  m: Metal;
+  seed: number;
+  /** pale oxide or salts that bloom on the surface */
+  bloom?: string;
+  /** the device on the face, drawn in the face's frame (origin the middle of the face, +Z out) */
+  device?: (g: GearSculptor, Ff: Frame, tk: Tok) => void;
+  /** metres by which the corner at 45 degrees is knocked off */
+  chip?: number;
+}
+
+/** A square or oblong piece with soft corners, an uneven outline, a raised border and a dished face. */
+function token(g: GearSculptor, F: Frame, tk: Tok, faceUp = true): void {
+  const rr = roundRect(tk.hx, tk.hy, tk.r);
+  const m = tk.m;
+  const B = col(g.tone(m.base, 0.025));
+  const D = col(m.dark);
+  const L = col(m.bright);
+  const BL = col(tk.bloom ?? m.bright);
+  const outline = (u: number): [number, number] => {
+    const [x, y] = rr(u);
+    const k = 1 + 0.035 * (ringNoise(u * TAU, 2.2, 0, tk.seed) - 0.5) * 2;
+    let kk = k;
+    if (tk.chip) {
+      const d = Math.abs(u - 0.62);
+      kk -= (tk.chip / tk.hx) * Math.max(0, 1 - d / 0.035);
+    }
+    return [x * kk, y * kk];
+  };
+  const rough = 0.0008;
+  plate(g, {
+    outline,
+    nu: 64,
+    thick: tk.T,
+    rings: [0.035, 0.08, 0.16, 0.28, 0.42, 0.6, 0.8],
+    backRings: [0.04, 0.4, 0.7],
+    taper: 0.97,
+    front: (x, y, t) => rough * (vnoise(x * 25 + tk.seed, y * 25, tk.seed + 1) - 0.5) * 2 * smoothstep(0, 0.2, t) + tk.T * 0.035 * smoothstep(0.03, 0.07, t) * (1 - smoothstep(0.1, 0.17, t)),
+    back: (x, y, t) => rough * (vnoise(x * 25 + 9, y * 25, tk.seed + 4) - 0.5) * 2 * smoothstep(0, 0.2, t),
+    color: m.base,
+    materialType: m.mat,
+    pos: F.pos,
+    rot: F.rot,
+    plumMask: 0.12,
+    paint: (a) => {
+      const n = vnoise(a.x * 14 + tk.seed, a.y * 14, tk.seed + 2);
+      const c = B.clone();
+      if (a.face === 0) return c.lerp(L, 0.2 + 0.35 * n);
+      if (a.t < 0.07) return c.lerp(D, 0.28 + 0.3 * n);
+      c.lerp(D, 0.2 + 0.3 * n);
+      if (a.t < 0.17) c.lerp(L, 0.45);
+      c.lerp(BL, smoothstep(0.6, 0.74, vnoise(a.x * 23 + 5, a.y * 23, tk.seed + 7)) * 0.6);
+      return c;
+    },
+    crease: (a) => (a.face !== 0 && a.t > 0.17 ? -m.recess * (0.2 + 0.4 * vnoise(a.x * 19, a.y * 19, tk.seed + 8)) : 0),
+    bevel: (a) => (a.face === 0 ? 0.8 : a.t < 0.17 ? 0.6 : 0.1),
+  });
+  if (faceUp && tk.device) tk.device(g, F.local([0, 0, tk.T / 2 + 0.0008]), tk);
+}
+
+function tokenLying(g: GearSculptor, tk: Tok, at: V3, spin: number, up = true): void {
+  token(g, Frame.of([at[0], at[1] + tk.T / 2, at[2]], ["z", spin], ["x", -Math.PI / 2]), tk, up);
+}
+
+/** A stack of blank pieces, each a little off the one before, topped by one showing its face; returns the height. */
+function tokenStack(g: GearSculptor, tk: Tok, at: P2, count: number, top?: Tok): number {
+  let y = 0;
+  for (let i = 0; i < count; i++) {
+    const last = i === count - 1 && top;
+    tokenLying(g, last ? top : { ...tk, seed: tk.seed + i * 5 }, [at[0] + (g.rnd() - 0.5) * 0.014, y, at[1] + (g.rnd() - 0.5) * 0.012], (g.rnd() - 0.5) * 0.12, Boolean(last));
+    y += tk.T * 1.03;
+  }
+  return y;
+}
+
+/** A piece stood on its lower edge and leant back against what stands behind it. */
+function tokenLeaning(g: GearSculptor, tk: Tok, foot: P2, lean: number, yaw: number): void {
+  const F = standing({ R: tk.hy, T: tk.T, off: 0, m: tk.m, seed: tk.seed }, foot, lean, yaw, 0);
+  token(g, F, tk, true);
+}
+
+/** An ear of wheat on a face: a stem, paired grains, and the beard. */
+function wheatEar(g: GearSculptor, Ff: Frame, x: number, y0: number, len: number, o: PartColorSpec & { h: number }): void {
+  stroke(g, Ff, [x, y0], [x, y0 + len], len * 0.07, o.h, o);
+  const n = 6;
+  for (let i = 0; i < n; i++) {
+    const t = 0.34 + (i / (n - 1)) * 0.52;
+    const y = y0 + len * t;
+    const gl = len * (0.15 - i * 0.008);
+    for (const s of [-1, 1] as const) {
+      pillow(g, Ff, ovalPts(x + s * gl * 0.62, y + gl * 0.35, gl * 0.55, gl * 1.08, s * 0.42, 8), { h: o.h * 1.6, color: o.color, top: o.topColor, foot: o.bottomColor, mat: o.materialType ?? MAT_METAL, steep: 2, rows: 3, nu: 12 });
+    }
+  }
+  for (const s of [-1, 0, 1] as const) stroke(g, Ff, [x, y0 + len * 0.9], [x + s * len * 0.12, y0 + len * 1.12], len * 0.018, o.h * 0.7, o);
+}
+
+// --- ingots ---------------------------------------------------------------------------------------------------
+
+interface IngotSpec {
+  outline: (u: number) => readonly [number, number];
+  T: number;
+  m: Metal;
+  seed: number;
+  taper: number;
+  /** the face's height at (x, y) before the stamp: dishing, ripples of cooling, blisters */
+  face?: (x: number, y: number, t: number) => number;
+  paint?: (a: PlateAt, base: THREE.Color) => THREE.Color | null;
+  tint?: string;
+}
+
+function ingot(g: GearSculptor, F: Frame, o: IngotSpec): void {
+  const m = o.m;
+  const B = col(g.tone(o.tint ?? m.base, 0.025));
+  const D = col(m.dark);
+  const L = col(m.bright);
+  plate(g, {
+    outline: o.outline,
+    nu: 72,
+    thick: o.T,
+    rings: [0.03, 0.09, 0.22, 0.5, 0.8],
+    backRings: [0.04, 0.4],
+    edgeRows: 3,
+    edgeSpan: 0.7,
+    taper: o.taper,
+    front: (x, y, t) => (o.face ? o.face(x, y, t) : 0),
+    back: (x, y, t) => 0.0016 * (vnoise(x * 18 + 4, y * 18, o.seed + 5) - 0.5) * smoothstep(0, 0.2, t),
+    color: m.base,
+    materialType: m.mat,
+    pos: F.pos,
+    rot: F.rot,
+    plumMask: 0.12,
+    paint: (a) => {
+      const n = vnoise(a.x * 11 + o.seed, a.y * 11, o.seed + 2);
+      const c = B.clone();
+      if (a.face === 0) return c.lerp(D, 0.5 + 0.3 * n).lerp(L, 0.8 * smoothstep(0.3, 0.6, a.s) * smoothstep(0.6, 0.72, vnoise(a.x * 22 + 3, a.y * 22, o.seed + 13)));
+      const p = o.paint ? o.paint(a, c) : null;
+      if (p) return p;
+      c.lerp(D, 0.1 + 0.35 * n);
+      if (a.t < 0.14) c.lerp(L, 0.5 * (1 - a.t / 0.14));
+      return c;
+    },
+    crease: (a) => (a.face !== 0 && a.t > 0.12 ? -m.recess * (0.25 + 0.55 * vnoise(a.x * 17, a.y * 17, o.seed + 8)) : 0),
+    bevel: (a) => (a.face === 0 ? 0.8 : a.t < 0.12 ? 0.55 : 0.18),
+  });
+}
+
+/** The inside of a pot's mouth for a dye, a dribble's reach at an angle (crisp-edged tongues). */
+function tongueReach(th: number, seed: number): number {
+  return 0.02 + 0.075 * Math.pow(smoothstep(0.46, 0.58, ringNoise(th, 2.6, 0, seed)), 1.0);
+}
+
+/** A murex: a spiny whelk with a long canal and a spire, lying with its aperture toward the viewer (+Z of its frame). */
+function murex(g: GearSculptor, F: Frame, s: number): void {
+  const SH = "#c9b48c";
+  const SH_D = "#7a5c3c";
+  const SH_L = "#e4d6b4";
+  const body = (a: number): V3 => [0.004 * s, (0.04 + Math.cos(a) * 0.04) * s, Math.sin(a) * 0.04 * s];
+  orb(g, F.p(0, 0.04 * s, 0), [0.052 * s, 0.04 * s, 0.04 * s], {
+    color: SH,
+    materialType: MAT_EARTH,
+    nu: 22,
+    nv: 14,
+    sit: 0.45,
+    rot: F.rot,
+    plumMask: 0.15,
+    bump: (th, ph) => 0.07 * Math.pow(Math.max(0, Math.cos(th * 3)), 3) * Math.sin(ph * Math.PI) + 0.025 * Math.sin(ph * Math.PI * 4),
+    paint: (th, ph) => {
+      const band = smoothstep(0.55, 0.62, Math.sin(ph * Math.PI * 5 + 0.7));
+      return col(SH).lerp(col(SH_D), band * 0.7).lerp(col(SH_L), smoothstep(0.7, 0.9, ringNoise(th, 2, ph * 4, 3)) * 0.4);
+    },
+    crease: () => -0.1,
+  });
+  // the spire: whorls dwindling away from the body, each with its own tone and a small knob on its shoulder
+  for (let i = 1; i <= 4; i++) {
+    const r = (0.034 - i * 0.0065) * s;
+    const c = F.p(-(0.036 + i * 0.019) * s, (0.043 + i * 0.002) * s, 0);
+    g.blob(c, [0.015 * s, r, r], { color: g.tone(i % 2 ? SH : SH_L, 0.03), materialType: MAT_EARTH, plumMask: 0.15, segs: 9 });
+  }
+  // the canal: a long tapering beak, curving away
+  g.cord([F.p(0.04 * s, 0.036 * s, 0.002 * s), F.p(0.085 * s, 0.03 * s, 0.006 * s), F.p(0.13 * s, 0.022 * s, 0.014 * s)], (t) => (0.0145 - 0.0095 * t) * s, { color: g.tone(SH, 0.03), materialType: MAT_EARTH, plumMask: 0.15, sides: 7, segs: 10 });
+  // the spines: two rows of them standing from the ribs of the body whorl
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * TAU + 0.2;
+    for (const [x, len] of [
+      [-0.006, 0.02],
+      [0.024, 0.024],
+    ] as const) {
+      const b0 = body(a);
+      const b1 = body(a);
+      const base = F.p(x * s, b0[1], b0[2]);
+      const out = F.p(x * s + 0.003 * s, (0.04 + Math.cos(a) * (0.04 + len)) * s, Math.sin(a) * (0.04 + len) * s);
+      void b1;
+      if (base[1] < 0.012 * s || out[1] < 0.004) continue;
+      g.rod(base, out, 0.0058 * s, 0.0009 * s, { color: g.tone("#b69e74", 0.03), bottomColor: SH_D, materialType: MAT_EARTH, plumMask: 0.15, sides: 5 });
+    }
+  }
+  // the aperture: the mouth, stained with the dye it made, ringed by its pale lip
+  g.blob(F.p(0.012 * s, 0.036 * s, 0.034 * s), [0.021 * s, 0.018 * s, 0.009 * s], { color: "#5a2a44", materialType: MAT_EARTH, plumMask: 0.15, segs: 9 });
+  g.ring(F.p(0.012 * s, 0.036 * s, 0.037 * s), F.d(0, 0, 1), 0.021 * s, 0.0055 * s, { color: SH_L, materialType: MAT_EARTH, plumMask: 0.15, sides: 5, segs: 14, scale: [1, 0.85, 1] });
+}
 
 export const ITEMS: ItemSet = {
   // The marsupium: a round of hide drawn up on its thong, slumped with the weight in it, the rims of the
@@ -1324,9 +1548,9 @@ export const ITEMS: ItemSet = {
     view: { yaw: 0.5, pitch: 0.36 },
     build: (g) => {
       const Z0 = -0.06;
-      const HIDE = col(PAL.leather);
-      const LIGHT = col(PAL.leatherLight);
-      const DARK = col(PAL.leatherDark);
+      const HIDE = col("#58392a");
+      const LIGHT = col("#765643");
+      const DARK = col("#352218");
       const PLEATS = 12;
       const pleat = (th: number): number => 0.5 + 0.5 * Math.cos(th * PLEATS + 0.5 * Math.sin(th * 3));
       // three coins inside press their rims through the hide
@@ -1358,10 +1582,10 @@ export const ITEMS: ItemSet = {
           [0.05, 0.29],
         ],
         {
-          color: PAL.leather,
+          color: "#58392a",
           materialType: MAT_LEATHER,
-          segs: 60,
-          rows: 40,
+          segs: 44,
+          rows: 30,
           wobble: 0.02,
           pos: [0, 0, Z0],
           plumMask: 0.3,
@@ -1388,10 +1612,10 @@ export const ITEMS: ItemSet = {
           [0.12, 0.368],
         ],
         {
-          color: PAL.leather,
+          color: "#58392a",
           materialType: MAT_LEATHER,
-          segs: 60,
-          rows: 12,
+          segs: 44,
+          rows: 10,
           wobble: 0.03,
           thickness: 0.007,
           innerColor: PAL.rawhide,
@@ -1455,10 +1679,14 @@ export const ITEMS: ItemSet = {
   gold_aureus: {
     view: { yaw: 0.34, pitch: 0.3 },
     build: (g) => {
-      const top = stack(g, AUREUS, [-0.08, restZ(AUREUS, 0.09, 0.33, AUREUS.T * 4.08) - AUREUS.R], 4, "reverse");
-      mint(g, standing(AUREUS, [0.02, 0.09], 0.33, 0.06, 0.05), AUREUS);
-      lying(g, { ...AUREUS, seed: 7, cracks: [0.5] }, [-0.215, 0, 0.14], 2.2, "obverse");
-      void top;
+      const c = AUREUS;
+      const n = 7;
+      const footZ = 0.085;
+      const lean = 0.3;
+      const zs = restZ(c, footZ, lean, c.T * n * 1.02);
+      stack(g, c, [0.0, zs - c.R], n, "reverse");
+      mint(g, standing(c, [0.0, footZ], lean, 0.05, 0.04), c);
+      lying(g, { ...c, seed: 7, cracks: [0.5] }, [0.2, 0, 0.14], 2.2, "obverse");
     },
   },
 
@@ -1500,15 +1728,69 @@ export const ITEMS: ItemSet = {
 
   // The solidus: thin, broad, bright gold; the emperor faces you, crowned, the cross and orb in his hand.
   gold_solidus: {
-    view: { yaw: 0.32, pitch: 0.32 },
+    view: { yaw: 0.32, pitch: 0.42 },
     build: (g) => {
-      const c = SOLIDUS;
-      const n = 6;
-      const zs = restZ(c, 0.1, 0.42, c.T * n * 1.02);
-      // a leaning pile: each a little further over than the last
-      for (let i = 0; i < n; i++) lying(g, { ...c, seed: 33 + i, bent: 0.0006 }, [-0.07 + i * 0.006 + (g.rnd() - 0.5) * 0.012, i * c.T * 1.02, zs - c.R - 0.03 + i * 0.006], g.rnd() * TAU, i === n - 1 ? "reverse" : "blank");
-      mint(g, standing(c, [0.02, 0.1], 0.42, 0.05, -0.04), c);
-      lying(g, { ...c, seed: 39 }, [0.2, 0, 0.16], 0.4, "reverse");
+      const c: Coinage = { ...SOLIDUS, R: 0.086, T: 0.0085, rough: 0.0005 };
+      // the dish: a bronze patera, shallow, with a rolled rim and a short flat handle, green in its foot ring
+      const BZ = col("#3f392a");
+      const BZ_D = col("#262619");
+      turned(
+        g,
+        [
+          [0, 0.0],
+          [0.12, 0.0],
+          [0.13, 0.004],
+          [0.16, 0.014],
+          [0.19, 0.034],
+          [0.205, 0.056],
+          [0.208, 0.06],
+        ],
+        {
+          color: "#3f392a",
+          materialType: MAT_BRONZE,
+          segs: 26,
+          rows: 12,
+          wobble: 0.008,
+          thickness: 0.01,
+          innerColor: "#4a4130",
+          pos: [0, 0, 0.0],
+          plumMask: 0.12,
+          paint: (v, th, y) => {
+            const c2 = BZ.clone().lerp(BZ_D, 0.35 * ringNoise(th, 2, y * 9, 4));
+            c2.lerp(col("#6f8a72"), smoothstep(0.55, 0.8, ringNoise(th, 4, y * 25, 8)) * (1 - smoothstep(0.1, 0.5, v)) * 0.6);
+            c2.lerp(col("#9a8250"), smoothstep(0.86, 0.98, v) * 0.85);
+            return c2;
+          },
+          crease: (v) => -0.25 * (1 - smoothstep(0, 0.2, v)),
+        }
+      );
+      // the rim rolled over, so the wall's edge is a bead and not a film
+      g.ring([0, 0.06, 0], [0, 1, 0], 0.2, 0.0065, { color: "#9a8250", materialType: MAT_BRONZE, sides: 6, segs: 40, plumMask: 0.12 });
+      // a concentric groove in the floor of it
+      g.ring([0, 0.0035, 0], [0, 1, 0], 0.1, 0.0022, { color: "#5c5038", materialType: MAT_BRONZE, sides: 4, segs: 36, plumMask: 0.12 });
+      // the handle, flat, with a hanging hole, on the rim at the back
+      g.box(0.07, 0.008, 0.048, 0.003, { color: g.tone("#7b6a47", 0.03), topColor: "#a5905f", materialType: MAT_BRONZE, pos: [0, 0.055, -0.236], plumMask: 0.12 });
+      g.box(0.03, 0.008, 0.04, 0.003, { color: g.tone("#7b6a47", 0.03), materialType: MAT_BRONZE, pos: [0, 0.052, -0.212], plumMask: 0.12 });
+      // the coins in it: laid in a heap, each a little tilted, the dish's slope tipping them toward the middle
+      const tilted = (at: V3, spin: number, tx: number, tz: number, seed: number, up: "obverse" | "reverse", lod = 1): void => {
+        const F = Frame.of([at[0], at[1] + c.T / 2, at[2]], ["z", spin], ["x", up === "reverse" ? Math.PI / 2 : -Math.PI / 2], ["x", tx], ["z", tz]);
+        mint(g, F, { ...c, seed, bent: 0.0005 }, lod, up);
+      };
+      // a loose spill: thin discs slid over one another at every tilt, the top ones showing the emperor's bust
+      const floor: readonly (readonly [number, number, number, number, number, number])[] = [
+        [-0.07, 0.01, -0.01, 0.06, -0.08, 1],
+        [0.07, 0.012, -0.04, -0.07, 0.1, 1],
+        [0.05, 0.022, 0.05, 0.12, -0.16, 1],
+      ];
+      floor.forEach(([x, y, z, tx, tz, lod], i) => tilted([x, y, z], i * 1.9, tx, tz, 33 + i, i % 2 ? "reverse" : "obverse", lod));
+      {
+        const big: Coinage = { ...c, R: 0.118, T: 0.0105 };
+        const F = Frame.of([0.0, 0.07, 0.0], ["z", 0.0], ["x", -Math.PI / 2], ["x", 0.5], ["z", -0.08]);
+        mint(g, F, { ...big, seed: 41 }, 0, "obverse");
+      }
+      // one laid up the far slope of the dish, facing the viewer, one fallen over the near rim onto the table
+      tilted([0.02, 0.05, -0.115], 0.2, 0.5, 0.0, 47, "obverse", 1);
+      lying(g, { ...c, seed: 51 }, [-0.25, 0, 0.12], 0.7, "obverse", 1);
     },
   },
 
@@ -1517,73 +1799,167 @@ export const ITEMS: ItemSet = {
   aes_rude: {
     view: { yaw: 0.5, pitch: 0.4 },
     build: (g) => {
-      const SKIN = col("#6f5d42");
-      const SKIN_D = col("#4a3e2e");
-      const VERD = col("#7c9c88");
-      const FRESH = col("#a98360");
-      const FRESH_L = col("#c9a67e");
-      const lump = (centre: V3, radii: V3, seed: number, cuts: number, yaw: number): void => {
-        const rnd = (k: number): number => vnoise(k * 7.31 + seed * 3.7, seed * 1.3 + k, seed);
-        // the planes it broke along: the first two are fresh chops
-        const planes: { n: THREE.Vector3; d: number }[] = [];
-        for (let k = 0; k < cuts; k++) {
-          const a = rnd(k) * TAU + yaw;
-          const e = lerp(-0.25, 0.9, rnd(k + 20));
-          planes.push({ n: new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)).normalize(), d: lerp(0.62, 0.9, rnd(k + 40)) });
-        }
-        const dir = new THREE.Vector3();
-        const cutAt = (th: number, ph: number): { r: number; k: number } => {
-          const s = Math.sin(ph * Math.PI);
-          dir.set(Math.sin(th) * s, -Math.cos(ph * Math.PI), Math.cos(th) * s);
-          let r = 1 + 0.16 * (vnoise(dir.x * 2.2 + seed, dir.y * 2.2 + dir.z * 1.7, seed) - 0.5) * 2;
-          let k = -1;
-          for (let i = 0; i < planes.length; i++) {
-            const c = dir.dot(planes[i].n);
-            if (c > 0.05 && planes[i].d / c < r) {
-              r = planes[i].d / c;
-              k = i;
-            }
-          }
-          return { r, k };
-        };
-        orb(g, centre, radii, {
-          color: "#6f5d42",
-          materialType: MAT_BRONZE,
-          nu: 30,
-          nv: 20,
-          sit: 0.7,
-          plumMask: 0.2,
-          rot: [0, yaw, 0],
-          bump: (th, ph) => {
-            const { r, k } = cutAt(th, ph);
-            // the skin is pitted and blistered as it cooled; a break is clean
-            return r - 1 + (k < 0 ? 0.05 * (vnoise(th * 9, ph * 16, seed + 3) - 0.5) : 0.012 * (vnoise(th * 14, ph * 22, seed + 5) - 0.5));
-          },
-          paint: (th, ph, p) => {
-            const { k } = cutAt(th, ph);
-            const n = vnoise(p.x * 40 + seed, p.y * 40 + p.z * 31, seed + 1);
-            if (k >= 0 && k < 2) return FRESH.clone().lerp(FRESH_L, n * 0.8);
-            const c = SKIN.clone().lerp(SKIN_D, n * 0.7);
-            return c.lerp(VERD, smoothstep(0.45, 0.8, vnoise(p.x * 17 + 3, p.y * 17 + p.z * 13, seed + 9)) * (k < 0 ? 0.85 : 0.45));
-          },
-          crease: (th, ph) => {
-            const { k } = cutAt(th, ph);
-            return k >= 0 && k < 2 ? 0.25 : -0.55 * vnoise(th * 5, ph * 9, seed + 7);
-          },
-        });
+      const SKIN_HEX = "#4b423b";
+      const SKIN = col(SKIN_HEX);
+      const SKIN_B = col("#2f2b29");
+      const VERD = col("#34443b");
+      const OCHRE = col("#7f6a47");
+      const CUT = col("#86605a");
+      const CUT_L = col("#94695f");
+      const hash = (a: number, b: number): number => {
+        const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+        return x - Math.floor(x);
       };
-      lump([-0.03, 0.105, -0.02], [0.17, 0.15, 0.14], 2, 5, 0.3);
-      lump([0.17, 0.062, 0.1], [0.1, 0.09, 0.085], 5, 4, 2.1);
-      lump([-0.16, 0.05, 0.14], [0.085, 0.072, 0.07], 9, 4, 4.0);
-      lump([0.03, 0.036, 0.19], [0.058, 0.052, 0.05], 13, 3, 5.2);
-      // chips from the chopping
-      for (const [x, z, r] of [
-        [0.11, 0.24, 0.02],
-        [-0.07, 0.25, 0.016],
-        [0.22, -0.02, 0.018],
-      ] as const) {
-        orb(g, [x, r * 0.6, z], [r * 1.3, r, r], { color: "#a98360", topColor: "#c9a67e", materialType: MAT_BRONZE, nu: 7, nv: 5, sit: 0.6, plumMask: 0.2, bump: (th, ph) => 0.25 * (vnoise(th * 2, ph * 4, x * 90) - 0.5) });
+      const qk = (v: THREE.Vector3): string => `${Math.round(v.x * 4000)},${Math.round(v.y * 4000)},${Math.round(v.z * 4000)}`;
+      // A broken lump: a hard convex hull of a few hash-seeded points on a squashed ellipsoid (some pushed in).
+      // `cut` clips the cloud with a plane and ring-fills it, so the hull has one large flat fracture polygon.
+      // Edges are rubbed only where neighbouring faces meet at more than 25 degrees, as a soft 5 mm falloff.
+      const hull = (cx: number, cz: number, radii: V3, seed: number, nPts: number, yaw: number, cut?: V3) => {
+        let pts: THREE.Vector3[] = [];
+        for (let k = 0; k < nPts; k++) {
+          const a = hash(k, seed) * TAU;
+          const e = Math.asin(lerp(-0.7, 1, hash(k + 50, seed + 1)));
+          const rr = k % 5 === 4 ? lerp(0.62, 0.78, hash(k, seed + 2)) : lerp(0.86, 1.04, hash(k, seed + 3));
+          pts.push(new THREE.Vector3(Math.cos(a) * Math.cos(e) * radii[0] * rr, Math.sin(e) * radii[1] * rr, Math.sin(a) * Math.cos(e) * radii[2] * rr));
+        }
+        let cutN: THREE.Vector3 | null = null;
+        let cutC = new THREE.Vector3();
+        if (cut) {
+          cutN = new THREE.Vector3(...cut).normalize();
+          const support = Math.hypot(radii[0] * cutN.x, radii[1] * cutN.y, radii[2] * cutN.z);
+          const dCut = support * 0.58;
+          pts = pts.filter((q) => q.dot(cutN as THREE.Vector3) <= dCut - 0.004);
+          cutC = cutN.clone().multiplyScalar(dCut);
+          const u = new THREE.Vector3().crossVectors(cutN, new THREE.Vector3(0, 1, 0)).normalize();
+          const v = new THREE.Vector3().crossVectors(cutN, u).normalize();
+          const na = 7;
+          for (let k = 0; k < na; k++) {
+            const a = ((k + hash(k, seed + 11) * 0.5) / na) * TAU;
+            const ra = lerp(0.8, 1.0, hash(k, seed + 12));
+            pts.push(cutC.clone().addScaledVector(u, Math.cos(a) * radii[0] * 0.78 * ra).addScaledVector(v, Math.sin(a) * radii[1] * 0.74 * ra));
+          }
+        }
+        const raw = new ConvexGeometry(pts);
+        const rp = raw.getAttribute("position") as THREE.BufferAttribute;
+        let minY = Infinity;
+        for (let i2 = 0; i2 < rp.count; i2++) minY = Math.min(minY, rp.getY(i2));
+        const nFace = Math.floor(rp.count / 3);
+        const T: THREE.Vector3[][] = [];
+        const faceN: THREE.Vector3[] = [];
+        const edgeFaces = new Map<string, number[]>();
+        for (let f = 0; f < nFace; f++) {
+          const P3 = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(rp, f * 3 + k));
+          T.push(P3);
+          faceN.push(new THREE.Vector3().subVectors(P3[1], P3[0]).cross(new THREE.Vector3().subVectors(P3[2], P3[0])).normalize());
+          for (let k = 0; k < 3; k++) {
+            const a = qk(P3[k]);
+            const b = qk(P3[(k + 1) % 3]);
+            const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+            const arr = edgeFaces.get(key);
+            if (arr) arr.push(f);
+            else edgeFaces.set(key, [f]);
+          }
+        }
+        // faces within 3 degrees share one plane and one tone
+        const group: number[] = new Array(nFace).fill(-1);
+        let nGroups = 0;
+        for (let f = 0; f < nFace; f++) {
+          if (group[f] >= 0) continue;
+          for (let f2 = f; f2 < nFace; f2++) if (group[f2] < 0 && faceN[f].dot(faceN[f2]) > 0.9986) group[f2] = nGroups;
+          nGroups++;
+        }
+        const pos: number[] = [];
+        const nor: number[] = [];
+        const tint: number[] = [];
+        const bev: number[] = [];
+        const cre: number[] = [];
+        const push = (v: THREE.Vector3, n: THREE.Vector3, c: THREE.Color, b: number): void => {
+          pos.push(v.x, v.y, v.z);
+          nor.push(n.x, n.y, n.z);
+          const cc = b > 0 ? c.clone().lerp(OCHRE, b * (0.15 + 0.6 * smoothstep(-0.1, 0.8, n.y))) : c;
+          tint.push(cc.r, cc.g, cc.b);
+          bev.push(b);
+          cre.push(-0.3 * (1 - smoothstep(0, 0.07, v.y - minY)));
+        };
+        for (let f = 0; f < nFace; f++) {
+          const P = T[f];
+          const n = faceN[f];
+          const ctr = P[0].clone().add(P[1]).add(P[2]).divideScalar(3);
+          const isCut = !!cutN && n.dot(cutN) > 0.9986;
+          let c: THREE.Color;
+          if (isCut) c = CUT.clone().lerp(CUT_L, hash(group[f], seed) * 0.4);
+          else {
+            c = SKIN.clone().lerp(SKIN_B, 0.1 + 0.7 * hash(group[f], seed + 7));
+            if (n.y < 0.2 && ctr.y - minY < radii[1] * 0.9 && hash(group[f], seed + 9) > 0.6) c.lerp(VERD, 0.5);
+          }
+          const hard: boolean[] = [0, 1, 2].map((k) => {
+            const a = qk(P[k]);
+            const b = qk(P[(k + 1) % 3]);
+            const arr = edgeFaces.get(a < b ? `${a}|${b}` : `${b}|${a}`) ?? [];
+            const other = arr.find((q) => q !== f);
+            return other !== undefined && n.dot(faceN[other]) < Math.cos((25 * Math.PI) / 180);
+          });
+          const nIn = [0, 1, 2].map((k) => n.clone().cross(new THREE.Vector3().subVectors(P[(k + 1) % 3], P[k])).normalize());
+          const inr = Math.min(...[0, 1, 2].map((k) => Math.abs(ctr.clone().sub(P[k]).dot(nIn[k]))));
+          const w = Math.min(0.005, 0.4 * inr);
+          const Q = [0, 1, 2].map((k) => {
+            const ia = (k + 2) % 3;
+            const oa = hard[ia] ? w : 0;
+            const ob = hard[k] ? w : 0;
+            const na = nIn[ia];
+            const nb = nIn[k];
+            const d = na.dot(nb);
+            const det = 1 - d * d;
+            if (det < 1e-5) return P[k].clone();
+            const al = (oa - d * ob) / det;
+            const be = (ob - d * oa) / det;
+            return P[k].clone().addScaledVector(na, al).addScaledVector(nb, be);
+          });
+          const mk = [0, 1, 2].map((k) => (hard[(k + 2) % 3] || hard[k] ? 0.6 : 0));
+          for (let k = 0; k < 3; k++) {
+            const k3 = (k + 1) % 3;
+            push(P[k], n, c, mk[k]);
+            push(P[k3], n, c, mk[k3]);
+            push(Q[k3], n, c, 0);
+            push(P[k], n, c, mk[k]);
+            push(Q[k3], n, c, 0);
+            push(Q[k], n, c, 0);
+          }
+          push(Q[0], n, c, 0);
+          push(Q[1], n, c, 0);
+          push(Q[2], n, c, 0);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+        geo.setAttribute("aTint", new THREE.Float32BufferAttribute(tint, 3));
+        geo.setAttribute("aBevelMask", new THREE.Float32BufferAttribute(bev, 1));
+        geo.setAttribute("aCrease", new THREE.Float32BufferAttribute(cre, 1));
+        const py = -minY + 0.003;
+        g.b.addGeometry(geo, { color: SKIN_HEX, materialType: MAT_METAL, plumMask: 0.15, bevelBoost: 1.1, pos: [cx, py, cz], rot: [0, yaw, 0] }, true);
+        raw.dispose();
+        if (!cutN) return null;
+        const up = new THREE.Vector3(0, 1, 0);
+        return { c: cutC.clone().applyAxisAngle(up, yaw).add(new THREE.Vector3(cx, py, cz)), n: cutN.clone().applyAxisAngle(up, yaw) };
+      };
+      const fr = hull(-0.03, -0.02, [0.19, 0.15, 0.16], 2, 12, -0.15, [0.15, 0.25, 1]);
+      hull(0.21, 0.09, [0.1, 0.09, 0.085], 5, 10, 2.1);
+      hull(-0.19, 0.13, [0.075, 0.066, 0.07], 9, 9, 4.0);
+      // scratches: fine cuts the chisel left, lying flush on the flat fracture
+      if (fr) {
+        const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), fr.n);
+        const G = new Frame([fr.c.x + fr.n.x * 0.0012, fr.c.y + fr.n.y * 0.0012, fr.c.z + fr.n.z * 0.0012], q);
+        for (let k = 0; k < 16; k++) {
+          const L = 0.025 + g.rnd() * 0.045;
+          g.slab(L, 0.0016, 0.0012, { color: k % 3 ? "#503632" : "#a98378", pos: G.p((g.rnd() - 0.5) * 0.08, (g.rnd() - 0.5) * 0.07, 0), rot: G.r([0, 0, 0.5 + (g.rnd() - 0.5) * 0.4]), plumMask: 0.1 });
+        }
       }
+      // the sprue: the stub of the runner the metal came down, snapped off rough, the same dark bronze as the skin
+      g.rod([-0.14, 0.15, -0.08], [-0.21, 0.215, -0.11], 0.026, 0.02, { color: SKIN_HEX, materialType: MAT_METAL, plumMask: 0.2, sides: 6, bevelBoost: 1.6 });
+      g.blob([-0.21, 0.216, -0.11], [0.021, 0.014, 0.021], { color: "#5c5047", materialType: MAT_METAL, plumMask: 0.15, segs: 6 });
+      // chips from the chopping
+      hull(0.1, 0.26, [0.028, 0.024, 0.026], 13, 8, 1.0);
+      hull(0.28, -0.03, [0.024, 0.02, 0.022], 17, 8, 2.2);
     },
   },
 
@@ -1623,7 +1999,7 @@ export const ITEMS: ItemSet = {
         [-0.02, 0.026, -0.12, 0.08, 2.4],
       ];
       heap.forEach(([x, y, z, tilt, toward], i) => {
-        const F = Frame.of([x, y + c.T / 2 + Math.sin(tilt) * c.R * 0.5, z], ["z", i * 1.7], ["x", -Math.PI / 2], ["z", tilt], ["y", toward]);
+        const F = Frame.of([x, y + c.T / 2 + Math.sin(tilt) * c.R * 0.5 + 0.005, z], ["z", i * 1.7], ["x", -Math.PI / 2], ["z", tilt], ["y", toward]);
         mint(g, F, { ...c, seed: 55 + i * 2, cracks: [(i * 0.37) % 1] }, 1, i % 2 ? "obverse" : "reverse");
       });
       const lean = 0.5;
@@ -1666,6 +2042,717 @@ export const ITEMS: ItemSet = {
         );
       stroke(g, face, [-R * 0.24, -R * 0.16], [R * 0.24, -R * 0.16], R * 0.09, R * 0.07, lettering(GOLD));
       for (const sx of [-0.14, 0, 0.14]) stroke(g, face, [sx * R, -R * 0.2], [sx * R * 2.1, -R * 0.52], R * 0.07, R * 0.05, lettering(GOLD));
+    },
+  },
+  // The salarium: salt pressed in a mould into a loaf, bound in bands of Tiber reed, a corner knocked off
+  // to show the white crystal inside the grey crust.
+  salt_cake: {
+    view: { yaw: 0.5, pitch: 0.38 },
+    build: (g) => {
+      const T = 0.13;
+      const hx = 0.17;
+      const hz = 0.105;
+      const rr = roundRect(hx, hz, 0.03);
+      const SALT = col("#e2ddd0");
+      const CRUST = col("#bdb5a4");
+      const GREY = col("#8d877b");
+      plate(g, {
+        outline: (u) => {
+          const [x, y] = rr(u);
+          const k = 1 + 0.03 * (ringNoise(u * TAU, 2.4, 0, 3) - 0.5) * 2;
+          return [x * k, y * k];
+        },
+        nu: 56,
+        thick: T,
+        rings: [0.02, 0.06, 0.14, 0.4, 0.75],
+        backRings: [0.04, 0.4],
+        edgeRows: 5,
+        edgeSpan: 0.8,
+        taper: 0.92,
+        edge: (u, s) => 0.02 * (vnoise(u * 34, s * 3, 5) - 0.5),
+        front: (x, y, t) => 0.005 * (vnoise(x * 12, y * 12, 7) - 0.5) * smoothstep(0, 0.2, t) + 0.0045 * (vnoise(x * 48, y * 48, 8) - 0.5),
+        color: "#e2ddd0",
+        materialType: MAT_EARTH,
+        pos: [0, T / 2, 0],
+        rot: [-Math.PI / 2, 0, 0],
+        plumMask: 0.12,
+        paint: (a) => {
+          const n = vnoise(a.x * 16 + 2, a.y * 16, 4);
+          const speck = vnoise(a.x * 120, a.y * 120, 6);
+          const c = SALT.clone().lerp(CRUST, 0.2 + 0.35 * n);
+          // grey damp where the loaf sat on a wet shelf, white glitter where crystals face the light
+          c.lerp(GREY, smoothstep(0.62, 0.8, vnoise(a.x * 9, a.y * 9, 10)) * 0.55 * (1 - a.t));
+          c.lerp(col("#f4f1e8"), smoothstep(0.68, 0.9, speck) * 0.7);
+          if (a.face === 0) c.lerp(CRUST, 0.3);
+          return c;
+        },
+        crease: (a) => (a.t > 0.12 ? -0.35 * vnoise(a.x * 24, a.y * 24, 9) : 0),
+        bevel: (a) => (a.face === 0 ? 0.7 : 0.35),
+      });
+      // two bands of reed, each five stalks laid side by side right round the loaf, its own tone apiece
+      const dz = hz * 0.96 + 0.011;
+      const loop: V3[] = [];
+      const hy0 = 0.012;
+      const hy1 = T - 0.008;
+      const rad = 0.02;
+      const corner = (cy: number, cz: number, a0: number): void => {
+        for (let k = 0; k <= 3; k++) {
+          const a = a0 + (k / 3) * (Math.PI / 2);
+          loop.push([0, cy + Math.sin(a) * rad, cz + Math.cos(a) * rad]);
+        }
+      };
+      corner(hy1 - rad, dz - rad, 0);
+      corner(hy1 - rad, -dz + rad, Math.PI / 2);
+      corner(hy0 + rad, -dz + rad, Math.PI);
+      corner(hy0 + rad, dz - rad, Math.PI * 1.5);
+      const around = (x: number, off: number): V3[] => loop.map(([, y, z]) => [x, y + Math.sign(y - T / 2) * off, z + Math.sign(z) * off] as V3);
+      for (const bx of [-0.085, 0.085]) {
+        for (let i = -2; i <= 2; i++) {
+          const x = bx + i * 0.0185;
+          g.ribbon(
+            around(x, (i % 2 ? 0 : 0.0016)),
+            (_t, p) => {
+              const ny = p.y - T / 2;
+              const nz = p.z;
+              const l = Math.hypot(ny / 0.7, nz) || 1;
+              return [0, ny / 0.7 / l, nz / l];
+            },
+            0.0172,
+            0.0052,
+            { closed: true, samples: 56, color: g.tone(i % 2 ? "#85775a" : "#917f5d", 0.05), topColor: "#a8966f", bottomColor: "#53482f", materialType: MAT_HAIR, plumMask: 0.15, crown: 0.5 }
+          );
+        }
+        // the twine round the middle of the band and its knot, on the front
+        const tw = around(bx, 0.0068);
+        g.cord([...tw, tw[0]], 0.0034, { color: g.tone("#8a7a52", 0.04), materialType: MAT_HAIR, plumMask: 0.15, segs: 48, sides: 5 });
+        g.blob([bx, hy1 - 0.036, dz + 0.0085], [0.011, 0.01, 0.007], { color: "#8a7a52", materialType: MAT_HAIR, plumMask: 0.15, segs: 7 });
+        for (const s of [-1, 1] as const) g.cord([[bx, hy1 - 0.036, dz + 0.009], [bx + s * 0.014, hy1 - 0.05, dz + 0.012], [bx + s * 0.018, hy1 - 0.066, dz + 0.011]], 0.0026, { color: "#8a7a52", materialType: MAT_HAIR, plumMask: 0.15, sides: 4 });
+      }
+      // crystal grain: the cubes of salt standing proud on the crust, each a tilted glassy block
+      let placed = 0;
+      for (let tries = 0; tries < 400 && placed < 110; tries++) {
+        const x = (g.rnd() - 0.5) * 2 * (hx - 0.03);
+        const z = (g.rnd() - 0.5) * 2 * (hz * 0.82 - 0.02);
+        if (Math.abs(Math.abs(x) - 0.085) < 0.052) continue;
+        const sz = 0.007 + g.rnd() * 0.009;
+        placed++;
+        g.slab(sz * 1.2, sz * 0.8, sz, { color: g.tone(g.rnd() < 0.4 ? "#f3f0e6" : "#dfe3e0", 0.03), topColor: "#ffffff", materialType: MAT_GLASS, plumMask: 0.1, pos: [x, T - 0.0045 + sz * 0.3, z], rot: [(g.rnd() - 0.5) * 0.9, g.rnd() * 3, (g.rnd() - 0.5) * 0.9] });
+      }
+      // crumbs knocked off at the corner, lumps with a clean white fracture
+      for (const [x, z, r, sd] of [
+        [0.215, 0.07, 0.024, 3],
+        [0.185, 0.14, 0.015, 5],
+        [0.25, 0.1, 0.011, 8],
+        [-0.2, 0.15, 0.013, 11],
+      ] as const) {
+        orb(g, [x, r * 0.55, z], [r * 1.3, r * 0.9, r], { color: "#ece8de", materialType: MAT_EARTH, nu: 9, nv: 6, sit: 0.5, plumMask: 0.12, bump: (th, ph) => 0.25 * (ringNoise(th, 2, ph * 4 + sd, sd) - 0.5) });
+      }
+    },
+  },
+
+  // The tessera frumentaria: a square of lead stamped with an ear of wheat, the dole's proof of right to
+  // grain; leant on a few of its fellows, one lying face up.
+  annona_token: {
+    view: { yaw: 0.32, pitch: 0.34 },
+    build: (g) => {
+      const base: Tok = { hx: 0.12, hy: 0.12, r: 0.02, T: 0.034, m: LEADM, seed: 61, bloom: "#dcdfd8", chip: 0.02 };
+      const m = LEADM;
+      const relief = (h: number): PartColorSpec & { h: number } => ({ color: mixHex(m.base, m.bright, 0.75), topColor: m.bright, bottomColor: m.dark, materialType: m.mat, h });
+      const edgeLine = (Ff: Frame, hx: number, hy: number): void => {
+        const o = lettering(m);
+        for (const [a, b] of [
+          [[-hx, -hy], [hx, -hy]],
+          [[hx, -hy], [hx, hy]],
+          [[hx, hy], [-hx, hy]],
+          [[-hx, hy], [-hx, -hy]],
+        ] as const)
+          stroke(g, Ff, a as P2, b as P2, 0.0055, 0.0034, o);
+      };
+      const ear: Tok = {
+        ...base,
+        seed: 67,
+        device: (gg, Ff) => {
+          edgeLine(Ff, 0.09, 0.09);
+          wheatEar(gg, Ff, 0, -0.08, 0.18, relief(0.0095));
+        },
+      };
+      const modius: Tok = {
+        ...base,
+        seed: 71,
+        device: (gg, Ff) => {
+          edgeLine(Ff, 0.09, 0.09);
+          textLine(gg, Ff, "FRV", [0, -0.08], 0.026, 0.024, { ...lettering(m), relief: 0.0035 });
+          // the measure the dole was given by: a tapering tub with its two iron bands
+          const o: Relief = { h: 0.0045, color: mixHex(m.base, m.bright, 0.4), top: m.bright, foot: m.dark, mat: m.mat };
+          pillow(gg, Ff, [[-0.05, -0.05], [0.05, -0.05], [0.064, 0.026], [-0.064, 0.026]], { ...o, straight: true, steep: 4 });
+          for (const y of [-0.028, 0.004]) stroke(gg, Ff, [-0.056 - y * 0.12, y], [0.056 + y * 0.12, y], 0.0065, 0.003, { color: m.dark, materialType: m.mat }, 0.003);
+          for (const x of [-0.034, 0, 0.034]) stroke(gg, Ff, [x, 0.03], [x * 1.4, 0.07], 0.0045, 0.0035, lettering(m));
+        },
+      };
+      const footZ = 0.1;
+      const lean = 0.36;
+      const high = base.T * 3.09;
+      const stackZ = restZ({ R: base.hy, T: base.T, off: 0, m, seed: 1 }, footZ, lean, high) - base.hy;
+      tokenStack(g, base, [-0.05, stackZ], 3, modius);
+      tokenLeaning(g, ear, [0.035, footZ], lean, 0.05);
+      tokenLying(g, { ...base, seed: 83, chip: 0 }, [-0.2, 0, 0.17], 0.55, false);
+      tokenLying(g, { ...ear, seed: 89, chip: 0.012 }, [0.165, 0, 0.215], -0.3, true);
+    },
+  },
+
+  // The tessera of the amphitheatre: ivory, a gate drawn in ink and the numbers of the tier and the seat,
+  // with a hole to string it by.
+  arena_tessera: {
+    view: { yaw: 0.3, pitch: 0.34 },
+    build: (g) => {
+      const m = IVORY;
+      const base: Tok = { hx: 0.155, hy: 0.105, r: 0.026, T: 0.016, m, seed: 91, bloom: "#f2ead6" };
+      const ink = { color: INK, materialType: m.mat, plumMask: 0.1 };
+      const arch = (Ff: Frame, gg: GearSculptor): void => {
+        const r = 0.066;
+        const cy = -0.008;
+        const pts: P2[] = [[r, -0.082]];
+        for (let i = 0; i <= 10; i++) {
+          const a = (i / 10) * Math.PI;
+          pts.push([Math.cos(a) * r, cy + Math.sin(a) * r]);
+        }
+        pts.push([-r, -0.082]);
+        pillow(gg, Ff, pts, { h: 0.0045, color: INK, top: "#4d3b2e", foot: "#34281f", mat: m.mat, straight: true, steep: 5, nu: pts.length, rows: 3, recess: 0.05 });
+        // the keystone and the jambs and lintel of the gate
+        stroke(gg, Ff, [-0.092, -0.082], [-0.092, 0.07], 0.01, 0.004, ink);
+        stroke(gg, Ff, [0.092, -0.082], [0.092, 0.07], 0.01, 0.004, ink);
+        stroke(gg, Ff, [-0.1, 0.074], [0.1, 0.074], 0.009, 0.004, ink);
+        stroke(gg, Ff, [-0.098, -0.09], [0.098, -0.09], 0.007, 0.003, ink);
+        gg.slab(0.02, 0.022, 0.006, { color: "#3a2c22", pos: Ff.p(0, cy + r + 0.007, 0.001), rot: Ff.rot, plumMask: 0.1 });
+      };
+      const gate: Tok = {
+        ...base,
+        seed: 93,
+        device: (gg, Ff) => {
+          arch(Ff, gg);
+          // the string hole, bored near the top corner
+          pillow(gg, Ff, ovalPts(-0.122, 0.074, 0.009, 0.009, 0, 8), { h: 0.0025, color: "#2c211a", top: "#3c2d22", foot: "#1d1511", mat: m.mat, steep: 5, rows: 2 });
+        },
+      };
+      const seats: Tok = {
+        ...base,
+        seed: 97,
+        device: (gg, Ff) => {
+          textLine(gg, Ff, "XIV", [0, 0.012], 0.07, 0.056, { color: INK, materialType: m.mat, weight: 0.17, relief: 0.004 });
+          stroke(gg, Ff, [-0.1, -0.05], [0.1, -0.05], 0.007, 0.0035, ink);
+          textLine(gg, Ff, "CVN", [0, -0.082], 0.026, 0.024, { color: INK, materialType: m.mat, relief: 0.003 });
+        },
+      };
+      const upper: Tok = {
+        ...base,
+        seed: 95,
+        device: (gg, Ff) => {
+          textLine(gg, Ff, "CVN", [0, 0.03], 0.05, 0.04, { color: INK, materialType: m.mat, relief: 0.004 });
+          stroke(gg, Ff, [-0.09, -0.012], [0.09, -0.012], 0.007, 0.0035, ink);
+          textLine(gg, Ff, "IV", [0, -0.068], 0.04, 0.034, { color: INK, materialType: m.mat, relief: 0.004 });
+        },
+      };
+      const footZ = 0.09;
+      const lean = 0.38;
+      const high = base.T * 2.06;
+      const stackZ = restZ({ R: base.hy, T: base.T, off: 0, m, seed: 1 }, footZ, lean, high) - base.hy;
+      tokenStack(g, base, [0.06, stackZ], 2, upper);
+      tokenLeaning(g, gate, [-0.015, footZ], lean, 0.04);
+      tokenLying(g, { ...seats, seed: 99, hx: 0.14, hy: 0.095 }, [-0.1, 0, 0.215], 0.12, true);
+    },
+  },
+
+  // A bar of treasury silver as it came from the open mould: dished, ripple-marked where it cooled, the
+  // stamp of the mint sunk in its face. A second leans across the first.
+  silver_ingot: {
+    view: { yaw: 0.45, pitch: 0.42 },
+    build: (g) => {
+      const m: Metal = { base: "#46515c", bright: "#b4c0c8", dark: "#14191e", mat: MAT_METAL, recess: 0.35 };
+      const L = 0.4;
+      const W = 0.2;
+      const T = 0.07;
+      const bar = (seed: number, L2: number, W2: number, stampText: string): { out: (u: number) => [number, number]; stamp: (Ff: Frame) => void } => {
+        const rr = roundRect(L2 / 2, W2 / 2, 0.026);
+        return {
+          out: (u) => {
+            const [x, y] = rr(u);
+            const k = 1 + 0.03 * (ringNoise(u * TAU, 2, 0, seed) - 0.5) * 2;
+            // the sides of a mould are drawn a little inward at the middle
+            return [x * k, y * k * (1 - 0.035 * Math.cos((x / (L2 / 2)) * Math.PI * 0.5 + 0.2))];
+          },
+          stamp: (Ff) => {
+            // a stamp: a sunk-and-raised cartouche with the letters of the issue and a punch mark
+            const hw = L2 * 0.17;
+            const hh = W2 * 0.17;
+            const lt = lettering(m);
+            for (const [a, b] of [
+              [[-hw, -hh], [hw, -hh]],
+              [[hw, -hh], [hw, hh]],
+              [[hw, hh], [-hw, hh]],
+              [[-hw, hh], [-hw, -hh]],
+            ] as const)
+              stroke(g, Ff, a as P2, b as P2, 0.0075, 0.0045, { ...lt, color: m.dark });
+            textLine(g, Ff, stampText, [0, -hh * 0.5], hh * 1.05, hw * 0.46, { ...lt, relief: 0.0035 });
+            g.ring(Ff.p(-hw * 1.6, 0, 0.0018), Ff.d(0, 0, 1), W2 * 0.05, 0.0034, { color: m.dark, materialType: m.mat, sides: 4, segs: 14 });
+          },
+        };
+      };
+      const make = (F: Frame, seed: number, L2: number, W2: number, txt: string): void => {
+        const b = bar(seed, L2, W2, txt);
+        ingot(g, F, {
+          outline: b.out,
+          T,
+          m,
+          seed,
+          taper: 0.88,
+          face: (x, y, t) => {
+            // dished from the cooling, ringed with ripples, the stamp's panel sunk below the field
+            const dish = -0.004 * smoothstep(0.1, 0.4, t);
+            const ripple = 0.0014 * Math.sin(Math.hypot(x * 0.8, y * 1.6) * 230 + vnoise(x * 6, y * 6, seed) * 5) * smoothstep(0.2, 0.5, t);
+            const hw = L2 * 0.2;
+            const hh = W2 * 0.2;
+            const inPanel = (1 - smoothstep(hw * 0.8, hw * 1.1, Math.abs(x))) * (1 - smoothstep(hh * 0.8, hh * 1.1, Math.abs(y)));
+            return dish + ripple - 0.004 * inPanel + 0.0016 * (vnoise(x * 40, y * 40, seed + 3) - 0.5);
+          },
+          paint: (a, c) => {
+            // tarnished dark in the dish and ripple troughs, bright on the rim the hand held
+            const n = vnoise(a.x * 13 + seed, a.y * 13, seed + 6);
+            // tarnish lies in patches with an edge, black in the dish; the rim the hand held is bright
+            const trough = 0.5 - 0.5 * Math.sin(Math.hypot(a.x * 0.8, a.y * 1.6) * 230 + vnoise(a.x * 6, a.y * 6, seed) * 5);
+            c.lerp(col("#171c21"), (smoothstep(0.5, 0.54, vnoise(a.x * 16 + 2, a.y * 16, seed + 9)) * 0.7 + smoothstep(0.55, 0.8, trough) * 0.45) * smoothstep(0.1, 0.3, a.t));
+            c.lerp(col(m.dark), 0.3 + 0.3 * n * smoothstep(0.1, 0.5, a.t));
+            c.lerp(col(m.bright), 0.9 * (1 - smoothstep(0.03, 0.07, a.t)) * smoothstep(0.62, 0.72, vnoise(a.x * 24 + 7, a.y * 24, seed + 12)));
+            return c;
+          },
+        });
+        b.stamp(F.local([0, 0, T / 2 - 0.004 + 0.0016]));
+      };
+      const F1 = Frame.of([0.0, T / 2, 0.01], ["z", 0.05], ["x", -Math.PI / 2]);
+      make(F1, 3, L, W, "IMP");
+      // the second, shorter, laid across the first and a little askew
+      const F2 = Frame.of([-0.01, T * 1.45, 0.0], ["z", -0.5], ["x", -Math.PI / 2]);
+      make(F2, 9, 0.34, 0.17, "AVG");
+    },
+  },
+
+  // An oxhide ingot: the copper of Cyprus cast as a hide with a handle at each corner, blistered and green
+  // where the damp lay; a smaller one laid across it.
+  copper_oxhide_ingot: {
+    view: { yaw: 0.5, pitch: 0.3 },
+    build: (g) => {
+      const m: Metal = { base: "#4c3a33", bright: "#76594a", dark: "#2e211b", mat: MAT_METAL, recess: 0.08 };
+      const quad: P2[] = [
+        [0.185, 0],
+        [0.192, 0.05],
+        [0.225, 0.08],
+        [0.265, 0.085],
+        [0.285, 0.1],
+        [0.285, 0.15],
+        [0.27, 0.172],
+        [0.225, 0.175],
+        [0.19, 0.14],
+        [0.1, 0.112],
+        [0, 0.105],
+      ];
+      const half = [...quad, ...quad.slice(1, -1).reverse().map(([x, y]) => [-x, y] as P2)];
+      const left = [...half.slice(1, -1).map(([x, y]) => [-x, -y] as P2)];
+      const hide: P2[] = [...quad.slice(0, -1), ...[...quad].reverse().map(([x, y]) => [-x, y] as P2), ...quad.slice(1, -1).map(([x, y]) => [-x, -y] as P2), ...[...quad].reverse().slice(0, -1).map(([x, y]) => [x, -y] as P2)];
+      void half;
+      void left;
+      const T = 0.06;
+      const VERD = col("#6f8d78");
+      const make = (F: Frame, s: number, seed: number, stamp = false): void => {
+        const sx = 0.02;
+        const sy = 0.0;
+        const pts = hide.map(([x, y]) => [x * s, y * s] as P2);
+        const curve = closedCurve(pts);
+        ingot(g, F, {
+          outline: curve,
+          T,
+          m,
+          seed,
+          taper: 0.9,
+          face: (x, y, t) => {
+            // blisters where gas was trapped, a low lip all round, one dished panel between the handles
+            const bl = smoothstep(0.62, 0.8, vnoise(x * 70 / s, y * 70 / s, seed)) * 0.0042;
+            return bl + 0.0022 * (vnoise(x * 24, y * 24, seed + 2) - 0.5) + 0.006 * smoothstep(0.02, 0.06, t) * (1 - smoothstep(0.08, 0.16, t)) + 0.009 * smoothstep(0.12, 0.6, t) - (stamp ? 0.006 * (1 - smoothstep(0.036, 0.046, Math.hypot(x - sx, y - sy))) : 0);
+          },
+          paint: (a, c) => {
+            const n = vnoise(a.x * 10 / s + seed, a.y * 10 / s, seed + 4);
+            c.lerp(col(m.dark), 0.15 + 0.3 * n);
+            // verdigris in the hollows beside the handles and along the waist, tongues with an edge
+            const waist = smoothstep(0.55, 0.9, vnoise(a.x * 14 / s + 3, a.y * 14 / s, seed + 9) + 0.25 * Math.abs(a.x) / (0.25 * s) * 0.7);
+            const edgeMask = 1 - smoothstep(0.12, 0.3, a.t);
+            c.lerp(VERD, smoothstep(0.7, 0.74, vnoise(a.x * 9 / s + 2, a.y * 9 / s + 5, seed + 11)) * 0.8 * edgeMask * (0.5 + 0.5 * waist));
+            // verdigris also gathers in the bubbles
+            c.lerp(VERD, smoothstep(0.78, 0.82, vnoise(a.x * 70 / s, a.y * 70 / s, seed)) * 0.7);
+            if (stamp) c.lerp(col("#1f1510"), 0.8 * (1 - smoothstep(0.034, 0.04, Math.hypot(a.x - sx, a.y - sy))));
+            // the handles are rubbed bright by every hand that dragged them
+            c.lerp(col(m.bright), 0.65 * smoothstep(0.8 * s * 0.2, 0.9 * s * 0.24, Math.hypot(a.x, a.y * 1.3)) * (1 - 0.3 * n));
+            return c;
+          },
+        });
+      };
+      // one lies at the back; the other stands on its lower edge, leant on it so its whole outline shows
+      const sL = 0.82;
+      const sS = 0.78;
+      const lean = 0.62;
+      const hyS = 0.175 * sS;
+      const footZ = 0.12;
+      const zEdge = restZ({ R: hyS, T, off: 0, m, seed: 1 }, footZ, lean, T * 0.98);
+      make(Frame.of([0.0, T / 2, zEdge - 0.175 * sL], ["z", 0.04], ["x", -Math.PI / 2]), sL, 7);
+      const FS = standing({ R: hyS, T, off: 0, m, seed: 1 }, [0.0, footZ], lean, 0.05, 0);
+      make(FS, sS, 13, true);
+      // the stamp of the foundry sunk in its face: a cross standing from the floor of a round recess
+      const Ff = FS.local([0.02, 0.0, T * 0.5 + 0.0045]);
+      stroke(g, Ff, [-0.026, 0], [0.026, 0], 0.008, 0.004, { color: "#a9836c", materialType: MAT_BRONZE });
+      stroke(g, Ff, [0, -0.026], [0, 0.026], 0.008, 0.004, { color: "#a9836c", materialType: MAT_BRONZE });
+    },
+  },
+
+  // The pot of Tyrian purple: alabaster, sealed with wax and cord, a dribble of the dye dried at its lip, and
+  // beside it the murex shells it came from and a hank dyed in it.
+  tyrian_purple_dye: {
+    view: { yaw: 0.45, pitch: 0.38 },
+    build: (g) => {
+      const ALA = col("#e4d9bf");
+      const ALA_D = col("#b8a583");
+      const ALA_V = col("#c9a98d");
+      const DYE = col("#5f2c47");
+      const DYE_L = col("#7f4663");
+      const X = -0.03;
+      const Z = -0.04;
+      const top = 0.285;
+      turned(
+        g,
+        [
+          [0, 0],
+          [0.07, 0],
+          [0.088, 0.018],
+          [0.104, 0.07],
+          [0.108, 0.125],
+          [0.094, 0.185],
+          [0.06, 0.232],
+          [0.043, 0.256],
+          [0.052, 0.272],
+          [0.058, top - 0.006],
+          [0.053, top],
+        ],
+        {
+          color: "#e4d9bf",
+          materialType: MAT_EARTH,
+          segs: 36,
+          rows: 34,
+          wobble: 0.01,
+          thickness: 0.009,
+          innerColor: "#4a2438",
+          pos: [X, 0, Z],
+          plumMask: 0.15,
+          paint: (v, th, y) => {
+            // banded stone: warm veins down it, polished pale on the shoulder
+            const vein = smoothstep(0.35, 0.8, ringNoise(th, 1.7, y * 11 + Math.sin(y * 18) * 0.4, 5));
+            const c = ALA.clone().lerp(ALA_D, 0.25 * ringNoise(th, 3, y * 6, 2)).lerp(ALA_V, vein * 0.5);
+            c.multiplyScalar(1 + 0.04 * Math.sin(y * 70 + ringNoise(th, 1.2, y * 9, 4) * 4));
+            // the dye dried in tongues from the lip, black at the lip and fading to a clean edge below
+            const reach = tongueReach(th, 8);
+            const d = (top - 0.016 - y) / reach;
+            if (y > top - 0.07) {
+              const m = (1 - smoothstep(0.92, 1.0, d)) * smoothstep(-0.2, 0.05, top - y);
+              c.lerp(DYE_L, m * 0.9).lerp(DYE, m * (1 - smoothstep(0, 0.5, d)));
+            }
+            return c;
+          },
+          crease: (v) => -0.2 * smoothstep(0.88, 1, v),
+        }
+      );
+      // the stopper: a disc of alabaster set in the neck, a wax seal pressed on it with the cord's bight
+      turned(
+        g,
+        [
+          [0, top - 0.004],
+          [0.056, top - 0.004],
+          [0.062, top + 0.008],
+          [0.054, top + 0.016],
+          [0.02, top + 0.02],
+          [0, top + 0.02],
+        ],
+        { color: "#d6c9ac", materialType: MAT_EARTH, segs: 28, rows: 8, wobble: 0.01, pos: [X, 0, Z], plumMask: 0.15 }
+      );
+      turned(
+        g,
+        [
+          [0, top + 0.017],
+          [0.036, top + 0.017],
+          [0.042, top + 0.026],
+          [0.036, top + 0.036],
+          [0.014, top + 0.04],
+          [0, top + 0.04],
+        ],
+        {
+          color: "#6d2d42",
+          materialType: MAT_SKIN_CLAY,
+          segs: 26,
+          rows: 8,
+          wobble: 0.03,
+          pos: [X, 0, Z],
+          plumMask: 0.15,
+          relief: (v, th) => 0.004 * Math.sin(th * 3.2) * (1 - v),
+        }
+      );
+      // the seal's device: a murex shell pressed in the wax
+      g.slab(0.026, 0.005, 0.004, { color: "#47202f", pos: [X, top + 0.041, Z], plumMask: 0.1 });
+      g.slab(0.005, 0.005, 0.02, { color: "#47202f", pos: [X, top + 0.041, Z], plumMask: 0.1 });
+      // the cord from the seal, down over the lid and the neck to a lug on each shoulder
+      for (const s of [-1, 1] as const) {
+        g.ring([X + s * 0.1, 0.168, Z], [1, 0, 0], 0.014, 0.0045, { color: g.tone("#d6c9ac", 0.02), materialType: MAT_EARTH, sides: 6, segs: 14, plumMask: 0.15 });
+        g.cord(
+          [
+            [X + s * 0.012, top + 0.032, Z + 0.004],
+            [X + s * 0.05, top + 0.014, Z + 0.006],
+            [X + s * 0.062, top - 0.02, Z + 0.016],
+            [X + s * 0.07, 0.232, Z + 0.032],
+            [X + s * 0.092, 0.19, Z + 0.036],
+            [X + s * 0.104, 0.17, Z + 0.016],
+          ],
+          0.0034,
+          { color: g.tone("#c9b88e", 0.04), materialType: MAT_HAIR, plumMask: 0.15, sides: 5, segs: 30 }
+        );
+      }
+      // two murex shells fallen at its foot
+      murex(g, Frame.of([0.09, 0, 0.12], ["y", 0.35]), 1.75);
+      // a hank of wool dyed in it, folded in front of the pot
+      skein(g, [-0.26, 0.026, 0.1], [-0.095, 0.026, 0.16], 0.026, PURPLE, { twist: 2.2, tieAt: 0.5 });
+    },
+  },
+
+  // Madder, saffron and woad: three skeins of wool newly dyed, each tied with a linen thread, laid two and one.
+  madder_dye_bundle: {
+    view: { yaw: 0.4, pitch: 0.4 },
+    build: (g) => {
+      const R = 0.042;
+      skein(g, [-0.175, R * 0.95, -0.055], [0.175, R * 0.95, -0.045], R, MADDER, { twist: 2.6, tieAt: 0.46 });
+      skein(g, [-0.17, R * 0.95, 0.055], [0.18, R * 0.95, 0.06], R, SAFFRON, { twist: 2.2, tieAt: 0.55 });
+      skein(g, [-0.18, R * 2.5, 0.0], [0.17, R * 2.5, 0.01], R * 0.95, WOAD, { twist: 3.0, tieAt: 0.4, lift: 0.004 });
+    },
+  },
+
+  // A bolt of silk from the East: a roll with the sea-green cloth wound on a core, its gold selvedges
+  // showing in the layers of the end, a tail drawn out and let fall in folds that catch the light.
+  silk_bolt: {
+    view: { yaw: -1.0, pitch: 0.4 },
+    build: (g) => {
+      const R = 0.072;
+      const Lr = 0.3;
+      const cy = R + 0.003;
+      const x0 = -Lr / 2;
+      const GOLD_S = col("#b69a58");
+      const BASE = col(SILK.base);
+      const DARK = col(SILK.dark);
+      const LIGHT = col(SILK.light);
+      // the wound cloth: the side of the roll, selvedge stripes running round it near each end, one fine
+      // stripe in from each, and the faint overlap seam spiralling along
+      turned(
+        g,
+        [
+          [0.0, 0],
+          [R * 0.985, 0],
+          [R, 0.004],
+          [R, Lr - 0.004],
+          [R * 0.985, Lr],
+          [0.0, Lr],
+        ],
+        {
+          color: SILK.base,
+          materialType: MAT_TEXTILE,
+          segs: 40,
+          rows: 8,
+          wobble: 0.006,
+          smooth: false,
+          rot: LAID_X,
+          pos: [x0, cy, 0],
+          plumMask: 0.25,
+          cuts: [0.012, 0.03, 0.04, 0.052, Lr - 0.052, Lr - 0.04, Lr - 0.03, Lr - 0.012],
+          relief: (_v, th) => 0.0012 * Math.sin(th * 5 + 1),
+          paint: (v, th, y) => {
+            const e = Math.min(y, Lr - y);
+            const c = BASE.clone().lerp(DARK, 0.25 * ringNoise(th, 2, y * 4, 3));
+            // the sheen: pale where the cloth faces the light
+            c.lerp(LIGHT, 0.55 * smoothstep(0.1, 0.9, 0.5 + 0.5 * Math.cos(th - 0.9)) * (0.6 + 0.4 * ringNoise(th, 3, y * 7, 5)));
+            if (e > 0.012 && e < 0.03) c.lerp(GOLD_S, 0.95);
+            if (e > 0.04 && e < 0.052) c.lerp(DARK, 0.8);
+            // a lengthwise crease where the roll has been handled
+            c.multiplyScalar(1 - 0.12 * smoothstep(0.7, 0.95, ringNoise(th * 3.1, 4, y * 20, 8)));
+            return c;
+          },
+          crease: (_v, th) => -0.15 * smoothstep(0.7, 0.95, ringNoise(th * 3.1, 4, 0, 8)),
+        }
+      );
+      // each end: the layers of cloth spiralling in to the core, the gold edge of each a thin line
+      const cap = (x: number, dir: 1 | -1, nv: number, nu: number): void => {
+        const pitch = 0.0105;
+        g.patch(
+          nu,
+          nv,
+          (u, v, out) => {
+            const th = u * TAU;
+            const r = v * R * 0.985;
+            const s = r / pitch - u;
+            const ridge = 0.0016 * (0.5 - 0.5 * Math.cos(s * TAU)) + 0.0012 * Math.min(1, v * 8);
+            out.set(x + dir * ridge, cy + Math.cos(th) * r, Math.sin(th) * r);
+          },
+          {
+            color: SILK.base,
+            materialType: MAT_TEXTILE,
+            closeU: true,
+            flip: dir === -1,
+            plumMask: 0.25,
+            paint: (u, v) => {
+              const r = v * R * 0.985;
+              const s = r / pitch - u;
+              const f = s - Math.floor(s);
+              const c = BASE.clone().lerp(DARK, 0.45 * (1 - smoothstep(0, 0.35, f)));
+              // the gold selvedge of each turn is the thin line at its edge
+              c.lerp(GOLD_S, 0.95 * smoothstep(0.8, 0.86, f) * (1 - smoothstep(0.94, 0.99, f)));
+              c.lerp(LIGHT, 0.3 * smoothstep(0.3, 0.7, f) * (1 - smoothstep(0.8, 0.86, f)));
+              // the core: a bamboo rod
+              if (r < 0.012) return col("#8a7a52");
+              return c;
+            },
+            crease: (u, v) => {
+              const s = (v * R) / pitch - u;
+              return -0.2 * (1 - smoothstep(0, 0.12, s - Math.floor(s)));
+            },
+            bevel: () => 0.2,
+          }
+        );
+      };
+      cap(x0 + Lr, 1, 52, 48);
+      cap(x0, -1, 22, 28);
+      // a wooden core pin standing from the end, where the roll was spun
+      g.cord(
+        [
+          [x0 + Lr + 0.002, cy, 0],
+          [x0 + Lr + 0.02, cy, 0],
+        ],
+        0.0075,
+        { color: "#8a7a52", materialType: MAT_ORGANIC, plumMask: 0.15, sides: 6 }
+      );
+      // the tail: drawn off the underside of the roll and let fall forward in soft folds, an edge lifting
+      const W = Lr * 0.98;
+      const Tl = 0.2;
+      g.patch(
+        22,
+        16,
+        (u, v, out) => {
+          const x = x0 + Lr / 2 + (u - 0.5) * W;
+          const s = v * Tl;
+          const fold = 0.011 * Math.sin(s * 34 + Math.sin(u * 7) * 1.2) * smoothstep(0.05, 0.4, v);
+          const lift = 0.016 * smoothstep(0.7, 1, v) * (0.5 + 0.5 * Math.sin(u * 9 + 1));
+          const rise = 0.004 + (1 - smoothstep(0, 0.22, v)) * 0.002;
+          out.set(x, Math.max(0.0015, rise + Math.abs(fold) * 1.2 + lift), s + 0.002);
+        },
+        {
+          color: SILK.base,
+          materialType: MAT_TEXTILE,
+          thickness: 0.0035,
+          innerColor: SILK.dark,
+          plumMask: 0.25,
+          paint: (u, v) => {
+            const e = Math.min(u, 1 - u) * W;
+            const c = BASE.clone();
+            const fold = Math.sin(v * 0.2 * 34 * 5 + Math.sin(u * 7) * 1.2);
+            c.lerp(LIGHT, 0.55 * smoothstep(0.2, 0.9, fold) * smoothstep(0.05, 0.4, v)).lerp(DARK, 0.35 * smoothstep(0.2, 0.9, -fold) * smoothstep(0.05, 0.4, v));
+            if (e > 0.012 && e < 0.03) c.lerp(GOLD_S, 0.95);
+            if (e > 0.04 && e < 0.052) c.lerp(DARK, 0.8);
+            // the cut end: a narrow hem, then raw threads
+            c.lerp(col("#d9ccb1"), smoothstep(0.96, 1, v) * 0.6);
+            return c;
+          },
+        }
+      );
+      // the paper band round the middle, tied, and its tag with the merchant's seal
+      g.ring([x0 + Lr * 0.5, cy, 0], [1, 0, 0], R * 1.012, 0.0055, { color: "#a98860", materialType: MAT_LEATHER, plumMask: 0.15, sides: 6, segs: 40 });
+      g.slab(0.052, 0.04, 0.004, { color: "#d9ccb1", pos: [x0 + Lr * 0.5, cy - R * 0.55, R * 0.88], rot: [-0.55, 0, 0.1], plumMask: 0.15 });
+      g.blob([x0 + Lr * 0.5, cy - R * 0.58, R * 0.9 + 0.004], [0.0105, 0.0105, 0.006], { color: "#7a2d33", materialType: MAT_SKIN_CLAY, plumMask: 0.15, segs: 8 });
+    },
+  },
+
+  // The arcula turis: a cedar casket inlaid in ivory and ebony, its brass at every corner, the lid thrown
+  // back on a heap of frankincense tears with a few of dark myrrh among them.
+  frankincense_chest: {
+    view: { yaw: 0.4, pitch: 0.42 },
+    build: (g) => {
+      const W = 0.4;
+      const H = 0.17;
+      const D = 0.26;
+      const t = 0.014;
+      const CEDAR = "#7b543b";
+      const CEDAR_D = "#5f3f2a";
+      const wood = (hex: string, extra: Record<string, unknown> = {}) => ({ color: g.tone(hex, 0.035), topColor: toneHex(hex, 0.07), bottomColor: toneHex(hex, -0.1), materialType: MAT_ORGANIC, plumMask: 0.15, bevelBoost: 1.5, ...extra });
+      // the carcass: base, four walls, each a board
+      g.box(W, t, D, 0.004, { ...wood(CEDAR_D), pos: [0, t / 2, 0] });
+      g.box(W, H, t, 0.004, { ...wood(CEDAR), pos: [0, H / 2, D / 2 - t / 2] });
+      g.box(W, H, t, 0.004, { ...wood(CEDAR), pos: [0, H / 2, -D / 2 + t / 2] });
+      for (const s of [-1, 1] as const) g.box(t, H, D - 2 * t, 0.004, { ...wood(CEDAR_D), pos: [s * (W / 2 - t / 2), H / 2, 0] });
+      // the front: an inlaid frame of ebony and ivory strips round a lozenge
+      const fz = D / 2 + 0.0012;
+      const IV = "#e0d4b8";
+      const EB = "#3a2d26";
+      for (const [x, y, w, h, c] of [
+        [0, 0.014, W - 0.04, 0.012, EB],
+        [0, H - 0.028, W - 0.04, 0.012, EB],
+        [-(W / 2 - 0.02), H / 2 - 0.007, 0.012, H - 0.054, EB],
+        [W / 2 - 0.02, H / 2 - 0.007, 0.012, H - 0.054, EB],
+        [0, 0.03, W - 0.07, 0.007, IV],
+        [0, H - 0.044, W - 0.07, 0.007, IV],
+      ] as const)
+        g.slab(w, h, 0.0035, { color: g.tone(c, 0.03), pos: [x, y + 0.007, fz], materialType: MAT_ORGANIC, plumMask: 0.12 });
+      // a diamond of ivory and ebony pieces
+      for (const [dx, c, r] of [
+        [0, IV, 0.034],
+        [0, EB, 0.022],
+        [0, IV, 0.011],
+      ] as const)
+        g.slab(r * 1.4, r * 1.4, 0.0035, { color: g.tone(c, 0.03), pos: [dx, H / 2 - 0.004, fz + (r < 0.03 ? 0.0012 : 0) + (r < 0.02 ? 0.0012 : 0)], rot: [0, 0, Math.PI / 4], materialType: MAT_ORGANIC, plumMask: 0.12 });
+      for (const s of [-1, 1] as const) for (const k of [0.07, 0.11]) g.slab(0.012, 0.012, 0.0035, { color: g.tone(IV, 0.03), pos: [s * k * 1.4, H / 2 - 0.004, fz], rot: [0, 0, Math.PI / 4], materialType: MAT_ORGANIC, plumMask: 0.12 });
+      // brass: a strap at each front corner, the lock plate and its hasp
+      const BR = { color: g.tone(PAL.brass, 0.03), topColor: PAL.brassBright, bottomColor: PAL.brassDark, materialType: MAT_BRONZE, plumMask: 0.1 };
+      for (const s of [-1, 1] as const) {
+        g.box(0.018, H - 0.004, 0.005, 0.0015, { ...BR, color: g.tone(PAL.brass, 0.03), pos: [s * (W / 2 - 0.006), H / 2, D / 2 + 0.0018] });
+        g.box(0.005, H - 0.004, 0.018, 0.0015, { ...BR, color: g.tone(PAL.brass, 0.03), pos: [s * (W / 2 + 0.0004), H / 2, D / 2 - 0.006] });
+        g.rivets([[s * (W / 2 - 0.006), 0.024, D / 2 + 0.0045], [s * (W / 2 - 0.006), H - 0.024, D / 2 + 0.0045], [s * (W / 2 - 0.006), H / 2, D / 2 + 0.0045]], [0, 0, 1], 0.0034, { ...BR, color: PAL.brassBright });
+      }
+      g.box(0.04, 0.05, 0.005, 0.002, { ...BR, color: g.tone(PAL.brass, 0.03), pos: [0, H - 0.026, D / 2 + 0.0035] });
+      g.slab(0.008, 0.016, 0.004, { color: "#2a2018", pos: [0, H - 0.032, D / 2 + 0.007], plumMask: 0.1 });
+      // the contents: a heap of resin tears level with the rim
+      const heapY = H - 0.034;
+      orb(g, [0, heapY, 0.004], [W / 2 - 0.03, 0.04, D / 2 - 0.03], { color: "#6a5028", materialType: MAT_EARTH, nu: 24, nv: 12, plumMask: 0.12, bump: (th, ph) => 0.1 * (ringNoise(th, 3, ph * 5, 4) - 0.5) });
+      // tears of resin: glossy drops, each a round belly with a pinched tail where it hung from the bark
+      for (let i = 0; i < 46; i++) {
+        const a = g.rnd() * TAU;
+        const rr = Math.sqrt(g.rnd());
+        const x = Math.cos(a) * rr * (W / 2 - 0.05);
+        const z = Math.sin(a) * rr * (D / 2 - 0.05) + 0.004;
+        const y = heapY + 0.044 * (1 - rr * rr) * 0.8 + 0.008;
+        const r = 0.011 + g.rnd() * 0.008;
+        const myrrh = g.rnd() < 0.16;
+        const pick = g.rnd();
+        const hex = myrrh ? "#74382a" : pick < 0.4 ? "#c8993d" : pick < 0.75 ? "#d8b458" : "#e2d08e";
+        const spec = { color: hex, topColor: myrrh ? "#b0654a" : "#f3e6b0", bottomColor: myrrh ? "#401f18" : "#8d6a26", materialType: MAT_GLASS, plumMask: 0.05, bevelBoost: 1.4 };
+        g.blob([x, y, z], [r, r * 0.88, r], { ...spec, segs: 8 });
+        const dx = g.rnd() - 0.5;
+        const dz = g.rnd() - 0.5;
+        g.rod([x, y + r * 0.5, z], [x + dx * r * 1.2, y + r * 1.35, z + dz * r * 1.2], r * 0.6, r * 0.18, { ...spec, sides: 6 });
+      }
+      // the lid thrown back on its hinge: a board with an inlaid panel, its inner face lined with ivory
+      const hinge = Frame.of([0, H, -D / 2 + 0.002], ["x", -1.78]);
+      const lt = 0.026;
+      g.box(W, lt, D, 0.005, { ...wood(CEDAR), pos: hinge.p(0, lt / 2, D / 2), rot: hinge.rot });
+      g.slab(W - 0.05, 0.004, D - 0.05, { color: g.tone("#a98860", 0.04), pos: hinge.p(0, -0.0008, D / 2), rot: hinge.rot, materialType: MAT_ORGANIC, plumMask: 0.12 });
+      g.slab(0.07, 0.003, 0.07, { color: g.tone(IV, 0.03), pos: hinge.p(0, -0.0045, D / 2 - 0.01), rot: hinge.r([0, Math.PI / 4, 0]), materialType: MAT_ORGANIC, plumMask: 0.12 });
+      g.slab(0.044, 0.003, 0.044, { color: EB, pos: hinge.p(0, -0.0058, D / 2 - 0.01), rot: hinge.r([0, Math.PI / 4, 0]), materialType: MAT_ORGANIC, plumMask: 0.12 });
+      g.slab(W - 0.07, 0.003, 0.012, { color: EB, pos: hinge.p(0, -0.004, D / 2 + 0.03), rot: hinge.rot, plumMask: 0.12 });
+      for (const s of [-1, 1] as const) g.ring(hinge.p(s * (W / 2 - 0.05), 0.0, 0), hinge.d(1, 0, 0), 0.007, 0.0035, { ...BR, color: g.tone(PAL.brass, 0.03), sides: 5, segs: 10 });
     },
   },
 };

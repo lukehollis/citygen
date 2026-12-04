@@ -22,7 +22,7 @@ const ROME_DESCRIPTION =
   "Walk the streets of Ancient, Imperial, and Medieval Rome from 700 BCE to 1420 CE, explore buildings and monuments, and talk with the people who lived there.";
 const ROME_OG_IMAGE = withBasePath("/capsules/rome-og-1200x630.jpg");
 const ROME_OG_ALT =
-  "ROMA · S·P·Q·R — Roblox-inspired 3D Imperial Roman Legionary striding through the Forum Romanum before the Temple of Vesta and Colosseum on Mused.";
+  "ROMA · S·P·Q·R — Imperial Roman legionary striding through the sunlit Forum Romanum before the Temple of Vesta and intact Colosseum on Mused.";
 
 export const metadata: Metadata = IS_ROME_ROOT
   ? {

@@ -111,7 +111,7 @@ export interface HistoricalEventDef {
     offsetX?: number;
     offsetZ?: number;
   };
-  /** Street-level front-row offset from event center for First Person entry */
+  /** Street-level front-row offset from event center for the on-foot entry */
   firstPersonOffset: { dx: number; dz: number };
   /** Full loop duration in seconds */
   durationSec: number;
@@ -131,7 +131,7 @@ export interface HistoricalEventDef {
   };
   visual: EventVisualTheme;
   acts: [EventActDef, EventActDef, EventActDef];
-  /** Optional multi-vignette mini-scenes playing concurrently inside this event (clickable from above & walkable in first person). */
+  /** Optional multi-vignette mini-scenes playing concurrently inside this event (clickable from above & walkable on foot). */
   vignettes?: EventVignetteDef[];
   /** Optional suggested sequel event (e.g., 13 March 44 BC -> 15 March 44 BC Ides of March). */
   nextEventId?: string;
@@ -157,9 +157,9 @@ export const HISTORICAL_EVENTS: HistoricalEventDef[] = [
     summary:
       "Two mornings before the Ides of March, the Forum Romanum hums with tension. Caesar crosses the Via Sacra with his lictors, Brutus and Cassius whisper in the shadows, Spurinna reads dark omens beside Vesta's fire, Cicero debates liberty before the Rostra, and Aurelia sells warm spelt loaves.",
     aureliaIntro:
-      "Salve! It is 13 March, 44 BC—two days before the Ides! Look down into the Forum Romanum: Caesar's lictors, Brutus's whispered huddle, Spurinna at Vesta's flame, and Cicero by the Rostra are all playing out live right now. Click any scene to watch up close, or drop straight onto the flagstones in First Person!",
+      "Salve! It is 13 March, 44 BC—two days before the Ides! Look down into the Forum Romanum: Caesar's lictors, Brutus's whispered huddle, Spurinna at Vesta's flame, and Cicero by the Rostra are all playing out live right now. Click any scene to watch up close, or walk right onto the flagstones!",
     aureliaTip:
-      "Click any of the five Forum scenes on the top bar to swoop right in, or switch to First Person and walk from Caesar's retinue to Brutus's huddle!",
+      "Click any of the five Forum scenes on the top bar to swoop right in, or go on foot and walk from Caesar's retinue to Brutus's huddle!",
     notableId: "caesar",
     notableName: "Julius Caesar",
     nextEventId: "ides-of-march-44bc",
@@ -392,9 +392,9 @@ export const HISTORICAL_EVENTS: HistoricalEventDef[] = [
     summary:
       "At dusk on 19 July, flames erupt in the wooden oil and timber stalls beside the Circus Maximus and sweep up the Palatine slopes before the summer wind.",
     aureliaIntro:
-      "19 July, AD 64—stay upwind! Fire just broke out in the oil-merchant shops along the Circus Maximus. Watch the smoke columns tower from above, or run the firebreak in first person!",
+      "19 July, AD 64—stay upwind! Fire just broke out in the oil-merchant shops along the Circus Maximus. Watch the smoke columns tower from above, or run the firebreak on foot!",
     aureliaTip:
-      "In First Person you can stand right at the edge of the ember storm while vigiles rush water jars past fleeing citizens.",
+      "On foot you can stand right at the edge of the ember storm while vigiles rush water jars past fleeing citizens.",
     notableId: "nero",
     notableName: "Nero",
     eyewitnessLines: [
@@ -479,7 +479,7 @@ export const HISTORICAL_EVENTS: HistoricalEventDef[] = [
     summary:
       "The Senate convenes in the Curia of Pompey. Conspirators gather under the portico in white togas concealing iron daggers as Julius Caesar arrives.",
     aureliaIntro:
-      "15 March, 44 BC—the Ides of March! The Senate is meeting inside Pompey's portico today. Watch the white togas close around Caesar from above, or stand at the colonnade steps in first person.",
+      "15 March, 44 BC—the Ides of March! The Senate is meeting inside Pompey's portico today. Watch the white togas close around Caesar from above, or stand at the colonnade steps on foot.",
     aureliaTip:
       "Watch closely as Act I turns into Act II—senators crowd the entrance, daggers flash, and the colonnade erupts in panic.",
     notableId: "caesar",
@@ -752,7 +752,7 @@ export const HISTORICAL_EVENTS: HistoricalEventDef[] = [
     aureliaIntro:
       "24 February, AD 391. Remember my mother's little shrine to the old gods? Today imperial heralds arrived at the Temple of Vesta to enforce Theodosius's edict.",
     aureliaTip:
-      "Stand between the white-robed Vestals and the imperial magistrates in First Person to watch the quiet turning of an age.",
+      "Stand between the white-robed Vestals and the imperial magistrates on foot to watch the quiet turning of an age.",
     eyewitnessLines: [
       {
         role: "Senior Vestal",
@@ -1005,7 +1005,7 @@ export const HISTORICAL_EVENTS: HistoricalEventDef[] = [
     aureliaIntro:
       "25 December, AD 800! Come to the steps of Old St. Peter's across the Tiber—Frankish banners fill the winter courtyard as Pope Leo crowns King Charles emperor!",
     aureliaTip:
-      "Walk right up to the basilica forecourt in First Person as incense plumes rise into the crisp Christmas sky.",
+      "Walk right up to the basilica forecourt as incense plumes rise into the crisp Christmas sky.",
     notableId: "charlemagne",
     notableName: "Charlemagne",
     eyewitnessLines: [

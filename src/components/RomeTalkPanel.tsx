@@ -84,9 +84,7 @@ export default function RomeTalkPanel({
   onVisitorSpoke,
   who = "resident",
   viewMode = "aerial",
-  companionMode = "walk_with_me",
   isNotable = false,
-  onCompanionModeChange,
   onWalkWithCharacter,
   getLiveTalkPayload,
   onThinkingChange,
@@ -376,118 +374,31 @@ export default function RomeTalkPanel({
       <div className="glade-popover-head">
         <div>
           <span className="glade-talk-kicker">
-            {who === "guide" ? "Guided Tour" : isNotable ? "Historical Figure" : "Resident of Rome"} ·{" "}
-            {formatYear(persona.year)}
-            {persona.clock ? ` · ${persona.clock}` : ""}
+            {who === "guide" ? "Your guide" : isNotable ? "Famous Roman" : "Lives in Rome"} · {formatYear(persona.year)}
           </span>
           <h2>{persona.name.split(",")[0]}</h2>
           <small>
-            {[
-              persona.age ? `Age ${persona.age}` : null,
-              persona.occupation,
-              persona.social_class,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+            {[persona.occupation, persona.age ? `age ${persona.age}` : null].filter(Boolean).join(", ")}
           </small>
         </div>
-        <button type="button" className="glade-btn" onClick={onClose}>
-          Close
+        <button type="button" className="glade-talk-x" onClick={onClose} aria-label="Close" title="Close (Esc)">
+          ×
         </button>
       </div>
 
-      {/* Live movement & interaction controls + Life & Memory toggle */}
-      <div className="glade-talk-controls">
-        {viewMode === "walk" ? (
-          <div className="glade-talk-mode-group" role="group" aria-label="Companion movement">
-            <button
-              type="button"
-              className="glade-mini-btn"
-              aria-pressed={companionMode === "walk_with_me"}
-              onClick={() => onCompanionModeChange?.("walk_with_me")}
-              title={`${given} walks beside you around Rome as you explore`}
-            >
-              Walk with me
-            </button>
-            <button
-              type="button"
-              className="glade-mini-btn"
-              aria-pressed={companionMode === "wait_here"}
-              onClick={() => onCompanionModeChange?.("wait_here")}
-              title={`${given} waits here and turns to face you`}
-            >
-              Wait here
-            </button>
-            <button
-              type="button"
-              className="glade-mini-btn"
-              aria-pressed={companionMode === "follow_their_day"}
-              onClick={() => onCompanionModeChange?.("follow_their_day")}
-              title={isNotable ? `${given} paces their haunt while chatting` : `${given} continues walking their daily route while chatting`}
-            >
-              {isNotable ? "Roam haunt" : "Their route"}
-            </button>
-          </div>
-        ) : (
-          <div className="glade-talk-mode-group">
-            {onWalkWithCharacter && (
-              <button
-                type="button"
-                className="glade-mini-btn glade-mini-btn-accent"
-                onClick={onWalkWithCharacter}
-                title={`Drop into street level beside ${given} and walk around Rome together`}
-              >
-                Walk with {given}
-              </button>
-            )}
-            {onCompanionModeChange && (
-              <button
-                type="button"
-                className="glade-mini-btn"
-                aria-pressed={companionMode === "follow_their_day"}
-                onClick={() =>
-                  onCompanionModeChange(
-                    companionMode === "follow_their_day" ? "wait_here" : "follow_their_day"
-                  )
-                }
-                title={
-                  companionMode === "follow_their_day"
-                    ? `${given} is walking around while talking — click to pause them`
-                    : `${given} is paused — click to let them keep walking around`
-                }
-              >
-                {companionMode === "follow_their_day" ? "Walking" : "Paused"}
-              </button>
-            )}
-          </div>
-        )}
-
-        <div className="glade-talk-mode-group">
+      {/* One thing to do with them, if any: from above, go down and walk beside them */}
+      {viewMode !== "walk" && onWalkWithCharacter && (
+        <div className="glade-talk-controls">
           <button
             type="button"
-            className="glade-mini-btn"
-            aria-expanded={editingIdentity}
-            onClick={() => {
-              setVisitorNameInput(visitor.name ?? "");
-              setVisitorBioInput(visitor.bio ?? "");
-              setEditingIdentity((v) => !v);
-            }}
-            title="Set who you are so residents remember your name and background"
+            className="glade-mini-btn glade-mini-btn-accent"
+            onClick={onWalkWithCharacter}
+            title={`Go down to the street and walk beside ${given}`}
           >
-            {visitor.name ? `You: ${visitor.name}` : "Who are you?"}
+            Walk with {given}
           </button>
-          {hasLifeDossier && (
-            <button
-              type="button"
-              className="glade-mini-btn"
-              aria-expanded={showLife}
-              onClick={() => setShowLife((v) => !v)}
-            >
-              {showLife ? "Chat" : "Life & Memory"}
-            </button>
-          )}
         </div>
-      </div>
+      )}
 
       {/* Compact inline Visitor Identity editor */}
       {editingIdentity && (
@@ -653,7 +564,7 @@ export default function RomeTalkPanel({
         <div className="glade-talk-log" ref={listRef}>
           {meeting && (
             <div className="glade-talk-intro">
-              Connecting with {given} and loading your history from civs.mused.com…
+              {given} is turning to you…
             </div>
           )}
           {!meeting && knowsVisitor && (
@@ -708,8 +619,7 @@ export default function RomeTalkPanel({
           )}
           {!meeting && !messages.length && (
             <div className="glade-talk-intro">
-              Ask {given} about their life, family, work, and Rome in{" "}
-              {formatYear(persona.year)}.
+              Say hello, or pick a question:
               <div className="glade-talk-starters">
                 {starters.map((starter) => (
                   <button
@@ -781,18 +691,28 @@ export default function RomeTalkPanel({
           Ask
         </button>
       </form>
-      <small className="glade-talk-note">
-        {viewMode === "walk"
-          ? companionMode === "walk_with_me"
-            ? `${given} walks beside you — click the street + WASD to move, Enter to type. Powered by civs.mused.com.`
-            : `${given} stays aware of you — click the street + WASD to walk around, Enter to type. Powered by civs.mused.com.`
-          : who === "guide"
-            ? `${given} is an imagined Roman guide powered by civs.mused.com.`
-            : `${given} is an imagined Roman resident grounded in historical scholarship, powered by civs.mused.com.`}
-        {character || knowsVisitor
-          ? ` ${given} remembers who you are and your earlier conversations.`
-          : ""}
-      </small>
+      {/* the rest waits behind two quiet links, never a row of tabs */}
+      <div className="glade-talk-foot">
+        {hasLifeDossier && (
+          <button type="button" className="glade-talk-link" aria-expanded={showLife} onClick={() => setShowLife((v) => !v)}>
+            {showLife ? "Back to talking" : `About ${given}`}
+          </button>
+        )}
+        <button
+          type="button"
+          className="glade-talk-link"
+          aria-expanded={editingIdentity}
+          onClick={() => {
+            setVisitorNameInput(visitor.name ?? "");
+            setVisitorBioInput(visitor.bio ?? "");
+            setEditingIdentity((v) => !v);
+          }}
+          title="Tell them your name so they remember you"
+        >
+          {visitor.name ? `You are ${visitor.name}` : "Tell them your name"}
+        </button>
+        <small className="glade-talk-note">Imagined from history</small>
+      </div>
     </aside>
   );
 }

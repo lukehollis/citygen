@@ -359,32 +359,48 @@ function cutAcross(g: GearSculptor, k: Section, spec: FaceSpec): void {
  */
 function plankDisc(g: GearSculptor, R: number, h: number, joints: readonly number[], color: string, seed: number): void {
   const xs = [-R, ...joints.map((j) => j * R), R];
-  for (let k = 0; k < xs.length - 1; k++) {
-    const tone = g.tone(color, 0.06);
-    const T = col(tone);
-    const D = col(toneHex(tone, -0.1));
-    const L = col(toneHex(tone, 0.07));
-    const x0 = xs[k] + (k === 0 ? 0 : 0.0012);
-    const x1 = xs[k + 1] - (k === xs.length - 2 ? 0 : 0.0012);
-    g.patch(
-      8,
-      14,
-      (u, v, out) => {
-        const x = lerp(x0, x1, u);
-        const zm = Math.sqrt(Math.max(0, R * R - x * x)) * (1 + 0.012 * (vnoise(x * 9, k * 3.1, seed) - 0.5));
-        out.set(x, h, lerp(-zm, zm, v));
-      },
-      {
-        color: tone,
-        materialType: MAT_WOOD_Z,
-        thickness: h - 0.0006,
-        innerColor: toneHex(tone, -0.12),
-        flip: true,
-        plumMask: 0.25,
+  const tones = Array.from({ length: xs.length - 1 }, () => {
+    const t = g.tone(color, 0.06);
+    return [col(t), col(toneHex(t, -0.1)), col(toneHex(t, 0.07))] as const;
+  });
+  const plankOf = (x: number): number => {
+    let k = 0;
+    while (k < xs.length - 2 && x > xs[k + 1]) k++;
+    return k;
+  };
+  // one round board, rounded at the rim; the planks are its paint, the joints are built below
+  turned(
+    g,
+    [
+      [R * 0.95, 0],
+      [R * 0.995, 0.005],
+      [R, h * 0.7],
+      [R * 0.985, h],
+      [R * 0.6, h + 0.0004],
+      [0, h + 0.0004],
+    ],
+    {
+      color,
+      materialType: MAT_WOOD_Z,
+      segs: 56,
+      rows: 14,
+      wobble: 0.012,
+      plumMask: 0.25,
+      paint: (_v, th, _y, r) => {
+        const x = r * Math.sin(th);
+        const z = r * Math.cos(th);
+        const [T, D, L] = tones[plankOf(x)];
         // long streaks of grain, darker where hands and fat have got at it
-        paint: (_u, _v, p) => T.clone().lerp(D, smoothstep(0.45, 0.8, vnoise(p.x * 60 + k * 7, p.z * 5, seed)) * 0.7).lerp(L, smoothstep(0.6, 0.9, vnoise(p.x * 40 + 3, p.z * 4, seed + 4)) * 0.6),
-      }
-    );
+        return T.clone().lerp(D, smoothstep(0.45, 0.8, vnoise(x * 60 + 7, z * 5, seed)) * 0.7).lerp(L, smoothstep(0.6, 0.9, vnoise(x * 40 + 3, z * 4, seed + 4)) * 0.6);
+      },
+    }
+  );
+  // the joints: a dark seam laid a hair proud, with a nail head at each end
+  for (const j of joints) {
+    const x = j * R;
+    const zm = Math.sqrt(Math.max(0, R * R - x * x)) - 0.012;
+    g.slab(0.0042, 0.0018, zm * 2, { color: g.tone(toneHex(color, -0.22), 0.03), materialType: MAT_WOOD_Z, pos: [x, h + 0.0006, 0], plumMask: 0.1 });
+    for (const sz of [-1, 1]) g.rivet([x, h + 0.0016, sz * (zm - 0.02)], [0, 1, 0], 0.0042, { color: PAL.iron, materialType: MAT_METAL, plumMask: 0.1 });
   }
 }
 
@@ -808,7 +824,9 @@ function biscuit(g: GearSculptor, pl: Place, half: number, seed: number): void {
 }
 
 /** A roasted dormouse on its skewer (the skewer runs along local X through the middle of it). */
-function dormouse(g: GearSculptor, pl: Place, seed: number): void {
+function dormouse(g: GearSculptor, pl: Place, seed: number, k = 1): void {
+  const q = (p: V3): V3 => placed(pl, [p[0] * k, p[1] * k, p[2] * k]);
+  const R3 = (a: number, b: number, c: number): V3 => [a * k, b * k, c * k];
   const tone = g.tone(FOOD.roast, 0.05);
   const SKIN = col(tone);
   const DARK = col(FOOD.roastDark);
@@ -822,28 +840,29 @@ function dormouse(g: GearSculptor, pl: Place, seed: number): void {
     nv: 10,
     plumMask: 0.15,
     ...pl,
+    scale: [k, k, k],
     // honey glaze pale along the back, the skin dark where the fire caught the flanks
     paint: (a, t, p) => SKIN.clone().lerp(GLAZE, Math.pow(Math.max(0, Math.sin(a)), 3) * 0.8).lerp(DARK, Math.max(0, -Math.sin(a)) * 0.6 + smoothstep(0.55, 0.9, vnoise(p.x * 60 + seed, p.z * 60, seed)) * 0.45 + (1 - smoothstep(0, 0.2, t)) * 0.3),
   });
   // head, snout, ears
-  g.blob(placed(pl, [0.05, 0.003, 0]), [0.021, 0.0175, 0.018], { ...part, color: tone, topColor: FOOD.roastGlaze, bottomColor: FOOD.roastDark, segs: 9 });
-  g.blob(placed(pl, [0.069, -0.001, 0]), [0.011, 0.0085, 0.0085], { ...part, color: FOOD.roastDark, topColor: tone, segs: 7 });
-  for (const sz of [-1, 1]) g.blob(placed(pl, [0.047, 0.018, sz * 0.012]), [0.0045, 0.008, 0.0065], { ...part, color: FOOD.roastDark, segs: 6 });
+  g.blob(q([0.05, 0.003, 0]), R3(0.021, 0.0175, 0.018), { ...part, color: tone, topColor: FOOD.roastGlaze, bottomColor: FOOD.roastDark, segs: 9 });
+  g.blob(q([0.069, -0.001, 0]), R3(0.011, 0.0085, 0.0085), { ...part, color: FOOD.roastDark, topColor: tone, segs: 7 });
+  for (const sz of [-1, 1]) g.blob(q([0.047, 0.018, sz * 0.012]), R3(0.0045, 0.008, 0.0065), { ...part, color: FOOD.roastDark, segs: 6 });
   // haunches and forepaws drawn up tight
   for (const [x, r] of [
     [-0.022, 0.0135],
     [0.026, 0.0095],
   ] as const) {
-    for (const sz of [-1, 1]) g.blob(placed(pl, [x, -0.016, sz * 0.021]), [r * 1.25, r, r], { ...part, color: FOOD.roastDark, topColor: tone, segs: 7 });
+    for (const sz of [-1, 1]) g.blob(q([x, -0.016, sz * 0.021]), R3(r * 1.25, r, r), { ...part, color: FOOD.roastDark, topColor: tone, segs: 7 });
   }
   // the tail, curled round against the flank
-  g.cord([placed(pl, [-0.043, 0.004, 0]), placed(pl, [-0.06, 0.008, 0.008]), placed(pl, [-0.056, 0.014, 0.024]), placed(pl, [-0.036, 0.016, 0.031])], (t) => lerp(0.0062, 0.0026, t), { color: FOOD.roastDark, topColor: tone, materialType: MAT_GLASS, plumMask: 0.15, sides: 5, segs: 10 });
+  g.cord([q([-0.043, 0.004, 0]), q([-0.06, 0.008, 0.008]), q([-0.056, 0.014, 0.024]), q([-0.036, 0.016, 0.031])], (t) => k * lerp(0.0062, 0.0026, t), { color: FOOD.roastDark, topColor: tone, materialType: MAT_GLASS, plumMask: 0.15, sides: 5, segs: 10 });
   // poppy seed, stuck in the honey along the back
   for (let i = 0; i < 9; i++) {
     const t = 0.16 + 0.68 * g.rnd();
     const a = (g.rnd() - 0.5) * 1.5;
     const rr = 0.031 * Math.pow(Math.sin(Math.PI * (t * 0.94 + 0.03)), 0.55) * lerp(1.08, 0.86, t);
-    g.blob(placed(pl, [lerp(-0.044, 0.04, t), 0.002 + Math.cos(a) * rr, Math.sin(a) * rr]), [0.0034, 0.0026, 0.003], { color: FOOD.poppy, materialType: MAT_EARTH, segs: 4, plumMask: 0.05 });
+    g.blob(q([lerp(-0.044, 0.04, t), 0.002 + Math.cos(a) * rr, Math.sin(a) * rr]), R3(0.0034, 0.0026, 0.003), { color: FOOD.poppy, materialType: MAT_EARTH, segs: 4, plumMask: 0.05 });
   }
 }
 
@@ -858,10 +877,10 @@ function oyster(g: GearSculptor, pl: Place, L: number, W: number, seed: number, 
     return [W * Math.sin(th) * k * frill, (L / 2) * Math.cos(th) * frill];
   };
   const cup = (v: number, th: number): number => 0.002 + depth * v * v * (0.8 + 0.2 * Math.cos(th)) + 0.005 * v * v * v * Math.sin(th * 9 + seed);
-  const tone = g.tone(ITEM_PAL.oyster, 0.04);
+  const tone = g.tone(mixHexLocal(ITEM_PAL.oyster, "#5d564b", 0.55), 0.05);
   const SHELL = col(tone);
-  const BAND = col(toneHex(PAL.oak, 0.05)).lerp(col(ITEM_PAL.olive), 0.4);
-  const CHALK = col(ITEM_PAL.salt);
+  const BAND = col("#3f372d").lerp(col(ITEM_PAL.olive), 0.18);
+  const CHALK = col(mixHexLocal(ITEM_PAL.salt, "#8a8478", 0.35));
   // outside: layer on layer of growth, each a ridge
   g.patch(
     nu,
@@ -876,49 +895,49 @@ function oyster(g: GearSculptor, pl: Place, L: number, W: number, seed: number, 
       materialType: MAT_EARTH,
       closeU: true,
       thickness: 0.007,
-      innerColor: toneHex(ITEM_PAL.pearl, -0.06),
+      innerColor: "#5a5a50",
       plumMask: 0.2,
       ...pl,
-      paint: (u, v) => SHELL.clone().lerp(BAND, (0.5 + 0.5 * Math.sin(v * 26 + seed)) * 0.55 + 0.25 * ringNoise((u - 0.5) * TAU, 3, v * 3, seed)).lerp(CHALK, smoothstep(0.8, 1, v) * 0.6),
+      paint: (u, v) => SHELL.clone().lerp(BAND, (0.5 + 0.5 * Math.sin(v * 26 + seed)) * 0.55 + 0.25 * ringNoise((u - 0.5) * TAU, 3, v * 3, seed)).lerp(CHALK, smoothstep(0.84, 1, v) * 0.5 + 0.35 * smoothstep(0.55, 0.8, vnoise(u * 11 + seed, v * 9, seed)) * smoothstep(0.3, 0.7, v)),
       crease: (_u, v) => -0.45 * Math.pow(Math.abs(Math.cos(v * 13)), 6),
       bevel: (_u, v) => 0.15 + 0.7 * smoothstep(0.85, 1, v),
     }
   );
   // inside: mother of pearl, the scar where the muscle held, a grey-green stain toward the lip
-  const PEARL = col(ITEM_PAL.pearl);
-  const SHADE = col(FOOD.nacreShade);
+  const PEARL = col("#98a09a");
+  const SHADE = col("#4f5a56");
   const MINT = col(ITEM_PAL.glassLight);
-  const LIP = col(ITEM_PAL.oyster).lerp(col(ITEM_PAL.olive), 0.3);
+  const LIP = col("#3f3f33");
   g.patch(
     nu,
     7,
     (u, v, out) => {
       const th = (u - 0.5) * TAU;
       const [x, z] = outline(th);
-      const vv = v * 0.955;
+      const vv = v * 0.9;
       out.set(x * vv, cup(vv, th) + 0.0076, z * vv);
     },
     {
-      color: ITEM_PAL.pearl,
-      materialType: MAT_GLASS,
+      color: FOOD.nacreShade,
+      materialType: MAT_EARTH,
       closeU: true,
       flip: true,
       plumMask: 0.1,
       ...pl,
       paint: (_u, v, p) => {
-        const c = PEARL.clone().lerp(MINT, vnoise(p.x * 30 + seed, p.z * 30, seed) * 0.5).lerp(SHADE, (1 - v) * 0.35);
+        const c = PEARL.clone().lerp(MINT, vnoise(p.x * 30 + seed, p.z * 30, seed) * 0.35).lerp(SHADE, (1 - v) * 0.6 + 0.15);
         if (empty) c.lerp(SHADE, Math.exp(-(Math.pow((p.x - W * 0.2) / (W * 0.25), 2) + Math.pow((p.z - L * 0.05) / (L * 0.12), 2))) * 0.7);
-        return c.lerp(LIP, smoothstep(0.8, 1, v) * 0.6);
+        return c.lerp(LIP, smoothstep(0.82, 1, v) * 0.75);
       },
       bevel: (_u, v) => 0.2 + 0.5 * smoothstep(0.9, 1, v),
     }
   );
   if (empty) return;
   // the oyster: plump and pale in the middle, its frilled mantle darker round it
-  const MEAT = col("#d8d0bc");
-  const MANTLE = col("#8f8a78");
+  const MEAT = col("#c3b9a0");
+  const MANTLE = col("#625e50");
   orb(g, placed(pl, [0, 0.019, L * 0.06]), [W * 0.6, 0.014, L * 0.29], {
-    color: "#d8d0bc",
+    color: "#c3b9a0",
     materialType: MAT_GLASS,
     nu: 18,
     nv: 9,
@@ -936,7 +955,7 @@ export const KITCHEN: ItemSet = {
     view: { yaw: 0.5, pitch: 0.62 },
     build: (g) => {
       const TOP = 0.028;
-      plankDisc(g, 0.255, TOP, [-0.36, 0.3], PAL.ash, 4);
+      plankDisc(g, 0.255, TOP, [-0.36, 0.3], mixHexLocal(PAL.ash, "#6b5a45", 0.4), 4);
       const PALE = col(ITEM_PAL.crumb);
       const FLOUR = col(ITEM_PAL.flour);
       const DEEP = col(FOOD.crustDeep);
@@ -955,18 +974,18 @@ export const KITCHEN: ItemSet = {
       for (let k = 0; k < 8; k++) {
         const a0 = (k / 8) * TAU + 0.2;
         const a1 = a0 + TAU / 8;
-        const TONE = col(g.tone(ITEM_PAL.crust, 0.05));
+        const TONE = col(g.tone(mixHexLocal(ITEM_PAL.crust, "#85684c", 0.25), 0.05));
         const DARK = col(g.tone(ITEM_PAL.crustDark, 0.04));
         const across = (th: number): number => (th - a0) / (a1 - a0);
         // 1 in the knife's score between two wedges, 0 on the crown of the wedge
-        const score = (th: number): number => 1 - smoothstep(0, 0.22, Math.min(across(th), 1 - across(th)));
+        const score = (th: number): number => 1 - smoothstep(0, 0.17, Math.min(across(th), 1 - across(th)));
         roundPiece(g, profile, {
           color: ITEM_PAL.crust,
           materialType: MAT_EARTH,
           a0,
           a1,
-          segs: 10,
-          rows: 24,
+          segs: 12,
+          rows: 26,
           plumMask: 0.15,
           pos: [0, TOP, 0],
           relief: (s, th) => {
@@ -974,7 +993,7 @@ export const KITCHEN: ItemSet = {
             const top = smoothstep(0.42, 0.62, s);
             const mid = 1 - smoothstep(0.86, 1, s);
             const crown = Math.sin(Math.PI * across(th));
-            return [-0.012 * q * smoothstep(0.2, 0.45, s) * (1 - top), (-0.026 * q + 0.01 * crown) * top * mid - 0.012 * (1 - mid)];
+            return [-0.02 * q * smoothstep(0.2, 0.45, s) * (1 - top), (-0.05 * q + 0.016 * crown) * top * mid - 0.012 * (1 - mid)];
           },
           paint: (s, th, p) => {
             const q = score(th);
@@ -1168,24 +1187,25 @@ export const KITCHEN: ItemSet = {
       });
       // the honey: a cap over the crown, run down the sides in tongues
       const curve = curveOf(profile);
-      const HONEY = col(ITEM_PAL.honey);
-      const HONEY_L = col(FOOD.honeyLight);
-      const HONEY_D = col(mixHexLocal(ITEM_PAL.honey, FOOD.garumLight, 0.45));
-      const tongue = (th: number): number => Math.pow(0.5 + 0.5 * Math.sin(th * 5 + 0.8 + 1.3 * Math.sin(th * 2)), 2);
+      const HONEYC = mixHexLocal(ITEM_PAL.honey, "#5a3518", 0.72);
+      const HONEY = col(HONEYC);
+      const HONEY_L = col(mixHexLocal(FOOD.honeyLight, "#8c5f2e", 0.6));
+      const HONEY_D = col(mixHexLocal(HONEYC, FOOD.garumLight, 0.45));
+      const tongue = (th: number): number => 0.5 + 0.5 * Math.sin(th * 3 + 0.8 + 0.9 * Math.sin(th * 2));
       g.patch(
         40,
         12,
         (u, v, out) => {
           const th = u * TAU;
           // from the lowest reach of each tongue up to the crown
-          const sLow = lerp(0.42, 0.2, tongue(th));
+          const sLow = lerp(0.68, 0.58, tongue(th));
           const [r, y] = curve(lerp(sLow, 1, v));
           const k = 1 + 0.04 * (ringNoise(th, 2.4, 0, 7) - 0.5);
           const lift = 0.004 + 0.003 * Math.sin(Math.PI * Math.min(1, v * 3));
           out.set(Math.sin(th) * (r * k + lift * (1 - v)), y0 + y + lift * v, Math.cos(th) * (r * k + lift * (1 - v)));
         },
         {
-          color: ITEM_PAL.honey,
+          color: HONEYC,
           materialType: MAT_GLASS,
           closeU: true,
           plumMask: 0.15,
@@ -1222,7 +1242,7 @@ export const KITCHEN: ItemSet = {
       const widths = [0.15, 0.17, 0.145];
       let x = -(widths[0] + widths[1] + widths[2]) / 2;
       for (let k = 0; k < 3; k++) {
-        const tone = g.tone(PAL.oak, 0.05);
+        const tone = g.tone(mixHexLocal(PAL.ash, "#6b6055", 0.45), 0.05);
         g.box(widths[k] - 0.003, 0.018, 0.4 - (k === 1 ? 0 : 0.012 + 0.01 * k), 0.005, { color: tone, topColor: toneHex(tone, 0.06), bottomColor: PAL.oakDark, materialType: MAT_WOOD_Z, pos: [x + widths[k] / 2, TOP - 0.009, k === 1 ? 0 : 0.004 * k], plumMask: 0.25 });
         x += widths[k];
       }
@@ -1459,15 +1479,17 @@ export const KITCHEN: ItemSet = {
   roasted_boar_haunch: {
     view: { yaw: 0.5, pitch: 0.56 },
     build: (g) => {
-      const GLOSS = col(ITEM_PAL.samian);
-      const DEEP = col(ITEM_PAL.samianDark);
-      const WORN = col(ITEM_PAL.terracottaLight);
+      // the dish is dulled to a sooty brick: samian straight from the kiln shouts orange beside the meat
+      const PLATE = "#4f4640";
+      const GLOSS = col(PLATE);
+      const DEEP = col("#2e2723");
+      const WORN = col("#6e635a");
       const oval: [number, number] = [1.2, 0.82];
       const fl = plate(g, {
         R: 0.235,
         H: 0.04,
         foot: 0.11,
-        color: ITEM_PAL.samian,
+        color: PLATE,
         oval,
         segs: 44,
         wobble: 0.003,
@@ -1497,8 +1519,9 @@ export const KITCHEN: ItemSet = {
       ]);
       const SKIN = col(FOOD.roast);
       const DARK = col(FOOD.roastDark);
-      const GLAZE = col(FOOD.roastGlaze);
       const FATC = col(FOOD.goldenLight);
+      const BLISTER = col("#c99a5e");
+      const CRACK = col("#2a1810");
       const nu = 30;
       const nv = 48;
       // the skin scored in lozenges before it went to the fire: the cuts opened and the fat ran gold in them
@@ -1523,10 +1546,14 @@ export const KITCHEN: ItemSet = {
           plumMask: 0.15,
           shape: (a, t) => (1 - 0.16 * Math.pow(Math.max(0, -Math.sin(a)), 2)) * (1 - 0.035 * scoreOf(a, t)),
           paint: (a, t, p) => {
-            const c = SKIN.clone().lerp(DARK, clamp(vnoise(p.x * 18, p.z * 18 + p.y * 10, 4) * 0.8 + Math.max(0, -Math.sin(a)) * 0.5 + (1 - smoothstep(0.05, 0.3, t)) * 0.6, 0, 0.92));
-            // the honey glaze, pale and bright along the top
-            c.lerp(GLAZE, Math.pow(Math.max(0, Math.sin(a - 0.25)), 3) * 0.7 * smoothstep(0.25, 0.4, t));
-            return scoreOf(a, t) ? c.lerp(FATC, 0.6) : c;
+            // crackling: pale toasted blister tops, dark cracks between them, scorch on the underside
+            const n = vnoise(p.x * 24 + 3, p.z * 24 + p.y * 14, 4);
+            const blister = smoothstep(0.5, 0.64, n);
+            const crack = 1 - smoothstep(0.0, 0.05, Math.abs(n - 0.46));
+            const c = DARK.clone().lerp(SKIN, 0.5 + 0.5 * blister);
+            c.lerp(BLISTER, blister * 0.75 * (0.4 + 0.6 * Math.max(0, Math.sin(a - 0.25))));
+            c.lerp(CRACK, crack * 0.85 + Math.max(0, -Math.sin(a)) * 0.45 + (1 - smoothstep(0.05, 0.3, t)) * 0.5);
+            return scoreOf(a, t) ? c.lerp(FATC, 0.22).multiplyScalar(0.92) : c;
           },
           bevel: (a, t) => 0.14 + 0.45 * Math.pow(Math.max(0, Math.sin(a - 0.25)), 6) * smoothstep(0.3, 0.5, t),
         }
@@ -1558,9 +1585,9 @@ export const KITCHEN: ItemSet = {
   grilled_dormice: {
     view: { yaw: 0.42, pitch: 0.7 },
     build: (g) => {
-      const BRZ = col(PAL.brass);
-      const BRZ_B = col(PAL.brassBright);
-      const BRZ_D = col(PAL.bronzeDark);
+      const BRZ = col("#7a5e3e");
+      const BRZ_B = col("#a58559");
+      const BRZ_D = col("#3e2c1c");
       const oval: [number, number] = [1.22, 0.84];
       const H = 0.032;
       const bead = (v: number, th: number): number => (v > 0.86 ? 0.004 * Math.pow(Math.abs(Math.sin(th * 24)), 2) * Math.sin(Math.PI * clamp((v - 0.86) / 0.12, 0, 1)) : 0);
@@ -1568,7 +1595,7 @@ export const KITCHEN: ItemSet = {
         R: 0.215,
         H,
         foot: 0.105,
-        color: PAL.brass,
+        color: "#7a5e3e",
         mat: MAT_BRONZE,
         oval,
         segs: 48,
@@ -1583,18 +1610,18 @@ export const KITCHEN: ItemSet = {
       // two iron spits laid across the dish, their ends on its rim
       let n = 0;
       for (const [z, yaw, dir] of [
-        [-0.062, 0.1, 1],
-        [0.062, -0.08, -1],
+        [-0.075, 0.08, 1],
+        [0.075, -0.06, -1],
       ] as const) {
-        const SP: Place = { pos: [0, H + 0.016, z], rot: [0, yaw, 0] };
+        const SP: Place = { pos: [0, H + 0.026, z], rot: [0, yaw, 0] };
         const a = placed(SP, [-0.29 * dir, 0, 0]);
         const b = placed(SP, [0.262 * dir, 0, 0]);
         g.rod(a, b, 0.0036, 0.0052, { color: g.tone(PAL.iron, 0.03), topColor: PAL.ironBright, materialType: MAT_METAL, plumMask: 0.15, sides: 6 });
         // the spit's ring to turn it by, and its point
         g.ring(placed(SP, [0.281 * dir, 0, 0]), [0, 1, 0.25], 0.019, 0.0048, { color: PAL.iron, topColor: PAL.ironBright, materialType: MAT_METAL, plumMask: 0.15, sides: 6, segs: 14 });
         g.rod(placed(SP, [-0.29 * dir, 0, 0]), placed(SP, [-0.318 * dir, -0.001, 0]), 0.0036, 0.0006, { color: PAL.ironDark, materialType: MAT_METAL, plumMask: 0.15, sides: 6 });
-        for (let i = -1; i <= 1; i++) {
-          dormouse(g, { pos: placed(SP, [i * 0.118 + 0.006, 0.0, 0]), rot: [(g.rnd() - 0.5) * 0.5, yaw + (dir < 0 ? Math.PI : 0), 0] }, 3 + n * 5);
+        for (const i of [-0.5, 0.5]) {
+          dormouse(g, { pos: placed(SP, [i * 0.2 + 0.006, 0.0, 0]), rot: [(g.rnd() - 0.5) * 0.4, yaw + (dir < 0 ? Math.PI : 0), 0] }, 3 + n * 5, 1.6);
           n++;
         }
       }
@@ -1615,14 +1642,27 @@ export const KITCHEN: ItemSet = {
   tiber_mullet: {
     view: { yaw: 0.3, pitch: 0.86 },
     build: (g) => {
-      figLeaf(g, [0.02, 0, -0.02], 2.0, 0.3, 3);
-      figLeaf(g, [-0.05, 0.004, 0.04], -1.1, 0.26, 8);
+      // a dark slate-glazed dish, so the coral shows, and one broad fig leaf under the fish
+      const SLATE = mixHexLocal(ITEM_PAL.basalt, "#3f4a4a", 0.35);
+      const fl = plate(g, {
+        R: 0.27,
+        H: 0.032,
+        foot: 0.14,
+        color: SLATE,
+        oval: [1.15, 0.78],
+        segs: 44,
+        wobble: 0.008,
+        outside: claySkin(SLATE, { dark: ITEM_PAL.basaltDark, light: ITEM_PAL.basalt, seed: 21 }),
+        inside: claySkin(SLATE, { dark: ITEM_PAL.basaltDark, seed: 22 }),
+        creaseIn: (v, th) => 0.3 * smoothstep(0.5, 0.8, ringNoise(th, 4, v * 5, 5)),
+      });
+      figLeaf(g, [0.01, fl, -0.01], 2.2, 0.27, 3);
       const RED = col(ITEM_PAL.fishRed);
       const DEEP = col("#9b5046");
       const ROSE = col("#dba592");
       const SILVER = col(ITEM_PAL.pearl);
       const GOLD = col("#cdae6c");
-      const PL: Place = { pos: [0, 0.012, 0.005], rot: [0, 0.12, 0] };
+      const PL: Place = { pos: [0, fl + 0.022, 0.005], rot: [0, 0.12, 0] };
       const gill = (d: number): number => 0.215 + 0.045 * (1 - d * d);
       const f = fish(
         g,
@@ -1679,7 +1719,7 @@ export const KITCHEN: ItemSet = {
       // the barbels
       for (const dz of [0.006, 0.02]) {
         const c0 = placed(PL, f.on(0.035, -0.9, 0.001));
-        g.cord([c0, [c0[0] + 0.02, 0.012, c0[2] + 0.02 + dz], [c0[0] + 0.05, 0.01, c0[2] + 0.026 + dz * 1.6]], (t) => lerp(0.0032, 0.0014, t), { color: "#dba592", materialType: MAT_GLASS, plumMask: 0.1, sides: 5, segs: 8 });
+        g.cord([c0, [c0[0] + 0.02, c0[1] - 0.004, c0[2] + 0.02 + dz], [c0[0] + 0.05, c0[1] - 0.012, c0[2] + 0.026 + dz * 1.6]], (t) => lerp(0.0032, 0.0014, t), { color: "#dba592", materialType: MAT_GLASS, plumMask: 0.1, sides: 5, segs: 8 });
       }
     },
   },
@@ -1789,16 +1829,16 @@ export const KITCHEN: ItemSet = {
   oysters_lucrine: {
     view: { yaw: 0.5, pitch: 0.82 },
     build: (g) => {
-      const SIL = col(PAL.tin);
-      const SIL_B = col(PAL.tinBright);
-      const SIL_D = col(PAL.iron);
+      const SIL = col(mixHexLocal(PAL.iron, PAL.ironDark, 0.5));
+      const SIL_B = col(mixHexLocal(PAL.tin, PAL.iron, 0.5));
+      const SIL_D = col(PAL.ironDark);
       const H = 0.036;
       const gadroon = (v: number, th: number): number => (v > 0.62 ? 0.006 * Math.pow(Math.abs(Math.sin(th * 15)), 0.8) * Math.sin(Math.PI * clamp((v - 0.62) / 0.36, 0, 1)) : 0);
       const fl = plate(g, {
         R: 0.25,
         H,
         foot: 0.12,
-        color: PAL.tin,
+        color: mixHexLocal(PAL.iron, PAL.ironDark, 0.5),
         mat: MAT_METAL,
         segs: 60,
         wobble: 0,
@@ -1829,11 +1869,8 @@ export const KITCHEN: ItemSet = {
     view: { yaw: 0.3, pitch: 0.38 },
     build: (g) => {
       const clay = claySkin(ITEM_PAL.buff, { dark: ITEM_PAL.buffDark, light: toneHex(ITEM_PAL.buff, 0.05), seed: 14 });
-      const SLIP = col(ITEM_PAL.slip);
-      const INK = col(ITEM_PAL.ink);
       const SAUCE = col(FOOD.garum);
       const bx = -0.07;
-      const front = (th: number): number => Math.atan2(Math.sin(th - 0.25), Math.cos(th - 0.25));
       turned(
         g,
         [
@@ -1856,27 +1893,14 @@ export const KITCHEN: ItemSet = {
         {
           color: ITEM_PAL.buff,
           materialType: MAT_EARTH,
-          segs: 72,
-          rows: 60,
+          segs: 60,
+          rows: 48,
           plumMask: 0.2,
           pos: [bx, 0, 0],
           cuts: [0.142, 0.248],
           paint: Object.assign(
             (v: number, th: number, y: number, r: number): THREE.Color => {
               const c = clay(v, th, y, r) ?? col(ITEM_PAL.buff);
-              const a = front(th);
-              // the titulus: a panel of white slip, a fish drawn on it in black, the maker's name under
-              if (Math.abs(a) < 0.62 && y > 0.142 && y < 0.248) {
-                c.lerp(SLIP, 0.9);
-                const fy = (y - 0.212) / 0.019;
-                const fa = a / 0.36;
-                const body = fa * fa + fy * fy < 1;
-                const tail = fa > 0.9 && fa < 1.45 && Math.abs(fy) < (fa - 0.85) * 1.7;
-                const eye = Math.hypot((fa + 0.6) * 2.4, fy - 0.2) < 0.32;
-                if ((body || tail) && !eye) c.lerp(INK, 0.9);
-                const row = y > 0.152 && y < 0.163 ? 0.5 : y > 0.17 && y < 0.181 ? 0.4 : 0;
-                if (row && Math.abs(a) < row && ringNoise(th, 40, y * 3, 4) > 0.34) c.lerp(INK, 0.85);
-              }
               // the sauce has run from the mouth and soaked brown down one side
               const run = Math.exp(-Math.pow(Math.atan2(Math.sin(th + 1.1), Math.cos(th + 1.1)) / (0.14 + (0.42 - y) * 0.35), 2));
               return c.lerp(SAUCE, clamp(run * smoothstep(0.1, 0.4, y) * (0.8 + 0.3 * ringNoise(th, 9, y * 30, 3)), 0, 0.85));
@@ -1898,6 +1922,66 @@ export const KITCHEN: ItemSet = {
           { color: g.tone(ITEM_PAL.buff, 0.03), bottomColor: ITEM_PAL.buffDark, materialType: MAT_EARTH, segs: 20, sides: 7, plumMask: 0.15, bottomCreaseAO: 0.35 }
         );
       }
+      // the titulus, built: a panel of white slip stood off the wall, a black fish on it and the maker's name under
+      {
+        const R = table([
+          [0.115, 0.097],
+          [0.19, 0.11],
+          [0.262, 0.097],
+        ]);
+        const TH = 0.25;
+        const y0 = 0.146;
+        const y1 = 0.246;
+        const half = 0.62;
+        const slipTone = g.tone(ITEM_PAL.slip, 0.03);
+        const SL = col(slipTone);
+        const SL_D = col(toneHex(slipTone, -0.16));
+        g.patch(
+          14,
+          8,
+          (u, v, out) => {
+            const th = TH + (u - 0.5) * 2 * half;
+            const y = lerp(y0, y1, v);
+            const r = R(y) + 0.0036;
+            out.set(bx + Math.sin(th) * r, y, Math.cos(th) * r);
+          },
+          {
+            color: slipTone,
+            materialType: MAT_EARTH,
+            thickness: 0.003,
+            innerColor: ITEM_PAL.buffDark,
+            plumMask: 0.15,
+            flip: true,
+            // the slip is thin at the edges and flaked at the corners
+            paint: (u, v) => SL.clone().lerp(SL_D, 0.35 * smoothstep(0.7, 1, Math.max(Math.abs(u - 0.5), Math.abs(v - 0.5)) * 2) + 0.25 * vnoise(u * 9, v * 9, 3)),
+            bevel: () => 0.5,
+          }
+        );
+        const at = (a: number, y: number, lift: number): V3 => {
+          const th = TH + a;
+          const r = R(y) + 0.0036 + lift;
+          return [bx + Math.sin(th) * r, y, Math.cos(th) * r];
+        };
+        const INKC = { color: ITEM_PAL.ink, materialType: MAT_EARTH, plumMask: 0.05 } as const;
+        // a mullet in brush strokes: body, forked tail, fin, and the eye left in the slip
+        g.blob(at(-0.045, 0.206, 0.001), [0.027, 0.0105, 0.0035], { ...INKC, segs: 8, rot: [0, TH - 0.045, 0] });
+        for (const sg of [-1, 1]) g.slab(0.019, 0.0048, 0.0036, { ...INKC, pos: at(0.125, 0.206 + sg * 0.0065, 0.002), rot: [0, TH + 0.125, sg * 0.65] });
+        g.slab(0.012, 0.005, 0.0036, { ...INKC, pos: at(-0.03, 0.2185, 0.002), rot: [0, TH - 0.03, 0.35] });
+        g.blob(at(-0.115, 0.209, 0.0035), [0.0035, 0.0035, 0.0022], { color: ITEM_PAL.slip, materialType: MAT_EARTH, segs: 5, plumMask: 0.05, rot: [0, TH - 0.115, 0] });
+        // the name, two rows of capitals: strokes of different height, some leant
+        for (const [yy, n, w] of [
+          [0.17, 9, 0.1],
+          [0.157, 6, 0.074],
+        ] as const) {
+          for (let i = 0; i < n; i++) {
+            const aa = (i / (n - 1) - 0.5) * 2 * w * 1.5 + 0.02 * Math.sin(i * 2.3);
+            const hh = 0.0085 + 0.0035 * ((i * 7) % 3);
+            g.slab(0.0034, hh, 0.0036, { ...INKC, pos: at(aa, yy, 0.002), rot: [0, TH + aa, (((i * 5) % 3) - 1) * 0.28] });
+            if (i % 3 === 1) g.slab(0.011, 0.0028, 0.0036, { ...INKC, pos: at(aa + 0.03, yy + hh * 0.3, 0.002), rot: [0, TH + aa, 0] });
+          }
+        }
+      }
+      const WAX = mixHexLocal(ITEM_PAL.waxRed, "#4a3228", 0.4);
       // cork, sealed over with red wax that ran down the lip, a cord tied across to keep it in
       turned(
         g,
@@ -1908,7 +1992,7 @@ export const KITCHEN: ItemSet = {
           [0.018, 0.443],
           [0, 0.445],
         ],
-        { color: ITEM_PAL.waxRed, topColor: toneHex(ITEM_PAL.waxRed, 0.08), bottomColor: toneHex(ITEM_PAL.waxRed, -0.06), materialType: MAT_SKIN_CLAY, segs: 16, rows: 10, wobble: 0.05, plumMask: 0.15, pos: [bx, 0, 0], relief: (v, th) => (v < 0.35 ? 0.006 * Math.max(0, Math.sin(th * 4 + 1)) : 0) }
+        { color: WAX, topColor: toneHex(WAX, 0.08), bottomColor: toneHex(WAX, -0.06), materialType: MAT_SKIN_CLAY, segs: 16, rows: 10, wobble: 0.05, plumMask: 0.15, pos: [bx, 0, 0], relief: (v, th) => (v < 0.35 ? 0.006 * Math.max(0, Math.sin(th * 4 + 1)) : 0) }
       );
       g.ring([bx, 0.376, 0], [0, 1, 0], 0.034, 0.0036, { color: PAL.hempDark, materialType: MAT_HAIR, plumMask: 0.2, sides: 5, segs: 16 });
       twine(g, [[bx - 0.034, 0.378, 0.006], [bx - 0.047, 0.41, 0.008], [bx - 0.025, 0.442, 0.006], [bx, 0.449, 0.004], [bx + 0.025, 0.442, 0.002], [bx + 0.047, 0.41, 0], [bx + 0.034, 0.378, -0.002]], 0.003, PAL.hempDark);
@@ -1916,15 +2000,16 @@ export const KITCHEN: ItemSet = {
       // the saucer, and the sauce in it: dark as old wine, with the oil standing on it
       const sx = 0.135;
       const sz = 0.09;
+      const DISH = mixHexLocal(ITEM_PAL.samian, "#5a463c", 0.35);
       plate(g, {
         R: 0.092,
         H: 0.034,
         foot: 0.042,
-        color: ITEM_PAL.samian,
+        color: DISH,
         segs: 30,
         pos: [sx, 0, sz],
-        outside: claySkin(ITEM_PAL.samian, { dark: ITEM_PAL.samianDark, light: ITEM_PAL.terracottaLight, seed: 4 }),
-        inside: claySkin(ITEM_PAL.samian, { dark: ITEM_PAL.samianDark, seed: 7 }),
+        outside: claySkin(DISH, { dark: ITEM_PAL.samianDark, light: ITEM_PAL.terracottaLight, seed: 4 }),
+        inside: claySkin(DISH, { dark: ITEM_PAL.samianDark, seed: 7 }),
       });
       const SAUCE_L = col(FOOD.garumLight);
       turned(
@@ -1946,7 +2031,7 @@ export const KITCHEN: ItemSet = {
     build: (g) => {
       // the rush mat it drained and travelled on: one long plait coiled and stitched
       const TOP = 0.014;
-      const STRAW = [col(ITEM_PAL.wheat), col(ITEM_PAL.wheatDark), col(PAL.hemp), col(toneHex(ITEM_PAL.wheat, 0.05))];
+      const STRAW = [col("#857a58"), col("#62593f"), col("#74694b"), col("#8b7f5c")];
       const STITCH = col(PAL.hempDark);
       const coilW = 0.0205;
       roundPiece(
@@ -1961,7 +2046,7 @@ export const KITCHEN: ItemSet = {
           [0, TOP],
         ],
         {
-          color: ITEM_PAL.wheat,
+          color: "#7a6f50",
           materialType: MAT_HAIR,
           segs: 64,
           rows: 42,
@@ -1990,10 +2075,10 @@ export const KITCHEN: ItemSet = {
         [R * 0.5, H + 0.002],
         [0, H + 0.001],
       ];
-      const RIND = col(ITEM_PAL.cheeseRind);
-      const RIND_D = col(toneHex(FOOD.rindDark, 0.02));
-      const BLOOM = col(ITEM_PAL.travertine);
-      const PASTE = col(ITEM_PAL.cheese);
+      const RIND = col(mixHexLocal(ITEM_PAL.cheeseRind, "#8a5c36", 0.45));
+      const RIND_D = col(mixHexLocal(FOOD.rindDark, "#43301f", 0.35));
+      const BLOOM = col(mixHexLocal(ITEM_PAL.travertine, "#9a8f7a", 0.4));
+      const PASTE = col(mixHexLocal(ITEM_PAL.cheese, ITEM_PAL.crumb, 0.5));
       const PASTE_L = col(toneHex(ITEM_PAL.cheese, 0.07));
       const PASTE_D = col(toneHex(ITEM_PAL.cheeseRind, 0.06));
       // the basket's ribs round the side and its coiled base printed on the top
@@ -2006,7 +2091,7 @@ export const KITCHEN: ItemSet = {
         const r = Math.hypot(p.x, p.z);
         const c = RIND.clone().lerp(RIND_D, clamp(vnoise(p.x * 14 + p.y * 20, p.z * 14, 4) * 0.9 - 0.1 + 0.35 * (s < 0.7 ? 0.5 - 0.5 * Math.sin(s * 118) : 0.5 - 0.5 * Math.sin(r * 300)), 0, 0.85));
         // a grey-white bloom of mould dried in the hollows
-        return c.lerp(BLOOM, smoothstep(0.62, 0.85, vnoise(p.x * 22 + 6, p.z * 22 + p.y * 30, 9)) * 0.5).lerp(RIND_D, (1 - smoothstep(0, 0.12, s)) * 0.5 + 0.0 * th);
+        return c.lerp(BLOOM, smoothstep(0.7, 0.9, vnoise(p.x * 22 + 6, p.z * 22 + p.y * 30, 9)) * 0.32).lerp(RIND_D, (1 - smoothstep(0, 0.12, s)) * 0.5 + 0.0 * th);
       };
       const paste = (rho: number, y: number, edge: number): THREE.Color => {
         const c = PASTE.clone().lerp(PASTE_L, vnoise(rho * 40, y * 40, 3) * 0.7);
@@ -2080,10 +2165,6 @@ export const KITCHEN: ItemSet = {
       g.ring([0, TOP - 0.003, -az - 0.045], [0, 1, 0], 0.012, 0.005, { color: PAL.oakDark, materialType: MAT_WOOD_Z, plumMask: 0.3, sides: 5, segs: 12 });
 
       const y0 = TOP - 0.004;
-      const SKIN = col(FOOD.golden);
-      const DARK = col(FOOD.goldenDark);
-      const DEEP = col(FOOD.roastDark);
-      const LIGHT = col(FOOD.goldenLight);
       // the body, breast up, the neck end toward +Z
       const girth = table([
         [0, 0],
@@ -2096,13 +2177,19 @@ export const KITCHEN: ItemSet = {
         [0.985, 0.03],
         [1, 0],
       ]);
+      const TAN = col("#a98350");
+      const GLOSS = col("#dcc592");
+      const CHEST = col("#6c3f25");
+      const CHAR = col("#40261a");
+      // breast and back: golden-tan with a pale glossy sheen on top, scorched at the ends and the keel
       const skin = (a: number, t: number, p: THREE.Vector3): THREE.Color => {
         const up = Math.max(0, Math.sin(a));
-        const c = SKIN.clone().lerp(DARK, clamp(vnoise(p.x * 22, p.z * 22 + p.y * 12, 5) * 0.9 - 0.15 + (1 - up) * 0.35, 0, 0.9));
-        // glazed pale along the breast, browned hard on the ridge of the breastbone and at the ends
-        c.lerp(LIGHT, Math.pow(up, 2.5) * 0.55 * (1 - Math.exp(-Math.pow((a - Math.PI / 2) / 0.1, 2))));
-        return c.lerp(DEEP, Math.exp(-Math.pow((a - Math.PI / 2) / 0.07, 2)) * 0.45 * smoothstep(0.25, 0.4, t) * (1 - smoothstep(0.8, 0.95, t)) + (1 - smoothstep(0, 0.12, Math.min(t, 1 - t))) * 0.5);
+        const c = TAN.clone().lerp(CHEST, smoothstep(0.55, 0.75, vnoise(p.x * 13 + 2, p.z * 13 + p.y * 9, 5)) * 0.5 + (1 - up) * 0.35);
+        c.lerp(GLOSS, Math.pow(up, 3) * 0.75 * smoothstep(0.2, 0.45, vnoise(p.x * 9 + 4, p.z * 8, 7) + 0.25) * (1 - Math.exp(-Math.pow((a - Math.PI / 2) / 0.12, 2))));
+        return c.lerp(CHAR, Math.exp(-Math.pow((a - Math.PI / 2) / 0.07, 2)) * 0.5 * smoothstep(0.25, 0.4, t) * (1 - smoothstep(0.8, 0.95, t)) + (1 - smoothstep(0, 0.1, Math.min(t, 1 - t))) * 0.8);
       };
+      // drumsticks and wing tips: deep chestnut, a little glossier where fat ran down
+      const limb = (t: number, p: THREE.Vector3): THREE.Color => CHEST.clone().lerp(TAN, 0.25 * (1 - t) * smoothstep(0.4, 0.7, vnoise(p.x * 20, p.z * 20 + p.y * 12, 3))).lerp(GLOSS, 0.18 * smoothstep(0.6, 0.85, vnoise(p.x * 26 + 3, p.y * 26, 8))).lerp(CHAR, smoothstep(0.75, 1, t) * 0.7);
       sweep(g, (t) => ({ c: [0, y0 + girth(t) * 0.78 + 0.004, lerp(-0.14, 0.15, t)], w: [1, 0, 0], h: [0, 1, 0], rw: girth(t) * 1.02, rh: girth(t) * 0.84 }), {
         color: FOOD.golden,
         materialType: MAT_LEATHER,
@@ -2139,7 +2226,7 @@ export const KITCHEN: ItemSet = {
           nu: 14,
           nv: 20,
           plumMask: 0.15,
-          paint: (a, t, p) => skin(a, 0.5, p).lerp(DEEP, smoothstep(0.7, 1, t) * 0.7),
+          paint: (_a, t, p) => limb(t, p),
           bevel: (a) => 0.14 + 0.4 * Math.pow(Math.max(0, Math.sin(a)), 5),
         });
         const k = leg(1);
@@ -2147,28 +2234,48 @@ export const KITCHEN: ItemSet = {
         g.cord([bone(-0.012), bone(0.012), bone(0.03)], (t) => lerp(0.0075, 0.009, t), { color: PAL.bone, topColor: PAL.boneBright, bottomColor: PAL.boneShade, materialType: MAT_ORGANIC, plumMask: 0.15, sides: 7, segs: 6 });
         g.blob(bone(0.035), [0.0125, 0.011, 0.0125], { color: PAL.bone, topColor: PAL.boneBright, bottomColor: PAL.boneShade, materialType: MAT_ORGANIC, segs: 7, plumMask: 0.15 });
         ankles.push(leg(0.95).c);
-        // the wing, folded against the shoulder, its tip tucked under
-        const wing = path([
-          [sx * 0.078, y0 + 0.085, 0.105],
-          [sx * 0.108, y0 + 0.07, 0.07],
-          [sx * 0.112, y0 + 0.045, 0.02],
-          [sx * 0.098, y0 + 0.022, -0.012],
+        // the wing: upper arm to a rounded elbow, the forearm folded back and its tip tucked under the body
+        const upper = path([
+          [sx * 0.078, y0 + 0.088, 0.108],
+          [sx * 0.104, y0 + 0.078, 0.08],
+          [sx * 0.116, y0 + 0.064, 0.045],
         ]);
-        const wfat = table([
+        const ufat = table([
           [0, 0],
-          [0.06, 0.02],
-          [0.4, 0.026],
-          [0.7, 0.019],
-          [0.95, 0.009],
-          [1, 0],
+          [0.1, 0.021],
+          [0.5, 0.027],
+          [1, 0.025],
         ]);
-        sweep(g, (t) => ({ ...wing(t), rw: wfat(t) * 0.78, rh: wfat(t) * 1.15 }), {
+        sweep(g, (t) => ({ ...upper(t), rw: ufat(t) * 0.8, rh: ufat(t) * 1.1 }), {
           color: FOOD.golden,
           materialType: MAT_LEATHER,
           nu: 12,
-          nv: 16,
+          nv: 10,
           plumMask: 0.15,
-          paint: (a, t, p) => skin(a, 0.5, p).lerp(DEEP, smoothstep(0.55, 1, t) * 0.75),
+          paint: (a, t, p) => skin(a, 0.5, p).lerp(CHEST, smoothstep(0.5, 1, t) * 0.6),
+        });
+        const elbow: V3 = [sx * 0.118, y0 + 0.062, 0.042];
+        g.blob(elbow, [0.0245, 0.026, 0.025], { color: "#7a4a2b", topColor: "#8a5a34", materialType: MAT_LEATHER, segs: 8, plumMask: 0.15 });
+        const fore = path([
+          elbow,
+          [sx * 0.118, y0 + 0.042, 0.008],
+          [sx * 0.104, y0 + 0.026, -0.02],
+          [sx * 0.07, y0 + 0.02, -0.03],
+        ]);
+        const ffat = table([
+          [0, 0.022],
+          [0.3, 0.02],
+          [0.75, 0.012],
+          [0.97, 0.005],
+          [1, 0],
+        ]);
+        sweep(g, (t) => ({ ...fore(t), rw: ffat(t) * 0.85, rh: ffat(t) * 1.05 }), {
+          color: "#6c3f25",
+          materialType: MAT_LEATHER,
+          nu: 12,
+          nv: 14,
+          plumMask: 0.15,
+          paint: (_a, t, p) => limb(t * 0.8, p),
         });
       }
       // trussed: twine round the two ankles and down round the tail

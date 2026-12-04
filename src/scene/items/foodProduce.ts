@@ -45,9 +45,9 @@ const COL = {
   figPith: "#ead9c4",
   figLeaf: "#74855c",
   leafVein: "#b3bd8c",
-  aril: "#93303d",
-  arilLight: "#c46570",
-  arilDeep: "#5c1f2b",
+  aril: "#6c2232",
+  arilLight: "#9c3a4a",
+  arilDeep: "#4a1824",
   pith: "#e8d6a6",
   rindBlush: "#b98a58",
   rindDeep: "#7c2c2e",
@@ -65,11 +65,13 @@ const COL = {
   oliveBlack: "#47303a",
   oliveLeaf: "#7c8a6a",
   oliveLeafPale: "#a9b294",
-  comb: "#dcb866",
-  honeyDeep: "#96702f",
-  cedar: "#8f5d40",
+  comb: "#a08448",
+  honey: "#735220",
+  honeyTop: "#876229",
+  honeyDeep: "#58401a",
+  cedar: "#80583e",
   cedarDark: "#6d4430",
-  cedarLight: "#aa7852",
+  cedarLight: "#977050",
   date: "#5c3524",
   dateLight: "#8e5c36",
   walnut: "#b59468",
@@ -87,17 +89,17 @@ const COL = {
   leekPale: "#c3cc9c",
   leekGreen: "#63795a",
   leekDark: "#4e644c",
-  onion: "#7b3148",
-  onionLight: "#a65c6c",
-  onionPaper: "#b98b6c",
+  onion: "#8e7648",
+  onionLight: "#664b2c",
+  onionPaper: "#b8a074",
   onionFlesh: "#ece2dc",
-  cabbageHeart: "#ccd4a4",
-  cabbageInner: "#a9ba8a",
-  cabbageMid: "#8ea47c",
-  cabbageOuter: "#778f70",
-  cabbageRib: "#dde2c4",
-  eggBrown: "#cda883",
-  eggBuff: "#e0cba8",
+  cabbageHeart: "#b6c78a",
+  cabbageInner: "#90b074",
+  cabbageMid: "#6f9660",
+  cabbageOuter: "#587f58",
+  cabbageRib: "#d0ddb2",
+  eggBrown: "#b88a5e",
+  eggBuff: "#e4d3b0",
   straw: "#d6c184",
   strawDark: "#b39a5c",
   rush: "#b3a574",
@@ -506,10 +508,10 @@ function pomegranateHalf(g: GearSculptor, f: Frame, R: number, seed: number): vo
         const rho = lerp(R * 0.06, R * 0.8, u);
         out.set(Math.sin(a) * rho, 0.002 + v * (0.02 - 0.006 * u), Math.cos(a) * rho);
       },
-      { color: g.tone(COL.pith, 0.03), materialType: MAT_EARTH, thickness: 0.0045, pos: f.pos, rot: f.rot, plumMask: 0.15 }
+      { color: g.tone(COL.pith, 0.03), materialType: MAT_EARTH, thickness: 0.007, pos: f.pos, rot: f.rot, plumMask: 0.15 }
     );
   }
-  const sp = R * 0.255;
+  const sp = R * 0.235;
   for (let j = -4; j <= 4; j++) {
     for (let i = -4; i <= 4; i++) {
       const x = (i + (j & 1) * 0.5) * sp + (g.rnd() - 0.5) * sp * 0.25;
@@ -517,9 +519,9 @@ function pomegranateHalf(g: GearSculptor, f: Frame, R: number, seed: number): vo
       const rho = Math.hypot(x, z);
       if (rho > R * 0.74) continue;
       const sector = ((((Math.atan2(x, z) - m0) / TAU) * membranes) % 1 + 1) % 1;
-      if (rho > R * 0.14 && Math.min(sector, 1 - sector) * (TAU / membranes) * rho < sp * 0.3) continue;
-      const tone = g.tone(COL.aril, 0.05);
-      g.blob(f.at([x, 0.012 + 0.014 * (1 - Math.pow(rho / (R * 0.8), 2)) + g.rnd() * 0.004, z]), [sp * 0.56, sp * 0.52, sp * 0.56], { color: tone, topColor: COL.arilLight, bottomColor: COL.arilDeep, materialType: MAT_GLASS, segs: 7, plumMask: 0.3 });
+      if (rho > R * 0.14 && Math.min(sector, 1 - sector) * (TAU / membranes) * rho < sp * 0.48) continue;
+      const tone = g.tone(COL.aril, 0.08);
+      g.blob(f.at([x, 0.012 + 0.014 * (1 - Math.pow(rho / (R * 0.8), 2)) + g.rnd() * 0.004, z]), [sp * 0.6, sp * 0.7, sp * 0.5], { color: tone, topColor: COL.arilLight, bottomColor: COL.arilDeep, materialType: MAT_GLASS, segs: 5, rot: f.turn([g.rnd() * 0.5 - 0.25, g.rnd() * TAU, g.rnd() * 0.5 - 0.25]), plumMask: 0.3 });
     }
   }
 }
@@ -755,7 +757,7 @@ function onion(g: GearSculptor, f: Frame, R: number, seed: number): void {
   }
   for (let k = 0; k < 7; k++) {
     const a = (k / 7) * TAU + seed;
-    g.rod(f.at([Math.sin(a) * R * 0.08, -R * 0.82, Math.cos(a) * R * 0.08]), f.at([Math.sin(a) * R * 0.3, -R * 1.02, Math.cos(a) * R * 0.3]), 0.0028, 0.0012, { color: g.tone("#cdb892", 0.05), materialType: MAT_HAIR, plumMask: 0.1, sides: 3 });
+    g.rod(f.at([Math.sin(a) * R * 0.08, -R * 0.82, Math.cos(a) * R * 0.08]), f.at([Math.sin(a) * R * 0.3, -R * 1.02, Math.cos(a) * R * 0.3]), 0.0042, 0.0016, { color: g.tone("#e2d4b2", 0.04), materialType: MAT_HAIR, plumMask: 0.1, sides: 3 });
   }
 }
 
@@ -764,7 +766,7 @@ function onionHalf(g: GearSculptor, f: Frame, R: number): void {
   const SKIN = col(COL.onion);
   const LIGHT = col(COL.onionLight);
   const WHITE = col(COL.onionFlesh);
-  const LINE = col("#9a5873");
+  const LINE = col("#b5a46c");
   turned(
     g,
     [
@@ -921,7 +923,7 @@ function cabbageLeaf(g: GearSculptor, centre: V3, tilt: THREE.Euler, o: CabbageL
     out.set(out.x + centre[0], Math.max(0.005 + off, out.y + centre[1]), out.z + centre[2]);
     return out;
   };
-  g.patch(12, 12, (u, v, out) => void at(u * 2 - 1, v, 0, out), {
+  g.patch(20, 9, (u, v, out) => void at(u * 2 - 1, v, 0, out), {
     color: o.color,
     materialType: MAT_HAIR,
     thickness: o.thick ? 0.004 : undefined,
@@ -931,10 +933,10 @@ function cabbageLeaf(g: GearSculptor, centre: V3, tilt: THREE.Euler, o: CabbageL
       const s = Math.abs(u * 2 - 1);
       // side veins leave the rib and climb toward the edge
       const f = v * 5 - s * 2.2;
-      const side = Math.pow(Math.abs(Math.cos(Math.PI * f)), 10) * smoothstep(0.08, 0.3, s) * (1 - smoothstep(0.75, 1, s));
+      const side = Math.pow(Math.abs(Math.cos(Math.PI * f)), 7) * smoothstep(0.08, 0.3, s) * (1 - smoothstep(0.75, 1, s));
       return C.clone()
         .lerp(DEEP, 0.5 * vnoise(u * 5 + o.seed, v * 5, 3) + 0.35 * smoothstep(0.3, 0, v))
-        .lerp(RIB, clamp(smoothstep(0.2, 0.04, s) * (1 - 0.5 * v) + side * 0.55, 0, 0.9))
+        .lerp(RIB, clamp(smoothstep(0.2, 0.04, s) * (1 - 0.5 * v) + side * (o.thick ? 0.85 : 0.55), 0, 0.9))
         .lerp(EDGE, smoothstep(0.8, 1, Math.max(s, v)) * 0.7);
     },
     crease: (u, v) => -0.45 * smoothstep(0.25, 0, v) + 0.35 * smoothstep(0.88, 1, Math.max(Math.abs(u * 2 - 1), v)),
@@ -1034,12 +1036,6 @@ export const PRODUCE: ItemSet = {
       tw.getPoint(0.55, P);
       olive([P.x + 0.012, P.y - 0.022, P.z + 0.02], true);
       olive([P.x - 0.02, P.y - 0.02, P.z - 0.018], false);
-      // two that rolled off, and a leaf
-      const a = scr(-0.2, 0.2, 0.0215);
-      const b = scr(-0.13, 0.25, 0.0215);
-      olive(a, false);
-      olive(b, true);
-      leaf(g, scr(-0.26, 0.17, 0.006), [Math.sin(scrYaw(1, 0.5)), 0.05, Math.cos(scrYaw(1, 0.5))], [0, 1, 0], 0.09, 0.022, COL.oliveLeaf, { tip: COL.oliveLeafPale, curl: 0.08 });
     },
   },
 
@@ -1068,9 +1064,8 @@ export const PRODUCE: ItemSet = {
       return over < 0 ? RIM_Y + 0.011 + relief * 0.5 : Math.max(0.005 + relief * 0.3, RIM_Y + 0.011 - over * 1.7 + relief * 0.4);
     };
     for (const [yaw, size, seed] of [
-      [scrYaw(-0.75, 0.7), 0.15, 2],
-      [scrYaw(1, 0.25), 0.14, 5],
-      [scrYaw(0.1, -1), 0.13, 8],
+      [scrYaw(-0.75, 0.7), 0.13, 2],
+      [scrYaw(1, 0.25), 0.12, 5],
     ] as const) {
       lobedLeaf(g, [Math.sin(yaw) * 0.12, 0, Math.cos(yaw) * 0.12], yaw, size, { lobes: FIG_LOBES, web: 0.36, color: g.tone(COL.figLeaf, 0.03), cup: 0.02, seed, drape });
     }
@@ -1084,9 +1079,9 @@ export const PRODUCE: ItemSet = {
       fig(g, [Math.sin(a) * 0.04, 0.186, Math.cos(a) * 0.04], aimY([Math.sin(a) * 0.6, 1, Math.cos(a) * 0.6]), 1.12, k + 11);
     }
     // in front, on a leaf: one fig split, its halves fallen open
-    lobedLeaf(g, scr(0.01, 0.2, 0.004), scrYaw(0.1, 1), 0.13, { lobes: FIG_LOBES, web: 0.36, color: COL.figLeaf, cup: 0.05, seed: 11 });
-    figHalf(g, pose(scr(-0.065, 0.285, 0.05), -0.55, [-Math.PI / 2 + 0.45, 0, 1.2]), 1.2, 3);
-    figHalf(g, pose(scr(0.075, 0.275, 0.05), -0.35, [-Math.PI / 2 + 0.3, 0, -1.9]), 1.2, 7);
+    lobedLeaf(g, scr(0.01, 0.18, 0.004), scrYaw(0.1, 1), 0.12, { lobes: FIG_LOBES, web: 0.36, color: COL.figLeaf, cup: 0.05, seed: 11 });
+    figHalf(g, pose(scr(-0.05, 0.245, 0.05), -0.55, [-Math.PI / 2 + 0.45, 0, 1.2]), 1.2, 3);
+    figHalf(g, pose(scr(0.06, 0.24, 0.05), -0.35, [-Math.PI / 2 + 0.3, 0, -1.9]), 1.2, 7);
   },
 
   // Three pomegranates on a linen cloth: one standing on its crown's shadow, one rolled on its side, one
@@ -1097,13 +1092,12 @@ export const PRODUCE: ItemSet = {
     const SHADE = col(PAL.linenShade);
     const WOAD = col("#5b7186");
     const STAIN = col("#b98792");
-    const spill = scr(0.02, 0.2);
     g.patch(
       22,
       16,
       (u, v, out) => {
-        const x = lerp(-0.26, 0.26, u) + 0.012 * Math.sin(v * 7);
-        const z = lerp(-0.2, 0.2, v) + 0.01 * Math.sin(u * 9 + 1);
+        const x = lerp(-0.2, 0.2, u) + 0.012 * Math.sin(v * 7);
+        const z = lerp(-0.16, 0.16, v) + 0.01 * Math.sin(u * 9 + 1);
         const fold = 0.012 * Math.exp(-Math.pow((x * 0.8 - z - 0.05) / 0.03, 2)) + 0.01 * Math.exp(-Math.pow((x * 0.5 + z + 0.12) / 0.025, 2));
         const corner = 0.045 * smoothstep(0.78, 1, u) * smoothstep(0.72, 1, v);
         out.set(x, 0.007 + 0.007 * vnoise(x * 16, z * 16, 3) + fold + corner, z);
@@ -1140,11 +1134,6 @@ export const PRODUCE: ItemSet = {
     const C = pose(scr(0.0, 0.11, 0.094), -0.4, [1.0, 0.7, 0]);
     pomegranateHalf(g, C, 0.086, 9);
     pomCrown(g, nest(C.pos, C.turn(aimY([1, 0, 0]))), 0.086);
-    // seeds shaken out on the cloth, and where they bled
-    for (let k = 0; k < 7; k++) {
-      const p: V3 = [spill[0] + (g.rnd() - 0.5) * 0.16, 0.021, spill[2] + (g.rnd() - 0.2) * 0.07];
-      g.blob(p, [0.0125, 0.011, 0.0125], { color: g.tone(COL.aril, 0.05), topColor: COL.arilLight, bottomColor: COL.arilDeep, materialType: MAT_GLASS, segs: 7, plumMask: 0.3 });
-    }
     void STAIN;
   },
 
@@ -1198,79 +1187,68 @@ export const PRODUCE: ItemSet = {
     // before the basket: half an apple, face up, and a pear on its side
     appleHalf(g, pose(scr(-0.1, 0.255, 0.058), -0.55, [-Math.PI / 2 + 0.5, 0, 0.9]), 0.056, 5);
     pear(g, nest(scr(0.12, 0.25, 0.053), aimY(scr(0.85, 0.5, 0.12))), 1.02, 21);
-    leaf(g, scr(-0.01, 0.3, 0.006), [Math.sin(scrYaw(1, 0.3)), 0.06, Math.cos(scrYaw(1, 0.3))], [0, 1, 0], 0.075, 0.036, COL.figLeaf, { tip: toneHex(COL.figLeaf, 0.08), curl: 0.12 });
   },
 
   // A heavy bunch of dark wine grapes lying on vine leaves, a piece of the cane and a tendril still on it.
   grapes_cluster: (g) => {
-    const S = scr(-0.13, -0.05);
-    const T = scr(0.19, 0.08);
-    const ax = new THREE.Vector3(T[0] - S[0], 0, T[2] - S[2]);
-    const L = ax.length();
-    ax.normalize();
-    const side = new THREE.Vector3(ax.z, 0, -ax.x);
-    lobedLeaf(g, scr(0.02, -0.03, 0.004), scrYaw(-0.25, 1), 0.21, { lobes: VINE_LOBES, web: 0.62, teeth: [36, 0.1], color: COL.vineLeaf, cup: 0.035, seed: 2 });
-    lobedLeaf(g, scr(-0.2, -0.1, 0.02), scrYaw(-0.5, -0.75), 0.15, { lobes: VINE_LOBES, web: 0.62, teeth: [36, 0.1], color: toneHex(COL.vineLeaf, 0.04, -0.01), cup: 0.12, pitch: 0.25, seed: 6 });
+    // The bunch stands tip-down on a vine leaf, its stalk bent over into a length of cane that rests on the table.
+    const TOP = 0.3;
+    const L = 0.26;
+    lobedLeaf(g, scr(0.02, 0.02, 0.004), scrYaw(-0.25, 1), 0.22, { lobes: VINE_LOBES, web: 0.62, teeth: [36, 0.1], color: COL.vineLeaf, cup: 0.03, seed: 2 });
     const BLOOM = col(COL.bloom);
     const grape = (p: V3, r: number, k: number): void => {
-      const BASE = col(g.tone(k % 6 === 0 ? COL.grapeRed : COL.grape, 0.04));
+      const BASE = col(g.tone(k % 5 === 0 ? COL.grapeRed : COL.grape, 0.06));
       orb(g, p, [r, r * 1.07, r], {
         nu: 8,
         nv: 6,
         color: COL.grape,
         materialType: MAT_GLASS,
         plumMask: 0.35,
+        crease: (_th, ph) => -0.5 * (smoothstep(0.12, 0, ph) + smoothstep(0.78, 1, ph)),
         // the bloom lies on the upper side, rubbed off where the grapes touch
-        paint: (_th, ph, q) => BASE.clone().lerp(BLOOM, smoothstep(0.4, 0.95, ph) * (0.3 + 0.4 * vnoise(q.x * 60 + k, q.z * 60, 2))),
+        paint: (_th, ph, q) => BASE.clone().lerp(BLOOM, smoothstep(0.35, 0.95, ph) * (0.35 + 0.4 * vnoise(q.x * 60 + k, q.z * 60, 2))),
       });
     };
-    // the heart of the bunch: what shows between the grapes is dark
-    for (const t of [0.08, 0.3, 0.52, 0.72]) {
-      const rho = 0.09 * Math.pow(1 - t, 0.8);
-      g.blob([S[0] + ax.x * L * t, rho * 0.72 + 0.016, S[2] + ax.z * L * t], [rho * 0.9, rho * 0.66, rho * 0.9], { color: "#2c1e2a", materialType: MAT_SKIN_CLAY, segs: 8, plumMask: 0.4 });
+    const cone = (t: number): number => 0.098 * Math.pow(Math.max(0, 1 - t), 0.7) * (0.5 + 0.5 * Math.min(1, t * 6)) + 0.003;
+    // the heart of the bunch, narrower than the skin of berries over it
+    for (const t of [0.1, 0.35, 0.6, 0.8]) {
+      const rho = cone(t) * 0.55;
+      g.blob([0, TOP - t * L, 0], [rho, 0.03, rho], { color: "#3a2a38", materialType: MAT_SKIN_CLAY, segs: 8, plumMask: 0.4 });
     }
-    const N = 78;
+    const N = 96;
     for (let i = 0; i < N; i++) {
-      const t = Math.pow((i + 0.5) / N, 1.35);
-      const rho = 0.092 * Math.pow(1 - t, 0.8) + 0.004;
+      const t = Math.pow((i + 0.5) / N, 1.15);
+      const rho = cone(t);
       const al = i * 2.39996 + 0.5;
-      const sa = Math.sin(al);
-      if (sa < -0.5) continue;
-      const r = 0.0165 + g.rnd() * 0.004;
-      const y = Math.max(r * 1.0, rho * 0.72 + 0.018 + sa * rho * 0.74);
-      grape([S[0] + ax.x * L * t + side.x * Math.cos(al) * rho, y, S[2] + ax.z * L * t + side.z * Math.cos(al) * rho], r, i);
+      const r = lerp(0.021, 0.0155, t) + g.rnd() * 0.003;
+      grape([Math.sin(al) * rho, Math.max(r, TOP - t * L), Math.cos(al) * rho], r, i);
     }
     // the shoulder, round the stalk
     for (let k = 0; k < 6; k++) {
       const a = (k / 6) * TAU;
-      const rho = k === 0 ? 0 : 0.05;
-      const y = Math.max(0.018, 0.085 + Math.sin(a) * rho * 0.8);
-      grape([S[0] - ax.x * (k === 0 ? 0.03 : 0.018) + side.x * Math.cos(a) * rho, y, S[2] - ax.z * (k === 0 ? 0.03 : 0.018) + side.z * Math.cos(a) * rho], 0.018, 100 + k);
+      grape([Math.sin(a) * 0.03, TOP + 0.012, Math.cos(a) * 0.03], 0.02, 100 + k);
     }
-    // two that came off
-    grape(scr(0.26, 0.02, 0.018), 0.018, 200);
-    grape(scr(0.2, 0.17, 0.0175), 0.0175, 204);
-    // the stalk up to a length of the cane, cut both ends
-    const c0 = scr(-0.3, -0.03, 0.018);
-    const c1 = scr(-0.19, -0.15, 0.03);
-    const mid: V3 = [(c0[0] + c1[0]) / 2, 0.026, (c0[2] + c1[2]) / 2];
-    g.cord([c0, mid, c1], (t) => 0.0095 * (1 + 0.25 * Math.exp(-Math.pow((t - 0.5) / 0.08, 2))), { color: COL.cane, topColor: toneHex(COL.cane, 0.07), bottomColor: PAL.oakDark, materialType: MAT_ORGANIC, segs: 12, sides: 6, plumMask: 0.25 });
-    for (const c of [c0, c1]) g.blob(c, [0.008, 0.008, 0.008], { color: "#c9b48a", materialType: MAT_ORGANIC, segs: 6, plumMask: 0.15 });
-    stalk(g, [mid, [lerp(mid[0], S[0], 0.5), 0.085, lerp(mid[2], S[2], 0.5)], [S[0] - ax.x * 0.02, 0.1, S[2] - ax.z * 0.02]], 0.007, 0.0055, "#7d7a4c");
-    // the tendril
+    // the stalk bends over into a length of cane lying to the back, cut at its end
+    const e: V3 = scr(0.2, -0.16, 0.018);
+    const c0: V3 = [0, TOP + 0.02, 0];
+    const mid: V3 = [e[0] * 0.35, TOP + 0.075, e[2] * 0.35];
+    const q1: V3 = [e[0] * 0.75, 0.1, e[2] * 0.75];
+    g.cord([c0, mid, q1, e], (t) => lerp(0.009, 0.0105, t), { color: COL.cane, topColor: toneHex(COL.cane, 0.07), bottomColor: PAL.oakDark, materialType: MAT_ORGANIC, segs: 16, sides: 6, plumMask: 0.25 });
+    g.blob(e, [0.0105, 0.0105, 0.0105], { color: "#c9b48a", materialType: MAT_ORGANIC, segs: 6, plumMask: 0.15 });
+    // a tendril off the bend
     const coil: V3[] = [];
-    for (let i = 0; i <= 22; i++) {
-      const a = i * 0.62;
-      const rr = 0.006 + i * 0.0011;
-      coil.push([c0[0] - side.x * (0.01 + i * 0.0032) + ax.x * Math.cos(a) * rr - 0.01, 0.03 + Math.sin(a) * rr + i * 0.0012, c0[2] - side.z * (0.01 + i * 0.0032) + ax.z * Math.cos(a) * rr]);
+    for (let i = 0; i <= 18; i++) {
+      const a = i * 0.7;
+      const rr = 0.005 + i * 0.0008;
+      coil.push([mid[0] + 0.01 + Math.cos(a) * rr + i * 0.003, mid[1] - 0.004 - i * 0.002 + Math.sin(a) * rr, mid[2] + i * 0.001]);
     }
-    g.cord(coil, (t) => lerp(0.0036, 0.0018, t), { color: "#8a8a58", materialType: MAT_HAIR, segs: 60, sides: 4, plumMask: 0.15 });
+    g.cord(coil, (t) => lerp(0.0034, 0.0018, t), { color: "#8a8a58", materialType: MAT_HAIR, segs: 50, sides: 4, plumMask: 0.15 });
   },
 
   // A ribbed honey pot, the honey over its lip and down its side, a wooden spoon in it, and a piece of
   // the comb on a leaf.
   honey_comb_jar: (g) => {
-    const HONEY = col(ITEM_PAL.honey);
+    const HONEY = col(COL.honey);
     const profile: [number, number][] = [
       [0, 0.004],
       [0.072, 0.004],
@@ -1293,7 +1271,7 @@ export const PRODUCE: ItemSet = {
       rows: 42,
       wobble: 0.014,
       thickness: 0.008,
-      innerColor: ITEM_PAL.honey,
+      innerColor: COL.honey,
       plumMask: 0.2,
       relief: (v) => 0.0045 * ribs(v),
       paint: (v, th, y, r) => {
@@ -1305,7 +1283,7 @@ export const PRODUCE: ItemSet = {
       },
       crease: (v) => -0.35 * (1 - ribs(v)) * (v > 0.26 && v < 0.74 ? 1 : 0),
     });
-    fill(g, 0.098, 0.27, 0.006, { color: ITEM_PAL.honey, mat: MAT_GLASS, segs: 16, rings: 3 });
+    fill(g, 0.098, 0.27, 0.006, { color: COL.honey, mat: MAT_GLASS, segs: 16, rings: 3 });
     // the honey over the lip: a thick run down the front, two shorter
     drips.forEach((a, k) => {
       const reach = [0.19, 0.1, 0.07][k];
@@ -1316,9 +1294,9 @@ export const PRODUCE: ItemSet = {
         const wob = a + 0.05 * Math.sin(i * 1.3 + k);
         pts.push([Math.sin(wob) * r, y + (i === 0 ? 0.006 : 0), Math.cos(wob) * r]);
       }
-      g.cord(pts, (t) => (0.012 - k * 0.002) * (0.75 + 0.5 * Math.pow(t, 3)), { color: ITEM_PAL.honey, topColor: "#dcae58", bottomColor: COL.honeyDeep, materialType: MAT_GLASS, segs: 16, sides: 6, plumMask: 0.25 });
+      g.cord(pts, (t) => (0.0085 - k * 0.0012) * (1 - 0.55 * t) + 0.0045 * Math.exp(-Math.pow((t - 0.98) / 0.05, 2)), { color: COL.honey, topColor: COL.honeyTop, bottomColor: COL.honeyDeep, materialType: MAT_GLASS, segs: 16, sides: 6, plumMask: 0.25 });
     });
-    g.ring([0, 0.287, 0], [0, 1, 0], 0.103, 0.007, { color: ITEM_PAL.honey, materialType: MAT_GLASS, plumMask: 0.25, sides: 5, segs: 14, arc: 2.2, rot: [Math.PI / 2, 0, scrYaw(-0.35, 1) - 0.3] });
+    g.ring([0, 0.287, 0], [0, 1, 0], 0.103, 0.007, { color: COL.honey, materialType: MAT_GLASS, plumMask: 0.25, sides: 5, segs: 14, arc: 2.2, rot: [Math.PI / 2, 0, scrYaw(-0.35, 1) - 0.3] });
     // an olive-wood spoon standing in it
     const s0: V3 = scr(0.0, 0.01, 0.262);
     const s1: V3 = scr(0.2, -0.1, 0.43);
@@ -1335,27 +1313,27 @@ export const PRODUCE: ItemSet = {
       paint: (t) => col(PAL.ash).lerp(HONEY, smoothstep(0.3, 0.1, t) * 0.85).lerp(col(PAL.oak), 0.3 * vnoise(t * 9, 1, 4)),
     });
     // the comb: a slab cut from the hive, some cells still capped, lying in its own honey on a vine leaf
-    const front = scr(0.02, 0.27);
-    lobedLeaf(g, scr(0.03, 0.17, 0.004), scrYaw(0, 1), 0.16, { lobes: VINE_LOBES, web: 0.62, teeth: [36, 0.1], color: COL.vineLeaf, cup: 0.03, seed: 4 });
-    orb(g, [front[0], 0.008, front[2]], [0.09, 0.008, 0.066], { color: ITEM_PAL.honey, topColor: "#dcae58", materialType: MAT_GLASS, nu: 14, nv: 6, sit: 0.4, plumMask: 0.25, rot: [0, 0, 0] });
-    const comb = pose([front[0], 0.012, front[2]], scrYaw(1, 0.25), [0, 0, 0.06]);
+    const front = scr(0.03, 0.31);
+    lobedLeaf(g, scr(0.03, 0.26, 0.004), scrYaw(0, 1), 0.2, { lobes: VINE_LOBES, web: 0.62, teeth: [36, 0.1], color: COL.vineLeaf, cup: 0.03, seed: 4 });
+    orb(g, [front[0], 0.008, front[2]], [0.12, 0.008, 0.085], { color: COL.honey, topColor: COL.honeyTop, materialType: MAT_GLASS, nu: 14, nv: 6, sit: 0.4, plumMask: 0.25, rot: [0, 0, 0] });
+    const comb = pose([front[0], 0.062, front[2] + 0.01], scrYaw(0.2, 1), [1.15, 0, 0]);
     const WAX = col(COL.comb);
-    const CAP = col("#e6cf94");
-    const DEEP = col(COL.honeyDeep);
-    const W = 0.13;
-    const D = 0.086;
+    const RIM = col("#c8ae70");
+    const DEEP = col("#4a3314");
+    const W = 0.21;
+    const D = 0.14;
     const H = 0.04;
-    g.box(W, H, D, 0.006, { color: COL.comb, topColor: COL.comb, bottomColor: ITEM_PAL.honey, materialType: MAT_SKIN_CLAY, pos: comb.at([0, H / 2, 0]), rot: comb.rot, plumMask: 0.2 });
+    g.box(W, H, D, 0.006, { color: COL.comb, topColor: COL.comb, bottomColor: COL.honey, materialType: MAT_SKIN_CLAY, pos: comb.at([0, H / 2, 0]), rot: comb.rot, plumMask: 0.2 });
+    const CS = 0.0165;
     g.patch(
-      32,
-      22,
+      64,
+      44,
       (u, v, out) => {
         const x = lerp(-W / 2 + 0.003, W / 2 - 0.003, u);
         const z = lerp(-D / 2 + 0.003, D / 2 - 0.003, v);
-        const c = hexCell(x, z, 0.0155);
-        const capped = vnoise(c.id * 0.37, 2.2, 6) > 0.62;
-        const border = Math.min(u, 1 - u, v, 1 - v) < 0.04 ? 0 : 1;
-        out.set(x, H + 0.001 + border * (capped ? 0.002 : -0.0045 * smoothstep(0.25, 0.6, c.edge)), z);
+        const c = hexCell(x, z, CS);
+        const border = Math.min(u, 1 - u, v, 1 - v) < 0.03 ? 0 : 1;
+        out.set(x, H + 0.001 - border * 0.0075 * smoothstep(0.2, 0.34, c.edge), z);
       },
       {
         color: COL.comb,
@@ -1364,22 +1342,15 @@ export const PRODUCE: ItemSet = {
         pos: comb.pos,
         rot: comb.rot,
         plumMask: 0.2,
+        // pale wax rims, dark honeyed recesses
         paint: (_u, _v, p) => {
-          const c = hexCell(p.x, p.z, 0.0155);
-          if (vnoise(c.id * 0.37, 2.2, 6) > 0.62) return CAP.clone().lerp(WAX, 0.5 * (1 - c.edge));
-          return WAX.clone().lerp(DEEP, smoothstep(0.25, 0.6, c.edge) * 0.9);
+          const c = hexCell(p.x, p.z, CS);
+          return RIM.clone().lerp(WAX, 0.25 * vnoise(c.id * 0.37, 1, 6)).lerp(DEEP, smoothstep(0.2, 0.34, c.edge) * 0.92);
         },
-        crease: (_u, _v, p) => {
-          const c = hexCell(p.x, p.z, 0.0155);
-          return vnoise(c.id * 0.37, 2.2, 6) > 0.62 ? 0.2 : -0.5 * smoothstep(0.25, 0.6, c.edge);
-        },
+        crease: (_u, _v, p) => -0.6 * smoothstep(0.2, 0.34, hexCell(p.x, p.z, CS).edge),
         bevel: () => 0.3,
       }
     );
-    // cell mouths down the cut face
-    for (let k = 0; k < 7; k++) {
-      g.slab(0.011, H * 0.62, 0.003, { color: COL.honeyDeep, materialType: MAT_GLASS, pos: comb.at([-W / 2 + 0.018 + k * 0.0158, H * 0.5, D / 2 + 0.0005]), rot: comb.rot, plumMask: 0.2 });
-    }
   },
 
   // A turned cedar dish of dates and walnuts, one nut cracked beside it with its kernel in the shell.
@@ -1393,14 +1364,14 @@ export const PRODUCE: ItemSet = {
         g,
         [
           [0, 0.004],
-          [0.082, 0.004],
-          [0.09, 0.012],
-          [0.084, 0.02],
-          [0.13, 0.032],
-          [0.19, 0.05],
-          [0.222, 0.064],
-          [0.236, 0.062],
-          [0.24, 0.07],
+          [0.066, 0.004],
+          [0.072, 0.012],
+          [0.067, 0.02],
+          [0.12, 0.03],
+          [0.16, 0.052],
+          [0.18, 0.082],
+          [0.189, 0.09],
+          [0.194, 0.1],
         ],
         {
           color: COL.cedar,
@@ -1425,9 +1396,10 @@ export const PRODUCE: ItemSet = {
           crease: (v) => (v > 0.94 ? 0.4 : 0),
         }
       );
+      g.ring([0, 0.1, 0], [0, 1, 0], 0.19, 0.0085, { color: COL.cedarLight, materialType: MAT_WOOD_Z, plumMask: 0.2, sides: 6, segs: 48 });
       const date = (pos: V3, dir: V3, s: number, seed: number): void => {
-        const SKIN = col(g.tone(COL.date, 0.03));
-        const RIDGE = col(COL.dateLight);
+        const SKIN = col(["#8a5e2c", "#734a26", "#5c3822", "#7d5630"][Math.round(seed / 1.7) % 4]);
+        const RIDGE = SKIN.clone().lerp(col('#d9b480'), 0.3);
         orb(g, [0, 0, 0], [0.0175 * s, 0.039 * s, 0.0175 * s], {
           pos,
           rot: aimY(dir),
@@ -1441,7 +1413,7 @@ export const PRODUCE: ItemSet = {
           paint: (th, ph) =>
             SKIN.clone()
               .lerp(RIDGE, smoothstep(0, 1, Math.sin(th * 4 + seed + 2 * Math.sin(ph * 5))) * 0.75)
-              .lerp(col("#c9a878"), smoothstep(0.93, 1, ph) * 0.9),
+              .lerp(col("#c9a878"), smoothstep(0.93, 1, ph) * 0.9).lerp(col("#ecc994"), 0.28 * smoothstep(0.5, 0.8, ph) * (1 - smoothstep(0.8, 0.93, ph)) * smoothstep(0.1, 0.9, Math.sin(th + 0.6))),
           crease: (th, ph) => -0.4 * smoothstep(0, -1, Math.sin(th * 4 + seed + 2 * Math.sin(ph * 5))) * Math.sin(Math.PI * ph),
         });
       };
@@ -1460,7 +1432,7 @@ export const PRODUCE: ItemSet = {
         orb(g, [0, 0, 0], [0.027 * s, 0.031 * s, 0.027 * s], { pos, rot, nu: 14, nv: 10, color: COL.walnut, materialType: MAT_EARTH, plumMask: 0.2, ...walnutSkin(seed) });
       };
       // dates heaped to one side of the dish, walnuts to the other
-      const floor = 0.05;
+      const floor = 0.03;
       const heap: [number, number, number, number, number][] = [
         // right, near, height, heading, tilt
         [-0.1, 0.04, 0.02, 0.4, 0.0],
@@ -1473,59 +1445,23 @@ export const PRODUCE: ItemSet = {
         [-0.06, 0.035, 0.05, 2.9, -0.1],
         [-0.12, -0.01, 0.05, 0.3, 0.1],
         [-0.085, 0.01, 0.078, 2.1, 0.15],
+        [-0.17, -0.07, 0.02, 0.2, 0.05],
+        [-0.1, -0.1, 0.02, 1.2, 0.0],
+        [-0.02, -0.1, 0.02, 2.7, 0.0],
+        [-0.12, 0.09, 0.02, 2.0, 0.0],
+        [0.0, 0.1, 0.02, 0.6, 0.0],
+        [0.16, 0.1, 0.02, 1.4, 0.0],
+        [0.18, -0.05, 0.02, 2.2, 0.0],
+        [0.1, -0.12, 0.02, 0.9, 0.0],
+        [0.08, 0.12, 0.02, 2.6, 0.0],
       ];
       heap.forEach(([r, n, h, yaw, tilt], k) => {
-        date(scr(r, n, floor + h), [Math.sin(yaw), tilt, Math.cos(yaw)], 1.05 + 0.1 * g.rnd(), k * 1.7);
+        date(scr(r * 0.76, n * 0.76, floor + h), [Math.sin(yaw), tilt, Math.cos(yaw)], 1.05 + 0.1 * g.rnd(), k * 1.7);
       });
-      walnut(scr(0.09, 0.03, floor + 0.034), [0.3, 0.4, 1.2], 1.1, 2);
-      walnut(scr(0.13, -0.05, floor + 0.036), [1.3, 0.2, 0.5], 1.12, 5);
-      walnut(scr(0.05, -0.07, floor + 0.034), [0.9, 1.4, 0.1], 1.05, 8);
-      walnut(scr(0.09, -0.03, floor + 0.085), [0.2, 2.2, 1.4], 1.08, 11);
-      // the cracked one, on the table: half the shell with the kernel in it, the other half empty, crumbs
-      const shellHalf = (f: Frame, seed: number, kernel: boolean): void => {
-        const skin = walnutSkin(seed);
-        const R = 0.031;
-        g.patch(
-          14,
-          6,
-          (u, v, out) => {
-            const th = u * TAU;
-            const ph = v * 0.5;
-            const k = 1 + skin.bump(th, ph);
-            out.set(Math.sin(th) * R * Math.sin(ph * Math.PI) * k, -Math.cos(ph * Math.PI) * R * 1.05 * k, Math.cos(th) * R * Math.sin(ph * Math.PI) * k);
-          },
-          { color: COL.walnut, materialType: MAT_EARTH, closeU: true, thickness: 0.004, innerColor: "#6f4e34", pos: f.pos, rot: f.rot, plumMask: 0.2, paint: (u, v) => skin.paint(u * TAU, v * 0.5), edgeBevel: 0.8 }
-        );
-        if (kernel) {
-          const KERN = col(COL.kernel);
-          orb(g, [0, 0, 0], [0.024, 0.014, 0.024], {
-            pos: f.at([0, -0.004, 0]),
-            rot: f.rot,
-            nu: 14,
-            nv: 8,
-            color: COL.kernel,
-            materialType: MAT_SKIN_CLAY,
-            plumMask: 0.2,
-            // the kernel's two lobes and their folds
-            bump: (th, ph) => (-0.3 * Math.exp(-Math.pow(Math.sin(th) / 0.2, 2)) + 0.14 * Math.sin(th * 6 + 1) * Math.sin(ph * Math.PI * 2)) * smoothstep(0.4, 0.7, ph),
-            paint: (th, ph) => KERN.clone().lerp(col("#9c7a4c"), clamp(Math.exp(-Math.pow(Math.sin(th) / 0.2, 2)) * 0.8 + 0.5 * smoothstep(0, -0.8, Math.sin(th * 6 + 1) * Math.sin(ph * Math.PI * 2)), 0, 0.9)),
-          });
-        } else {
-          // the woody partition left in the empty half
-          g.patch(2, 1, (u, v, out) => void out.set(lerp(-0.024, 0.024, u), -0.022 + v * 0.02 + 0.006 * Math.abs(u - 0.5), 0), { color: "#8c6a44", materialType: MAT_EARTH, thickness: 0.003, pos: f.pos, rot: f.rot, plumMask: 0.2 });
-        }
-      };
-      shellHalf(pose(scr(0.11, 0.285, 0.034), 0.3, [0.25, 0, 0.1]), 3, true);
-      shellHalf(pose(scr(0.19, 0.235, 0.03), 1.3, [1.15, 0, 0.2]), 7, false);
-      for (const [r, n, yaw] of [
-        [0.05, 0.3, 0.4],
-        [0.155, 0.31, 1.7],
-        [0.2, 0.3, 2.5],
-      ] as const) {
-        g.slab(0.016, 0.004, 0.011, { color: g.tone(COL.walnut, 0.05), materialType: MAT_EARTH, pos: scr(r, n, 0.004), rot: [0.2, yaw, 0.1], plumMask: 0.2 });
-      }
-      // a date that fell from the dish
-      date(scr(-0.14, 0.29, 0.02), [Math.sin(scrYaw(1, 0.2)), 0, Math.cos(scrYaw(1, 0.2))], 1.15, 4.2);
+      walnut(scr(0.076, 0.025, floor + 0.034), [0.3, 0.4, 1.2], 1.1, 2);
+      walnut(scr(0.111, -0.043, floor + 0.036), [1.3, 0.2, 0.5], 1.12, 5);
+      walnut(scr(0.043, -0.06, floor + 0.034), [0.9, 1.4, 0.1], 1.05, 8);
+      walnut(scr(0.076, -0.025, floor + 0.085), [0.2, 2.2, 1.4], 1.08, 11);
     },
   },
 
@@ -1594,7 +1530,7 @@ export const PRODUCE: ItemSet = {
       orb(g, [0, surface(0) - 0.005, 0], [0.036, 0.004, 0.036], { color: COL.oilGreen, topColor: "#c9c06c", materialType: MAT_GLASS, nu: 12, nv: 6, plumMask: 0.2 });
       // the spoon: its bowl sunk in the porridge, its handle on the rim
       const s0 = scr(0.075, 0.01, surface(0.075) + 0.004);
-      const s1 = scr(0.31, -0.085, 0.226);
+      const s1 = scr(0.25, -0.07, 0.2);
       const sd = new THREE.Vector3(s1[0] - s0[0], s1[1] - s0[1], s1[2] - s0[2]).normalize();
       const sw = new THREE.Vector3(sd.z, 0, -sd.x).normalize();
       g.blade({
@@ -1611,15 +1547,6 @@ export const PRODUCE: ItemSet = {
       });
       const bowlAt = scr(0.05, 0.02, surface(0.05) + 0.001);
       orb(g, [0, 0, 0], [0.036, 0.011, 0.026], { pos: bowlAt, rot: [0, scrYaw(1, -0.35) - Math.PI / 2, 0], color: PAL.ash, topColor: PAL.ashBright, materialType: MAT_ORGANIC, nu: 12, nv: 6, plumMask: 0.2, paint: (_th, ph, p) => col(PAL.ash).lerp(PULS, smoothstep(0.004, -0.012, p.x) * 0.9 * smoothstep(0.4, 0.8, ph)) });
-      // two ears of emmer on the table
-      const e0 = scr(-0.27, 0.2, 0.012);
-      const ed: V3 = [Math.sin(scrYaw(1, 0.35)), 0, Math.cos(scrYaw(1, 0.35))];
-      stalk(g, [e0, [e0[0] + ed[0] * 0.07, 0.01, e0[2] + ed[2] * 0.07]], 0.0035, 0.0035, COL.straw, MAT_HAIR);
-      wheatEar(g, [e0[0] + ed[0] * 0.07, 0.012, e0[2] + ed[2] * 0.07], ed, 0.11, 4);
-      const f0 = scr(-0.2, 0.27, 0.012);
-      const fd: V3 = [Math.sin(scrYaw(1, -0.1)), 0, Math.cos(scrYaw(1, -0.1))];
-      stalk(g, [f0, [f0[0] + fd[0] * 0.05, 0.01, f0[2] + fd[2] * 0.05]], 0.0035, 0.0035, COL.strawDark, MAT_HAIR);
-      wheatEar(g, [f0[0] + fd[0] * 0.05, 0.012, f0[2] + fd[2] * 0.05], fd, 0.105, 4);
     },
   },
 
@@ -1720,7 +1647,7 @@ export const PRODUCE: ItemSet = {
     build: (g) => {
       const d = new THREE.Vector3(...scr(1, -0.3)).normalize();
       const side = new THREE.Vector3(d.z, 0, -d.x);
-      const start = scr(-0.27, 0.03);
+      const start = scr(-0.17, 0.0);
       const lay = (off: number, y: number, back: number): V3 => [start[0] + side.x * off - d.x * back, y, start[2] + side.z * off - d.z * back];
       leek(g, lay(-0.023, 0.0225, 0), d, 0.0, 1);
       leek(g, lay(0.023, 0.0225, 0.02), d, 0.01, 3);
@@ -1752,9 +1679,9 @@ export const PRODUCE: ItemSet = {
           stalk(g, [[c[0] + d.x * 0.004, 0.082, c[2] + d.z * 0.004], [c[0] + side.x * sg * 0.03 + d.x * 0.02 * sg, 0.07, c[2] + side.z * sg * 0.03 + d.z * 0.02 * sg], [c[0] + side.x * sg * 0.055 + d.x * 0.03 * sg, 0.045, c[2] + side.z * sg * 0.055 + d.z * 0.03 * sg]], 0.004, 0.003, PAL.hemp, MAT_HAIR);
         }
       }
-      onion(g, pose(scr(-0.085, 0.165, 0.066), 0.3, [0.12, 0, 0.1]), 0.062, 2);
-      onion(g, nest(scr(0.19, 0.15, 0.06), aimY(scr(0.8, 0.5, 0.25))), 0.056, 5);
-      onionHalf(g, pose(scr(0.055, 0.225, 0.06), -0.55, [0.85, 0, 0]), 0.06);
+      onion(g, pose(scr(-0.02, 0.125, 0.066), 0.3, [0.12, 0, 0.1]), 0.066, 2);
+      onion(g, nest(scr(0.12, 0.1, 0.06), aimY(scr(0.8, 0.5, 0.25))), 0.06, 5);
+      onionHalf(g, pose(scr(0.05, 0.18, 0.06), -0.55, [0.85, 0, 0]), 0.064);
     },
   },
 
@@ -1800,36 +1727,6 @@ export const PRODUCE: ItemSet = {
         });
       }
     });
-    // the fallen leaf
-    const C = col(COL.cabbageOuter);
-    const RIB = col(COL.cabbageRib);
-    const lf = pose(scr(0.0, 0.2, 0.006), scrYaw(0.5, 1), [0, 0, 0]);
-    g.patch(
-      12,
-      12,
-      (u, v, out) => {
-        const s = u * 2 - 1;
-        const wp = Math.pow(Math.sin(Math.PI * clamp(v * 0.86 + 0.1, 0, 1)), 0.55);
-        out.set(s * 0.085 * wp, 0.004 + 0.02 * s * s * v + 0.01 * Math.sin(s * 8 + v * 5) * Math.abs(s) + 0.012 * v * v, v * 0.17);
-      },
-      {
-        color: COL.cabbageOuter,
-        materialType: MAT_HAIR,
-        flip: true,
-        thickness: 0.004,
-        innerColor: toneHex(COL.cabbageOuter, 0.06),
-        pos: lf.pos,
-        rot: lf.rot,
-        plumMask: 0.15,
-        paint: (u, v) => {
-          const s = Math.abs(u * 2 - 1);
-          const side = Math.pow(Math.abs(Math.cos(Math.PI * (v * 5 - s * 2.2))), 10) * smoothstep(0.08, 0.3, s) * (1 - smoothstep(0.75, 1, s));
-          return C.clone().lerp(RIB, clamp(smoothstep(0.2, 0.04, s) * (1 - 0.5 * v) + side * 0.55, 0, 0.9));
-        },
-        edgeBevel: 0.6,
-      }
-    );
-    g.cord([lf.at([0, 0.009, 0.004]), lf.at([0, 0.012, 0.08]), lf.at([0, 0.018, 0.155])], (t) => lerp(0.011, 0.003, t), { color: COL.cabbageRib, materialType: MAT_HAIR, segs: 8, sides: 5, plumMask: 0.12 });
   },
 
   // Hen's eggs, white, buff and brown, in a coiled-straw basket on a bed of straw; a feather among them.
@@ -1873,11 +1770,18 @@ export const PRODUCE: ItemSet = {
         mat: MAT_HAIR,
         segs: 28,
         rings: 6,
-        lump: (x, z) => 0.008 * (vnoise(x * 40, z * 40, 3) - 0.5),
+        lump: (x, z) => 0.004 * (vnoise(x * 12, z * 12, 3) - 0.5),
         paint: (x, z) => DARK.clone().lerp(STRAW, vnoise(x * 70 + z * 30, z * 20, 2) * 0.8).multiplyScalar(0.8),
       });
+      // the nest: overlapping clumps of straw heaped over the seams of the bed
+      for (let k = 0; k < 54; k++) {
+        const a = k * 2.39996;
+        const rho = 0.17 * Math.sqrt((k + 0.5) / 54);
+        const t = g.tone(k % 3 ? COL.strawDark : COL.straw, 0.07);
+        g.blob([Math.sin(a) * rho, 0.103 + 0.014 * g.rnd(), Math.cos(a) * rho], [0.058 + 0.012 * g.rnd(), 0.011, 0.013], { color: t, topColor: toneHex(t, 0.08), bottomColor: toneHex(t, -0.1), materialType: MAT_HAIR, segs: 8, rot: [0, g.rnd() * TAU, 0], plumMask: 0.2 });
+      }
       // the bed: loose straws, some out over the rim
-      for (let k = 0; k < 52; k++) {
+      for (let k = 0; k < 14; k++) {
         const a = g.rnd() * TAU;
         const turn = a + (g.rnd() - 0.5) * 2.2;
         const r0 = 0.05 + g.rnd() * 0.11;
@@ -1901,20 +1805,17 @@ export const PRODUCE: ItemSet = {
           paint: (th, ph, p) => SHELL.clone().lerp(WARM, vnoise(p.x * 40, p.y * 40 + p.z * 30, seed) * 0.6).lerp(SPECK, smoothstep(0.66, 0.74, ringNoise(th, 7, ph * 11, seed + 3)) * speck),
         });
       };
-      const shells = [ITEM_PAL.egg, COL.eggBuff, COL.eggBrown, ITEM_PAL.egg, COL.eggBuff];
+      const shells = [COL.eggBuff, COL.eggBrown, COL.eggBuff, COL.eggBrown, COL.eggBuff];
       for (let k = 0; k < 5; k++) {
         const a = (k / 5) * TAU + 0.7;
-        egg([Math.sin(a) * 0.092, 0.145, Math.cos(a) * 0.092], aimY([Math.sin(a + 1.2 + k), 0.25, Math.cos(a + 1.2 + k)]), 1.0 + 0.06 * g.rnd(), shells[k], k + 1, k % 2 ? 0.7 : 0.15);
+        egg([Math.sin(a) * 0.092, 0.145, Math.cos(a) * 0.092], aimY([Math.sin(a + 1.2 + k), 0.25, Math.cos(a + 1.2 + k)]), 1.0 + 0.06 * g.rnd(), shells[k], k + 1, k % 2 ? 0.8 : 0.45);
       }
       egg([0.012, 0.19, -0.016], aimY([0.8, 0.3, 0.4]), 1.04, COL.eggBrown, 9, 0.75);
-      egg([-0.03, 0.184, 0.045], aimY([-0.5, 0.45, 0.8]), 1.0, ITEM_PAL.egg, 12, 0.1);
+      egg([-0.03, 0.184, 0.045], aimY([-0.5, 0.45, 0.8]), 1.0, COL.eggBuff, 12, 0.5);
       // feathers from the hen
       const fa = scrYaw(0.9, 0.35);
       leaf(g, [Math.sin(fa) * 0.17, 0.135, Math.cos(fa) * 0.17], [Math.sin(fa) * 0.7, 0.8, Math.cos(fa) * 0.7], [-Math.sin(fa), 0.6, -Math.cos(fa)], 0.12, 0.034, "#e6dccb", { tip: "#b08a66", curl: -0.25 });
       g.rod([Math.sin(fa) * 0.165, 0.128, Math.cos(fa) * 0.165], [Math.sin(fa) * 0.2, 0.17, Math.cos(fa) * 0.2], 0.0022, 0.0018, { color: "#f1e8d4", materialType: MAT_HAIR, plumMask: 0.1, sides: 3 });
-      leaf(g, scr(-0.19, 0.26, 0.006), [Math.sin(scrYaw(1, 0.2)), 0.12, Math.cos(scrYaw(1, 0.2))], [0, 1, 0], 0.085, 0.03, "#d9c9b0", { tip: "#a98a6c", curl: 0.3 });
-      // one egg on the table
-      egg(scr(-0.07, 0.275, 0.036), aimY([Math.sin(scrYaw(1, 0.1)), 0.02, Math.cos(scrYaw(1, 0.1))]), 1.02, COL.eggBuff, 15, 0.6);
     },
   },
 
@@ -1988,11 +1889,6 @@ export const PRODUCE: ItemSet = {
         const r = radiusAt(bundle, y) + 0.012;
         leaf(g, [Math.sin(a) * r, y, Math.cos(a) * r], [Math.sin(a) * 0.8, -0.5 - g.rnd() * 0.5, Math.cos(a) * 0.8], [Math.sin(a), 0.5, Math.cos(a)], 0.12 + g.rnd() * 0.05, 0.016, g.tone("#c9b47a", 0.05), { tip: "#a98f58", curl: -0.3 });
       }
-      // an ear shed at its foot
-      const e0 = scr(-0.12, 0.2, 0.011);
-      const ed: V3 = [Math.sin(scrYaw(1, 0.15)), 0, Math.cos(scrYaw(1, 0.15))];
-      stalk(g, [e0, [e0[0] + ed[0] * 0.06, 0.01, e0[2] + ed[2] * 0.06]], 0.0035, 0.0035, COL.straw, MAT_HAIR);
-      wheatEar(g, [e0[0] + ed[0] * 0.06, 0.011, e0[2] + ed[2] * 0.06], ed, 0.1, 3);
     },
   },
 
@@ -2005,16 +1901,16 @@ export const PRODUCE: ItemSet = {
     const front = scrYaw(0.15, 1);
     const profile: [number, number][] = [
       [0, 0.004],
-      [0.11, 0.004],
-      [0.16, 0.03],
-      [0.178, 0.1],
-      [0.165, 0.2],
-      [0.12, 0.285],
-      [0.062, 0.335],
-      [0.045, 0.355],
-      [0.05, 0.375],
-      [0.085, 0.41],
-      [0.092, 0.425],
+      [0.123, 0.003],
+      [0.179, 0.023],
+      [0.199, 0.076],
+      [0.185, 0.152],
+      [0.134, 0.217],
+      [0.062, 0.255],
+      [0.045, 0.270],
+      [0.050, 0.285],
+      [0.095, 0.312],
+      [0.103, 0.323],
     ];
     const pleat = (v: number, th: number): number => Math.pow(Math.abs(Math.sin(th * 5.5 + 0.9 * Math.sin(th * 2))), 1.3) * smoothstep(0.3, 0.66, v);
     turned(g, profile, {
@@ -2040,13 +1936,13 @@ export const PRODUCE: ItemSet = {
       crease: (v, th) => -0.5 * pleat(v, th) - 0.4 * Math.exp(-Math.pow((v - 0.7) / 0.03, 2)),
     });
     // the cord: two turns and a bow
-    for (const y of [0.35, 0.362]) g.ring([0, y, 0], [0, 1, 0], 0.047, 0.006, { color: g.tone(PAL.hemp, 0.04), materialType: MAT_HAIR, plumMask: 0.2, sides: 6, segs: 18, scale: [1, 0.9, 1] });
-    const kp: V3 = [Math.sin(front) * 0.05, 0.356, Math.cos(front) * 0.046];
+    for (const y of [0.266, 0.277]) g.ring([0, y, 0], [0, 1, 0], 0.05, 0.006, { color: g.tone(PAL.hemp, 0.04), materialType: MAT_HAIR, plumMask: 0.2, sides: 6, segs: 18, scale: [1, 0.9, 1] });
+    const kp: V3 = [Math.sin(front) * 0.053, 0.272, Math.cos(front) * 0.049];
     g.blob(kp, [0.012, 0.011, 0.01], { color: PAL.hemp, materialType: MAT_HAIR, segs: 6, plumMask: 0.2 });
     for (const sg of [-1, 1] as const) {
       const a = front + sg * 0.55;
-      stalk(g, [kp, [Math.sin(front + sg * 0.3) * 0.085, 0.37, Math.cos(front + sg * 0.3) * 0.08], [Math.sin(a) * 0.09, 0.33, Math.cos(a) * 0.085]], 0.005, 0.004, PAL.hemp, MAT_HAIR);
-      stalk(g, [kp, [Math.sin(a) * 0.075, 0.31, Math.cos(a) * 0.07], [Math.sin(a + sg * 0.1) * 0.1, 0.265, Math.cos(a + sg * 0.1) * 0.094]], 0.005, 0.0035, PAL.hempDark, MAT_HAIR);
+      stalk(g, [kp, [Math.sin(front + sg * 0.3) * 0.085, 0.29, Math.cos(front + sg * 0.3) * 0.08], [Math.sin(a) * 0.09, 0.25, Math.cos(a) * 0.085]], 0.005, 0.004, PAL.hemp, MAT_HAIR);
+      stalk(g, [kp, [Math.sin(a) * 0.075, 0.235, Math.cos(a) * 0.07], [Math.sin(a + sg * 0.1) * 0.1, 0.2, Math.cos(a + sg * 0.1) * 0.094]], 0.005, 0.0035, PAL.hempDark, MAT_HAIR);
     }
     // the side seam: over-sewn in coarse thread
     const sa = front + 1.35;

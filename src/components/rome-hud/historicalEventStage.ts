@@ -2866,7 +2866,8 @@ export class HistoricalEventStage {
       const sy = (-this.tmpProj.y * 0.5 + 0.5) * viewportHeight;
       // Stay cleanly outside outer screen edges, bottom dock/whisper, AND the top-center .rh-evbar (accounting for ~85px bubble height above stem)!
       if (sx < 135 || sx > viewportWidth - 135 || sy < 120 || sy > viewportHeight - 195) continue;
-      if (sy < 325 && sx > viewportWidth * 0.16 && sx < viewportWidth * 0.84) continue;
+      // the event card sits top-centre (~340 px wide, down to ~270 px): a bubble drawn above its speaker must clear it
+      if (sy < 380 && Math.abs(sx - viewportWidth / 2) < 300) continue;
 
       candidates.push({
         id: `${sa.id}_${beat.start.toFixed(2)}`,
@@ -2881,17 +2882,21 @@ export class HistoricalEventStage {
       });
     }
 
-    // Prioritize active vignette first, then closest to camera; declutter overlapping pills
+    // One voice at a time: several people talking at once over the square reads as noise, so only the
+    // speaker in the scene being watched, else the one nearest the middle of the view, gets a bubble.
+    const cx = viewportWidth / 2;
+    const cy = viewportHeight * 0.55;
+    const weight = (c: ProjectedSpeechBubble) => Math.hypot(c.screenX - cx, (c.screenY - cy) * 1.2) + c.distanceM * 2;
     candidates.sort((a, b) => {
       const aMatch = this.activeVignetteId && a.vignetteId === this.activeVignetteId ? 0 : 1;
       const bMatch = this.activeVignetteId && b.vignetteId === this.activeVignetteId ? 0 : 1;
       if (aMatch !== bMatch) return aMatch - bMatch;
-      return a.distanceM - b.distanceM;
+      return weight(a) - weight(b);
     });
 
     const kept: ProjectedSpeechBubble[] = [];
     for (const c of candidates) {
-      if (kept.length >= 3) break;
+      if (kept.length >= 1) break;
       const overlaps = kept.some(
         (k) => Math.abs(k.screenX - c.screenX) < 210 && Math.abs(k.screenY - c.screenY) < 68
       );
@@ -2900,7 +2905,7 @@ export class HistoricalEventStage {
     return kept;
   }
 
-  /** Finds an eyewitness actor near `(x, z)` for first-person `E` interaction. */
+  /** Finds an eyewitness actor near `(x, z)` for the on-foot `E` interaction. */
   findNearestWitness(x: number, z: number, maxDist = 5.5): EventWitnessMatch | null {
     const ev = this.activeEvent;
     if (!ev) return null;

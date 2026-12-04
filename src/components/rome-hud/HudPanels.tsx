@@ -812,33 +812,23 @@ export function PeoplePanel({
 
   return (
     <>
-      <div className="rh-tabs" role="tablist" aria-label="People">
-        {(
-          [
-            ["notables", `Named (${alive.length})`],
-            ["citizens", "Residents"],
-            ["ages", "Other ages"],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            className="rh-tab"
-            onClick={() => setTab(id)}
-          >
-            {label}
+      {/* the famous people of this year first; the people living nearby and the famous of other ages sit one
+          step inside, each with its own way back (never a row of tabs) */}
+      {tab !== "notables" && (
+        <div className="rh-subhead">
+          <button type="button" className="rh-panel-back" onClick={() => setTab("notables")} aria-label="Back to famous people">
+            <Icon name="back" size={15} />
           </button>
-        ))}
-      </div>
+          <b>{tab === "citizens" ? "People living nearby" : "Famous Romans of other years"}</b>
+        </div>
+      )}
 
       {tab === "notables" && (
         <>
           {alive.length === 0 && (
             <p className="rh-muted">
               No one whose name has come down to us is recorded in Rome in {formatYear(year)}. Try
-              &ldquo;Other ages&rdquo;.
+              &ldquo;Famous Romans of other years&rdquo; below.
             </p>
           )}
           <ul className="rh-people">
@@ -856,6 +846,18 @@ export function PeoplePanel({
               );
             })}
           </ul>
+          <nav className="rh-panel-more" aria-label="More people">
+            <button type="button" onClick={() => setTab("citizens")}>
+              <Icon name="walk" size={15} />
+              People living nearby
+              <Icon name="chevron" size={13} />
+            </button>
+            <button type="button" onClick={() => setTab("ages")}>
+              <Icon name="hourglass" size={15} />
+              Famous Romans of other years ({others.length})
+              <Icon name="chevron" size={13} />
+            </button>
+          </nav>
           <p className="rh-fine">
             Named figures stand where the sources place them. Dates marked &ldquo;about&rdquo; are
             estimates; the kings follow tradition.

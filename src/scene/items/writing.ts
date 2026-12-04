@@ -45,7 +45,7 @@ const RUBRIC = "#9c3a2e"; // minium: headings and rubrics
 const AZURE = "#4c6788"; // azurite as a scriptorium lays it
 const VERDIGRIS = "#8aa998"; // the green that grows in engraved bronze
 const VERDIGRIS_DEEP = "#5f8473";
-const BOXWOOD = "#bf9f68";
+const BOXWOOD = "#9a8a68";
 const CEDAR = "#8a5a40";
 const WAX_SCRATCH = "#b3a07c"; // the pale wood a stylus bares under black wax
 const MARBLE_COOL = "#dcdeda";
@@ -53,6 +53,51 @@ const MARBLE_VEIN = "#a9b0b3";
 const SEAL = "#9a2d2a"; // crimson sealing wax
 const SEAL_DARK = "#6e1f1e";
 const WEATHERED = "#857a68"; // a board left out of doors
+
+
+// Bronze as it lies in a Roman hand: umber-brown, ochre where it was rubbed, green in the recesses.
+const BRZ_UMBER = mixHex(PAL.bronze, PAL.bronzeDark, 0.7);
+const BRZ_OCHRE = mixHex(PAL.bronze, PAL.bronzeBright, 0.12);
+const BRZ_SHADE = toneHex(PAL.bronzeDark, -0.1);
+
+/** Raised capitals along y = `y` of a rig: each letter is a few slabs (stems, bars, feet) standing proud of the plate. */
+function capitals(g: GearSculptor, G: Rig, x0: number, x1: number, y: number, h: number, z: number, color: string, mat: number): void {
+  const w = h * 0.62;
+  const st = h * 0.27;
+  const slab = (cx: number, cy: number, sw: number, sh: number, rot = 0): void => {
+    g.slab(sw, sh, 0.0075, { color: g.tone(color, 0.04), topColor: toneHex(color, 0.24), materialType: mat, pos: G.p(cx, cy, z + 0.00375), rot: G.r([0, 0, rot]), plumMask: 0.1, bevelBoost: 1.2 });
+  };
+  let x = x0;
+  while (x < x1 - w) {
+    const k = Math.floor(g.rnd() * 7);
+    const c = x + w / 2;
+    if (k === 0) slab(c, y, st, h); // I
+    else if (k === 1) {
+      slab(x + st / 2, y, st, h);
+      slab(c, y - h / 2 + st / 2, w, st); // L
+    } else if (k === 2) {
+      slab(c, y, st, h);
+      slab(c, y + h / 2 - st / 2, w, st); // T
+    } else if (k === 3) {
+      slab(x + st / 2, y, st, h);
+      for (const f of [-1, 0, 1]) slab(c + st * 0.4, y + f * (h / 2 - st / 2), w - st, st); // E
+    } else if (k === 4) {
+      slab(x + st / 2, y, st, h);
+      slab(x + w - st / 2, y, st, h);
+      slab(c, y + h / 2 - st / 2, w, st);
+      slab(c, y - h / 2 + st / 2, w, st); // O
+    } else if (k === 5) {
+      slab(c - w * 0.2, y, st, h * 1.06, 0.26);
+      slab(c + w * 0.2, y, st, h * 1.06, -0.26); // V
+    } else {
+      slab(x + st / 2, y, st, h);
+      slab(x + w - st / 2, y, st, h);
+      slab(c, y, w, st); // H
+    }
+    x += w + h * 0.3;
+    if (g.rnd() < 0.18) x += h * 0.55;
+  }
+}
 
 // --- placing parts ------------------------------------------------------------------------------------
 
@@ -124,6 +169,10 @@ interface ScriptSpec {
   lastTo?: number;
   mat?: number;
   proud?: number;
+  /** colour of a dark recess cut under every stroke, so the stroke stands raised in a groove */
+  under?: string;
+  topColor?: string;
+  depth?: number;
 }
 
 /**
@@ -146,10 +195,13 @@ function script(g: GearSculptor, G: Rig, s: ScriptSpec): void {
       const yc = y + (g.rnd() - 0.5) * s.h * 0.3;
       const slopeX = (zf(xc + 0.004, yc) - zf(xc - 0.004, yc)) / 0.008;
       const slopeY = (zf(xc, yc + 0.004) - zf(xc, yc - 0.004)) / 0.008;
-      g.slab(w, s.h * (0.8 + 0.4 * g.rnd()), 0.0012, {
+      const sh = s.h * (0.8 + 0.4 * g.rnd());
+      if (s.under) g.slab(w + s.h * 0.5, sh * 1.7, 0.0012, { color: s.under, materialType: s.mat ?? MAT_SKIN_CLAY, pos: G.p(xc, yc, zf(xc, yc) + 0.0004), rot: G.r([Math.atan(slopeY), -Math.atan(slopeX), 0]), plumMask: 0.1 });
+      g.slab(w, sh, s.depth ?? 0.0012, {
+        topColor: s.topColor,
         color: typeof s.color === "string" ? s.color : s.color(i, k),
         materialType: s.mat ?? MAT_SKIN_CLAY,
-        pos: G.p(xc, yc, zf(xc, yc) + (s.proud ?? 0.0005)),
+        pos: G.p(xc, yc, zf(xc, yc) + (s.proud ?? 0.0005) + (s.under ? 0.0012 : 0)),
         rot: G.r([Math.atan(slopeY), -Math.atan(slopeX), 0]),
         plumMask: 0.1,
       });
@@ -362,12 +414,19 @@ function stylus(g: GearSculptor, a: V3, b: V3, r: number): void {
 /** A reed pen from its cut nib at `a` to its butt at `b`: straw-pale cane, a dark node or two, the nib black with ink. */
 function reedPen(g: GearSculptor, a: V3, b: V3, r: number): void {
   const at = (t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-  const cane = g.tone(ITEM_PAL.wheat, 0.03);
-  g.rod(a, at(0.07), r * 0.18, r * 0.6, { color: ITEM_PAL.ink, materialType: MAT_ORGANIC, plumMask: 0.15, sides: 7 });
+  const cane = g.tone("#9c7c4a", 0.03);
+  // the split nib: two prongs with the slit between them showing dark
+  {
+    const perp: V3 = [0, 0, 1];
+    for (const sgn of [-1, 1]) {
+      const o = (t: number): V3 => [lerp(a[0], b[0], t) + perp[0] * sgn * r * 0.2 * (1 - t * 6), lerp(a[1], b[1], t), lerp(a[2], b[2], t) + sgn * r * 0.2 * (1 - Math.min(1, t * 8))];
+      g.rod(o(0), o(0.07), r * 0.1, r * 0.55, { color: "#17130f", materialType: MAT_ORGANIC, plumMask: 0.15, sides: 5 });
+    }
+  }
   g.rod(at(0.07), at(0.2), r * 0.6, r, { color: cane, bottomColor: ITEM_PAL.ink, materialType: MAT_ORGANIC, plumMask: 0.15, sides: 7 });
   g.rod(at(0.2), b, r, r * 0.92, { color: cane, topColor: toneHex(cane, 0.05), materialType: MAT_ORGANIC, plumMask: 0.15, sides: 7 });
   const axis: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-  for (const t of [0.46, 0.8]) g.ring(at(t), axis, r * 1.02, r * 0.3, { color: ITEM_PAL.wheatDark, materialType: MAT_ORGANIC, plumMask: 0.15, sides: 5, segs: 8 });
+  for (const t of [0.46, 0.8]) g.ring(at(t), axis, r * 1.08, r * 0.42, { color: "#5e4630", materialType: MAT_ORGANIC, plumMask: 0.15, sides: 5, segs: 8 });
   g.blob(b, [r * 0.9, r * 0.9, r * 0.9], { color: toneHex(cane, -0.1), materialType: MAT_ORGANIC, plumMask: 0.15, segs: 6 });
 }
 
@@ -955,8 +1014,8 @@ export const ITEMS: ItemSet = {
   inkwell_reed_pen: {
     view: { yaw: 0.5, pitch: 0.4 },
     build: (g) => {
-      const BRZ = col(PAL.bronze);
-      const BRZ_B = col(PAL.bronzeBright);
+      const BRZ = col(mixHex(PAL.bronze, PAL.bronzeDark, 0.75));
+      const BRZ_B = col(mixHex(PAL.bronze, PAL.bronzeBright, 0.1));
       const BRZ_D = col(PAL.bronzeDark);
       const INKC = col(ITEM_PAL.ink);
       const SILVER = col(PAL.tin);
@@ -998,8 +1057,10 @@ export const ITEMS: ItemSet = {
           plumMask: 0.2,
           paint: (_v, th, y, r) => {
             const c = BRZ.clone()
-              .lerp(BRZ_B, ringNoise(th, 3, y * 9, 2) * 0.5 + 0.35 * smoothstep(0.15, 0.2, y))
+              .lerp(BRZ_B, ringNoise(th, 3, y * 9, 2) * 0.4 + 0.1 * smoothstep(0.15, 0.2, y))
               .lerp(BRZ_D, ringNoise(th, 2, y * 5, 7) * 0.4 + smoothstep(0.04, 0, y) * 0.4);
+            if (y > 0.152 && y < 0.19) c.lerp(BRZ_B, 0.55); // the shoulder ring, rubbed ochre
+            if (y < 0.034) c.lerp(BRZ_D, 0.5);
             // a band of silver wire let into the wall between the two mouldings: a running dog-tooth
             if (y > 0.076 && y < 0.114 && r > 0.09) {
               const f = ((th / TAU) * 14 + 100) % 1;
@@ -1028,7 +1089,7 @@ export const ITEMS: ItemSet = {
           [0.008, 0.032],
           [0, 0.033],
         ],
-        { color: PAL.bronze, materialType: MAT_BRONZE, segs: 20, rows: 24, wobble: 0, pos: LID.p(0, 0, 0.05), rot: LID.rot, plumMask: 0.2, paint: (v) => (v < 0.15 ? INKC.clone().lerp(BRZ_D, 0.3) : BRZ.clone().lerp(BRZ_B, 0.3 + 0.4 * smoothstep(0.6, 1, v))) }
+        { color: PAL.bronze, materialType: MAT_BRONZE, segs: 20, rows: 24, wobble: 0, scale: [1.55, 1.55, 1.55], pos: LID.p(0, 0, 0.05), rot: LID.rot, plumMask: 0.2, paint: (v) => (v < 0.15 ? INKC.clone().lerp(BRZ_D, 0.3) : BRZ.clone().lerp(BRZ_B, 0.3 + 0.4 * smoothstep(0.6, 1, v))) }
       );
       g.rod(LID.p(-0.02, 0.002, 0), LID.p(0.02, 0.002, 0), 0.006, 0.006, { color: PAL.bronzeDark, topColor: PAL.bronze, materialType: MAT_BRONZE, plumMask: 0.2, sides: 6 });
       // two rings to hang it from the belt
@@ -1238,24 +1299,26 @@ export const ITEMS: ItemSet = {
       const T = 0.011;
       const LEAN = 0.4;
       const G = new Rig([0, 0, 0.06], [-LEAN, 0, 0]);
-      const BRS = col(PAL.brass);
-      const BRS_B = col(PAL.brassBright);
-      const BRS_D = col(PAL.brassDark);
+      const BRS = col(mixHex(PAL.bronze, PAL.bronzeDark, 0.78));
+      const BRS_B = col(mixHex(PAL.bronze, PAL.bronzeBright, 0.2));
+      const BRS_D = col(toneHex(PAL.bronzeDark, -0.06));
+      const GRN = col(VERDIGRIS_DEEP);
       const brass = (seed: number): PatchSpec["paint"] => (u, v, p) => {
         const e = Math.min(u, 1 - u, v, 1 - v);
         return BRS.clone()
           .lerp(BRS_B, smoothstep(0.35, 0.8, vnoise(p.x * 9, p.y * 9, seed)) * 0.6)
-          .lerp(BRS_D, (1 - smoothstep(0, 0.14, e)) * 0.5 + smoothstep(0.6, 0.9, vnoise(p.x * 6 + 3, p.y * 6, seed + 4)) * 0.4);
+          .lerp(BRS_D, (1 - smoothstep(0, 0.14, e)) * 0.5 + smoothstep(0.6, 0.9, vnoise(p.x * 6 + 3, p.y * 6, seed + 4)) * 0.4)
+          .lerp(GRN, smoothstep(0.5, 0.75, vnoise(p.x * 11 + 7, p.y * 11, seed + 9)) * 0.7 * (0.35 + 0.65 * (1 - smoothstep(0, 0.2, e))));
       };
       // the inner leaf, slipped a little askew behind the outer one
       const GB = G.child([0.03, 0.02, 0], [0, 0, -0.07]);
-      tabula(g, GB, W, H, T, T, 12, 14, 0.008, { color: PAL.brass, materialType: MAT_BRONZE, plumMask: 0.2, paint: brass(11), crease: (u, v) => -0.3 * (1 - smoothstep(0, 0.1, Math.min(u, 1 - u, v, 1 - v))) });
+      tabula(g, GB, W, H, T, T, 12, 14, 0.008, { color: mixHex(PAL.bronze, PAL.bronzeDark, 0.78), materialType: MAT_BRONZE, plumMask: 0.2, paint: brass(11), crease: (u, v) => -0.3 * (1 - smoothstep(0, 0.1, Math.min(u, 1 - u, v, 1 - v))) });
       const BK = GB.child([0, 0, 0], [0, Math.PI, 0]);
       const DARK = toneHex(PAL.bronzeDark, -0.08);
-      script(g, BK, { x0: -0.128, x1: 0.128, top: 0.33, pitch: 0.0205, lines: 15, h: 0.0045, z: 0, color: DARK, mat: MAT_BRONZE, word: [0.01, 0.028, 0.006], lastTo: 0.5 });
+      script(g, BK, { x0: -0.128, x1: 0.128, top: 0.33, pitch: 0.0205, lines: 15, h: 0.0042, z: 0, color: BRZ_OCHRE, under: BRZ_SHADE, depth: 0.003, topColor: toneHex(BRZ_OCHRE, 0.2), mat: MAT_BRONZE, word: [0.01, 0.028, 0.006], lastTo: 0.5 });
       // the outer leaf
       const z0 = 2 * T + 0.002;
-      tabula(g, G, W, H, z0, T, 12, 14, 0.008, { color: PAL.brass, materialType: MAT_BRONZE, plumMask: 0.2, paint: brass(2), crease: (u, v) => -0.3 * (1 - smoothstep(0, 0.1, Math.min(u, 1 - u, v, 1 - v))) });
+      tabula(g, G, W, H, z0, T, 12, 14, 0.008, { color: mixHex(PAL.bronze, PAL.bronzeDark, 0.78), materialType: MAT_BRONZE, plumMask: 0.2, paint: brass(2), crease: (u, v) => -0.3 * (1 - smoothstep(0, 0.1, Math.min(u, 1 - u, v, 1 - v))) });
       for (const [ax, ay, bx, by] of [
         [-0.138, 0.012, 0.138, 0.012],
         [-0.138, H - 0.012, 0.138, H - 0.012],
@@ -1268,7 +1331,7 @@ export const ITEMS: ItemSet = {
         [-0.128, -0.042],
         [0.042, 0.128],
       ] as const) {
-        script(g, G, { x0, x1, top: 0.332, pitch: 0.0212, lines: 15, h: 0.0046, z: z0, color: DARK, mat: MAT_BRONZE, word: [0.01, 0.026, 0.006], ragged: 0.3 });
+        script(g, G, { x0, x1, top: 0.332, pitch: 0.0212, lines: 15, h: 0.0042, z: z0, color: BRZ_OCHRE, under: BRZ_SHADE, depth: 0.003, topColor: toneHex(BRZ_OCHRE, 0.2), mat: MAT_BRONZE, word: [0.01, 0.026, 0.006], ragged: 0.3 });
       }
       // the binding wire, twisted, and the seals pressed over it
       g.cord([G.p(0, 0.335, z0 + 0.003), G.p(0.002, 0.2, z0 + 0.003), G.p(-0.001, 0.08, z0 + 0.003), G.p(0, 0.022, z0 + 0.003), G.p(0.004, 0.004, z0 - T * 0.6)], (t) => 0.0034 * (1 + 0.25 * Math.sin(t * 90)), {
@@ -1300,6 +1363,12 @@ export const ITEMS: ItemSet = {
         g.box(0.012, 0.2, 0.004, 0.0015, { color: PAL.bronze, topColor: PAL.bronzeBright, materialType: MAT_BRONZE, pos: G.p(sx * 0.031, 0.243, z0 + 0.002), rot: G.rot, plumMask: 0.2 });
         for (const y of [0.165, 0.243, 0.32]) g.rivet(G.p(sx * 0.031, y, z0 + 0.004), G.d(0, 0, 1), 0.0042, { color: PAL.tin, materialType: MAT_METAL, plumMask: 0.1 });
       }
+      // seal bumps down the cover, and the wire's two loops through the plates' edge
+      for (const y of [0.19, 0.243, 0.296]) g.blob(G.p(0, y, z0 + 0.0215), [0.015, 0.015, 0.005], { color: g.tone(BRZ_OCHRE, 0.03), topColor: toneHex(BRZ_OCHRE, 0.08), materialType: MAT_BRONZE, rot: G.rot, plumMask: 0.15, segs: 8 });
+      for (const y of [0.09, 0.27]) g.ring(G.p(-W / 2 - 0.004, y, T + 0.002), G.d(0, 1, 0), 0.011, 0.0032, { color: BRZ_OCHRE, materialType: MAT_BRONZE, plumMask: 0.15, sides: 5, segs: 12 });
+      // crisp rims: a light rubbed fillet round the outer plate's edge
+      for (const ey of [-1, 1] as const) g.box(W + 0.004, 0.006, 0.005, 0.0015, { color: BRZ_OCHRE, topColor: toneHex(BRZ_OCHRE, 0.2), materialType: MAT_BRONZE, pos: G.p(0, H / 2 + ey * (H / 2 - 0.002), z0 + T / 2 + 0.0005), rot: G.rot, plumMask: 0.15 });
+      for (const ex of [-1, 1] as const) g.box(0.006, H, 0.005, 0.0015, { color: BRZ_OCHRE, topColor: toneHex(BRZ_OCHRE, 0.2), materialType: MAT_BRONZE, pos: G.p(ex * (W / 2 - 0.001), H / 2, z0 + T / 2 + 0.0005), rot: G.rot, plumMask: 0.15 });
       restBlock(g, 0.06, LEAN, 0.17, 0.12, 0.08);
     },
   },
@@ -1380,23 +1449,25 @@ export const ITEMS: ItemSet = {
       const T = 0.014;
       const LEAN = 0.45;
       const G = new Rig([0, 0, 0.05], [-LEAN, 0, 0]);
-      const BRZ = col(PAL.bronze);
-      const BRZ_B = col(PAL.bronzeBright);
-      const BRZ_D = col(PAL.bronzeDark);
+      const BRZ = col(BRZ_UMBER);
+      const BRZ_B = col(BRZ_OCHRE);
+      const BRZ_D = col(BRZ_SHADE);
+      const GRN = col(VERDIGRIS_DEEP);
       tabula(g, G, W, H, T, T, 22, 14, 0.018, {
-        color: PAL.bronze,
+        color: BRZ_UMBER,
         materialType: MAT_BRONZE,
         plumMask: 0.2,
         // thumbed bright down the columns, dull toward the rim
         paint: (u, v, p) =>
           BRZ.clone()
             .lerp(BRZ_B, smoothstep(0.3, 0.8, vnoise(p.x * 8, p.y * 8, 3)) * 0.5)
-            .lerp(BRZ_D, (1 - smoothstep(0, 0.16, Math.min(u, 1 - u, v, 1 - v))) * 0.55 + smoothstep(0.62, 0.9, vnoise(p.x * 5 + 2, p.y * 5, 9)) * 0.4),
+            .lerp(BRZ_D, (1 - smoothstep(0, 0.16, Math.min(u, 1 - u, v, 1 - v))) * 0.55 + smoothstep(0.62, 0.9, vnoise(p.x * 5 + 2, p.y * 5, 9)) * 0.4)
+            .lerp(GRN, smoothstep(0.55, 0.8, vnoise(p.x * 12 + 3, p.y * 12, 5)) * 0.45 * (0.3 + 0.7 * (1 - smoothstep(0, 0.2, Math.min(u, 1 - u, v, 1 - v))))),
         crease: (u, v) => -0.35 * (1 - smoothstep(0, 0.08, Math.min(u, 1 - u, v, 1 - v))),
       });
       // a raised rim
-      for (const ey of [-1, 1] as const) g.box(W - 0.02, 0.013, 0.007, 0.003, { color: g.tone(PAL.brass, 0.03), topColor: PAL.brassBright, materialType: MAT_BRONZE, pos: G.p(0, H / 2 + ey * (H / 2 - 0.0085), T + 0.002), rot: G.rot, plumMask: 0.2, bevelBoost: 1.3 });
-      for (const ex of [-1, 1] as const) g.box(0.013, H - 0.03, 0.007, 0.003, { color: g.tone(PAL.brass, 0.03), topColor: PAL.brassBright, materialType: MAT_BRONZE, pos: G.p(ex * (W / 2 - 0.0085), H / 2, T + 0.002), rot: G.rot, plumMask: 0.2, bevelBoost: 1.3 });
+      for (const ey of [-1, 1] as const) g.box(W - 0.02, 0.013, 0.007, 0.003, { color: g.tone(BRZ_UMBER, 0.03), topColor: BRZ_OCHRE, materialType: MAT_BRONZE, pos: G.p(0, H / 2 + ey * (H / 2 - 0.0085), T + 0.002), rot: G.rot, plumMask: 0.2, bevelBoost: 1.3 });
+      for (const ex of [-1, 1] as const) g.box(0.013, H - 0.03, 0.007, 0.003, { color: g.tone(BRZ_UMBER, 0.03), topColor: BRZ_OCHRE, materialType: MAT_BRONZE, pos: G.p(ex * (W / 2 - 0.0085), H / 2, T + 0.002), rot: G.rot, plumMask: 0.2, bevelBoost: 1.3 });
       const SLOT = "#2b2620";
       const bead = (x: number, y: number): void => {
         g.lathe(
@@ -1408,7 +1479,7 @@ export const ITEMS: ItemSet = {
             [0, 0.0125],
           ],
           8,
-          { color: g.tone(PAL.brass, 0.04), topColor: PAL.brassBright, bottomColor: PAL.brassDark, materialType: MAT_BRONZE, pos: G.p(x, y, T + 0.0005), rot: G.r([Math.PI / 2, 0, 0]), plumMask: 0.1, bevelBoost: 1.6 }
+          { color: g.tone(mixHex(BRZ_UMBER, BRZ_OCHRE, 0.4), 0.05), topColor: toneHex(BRZ_OCHRE, 0.05), bottomColor: BRZ_SHADE, materialType: MAT_BRONZE, pos: G.p(x, y, T + 0.0005), rot: G.r([Math.PI / 2, 0, 0]), plumMask: 0.1, bevelBoost: 1.6 }
         );
       };
       const slot = (x: number, y0: number, y1: number): void => {
@@ -1457,7 +1528,7 @@ export const ITEMS: ItemSet = {
       const G = new Rig([0, 0, -0.07], [-LEAN, 0, 0]);
       const HH = 0.31;
       // a skin kept rolled stands in a shallow curve, its upper corners coming forward
-      const zs = (x: number, y: number): number => 0.012 + (0.72 + 0.5 * clamp(y / HH, 0, 1)) * x * x - 0.0025 * (Math.exp(-Math.pow((x - 0.085) / 0.008, 2)) + Math.exp(-Math.pow((x + 0.085) / 0.008, 2)) + Math.exp(-Math.pow((y - 0.168) / 0.008, 2)));
+      const zs = (x: number, y: number): number => 0.012 + (1.3 + 0.5 * clamp(y / HH, 0, 1)) * x * x + 11 * Math.pow(x, 4) * (0.6 + 0.4 * clamp(y / HH, 0, 1)) - 0.0025 * (Math.exp(-Math.pow((x - 0.085) / 0.008, 2)) + Math.exp(-Math.pow((x + 0.085) / 0.008, 2)) + Math.exp(-Math.pow((y - 0.168) / 0.008, 2)));
       const yb = (x: number): number => -Math.tan(LEAN) * zs(x, 0);
       const skin = vellum(ITEM_PAL.parchment, 7, 0.4);
       const FOLD = col(toneHex(ITEM_PAL.parchment, -0.12));
@@ -1553,7 +1624,7 @@ export const ITEMS: ItemSet = {
       const zp = zs(0, 0.022) + 0.005;
       for (const [sx, color] of [
         [-1, PAL.madder],
-        [1, PAL.saffron],
+        [1, toneHex(PAL.madder, -0.06)],
       ] as const) {
         g.cord([G.p(sx * 0.009, 0.024, zp), G.p(sx * 0.013, 0.006, zp + 0.012), [sx * 0.02, 0.006, 0.0], [sx * 0.022 + 0.006, 0.014, 0.036], B.p(sx * 0.007, 0, -0.058)], 0.0046, { color: g.tone(color, 0.03), bottomColor: toneHex(color, -0.08), materialType: MAT_HAIR, plumMask: 0.15, segs: 22 });
         g.cord([B.p(sx * 0.007, 0, 0.058), [0.012 + sx * 0.016, 0.007, 0.192], [0.012 + sx * 0.034, 0.006, 0.218]], (t) => 0.0046 * (1 + t * 0.7), { color: g.tone(color, 0.03), materialType: MAT_HAIR, plumMask: 0.15, segs: 10 });
@@ -1691,30 +1762,44 @@ export const ITEMS: ItemSet = {
   // A piece of the marble plan of the city: walls cut as lines, a portico as rows of dots, the curve of
   // the amphitheatre running off the broken edge, the old red paint still in the cuts.
   city_map_forma: {
-    view: { yaw: 0.4, pitch: 0.38 },
+    view: { yaw: 0.6, pitch: 0.34 },
     build: (g) => {
       const LEAN = 0.3;
-      const TH = 0.045;
-      const G = new Rig([0, 0, 0.045], [-LEAN, 0, 0]);
+      const TH = 0.07;
+      const G = new Rig([0, 0, 0.07], [-LEAN, 0, 0]);
+      // a fragment of the great wall plan: broken along stepped, uneven edges (never a clean cut), flat at its foot
       const outline = polyOutline(
         [
-          [-0.04, 0.37],
-          [0.09, 0.345],
-          [0.2, 0.26],
-          [0.236, 0.13],
+          [-0.24, 0.06],
+          [-0.215, 0.1],
+          [-0.235, 0.17],
+          [-0.19, 0.2],
+          [-0.21, 0.27],
+          [-0.15, 0.28],
+          [-0.12, 0.34],
+          [-0.07, 0.33],
+          [-0.02, 0.37],
+          [0.03, 0.34],
+          [0.1, 0.345],
+          [0.11, 0.3],
+          [0.17, 0.29],
+          [0.165, 0.235],
+          [0.2, 0.21],
+          [0.19, 0.15],
+          [0.225, 0.13],
+          [0.205, 0.07],
+          [0.23, 0.05],
           [0.2, 0],
-          [-0.19, 0],
-          [-0.236, 0.09],
-          [-0.2, 0.25],
-          [-0.12, 0.33],
+          [-0.2, 0],
         ],
-        (_x, y) => (y > 0.012 ? 0.02 : 0),
+        (_x, y) => (y > 0.012 ? 0.012 : 0),
         4
       );
-      const MARB = col(MARBLE_COOL);
-      const VEIN = col(MARBLE_VEIN);
+      const MARB = col("#8d897a");
+      const VEIN = col("#7d8386");
       const DIRT = col(ITEM_PAL.travertineDark);
-      const BREAK = col("#f0f0ea");
+      const BREAK = col("#5f5b50");
+      const LICHEN = col("#7b7d56");
       plate(g, G, [0, 0.17], outline, TH, TH, 60, 10, {
         color: MARBLE_COOL,
         materialType: MAT_EARTH,
@@ -1723,16 +1808,18 @@ export const ITEMS: ItemSet = {
           MARB.clone()
             .lerp(VEIN, smoothstep(0.52, 0.7, vnoise(p.x * 9 + p.y * 14, p.y * 4 - p.x * 5, 4)) * 0.6)
             .lerp(DIRT, (1 - smoothstep(0, 0.12, p.y)) * 0.45 + smoothstep(0.65, 0.95, vnoise(p.x * 6, p.y * 6, 9)) * 0.25)
-            .lerp(BREAK, smoothstep(0.9, 1, v) * (p.y > 0.012 ? 0.8 : 0)),
+            .lerp(VEIN, smoothstep(0.7, 0.82, vnoise(p.x * 60, p.y * 60, 12)) * 0.35)
+            .lerp(LICHEN, smoothstep(0.62, 0.8, vnoise(p.x * 14 + 5, p.y * 14, 21)) * 0.4)
+            .lerp(BREAK, smoothstep(0.8, 0.96, v) * (p.y > 0.012 ? 0.75 : 0)),
         crease: (_u, v) => (v > 0.92 ? 0.45 : 0),
       });
       const z = TH + 0.0005;
-      const RED = mixHex(PAL.madder, "#b08a7c", 0.2);
-      const line = (x0: number, y0: number, x1: number, y1: number, w = 0.0042): void => {
+      const RED = "#2b2823";
+      const line = (x0: number, y0: number, x1: number, y1: number, w = 0.0066): void => {
         // the paint has gone from some cuts and lingers in others
-        cut(g, G, x0, y0, x1, y1, z, w, g.rnd() < 0.2 ? mixHex(RED, MARBLE_VEIN, 0.6) : g.tone(RED, 0.04), MAT_EARTH);
+        cut(g, G, x0, y0, x1, y1, z, w, g.rnd() < 0.25 ? mixHex("#8a4a40", MARBLE_VEIN, 0.3) : g.tone(RED, 0.04), MAT_EARTH);
       };
-      const dot = (x: number, y: number): void => g.slab(0.008, 0.008, 0.0012, { color: g.tone(RED, 0.04), materialType: MAT_EARTH, pos: G.p(x, y, z), rot: G.rot, plumMask: 0.1 });
+      const dot = (x: number, y: number): void => g.slab(0.012, 0.012, 0.0014, { color: g.tone(RED, 0.04), materialType: MAT_EARTH, pos: G.p(x, y, z), rot: G.rot, plumMask: 0.1 });
       // the amphitheatre: four rings of its seating and the radial walls between them
       const cx = 0.262;
       const cy = 0.058;
@@ -1784,7 +1871,31 @@ export const ITEMS: ItemSet = {
         dot(x, 0.256);
         dot(x, 0.28);
       }
-      restBlock(g, 0.045, LEAN, 0.2, 0.15, 0.09, { color: ITEM_PAL.travertineDark, mat: MAT_EARTH });
+      // house plans: rows of little rooms cut as small rectangles beside the street
+      for (let i = 0; i < 6; i++) {
+        const x = -0.19 + i * 0.033;
+        const y = 0.014;
+        for (const [ax, ay, bx, by] of [[x, y, x + 0.026, y], [x, y + 0.017, x + 0.026, y + 0.017], [x, y, x, y + 0.017], [x + 0.026, y, x + 0.026, y + 0.017]] as const) line(ax, ay, bx, by, 0.0028);
+      }
+      // a few letters of the plan's labels, still red where the paint was never rubbed off
+      const LTR = mixHex("#8a3a30", "#a0584c", 0.2);
+      for (let k = 0; k < 4; k++) {
+        const lx = -0.09 + k * 0.022;
+        cut(g, G, lx, 0.302, lx, 0.318, z, 0.0034, LTR, MAT_EARTH);
+        if (k % 2 === 0) cut(g, G, lx, 0.318, lx + 0.011, 0.318, z, 0.0034, LTR, MAT_EARTH);
+        else cut(g, G, lx, 0.31, lx + 0.011, 0.31, z, 0.0034, LTR, MAT_EARTH);
+      }
+      // the clamp holes that hung it on a wall: square sockets, a rust-brown stain run down from each
+      for (const [hx, hy] of [[-0.1, 0.3], [0.13, 0.3]] as const) {
+        g.slab(0.014, 0.014, 0.0016, { color: ITEM_PAL.pitch, materialType: MAT_EARTH, pos: G.p(hx, hy, z), rot: G.rot, plumMask: 0.1 });
+      }
+      // the rough split back: low lumps of unworked stone
+      for (let i = 0; i < 16; i++) {
+        const bx = (g.rnd() - 0.5) * 0.3;
+        const by = 0.04 + g.rnd() * 0.22;
+        g.blob(G.p(bx, by, 0.003), [0.03 + g.rnd() * 0.03, 0.025 + g.rnd() * 0.03, 0.012], { color: g.tone("#7e7a6d", 0.05), materialType: MAT_EARTH, rot: G.rot, plumMask: 0.15, segs: 7 });
+      }
+      restBlock(g, 0.07, LEAN, 0.2, 0.15, 0.09, { color: ITEM_PAL.travertineDark, mat: MAT_EARTH });
       // chips at its foot
       for (const [x, zz, r] of [
         [0.17, 0.115, 0.017],
@@ -1806,9 +1917,9 @@ export const ITEMS: ItemSet = {
       const T = 0.014;
       const LEAN = 0.3;
       const G = new Rig([0, 0, 0.05], [-LEAN, 0, 0]);
-      const BRZ = col(mixHex(PAL.bronze, PAL.bronzeDark, 0.45));
-      const BRZ_B = col(PAL.bronze);
-      const BRZ_D = col(toneHex(PAL.bronzeDark, -0.05));
+      const BRZ = col(BRZ_UMBER);
+      const BRZ_B = col(BRZ_OCHRE);
+      const BRZ_D = col(BRZ_SHADE);
       const GREEN = col(VERDIGRIS_DEEP);
       const nails: readonly (readonly [number, number, boolean])[] = [
         [-0.204, 0.252, true],
@@ -1826,7 +1937,7 @@ export const ITEMS: ItemSet = {
           .lerp(BRZ_B, smoothstep(0.35, 0.8, vnoise(p.x * 7, p.y * 7, 5)) * 0.6)
           .lerp(BRZ_D, smoothstep(0.55, 0.9, vnoise(p.x * 5 + 3, p.y * 5, 2)) * 0.5)
           .lerp(GREEN, clamp(weep(p.x, p.y) + (1 - smoothstep(0, 0.05, p.y)) * 0.6 * vnoise(p.x * 20, 1, 3), 0, 0.85));
-      tabula(g, G, W, H, T, T, 32, 16, 0.004, { color: PAL.bronze, materialType: MAT_BRONZE, plumMask: 0.2, paint: skin, crease: (_u, _v, p) => -0.6 * clamp(weep(p.x, p.y), 0, 1) });
+      tabula(g, G, W, H, T, T, 32, 16, 0.004, { color: BRZ_UMBER, materialType: MAT_BRONZE, plumMask: 0.2, paint: skin, crease: (_u, _v, p) => -0.6 * clamp(weep(p.x, p.y), 0, 1) });
       // the gable
       const gable = polyOutline(
         [
@@ -1840,17 +1951,17 @@ export const ITEMS: ItemSet = {
       plate(g, G, [0, H + 0.03], gable, T, T, 30, 4, { color: PAL.bronze, materialType: MAT_BRONZE, plumMask: 0.2, paint: (_u, _v, p) => BRZ.clone().lerp(BRZ_B, vnoise(p.x * 7, p.y * 7, 8) * 0.5).lerp(GREEN, smoothstep(0.6, 0.9, vnoise(p.x * 9, p.y * 9, 6)) * 0.45) });
       const rake = Math.atan2(0.094, W / 2 + 0.008);
       for (const sx of [-1, 1] as const) {
-        g.box(0.268, 0.016, 0.009, 0.004, { color: g.tone(PAL.bronze, 0.03), topColor: PAL.bronzeBright, materialType: MAT_BRONZE, pos: G.p(sx * 0.126, H + 0.0395, T + 0.003), rot: G.r([0, 0, -sx * rake]), plumMask: 0.2, bevelBoost: 1.3 });
+        g.box(0.268, 0.016, 0.009, 0.004, { color: g.tone(BRZ_UMBER, 0.03), topColor: BRZ_OCHRE, materialType: MAT_BRONZE, pos: G.p(sx * 0.126, H + 0.0395, T + 0.003), rot: G.r([0, 0, -sx * rake]), plumMask: 0.2, bevelBoost: 1.3 });
       }
       g.rivet(G.p(0, H + 0.03, T), G.d(0, 0, 1), 0.019, { color: PAL.bronze, topColor: PAL.bronzeBright, materialType: MAT_BRONZE, plumMask: 0.15, height: 0.01 });
       g.ring(G.p(0, H + 0.03, T + 0.001), G.d(0, 0, 1), 0.026, 0.0035, { color: PAL.bronzeBright, materialType: MAT_BRONZE, plumMask: 0.15, sides: 5, segs: 16 });
       // the frame: a broad fillet and a bead inside it
       for (const ey of [-1, 1] as const) {
-        g.box(W + 0.014, 0.019, 0.01, 0.004, { color: g.tone(PAL.bronze, 0.03), topColor: PAL.bronzeBright, bottomColor: PAL.bronzeDark, materialType: MAT_BRONZE, pos: G.p(0, H / 2 + ey * (H / 2 - 0.0095), T + 0.003), rot: G.rot, plumMask: 0.2, bevelBoost: 1.3 });
+        g.box(W + 0.014, 0.019, 0.01, 0.004, { color: g.tone(BRZ_UMBER, 0.03), topColor: BRZ_OCHRE, bottomColor: PAL.bronzeDark, materialType: MAT_BRONZE, pos: G.p(0, H / 2 + ey * (H / 2 - 0.0095), T + 0.003), rot: G.rot, plumMask: 0.2, bevelBoost: 1.3 });
         g.rod(G.p(-W / 2 + 0.022, H / 2 + ey * (H / 2 - 0.0235), T + 0.002), G.p(W / 2 - 0.022, H / 2 + ey * (H / 2 - 0.0235), T + 0.002), 0.0042, 0.0042, { color: PAL.bronzeBright, materialType: MAT_BRONZE, plumMask: 0.15, sides: 5 });
       }
       for (const ex of [-1, 1] as const) {
-        g.box(0.019, H - 0.03, 0.01, 0.004, { color: g.tone(PAL.bronze, 0.03), topColor: PAL.bronzeBright, bottomColor: PAL.bronzeDark, materialType: MAT_BRONZE, pos: G.p(ex * (W / 2 - 0.0025), H / 2, T + 0.003), rot: G.rot, plumMask: 0.2, bevelBoost: 1.3 });
+        g.box(0.019, H - 0.03, 0.01, 0.004, { color: g.tone(BRZ_UMBER, 0.03), topColor: BRZ_OCHRE, bottomColor: PAL.bronzeDark, materialType: MAT_BRONZE, pos: G.p(ex * (W / 2 - 0.0025), H / 2, T + 0.003), rot: G.rot, plumMask: 0.2, bevelBoost: 1.3 });
         g.rod(G.p(ex * (W / 2 - 0.0165), 0.0235, T + 0.002), G.p(ex * (W / 2 - 0.0165), H - 0.0235, T + 0.002), 0.0042, 0.0042, { color: PAL.bronzeBright, materialType: MAT_BRONZE, plumMask: 0.15, sides: 5 });
       }
       // nails with rosette heads, and the hole one has dropped from
@@ -1870,7 +1981,7 @@ export const ITEMS: ItemSet = {
         }
       }
       // the heading, gilded, and the clauses
-      script(g, G, { x0: -0.15, x1: 0.15, top: 0.258, pitch: 0.02, lines: 1, h: 0.0115, z: T, color: (_i, k) => (k % 2 ? PAL.gilt : PAL.giltBright), mat: MAT_BRONZE, word: [0.02, 0.044, 0.012], ragged: 0, proud: 0.0006 });
+      capitals(g, G, -0.16, 0.16, 0.256, 0.024, T, mixHex(BRZ_OCHRE, BRZ_UMBER, 0.25), MAT_BRONZE);
       script(g, G, {
         x0: -0.214,
         x1: 0.214,
@@ -1879,7 +1990,7 @@ export const ITEMS: ItemSet = {
         lines: 10,
         h: 0.0046,
         z: T,
-        color: (i, k) => ((i * 3 + k) % 4 === 0 ? VERDIGRIS_DEEP : VERDIGRIS),
+        color: (i, k) => ((i * 3 + k) % 4 === 0 ? mixHex(VERDIGRIS_DEEP, BRZ_SHADE, 0.45) : mixHex(VERDIGRIS, BRZ_UMBER, 0.5)),
         mat: MAT_EARTH,
         word: [0.008, 0.024, 0.006],
         left: (_i, y) => (Math.abs(y - 0.048) < 0.02 ? -0.18 : -0.214),

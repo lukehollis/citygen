@@ -16,17 +16,23 @@ import {
   MAT_BRONZE,
   MAT_HAIR,
   MAT_LEATHER,
+  MAT_METAL,
+  MAT_ORGANIC,
   MAT_TEXTILE,
   orb,
   PAL,
+  ringNoise,
   smoothstep,
   toneHex,
+  turned,
   vnoise,
   type GearSculptor,
   type ItemSet,
   type PatchSpec,
   type V3,
 } from "./itemKit";
+
+import { JEWELS } from "./clothingJewels";
 
 const TAU = Math.PI * 2;
 
@@ -60,6 +66,10 @@ const C = {
   ermine: "#e6dfd0",
   ermineShade: "#bdb39f",
   // the inside of a garment nobody is wearing
+  // madder as the stripes of a worn tunic have it: quiet, brown at the edge
+  madderQ: "#733f37",
+  madderQD: "#52282a",
+  madderQB: "#9a5646",
   hollow: "#3a2c28",
   goldShade: "#94783a",
 } as const;
@@ -178,11 +188,6 @@ function wrapPoint(tab: readonly (readonly number[])[], th: number, y: number, d
   ringPoint(th, along(tab, y, 1), along(tab, y, 2), sq, _ring);
   out.set(_ring.x + _ring.nx * d, y, _ring.z + _ring.nz * d);
 }
-function wrapV3(tab: readonly (readonly number[])[], th: number, y: number, d: number): V3 {
-  const p = new THREE.Vector3();
-  wrapPoint(tab, th, y, d, p);
-  return [p.x, p.y, p.z];
-}
 
 /** A hanging fold in section: 1 on its rounded crown, 0 in the pinched valley between two folds. */
 const pipe = (x: number): number => Math.pow(0.5 + 0.5 * Math.cos(x), 0.6);
@@ -298,6 +303,8 @@ function sleeveSurf(side: 1 | -1, o: SleeveSpec): Surf {
 const sleeveRidge = (a: number, v: number): number => pipe(a * 4 + 0.8 + v * 2.2);
 
 export const ITEMS: ItemSet = {
+  // brooches, ring, amulet, hairpins, necklace, earrings, mirror, badge: modelled in ./clothingJewels
+  ...JEWELS,
   // The everyday tunic: two widths of undyed wool sewn at the shoulders and down the sides, so wide that
   // it falls off the shoulders as sleeves; two madder stripes woven in from shoulder to hem; hitched up
   // through a belt so the cloth blouses over it.
@@ -349,14 +356,14 @@ export const ITEMS: ItemSet = {
       for (const back of [false, true]) {
         for (const sx of [-1, 1] as const) {
           const band: Surf = (a, v, out) => body(clavusTh(sx * 0.054 + (back ? -a : a), v, back), v, out);
-          const tone = col(g.tone(PAL.madder, 0.03));
+          const tone = col(g.tone(C.madderQ, 0.03));
           lay(g, band, -0.011, 0.011, 0.004, 0.965, 2, 50, {
-            color: PAL.madder,
+            color: C.madderQ,
             off: 0.0012,
             thickness: 0.0024,
             edgeBevel: 0.3,
             edgeWidth: 0.02,
-            paint: (_a2, v, p) => tone.clone().lerp(col(PAL.madderDark), smoothstep(0.7, 0.1, ridge(clavusTh(sx * 0.054, v, back), v)) * 0.75 + vnoise(p.x * 30, p.y * 30, 9) * 0.2 + smoothstep(0.1, 0, v) * 0.3),
+            paint: (_a2, v, p) => tone.clone().lerp(col(C.madderQD), smoothstep(0.7, 0.1, ridge(clavusTh(sx * 0.054, v, back), v)) * 0.75 + vnoise(p.x * 30, p.y * 30, 9) * 0.2 + smoothstep(0.1, 0, v) * 0.3),
           });
         }
       }
@@ -561,6 +568,709 @@ export const ITEMS: ItemSet = {
       lay(g, fall, 0, 1, 0, 1, 22, 14, { color: C.togaWhite, thickness: 0.005, innerColor: C.togaDeep, edgeWidth: 0.05, edgeBevel: 0.5, paint: (a, v, p) => toga(backRidge(a, v), p), crease: (a, v) => -0.22 * (1 - backRidge(a, v)) });
       lay(g, fall, 0.86, 1, 0, 1, 2, 14, { color: ITEM_PAL.tyrianPurple, off: 0.0014, thickness: 0.0026, edgeBevel: 0.35, edgeWidth: 0.05, paint: (a, v, p) => purple(backRidge(a, v) * 0.6 + 0.4, p) });
       lay(g, fall, 0, 0.86, 0, 0.075, 18, 1, { color: ITEM_PAL.tyrianPurple, off: 0.0014, thickness: 0.0026, edgeBevel: 0.35, edgeWidth: 0.1, paint: (a, v, p) => purple(backRidge(a, v) * 0.6 + 0.4, p) });
+    },
+  },
+  // A matron's stola: a long gown of saffron wool pleated from the breast to the foot, girdled high, with
+  // the madder instita sewn round the hem and a short linen tunic showing at the shoulders; over it the
+  // indigo palla, a mantle thrown across the back and brought forward in a swag from the left shoulder.
+  matron_stola: {
+    view: { yaw: 0.3, pitch: 0.14 },
+    build: (g) => {
+      const rows = [
+        [0.0, 0.014, 0.15, 0.105],
+        [0.18, 0.09, 0.138, 0.096],
+        [0.42, 0.22, 0.122, 0.084],
+        [0.62, 0.33, 0.117, 0.078],
+        [0.74, 0.385, 0.126, 0.074],
+        [0.9, 0.44, 0.124, 0.066],
+        [0.96, 0.462, 0.09, 0.048],
+        [1.0, 0.472, 0.064, 0.038],
+      ];
+      const tab = rows.map((r) => [r[1], r[2], r[3]]);
+      const STOLA_TOP = 0.865;
+      const stola = cloth("#867849", "#5f5032", "#41361d", 11);
+      const linen = cloth(C.linenWhite, "#b7ad98", "#948a76", 6);
+      const indigo = cloth(C.indigo, C.indigoDeep, "#1e2b3b", 21);
+      const pleat = (th: number, v: number): number => pipe(th * 19 + 0.7 * Math.sin(th * 3 + v * 2) + v * 0.8);
+      const pleatAmt = (v: number): number => (1 - smoothstep(0.7, 0.9, v) * 0.7) * (0.55 + 0.45 * (1 - v));
+      const body = bodySurf(rows, (th, v) => pleatAmt(v) * 0.013 * (pleat(th, v) - 0.5), { drop: (th, v) => -0.008 * Math.cos(th * 3 + 0.4) * smoothstep(0.2, 0, v) });
+      lay(g, body, 0, TAU, 0, 1, 60, 28, {
+        color: "#867849",
+        closeU: true,
+        edgeWidth: 0.02,
+        paint: (th, v, p) => (v > STOLA_TOP ? linen(0.8 - 0.3 * Math.abs(Math.sin(th)), p) : stola(lerp(0.85, pleat(th, v), pleatAmt(v)), p, lean((a, vv) => pleat(a, vv), th, v)).lerp(col("#8d8372"), smoothstep(0.06, 0, v) * 0.35)),
+        crease: (th, v) => -0.22 * (1 - pleat(th, v)) * pleatAmt(v),
+      });
+      lining(g, body, 0, TAU, 0.86, 1, 28, 4, C.hollow);
+      lining(g, body, 0, TAU, 0, 0.1, 60, 2, C.togaDeep);
+      // the neck, bound with a roll of linen
+      const neck: V3[] = [];
+      for (let i = 0; i < 16; i++) neck.push(surfPoint(body, (i / 16) * TAU, 1, 0.0005));
+      roll(g, neck, () => 0.005, { color: C.linenWhite, closed: true, segs: 32, sides: 5 });
+      // the top edge of the stola: a madder binding, with its stitches
+      const edge: V3[] = [];
+      for (let i = 0; i < 24; i++) edge.push(surfPoint(body, (i / 24) * TAU, STOLA_TOP, 0.0042));
+      roll(g, edge, () => 0.0058, { color: C.madderQ, closed: true, segs: 32, sides: 5, paint: (t, a, p) => col(C.madderQ).lerp(col(C.madderQD), 0.3 * Math.sin(t * 90) * 0.5 + 0.25 * vnoise(p.x * 40, p.z * 40, 3)) });
+      // the instita: a madder flounce round the hem, between two saffron cords of its own
+      lay(g, body, 0, TAU, 0.0, 0.12, 60, 4, {
+        color: C.madderQ,
+        closeU: true,
+        off: 0.0014,
+        thickness: 0.0026,
+        edgeBevel: 0.3,
+        edgeWidth: 0.03,
+        paint: (th, v, p) => col(C.madderQ).lerp(col(C.madderQD), smoothstep(0.7, 0.1, pleat(th, v * 0.5)) * 0.7 + vnoise(p.x * 24, p.z * 24, 4) * 0.2 + smoothstep(0.05, 0, v) * 0.25),
+        crease: (th, v) => -0.18 * (1 - pleat(th, v * 0.5)),
+      });
+      for (const [v0, v1] of [
+        [0.04, 0.052],
+        [0.092, 0.104],
+      ]) lay(g, body, 0, TAU, v0, v1, 60, 1, { color: C.saffronPale, closeU: true, off: 0.0029, thickness: 0.002, edgeBevel: 0.3 });
+      // the high girdle under the breast: a madder cord, knotted at the front with two ends hanging
+      const gv = 0.69;
+      const gp: V3[] = [];
+      for (let i = 0; i < 28; i++) gp.push(surfPoint(body, (i / 28) * TAU + 0.15, gv, 0.007));
+      roll(g, gp, () => 0.0075, { color: C.madderQ, closed: true, segs: 40, sides: 5, paint: (t, a, p) => col(C.madderQ).lerp(col(C.madderQD), 0.5 * Math.max(0, Math.sin(a * 2 + t * 160)) + 0.25 * vnoise(p.x * 30, p.z * 30, 2)) });
+      const kp = surfPoint(body, 0.15, gv, 0.013);
+      g.blob(kp, [0.011, 0.01, 0.009], { color: C.madderQB, materialType: MAT_TEXTILE, plumMask: 0.2, segs: 8 });
+      for (const k of [-1, 1]) {
+        g.cord([[kp[0], kp[1] - 0.004, kp[2]], [kp[0] + k * 0.014, kp[1] - 0.04, kp[2] + 0.01], [kp[0] + k * 0.02, kp[1] - 0.09, kp[2] + 0.014]], 0.0035, { color: C.madderQ, materialType: MAT_HAIR, plumMask: 0.2, sides: 5 });
+        g.blob([kp[0] + k * 0.02, kp[1] - 0.098, kp[2] + 0.014], [0.0055, 0.011, 0.0055], { color: C.saffronPale, materialType: MAT_HAIR, plumMask: 0.2, segs: 6 });
+      }
+      // the tunic's short linen sleeves
+      for (const sx of [-1, 1] as const) {
+        const sl = sleeveSurf(sx, { shoulder: [0.114, 0.452], len: 0.1, slope: 0.85, rv: 0.04, rd: 0.05 });
+        lay(g, sl, 0, TAU, 0, 1, 20, 8, {
+          color: C.linenWhite,
+          closeU: true,
+          edgeWidth: 0.1,
+          paint: (a, v, p) => linen(lerp(0.85, sleeveRidge(a, v), smoothstep(0.05, 0.6, v)), p).lerp(col("#948a76"), Math.max(0, -Math.cos(a)) * 0.5),
+        });
+        lining(g, sl, 0, TAU, 0.45, 1, 20, 3, C.hollow);
+        lay(g, sl, 0, TAU, 0.9, 1, 20, 1, { color: C.madderQ, closeU: true, off: 0.0014, thickness: 0.0026, edgeBevel: 0.3 });
+      }
+      // --- the palla: indigo wool, three sheets of it ---
+      const pRidge = (a: number, v: number): number => pipe(a * 9 + v * 2.5 + 0.3);
+      const mantle: Surf = (a, v, out) => {
+        const th = lerp(0.9, TAU - 0.9, a);
+        const hem = 0.14 + 0.2 * Math.pow(Math.abs(2 * a - 1), 1.6);
+        wrapPoint(tab, th, lerp(0.462, hem, v), 0.012 + 0.024 * smoothstep(0.1, 0.7, v) * (0.4 + 0.6 * Math.sin(Math.PI * a)) + 0.008 * (pRidge(a, v) - 0.5) * v, out);
+      };
+      const pallaLay = (s: Surf, nu: number, nv: number, rid: (a: number, v: number) => number, amt = 1): void =>
+        lay(g, s, 0, 1, 0, 1, nu, nv, { color: C.indigo, thickness: 0.006, innerColor: C.indigoDeep, edgeWidth: 0.04, edgeBevel: 0.5, paint: (a, v, p) => indigo(lerp(0.85, rid(a, v), amt), p, lean(rid, a, v)), crease: (a, v) => -0.22 * (1 - rid(a, v)) * amt });
+      pallaLay(mantle, 34, 8, pRidge, 0.8);
+      const swagRidge = (a: number, v: number): number => pipe(v * 13 + a * 2 + 0.4);
+      const swag: Surf = (a, v, out) => {
+        const w = 0.11 + 0.045 * Math.sin(Math.PI * a);
+        const y = lerp(0.452, 0.3, a) - w * v - 0.035 * Math.sin(Math.PI * a);
+        wrapPoint(tab, lerp(0.85, -1.15, a), y, 0.017 + 0.022 * Math.sin(Math.PI * a) * (1 - v * 0.5) + 0.011 * (swagRidge(a, v) - 0.5), out);
+      };
+      pallaLay(swag, 30, 8, swagRidge);
+      const tailRidge = (a: number, v: number): number => pipe(a * 12 + v * 1.3 + 0.8);
+      const tail: Surf = (a, v, out) => wrapPoint(tab, lerp(0.74, 1.36, a), lerp(0.455, 0.1, v), 0.019 + 0.012 * (tailRidge(a, v) - 0.5) + 0.01 * v, out);
+      pallaLay(tail, 14, 10, tailRidge);
+      // woven end-stripes and a fringe on the hanging end
+      for (const [v0, v1, c] of [
+        [0.88, 0.915, C.saffronPale],
+        [0.935, 0.955, C.madderQ],
+      ] as const) lay(g, tail, 0, 1, v0, v1, 18, 1, { color: c, off: 0.0014, thickness: 0.0022, edgeBevel: 0.3 });
+      for (let i = 0; i <= 11; i++) {
+        const q = surfPoint(tail, i / 11, 1, 0.001);
+        g.slab(0.004, 0.017, 0.004, { color: g.tone(C.indigoLight, 0.04), materialType: MAT_HAIR, pos: [q[0], q[1] - 0.007, q[2]], rot: [0.05 * Math.sin(i * 2), 0, 0.12 * Math.sin(i * 3.1)], plumMask: 0.15 });
+      }
+      // the brooch that holds the palla at the shoulder
+      const bp = surfPoint(swag, 0.02, 0.12, 0.006);
+      g.ring(bp, [0, 0, 1], 0.012, 0.0028, { color: PAL.gilt, materialType: MAT_BRONZE, plumMask: 0.1 });
+      g.blob([bp[0], bp[1], bp[2] + 0.002], [0.006, 0.006, 0.003], { color: PAL.giltBright, materialType: MAT_BRONZE, plumMask: 0.1, segs: 7 });
+    },
+  },
+
+  // The sagum: a thick oblong of coarse brick-red wool worn by the soldier and the traveller, the front
+  // edges brought together and pinned at the right shoulder, the right arm left free; fringed at the
+  // hem, rain-dark at the shoulders, and mud-grey at the foot.
+  sagum_cloak: {
+    view: { yaw: 0.4, pitch: 0.14 },
+    build: (g) => {
+      const rows = [
+        [0.0, 0.034, 0.205, 0.165],
+        [0.3, 0.125, 0.172, 0.135],
+        [0.6, 0.27, 0.15, 0.108],
+        [0.85, 0.4, 0.142, 0.092],
+        [0.95, 0.452, 0.106, 0.064],
+        [1.0, 0.468, 0.074, 0.048],
+      ];
+      const wool = cloth("#62413a", "#472e29", "#322320", 31);
+      const ridge = (th: number, v: number): number => pipe(th * 2.7 + 1.2 * Math.sin(th * 1.3 + 0.5) + 0.3 * Math.sin(th * 2 + 2.0 * v));
+      const amt = (v: number): number => lerp(0.55, 1, smoothstep(0.9, 0.05, v));
+      const lo = (v: number): number => lerp(-0.85, -1.5, smoothstep(0.55, 0.93, v));
+      const hi = (v: number): number => TAU - lerp(2.3, 1.62, smoothstep(0.55, 0.93, v));
+      const bodyAll = bodySurf(rows, (th, v) => amt(v) * 0.075 * (ridge(th, v) - 0.5) + 0.012 * bell(angTo(th, -1.2), 0.45) * smoothstep(0.1, 0.6, v), {
+        drop: (th, v) => -0.012 * Math.cos(th * 2 + 0.9) * smoothstep(0.2, 0, v) - 0.03 * bell(angTo(th, -1.35), 0.35) * smoothstep(0.7, 0, v),
+      });
+      const cape: Surf = (a, v, out) => bodyAll(lerp(lo(v), hi(v), a), v, out);
+      const thOf = (a: number, v: number): number => lerp(lo(v), hi(v), a);
+      lay(g, cape, 0, 1, 0, 1, 54, 26, {
+        color: "#62413a",
+        thickness: 0.008,
+        innerColor: "#4a271e",
+        edgeWidth: 0.02,
+        edgeBevel: 0.5,
+        paint: (a, v, p) => {
+          const th = thOf(a, v);
+          const c = wool(lerp(0.85, ridge(th, v), amt(v)), p, lean((x, y) => ridge(thOf(x, y) , y), a, v, 0.01));
+          // the nap: coarse fibres, lighter on the crowns
+          c.lerp(col("#8a5846"), 0.18 * smoothstep(0.55, 0.9, vnoise(p.x * 80 + p.z * 40, p.y * 80, 8)));
+          // rain-dark across the shoulders with a tide-line, mud at the foot
+          c.lerp(col("#3d2018"), smoothstep(0.84, 0.92, v) * smoothstep(0.45, 0.8, vnoise(p.x * 12, p.z * 12, 3)) * 0.6);
+          c.lerp(col("#7a6d5a"), smoothstep(0.1, 0.0, v) * (0.35 + 0.35 * vnoise(p.x * 40, p.z * 40, 7)));
+          return c;
+        },
+        crease: (a, v) => -0.24 * (1 - ridge(thOf(a, v), v)) * amt(v),
+      });
+      // the left front edge, thrown over the chest and held at the shoulder: a second thickness of cloth
+      const ovRidge = (a: number, w: number): number => pipe(a * 7 + w * 2.2 + 0.4);
+      const over: Surf = (a, w, out) => {
+        const th = lerp(-0.5, 1.35, a);
+        const v = lerp(0.975, 0.3 + 0.38 * a, w);
+        bodyAll(th, v, out);
+        const k = 1.1 + 0.07 * Math.sin(Math.PI * w) + 0.025 * (ovRidge(a, w) - 0.5);
+        out.x *= k;
+        out.z *= k;
+        out.y -= 0.02 * Math.sin(Math.PI * a) * w;
+      };
+      lay(g, over, 0, 1, 0, 1, 30, 14, {
+        color: "#62413a",
+        thickness: 0.008,
+        innerColor: "#4a271e",
+        edgeWidth: 0.04,
+        edgeBevel: 0.5,
+        paint: (a, w, p) => wool(lerp(0.85, ovRidge(a, w), 0.9), p, lean(ovRidge, a, w, 0.02)).lerp(col("#8a5846"), 0.15 * smoothstep(0.55, 0.9, vnoise(p.x * 80 + p.z * 40, p.y * 80, 8))),
+        crease: (a, w) => -0.26 * (1 - ovRidge(a, w)),
+      });
+      lay(g, over, 0, 1, 0.94, 1, 30, 1, { color: "#35231f", off: 0.0014, thickness: 0.003, edgeBevel: 0.3 });
+      // the weighted hem: a rolled hem with lead weights sewn into it
+      const hemPts: V3[] = [];
+      for (let i = 0; i <= 16; i++) hemPts.push(surfPoint(cape, i / 16, 0.012, 0.003));
+      roll(g, hemPts, () => 0.0085, { color: "#40291f", sides: 6, segs: 32 });
+      for (let i = 0; i < 6; i++) {
+        const q = surfPoint(cape, 0.1 + i * 0.16, 0.012, 0.012);
+        g.blob(q, [0.007, 0.006, 0.006], { color: PAL.lead, materialType: MAT_METAL, plumMask: 0.1, segs: 6 });
+      }
+      // the hem: a darker woven selvedge, with the fringe of the cut warp ends
+      lay(g, cape, 0, 1, 0, 0.03, 70, 1, { color: "#472e29", off: 0.0012, thickness: 0.003, edgeBevel: 0.3 });
+      for (let i = 0; i <= 44; i++) {
+        const a = i / 44;
+        const q = surfPoint(cape, a, 0, 0.001);
+        const sway = 0.1 * Math.sin(i * 2.3 + 1);
+        g.slab(0.0045, 0.018, 0.0045, { color: g.tone("#5e382c", 0.05), materialType: MAT_HAIR, pos: [q[0], q[1] - 0.005, q[2]], rot: [0.08 * Math.sin(i * 1.7), 0, sway], plumMask: 0.15 });
+      }
+      // the woven border: a dark band and a pale line above the hem
+      lay(g, cape, 0, 1, 0.075, 0.1, 70, 1, { color: "#35231f", off: 0.0014, thickness: 0.0025, edgeBevel: 0.3 });
+      lay(g, cape, 0, 1, 0.115, 0.126, 70, 1, { color: "#9b8566", off: 0.0014, thickness: 0.0025, edgeBevel: 0.3 });
+      // the free front edge on the right: a woven selvedge band down it
+      for (const [a0, a1] of [
+        [0, 0.014],
+        [0.986, 1],
+      ]) lay(g, cape, a0, a1, 0.03, 1, 1, 30, { color: "#472e29", off: 0.0012, thickness: 0.003, edgeBevel: 0.3, edgeWidth: 0.2 });
+      // the fibula at the right shoulder: a bronze disc brooch with its pin, pinning the two edges
+      const fp = surfPoint(cape, 0.0, 0.93, 0.012);
+      const fq = surfPoint(cape, 1.0, 0.93, 0.012);
+      const m: V3 = [(fp[0] + fq[0]) / 2, (fp[1] + fq[1]) / 2, (fp[2] + fq[2]) / 2 + 0.012];
+      g.ring(m, [0.3, 0, 1], 0.032, 0.0062, { color: PAL.bronze, topColor: PAL.bronzeBright, materialType: MAT_BRONZE, plumMask: 0.1, segs: 18 });
+      g.ring(m, [0.3, 0, 1], 0.014, 0.0045, { color: PAL.bronzeDark, materialType: MAT_BRONZE, plumMask: 0.1, segs: 12 });
+      g.blob([m[0], m[1], m[2] + 0.004], [0.011, 0.011, 0.006], { color: PAL.bronzeBright, materialType: MAT_BRONZE, plumMask: 0.1, segs: 8 });
+      g.rod([m[0] - 0.04, m[1] + 0.003, m[2] + 0.002], [m[0] + 0.048, m[1] - 0.003, m[2] + 0.006], 0.004, 0.002, { color: PAL.bronzeDark, materialType: MAT_BRONZE, plumMask: 0.1, sides: 5 });
+      // a patch sewn over a tear, the stitches round it
+      lay(g, cape, 0.66, 0.78, 0.2, 0.31, 3, 3, { color: "#8a5a40", off: 0.0016, thickness: 0.003, edgeBevel: 0.5, edgeWidth: 0.2 });
+      const pr: V3[] = [];
+      for (let i = 0; i <= 24; i++) {
+        const t = (i / 24) * 4;
+        const a = t < 1 ? 0.66 + 0.12 * t : t < 2 ? 0.78 : t < 3 ? 0.78 - 0.12 * (t - 2) : 0.66;
+        const v = t < 1 ? 0.31 : t < 2 ? 0.31 - 0.11 * (t - 1) : t < 3 ? 0.2 : 0.2 + 0.11 * (t - 3);
+        pr.push(surfPoint(cape, a, v, 0.0045));
+      }
+      stitches(g, pr, 0.003, "#2e1a14");
+    },
+  },
+
+  // The cucullus: a fulled brown capelet that ends at the elbow, with a pointed hood that falls back
+  // from the face, a horn toggle and a loop at the throat; the hem is dark with mud and the shoulders
+  // are rain-darkened.
+  cucullus_hood: {
+    view: { yaw: 0.62, pitch: 0.14 },
+    build: (g) => {
+      const rows = [
+        [0.0, 0.014, 0.225, 0.175],
+        [0.5, 0.06, 0.185, 0.145],
+        [0.85, 0.1, 0.125, 0.105],
+        [1.0, 0.115, 0.09, 0.078],
+      ];
+      const wool = cloth(C.cucullus, "#5d4a38", C.cucullusDeep, 41);
+      const ridge = (th: number, v: number): number => pipe(th * 3.4 + 1.3 * Math.sin(th * 1.5 + 0.7) + v * 1.2);
+      const amt = (v: number): number => lerp(0.35, 1, smoothstep(0.85, 0.05, v));
+      const bodyAll = bodySurf(rows, (th, v) => amt(v) * 0.07 * (ridge(th, v) - 0.5), { drop: (th, v) => -0.01 * Math.cos(th * 2 + 0.9) * smoothstep(0.2, 0, v) });
+      const GAP = 0.012;
+      const cape: Surf = (a, v, out) => bodyAll(lerp(GAP, TAU - GAP, a), v, out);
+      const woolPaint = (rid: (a: number, v: number) => number, hemMud: boolean) => (a: number, v: number, p: THREE.Vector3): THREE.Color => {
+        const c = wool(lerp(0.85, rid(a, v), hemMud ? amt(v) : 0.8), p, lean(rid, a, v, 0.01));
+        c.lerp(col(C.cucullusLight), 0.2 * smoothstep(0.55, 0.9, vnoise(p.x * 90 + p.z * 40, p.y * 90, 8)));
+        if (hemMud) {
+          c.lerp(col("#3a2d22"), smoothstep(0.82, 0.9, v) * smoothstep(0.4, 0.8, vnoise(p.x * 14, p.z * 14, 3)) * 0.55);
+          c.lerp(col("#6a5c48"), smoothstep(0.12, 0, v) * (0.4 + 0.3 * vnoise(p.x * 40, p.z * 40, 7)));
+        }
+        return c;
+      };
+      lay(g, cape, 0, 1, 0, 1, 52, 22, { color: C.cucullus, thickness: 0.008, innerColor: "#4a3a2c", edgeWidth: 0.02, edgeBevel: 0.5, paint: woolPaint(ridge, true), crease: (a, v) => -0.22 * (1 - ridge(a, v)) * amt(v) });
+      lay(g, cape, 0, 1, 0, 0.03, 64, 1, { color: C.cucullusDeep, off: 0.0012, thickness: 0.003, edgeBevel: 0.3 });
+      // the two front edges are bound
+      for (const [a0, a1] of [
+        [0, 0.012],
+        [0.988, 1],
+      ]) lay(g, cape, a0, a1, 0.03, 1, 1, 26, { color: C.cucullusDeep, off: 0.0012, thickness: 0.003, edgeBevel: 0.3, edgeWidth: 0.2 });
+      // --- the hood: a long cone of cloth, open at the face, its point fallen back ---
+      const HG = 0.74;
+      const hRidge = (a: number, v: number): number => pipe(a * 7 + v * 3.2 + 0.5);
+      const hood: Surf = (a, v, out) => {
+        const th = lerp(HG, TAU - HG, a);
+        const t = clamp(v, 0, 1);
+        const s = Math.pow(Math.max(0, 1 - Math.pow(t, 2.4)), 0.5);
+        const d = 1 + 0.07 * (hRidge(a, v) - 0.5) * (1 - t * 0.6);
+        const y = 0.1 + 0.3 * Math.pow(t, 1.05);
+        out.set(Math.sin(th) * 0.118 * s * d, y, Math.cos(th) * 0.105 * s * d - 0.012 - 0.13 * Math.pow(t, 3.0));
+      };
+      lay(g, hood, 0, 1, 0, 1, 40, 24, { color: C.cucullus, thickness: 0.008, innerColor: "#7b6650", edgeWidth: 0.02, edgeBevel: 0.5, paint: woolPaint(hRidge, false), crease: (a, v) => -0.22 * (1 - hRidge(a, v)) });
+      lining(g, hood, 0, 1, 0, 0.92, 40, 14, "#7b6650", false);
+      // the face opening: a rolled, stitched edge
+      for (const a of [0, 1]) {
+        const pts: V3[] = [];
+        for (let i = 0; i <= 12; i++) pts.push(surfPoint(hood, a, (i / 12) * 0.93, 0.0));
+        roll(g, pts, (t) => 0.015 * (1 - 0.55 * t), { color: toneHex(C.cucullus, 0.05), sides: 7, segs: 24 });
+      }
+      // the point: the tip of the cloth, drawn out and flicked up and back
+      const ap = surfPoint(hood, 0.5, 0.93, 0);
+      g.rod([ap[0], ap[1], ap[2]], [ap[0], ap[1] + 0.06, ap[2] - 0.075], 0.016, 0.0025, { color: C.cucullus, materialType: MAT_TEXTILE, plumMask: 0.2, sides: 7 });
+      // the seam up the back of the hood, whipped
+      const sp: V3[] = [];
+      for (let i = 0; i <= 22; i++) sp.push(surfPoint(hood, 0.5 + 0.012 * (i % 2 ? 1 : -1), 0.02 + (i / 22) * 0.78, 0.0025));
+      stitches(g, sp, 0.003, C.cucullusDeep);
+      // a horn toggle and its cord loop at the throat
+      const tp = surfPoint(cape, 0.02, 0.84, 0.008);
+      g.blob(tp, [0.011, 0.011, 0.017], { color: PAL.bone, materialType: MAT_ORGANIC, plumMask: 0.15, segs: 8, rot: [0, 0, 0.4] });
+      g.rod([tp[0] - 0.008, tp[1] + 0.001, tp[2] + 0.002], [tp[0] + 0.008, tp[1] - 0.001, tp[2] + 0.002], 0.0035, 0.0035, { color: PAL.boneShade, materialType: MAT_ORGANIC, plumMask: 0.15, sides: 6 });
+      const lp = surfPoint(cape, 0.98, 0.84, 0.006);
+      g.ring([lp[0], lp[1], lp[2] + 0.004], [0, 0, 1], 0.014, 0.0034, { color: C.cucullusDeep, materialType: MAT_HAIR, plumMask: 0.2, segs: 10 });
+    },
+  },
+
+  // Calcei patricii: a pair of high shoes of crimson hide, the ankle cuff laced round with black thongs,
+  // an ivory crescent (the lunula) at each ankle, the soles welted and stitched.
+  leather_calcei: {
+    view: { yaw: 0.5, pitch: 0.55 },
+    build: (g) => {
+      const RED = "#692e2a";
+      const REDD = "#431d1d";
+      const BLACK = "#2a211e";
+      const L = 0.245;
+      const X0 = -0.115;
+      const SOLE = 0.013;
+      const sOf = (th: number): number => 0.5 + 0.5 * Math.cos(th);
+      const halfW = (s: number): number => 0.056 * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(clamp(s, 0, 1), 0.82))), 0.52) * (1 - 0.18 * s);
+      const topH = (s: number): number => 0.034 + 0.034 * Math.pow(Math.max(0, 1 - s), 1.0) + 0.02 * bell(s - 0.58, 0.2);
+      const shoe = (ox: number, oz: number, yaw: number, seed: number, tilt = 0, nails = false): void => {
+        const cy = Math.cos(yaw);
+        const sy = Math.sin(yaw);
+        const cr = Math.cos(tilt);
+        const sr = Math.sin(tilt);
+        const WZ = 0.062;
+        const T = (x: number, y: number, z: number, out: THREE.Vector3): void => {
+          const zz = z + WZ;
+          const yy = y * cr + zz * sr;
+          const zr = zz * cr - y * sr - WZ;
+          out.set(ox + x * cy + zr * sy, yy, oz - x * sy + zr * cy);
+        };
+        const TV = (x: number, y: number, z: number): V3 => {
+          const o = new THREE.Vector3();
+          T(x, y, z, o);
+          return [o.x, o.y, o.z];
+        };
+        // the sole and its welt: a plate of darker hide, a little proud of the upper
+        g.patch(
+          40,
+          2,
+          (u, v, out) => {
+            const th = u * TAU;
+            const s = sOf(th);
+            T(X0 + L * s, lerp(0.0, SOLE, v), Math.sign(Math.sin(th)) * halfW(s) * 1.07, out);
+          },
+          { color: "#3b2a22", closeU: true, flip: true, materialType: MAT_LEATHER, plumMask: 0.25, edgeBevel: 0.4, paint: (u, v) => col("#3b2a22").lerp(col("#6b5b48"), smoothstep(0.5, 1, v) * 0.5) }
+        );
+        // the upper: one loft from heel to toe. Over the toe it arches closed; toward the heel the top folds
+        // inward and down to the insole, so the quarters stand up round the ankle as an open trough.
+        const rimH = (s: number): number => 0.03 + 0.046 * smoothstep(0.62, 0.08, s);
+        const TR: readonly (readonly [number, number])[] = [
+          [1, 0],
+          [1.03, 0.55],
+          [0.98, 1],
+          [0.7, 0.66],
+          [0.24, 0.1],
+          [-0.24, 0.1],
+          [-0.7, 0.66],
+          [-0.98, 1],
+          [-1.03, 0.55],
+          [-1, 0],
+        ];
+        const wrinkle = (s: number): number => Math.max(0, Math.sin(s * 40 + seed)) * smoothstep(0.5, 0.62, s) * smoothstep(0.85, 0.7, s);
+        const anchor = (k: number, s: number, o: number, out: [number, number]): void => {
+          const ph = (k * Math.PI) / 9;
+          const w = halfW(s);
+          const h = topH(s);
+          out[0] = lerp(Math.cos(ph), TR[k][0], o) * w;
+          out[1] = lerp(h * Math.pow(Math.max(0, Math.sin(ph)), 0.7), TR[k][1] * rimH(s), o);
+        };
+        const A: [number, number] = [0, 0];
+        const B: [number, number] = [0, 0];
+        const C0: [number, number] = [0, 0];
+        const D: [number, number] = [0, 0];
+        g.patch(
+          36,
+          22,
+          (u, v, out) => {
+            const s = clamp(v, 0, 1);
+            const o = smoothstep(0.5, 0.3, s);
+            const f = clamp(u, 0, 1) * 9;
+            const i = Math.min(8, Math.floor(f));
+            const t = f - i;
+            anchor(Math.max(0, i - 1), s, o, A);
+            anchor(i, s, o, B);
+            anchor(i + 1, s, o, C0);
+            anchor(Math.min(9, i + 2), s, o, D);
+            const cr = (a: number, b: number, c: number, d: number): number => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
+            const wr = 1 + 0.04 * wrinkle(s);
+            T(X0 + L * s, SOLE + Math.max(0.002, cr(A[1], B[1], C0[1], D[1])) * wr, cr(A[0], B[0], C0[0], D[0]) * (1 - 0.05 * wrinkle(s)), out);
+          },
+          {
+            color: RED,
+            thickness: 0.0042,
+            innerColor: REDD,
+            materialType: MAT_LEATHER,
+            plumMask: 0.25,
+            edgeBevel: 0.4,
+            paint: (u, v, p) => {
+              const c = col(RED).lerp(col(REDD), 0.25 * vnoise(p.x * 30, p.z * 30, seed + 3) + 0.3 * wrinkle(v));
+              c.lerp(col("#9a6a52"), smoothstep(0.8, 0.98, v) * smoothstep(0.15, 0.6, vnoise(p.x * 60 + p.z * 40, p.y * 60, seed)) * 0.8);
+              c.lerp(col(REDD), smoothstep(0.05, 0.0, p.y - SOLE) * 0.4);
+              return c;
+            },
+            crease: (u, v) => -0.5 * wrinkle(v) - 0.25 * smoothstep(0.55, 0.62, v) * smoothstep(0.7, 0.62, v),
+          }
+        );
+        // the seam up the vamp: a row of stitches along the top of the toe
+        const vs: V3[] = [];
+        for (let i = 0; i <= 26; i++) {
+          const sv = 0.52 + (i / 26) * 0.4;
+          vs.push(TV(X0 + L * sv, SOLE + topH(sv) + 0.0025, 0));
+        }
+        stitches(g, vs, 0.003, "#d8c9a6");
+        // a thong that wraps the back of the ankle and ties to the first eyelets
+        const wrapPts: V3[] = [];
+        for (let i = 0; i <= 14; i++) {
+          const t = i / 14;
+          const sw = t < 0.5 ? 0.1 * (1 - 2 * t) : 0.1 * (2 * t - 1);
+          const side = t < 0.5 ? 1 : -1;
+          wrapPts.push(TV(X0 + L * sw, SOLE + rimH(sw) * 0.55, side * halfW(sw) * 1.07));
+        }
+        g.cord(wrapPts, 0.0026, { color: BLACK, materialType: MAT_LEATHER, plumMask: 0.2, sides: 5 });
+        // the padded rim of the quarters, round the heel and down both sides to the instep
+        const rim: V3[] = [];
+        for (let i = 0; i <= 16; i++) {
+          const t = i / 16;
+          const s = t < 0.5 ? 0.43 * (1 - 2 * t) : 0.43 * (2 * t - 1);
+          const side = t < 0.5 ? 1 : -1;
+          rim.push(TV(X0 + L * s, SOLE + rimH(s) + 0.002, side * halfW(s) * 0.97));
+        }
+        roll(g, rim, () => 0.0052, { color: toneHex(RED, 0.04), sides: 6, segs: 34, materialType: MAT_LEATHER });
+        // the black thongs: from an eyelet on one quarter to the next one across, crossing over the tongue
+        const eye = (k: 1 | -1, s: number): V3 => TV(X0 + L * s, SOLE + rimH(s) + 0.004, k * halfW(s) * 0.97);
+        const ss = [0.1, 0.19, 0.28, 0.37];
+        for (let i = 0; i < ss.length - 1; i++) {
+          for (const k of [1, -1] as const) {
+            const a = eye(k, ss[i]);
+            const b = eye(-k as 1 | -1, ss[i + 1]);
+            const m: V3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.004, (a[2] + b[2]) / 2];
+            g.cord([a, m, b], 0.0026, { color: BLACK, materialType: MAT_LEATHER, plumMask: 0.2, sides: 5 });
+          }
+        }
+        for (const s of ss) for (const k of [1, -1] as const) g.blob(eye(k, s), [0.0045, 0.0035, 0.0045], { color: BLACK, materialType: MAT_LEATHER, plumMask: 0.2, segs: 6 });
+        // the thong's ends, knotted at the first eyelets and hanging out over the quarter
+        for (const k of [-1, 1] as const) {
+          const e = eye(k, ss[0]);
+          g.cord([e, [e[0] - 0.01 * cy, e[1] + 0.004, e[2] + k * 0.014 * cy], [e[0] - 0.014 * cy, e[1] - 0.02, e[2] + k * 0.026 * cy]], 0.0024, { color: BLACK, materialType: MAT_LEATHER, plumMask: 0.2, sides: 5 });
+        }
+        // the lunula: an ivory crescent riveted on each ankle, opening upward
+        for (const side of [1, -1]) {
+          const lp = TV(X0 + L * 0.14, SOLE + rimH(0.14) * 0.5, side * (halfW(0.14) * 1.05 + 0.004));
+          g.ring(lp, [0, 0, side], 0.0135, 0.0034, { color: PAL.boneBright, materialType: MAT_ORGANIC, plumMask: 0.1, arc: Math.PI * 1.1, segs: 14, sides: 5 });
+        }
+        if (nails) {
+          // the sole seen from below: a plate of hide studded with hobnails, a heel of stacked lifts
+          g.patch(
+            40,
+            4,
+            (u, v, out) => {
+              const th = u * TAU;
+              const sv = sOf(th);
+              const k = 1 - v;
+              T(X0 + L * lerp(sv, 0.5, v), 0, Math.sign(Math.sin(th)) * halfW(sv) * 1.07 * k, out);
+            },
+            { color: "#3b2a22", closeU: true, thickness: 0.004, innerColor: "#2a1d17", materialType: MAT_LEATHER, plumMask: 0.25, edgeBevel: 0.4, paint: (u, v, p) => col("#3b2a22").lerp(col("#6b5b48"), 0.5 * vnoise(p.x * 60 + p.z * 40, p.y * 60, 4)) }
+          );
+          const down: V3 = (() => {
+            const a0 = TV(0, 0, 0);
+            const a1 = TV(0, -1, 0);
+            return [a1[0] - a0[0], a1[1] - a0[1], a1[2] - a0[2]];
+          })();
+          for (let i = 0; i < 22; i++) {
+            const th = ((i + 0.5) / 22) * TAU;
+            const sv = sOf(th);
+            for (const k of [0.84, 0.58]) {
+              if (k < 0.7 && i % 2) continue;
+              g.rivet(TV(X0 + L * lerp(sv, 0.5, 1 - k), -0.0005, Math.sign(Math.sin(th)) * halfW(sv) * 1.07 * k), down, 0.0042, { color: PAL.ironDark, materialType: MAT_METAL, plumMask: 0.1 });
+            }
+          }
+          for (let i = 0; i < 6; i++) g.rivet(TV(X0 + L * (0.33 + 0.07 * (i % 3)), -0.0005, (Math.floor(i / 3) - 0.5) * 0.03), down, 0.0042, { color: PAL.ironDark, materialType: MAT_METAL, plumMask: 0.1 });
+        }
+        // the welt, stitched
+        const st: V3[] = [];
+        for (let i = 0; i < 32; i++) {
+          const th = (i / 32) * TAU;
+          const s = sOf(th);
+          st.push(TV(X0 + L * s, SOLE + 0.0015, Math.sign(Math.sin(th)) * halfW(s) * 0.98));
+        }
+        stitches(g, st, 0.0028, "#d8c9a6");
+      };
+      shoe(0.0, 0.075, -0.08, 1);
+      shoe(0.03, -0.09, 0.25, 5, 1.2, true);
+    },
+  },
+
+  // The petasus: a broad plaited-straw hat with a low crown, the plait coiled from the crown out to the
+  // brim, the rim bound with a darker braid, a madder band round the crown and a cord to go under the chin.
+  straw_petasus: {
+    view: { yaw: 0.4, pitch: 0.4 },
+    build: (g) => {
+      const STRAW = "#8f7f52";
+      const profile: [number, number][] = [
+        [0.27, 0.012],
+        [0.22, 0.014],
+        [0.16, 0.022],
+        [0.115, 0.032],
+        [0.103, 0.05],
+        [0.098, 0.1],
+        [0.092, 0.15],
+        [0.07, 0.175],
+        [0.03, 0.186],
+        [0.0, 0.188],
+      ];
+      const coil = (r: number, th: number): number => {
+        // the plait coils outward: a ridge every 7 mm of radius, each plait a slanting chevron
+        const k = r * 72 + th / TAU;
+        return Math.abs(((k % 1) + 1) % 1 - 0.5) * 2;
+      };
+      turned(g, profile, {
+        color: STRAW,
+        thickness: 0.004,
+        innerColor: "#a98a4a",
+        materialType: MAT_ORGANIC,
+        plumMask: 0.1,
+        segs: 48,
+        rows: 40,
+        wobble: 0.012,
+        relief: (v, th) => 0.0012 * Math.sin(v * 130 + th),
+        paint: (v, th, y, r) => {
+          const c = col(STRAW);
+          const ch = (((th / TAU) * 90 + r * 72 * 2) % 1 + 1) % 1;
+          c.multiplyScalar(0.84 + 0.22 * coil(r, th) + 0.08 * (ch > 0.5 ? 1 : 0));
+          c.lerp(col("#e0c98c"), smoothstep(0.55, 0.9, ringNoise(th, 3, y * 20, 5)) * 0.4);
+          c.lerp(col("#8a6e38"), smoothstep(0.62, 0.9, ringNoise(th, 6, r * 40, 11)) * 0.35);
+          return c;
+        },
+        crease: (v) => -0.15 * smoothstep(0.55, 0.62, v) * (1 - smoothstep(0.62, 0.7, v)),
+      });
+      // the bound rim: a darker braid round the edge
+      g.ring([0, 0.013, 0], [0, 1, 0], 0.268, 0.0055, { color: "#8f7440", materialType: MAT_ORGANIC, plumMask: 0.1, segs: 72, sides: 6 });
+      // coils of straw ends poking out of the binding
+      for (let i = 0; i < 22; i++) {
+        const th = (i / 22) * TAU + 0.07;
+        g.slab(0.003, 0.017, 0.003, { color: g.tone("#d3b873", 0.05), materialType: MAT_HAIR, pos: [Math.sin(th) * 0.272, 0.014, Math.cos(th) * 0.272], rot: [0, th, 1.3 + 0.2 * Math.sin(i)], plumMask: 0.15 });
+      }
+      // the band round the crown: dyed madder wool, lapped and sewn
+      const band: V3[] = [];
+      for (let i = 0; i < 24; i++) band.push([Math.sin((i / 24) * TAU) * 0.1, 0.075, Math.cos((i / 24) * TAU) * 0.1]);
+      g.ribbon(band, (t, p) => [p.x, 0, p.z], 0.034, 0.005, { color: C.madderQ, materialType: MAT_TEXTILE, closed: true, plumMask: 0.2, samples: 48, polyline: false });
+      g.rivet([0, 0.075, 0.104], [0, 0, 1], 0.005, { color: PAL.bronzeBright, materialType: MAT_BRONZE, plumMask: 0.1 });
+      // the chin cord: two lengths from the brim, knotted with a toggle
+      for (const k of [-1, 1]) {
+        g.cord([[k * 0.1, 0.02, 0.19], [k * 0.14, 0.03, 0.235], [k * 0.15, 0.012, 0.275], [k * 0.12, 0.006, 0.31]], 0.0032, { color: PAL.leather, materialType: MAT_HAIR, plumMask: 0.2, sides: 5 });
+        g.blob([k * 0.1, 0.021, 0.19], [0.006, 0.005, 0.006], { color: PAL.leatherDark, materialType: MAT_LEATHER, plumMask: 0.2, segs: 6 });
+      }
+      g.blob([0.12, 0.007, 0.314], [0.006, 0.006, 0.006], { color: PAL.leatherDark, materialType: MAT_LEATHER, plumMask: 0.2, segs: 6 });
+    },
+  },
+
+  // The pera: a bag of ox-hide with a long buckled flap, stitched at the seams, a broad shoulder strap
+  // riveted at either side and carried up in a loop.
+  leather_satchel: {
+    view: { yaw: 0.35, pitch: 0.3 },
+    build: (g) => {
+      const rows = [
+        [0.0, 0.01, 0.168, 0.052],
+        [0.2, 0.06, 0.17, 0.062],
+        [0.6, 0.16, 0.168, 0.065],
+        [1.0, 0.27, 0.162, 0.056],
+      ];
+      const HIDE = "#7e5738";
+      const hide = (p: THREE.Vector3, v: number, seed: number): THREE.Color => {
+        const c = col(HIDE).lerp(col("#6b4527"), 0.35 * vnoise(p.x * 18 + p.z * 9, p.y * 18, seed));
+        c.lerp(col("#a77a52"), smoothstep(0.6, 0.9, vnoise(p.x * 40, p.y * 40 + p.z * 25, seed + 5)) * 0.3);
+        c.lerp(col("#4e3320"), smoothstep(0.3, 0, v) * 0.4);
+        return c;
+      };
+      const body = bodySurf(rows, (th, v) => 0.003 * (vnoise(th * 3, v * 5, 4) - 0.5), { sq: 5 });
+      lay(g, body, 0, TAU, 0, 1, 56, 14, { color: HIDE, closeU: true, thickness: 0.006, innerColor: "#3d2a1e", materialType: MAT_LEATHER, plumMask: 0.25, edgeBevel: 0.5, paint: (th, v, p) => hide(p, v, 3) });
+      // the base: a darker, thicker piece of hide stitched round the bottom
+      lay(g, body, 0, TAU, 0, 0.1, 56, 1, { color: "#5d3c24", closeU: true, off: 0.0016, thickness: 0.003, materialType: MAT_LEATHER, plumMask: 0.25, edgeBevel: 0.4 });
+      // side seams, whipped
+      for (const sx of [-1, 1] as const) {
+        const sp: V3[] = [];
+        for (let i = 0; i <= 18; i++) sp.push(surfPoint(body, sx * (Math.PI / 2) + 0.025 * (i % 2 ? 1 : -1), 0.08 + (i / 18) * 0.88, 0.003));
+        stitches(g, sp, 0.0032, "#d6c39a");
+      }
+      // the flap: over the top and down the front, its tip rounded, rolled at the edge
+      const dropOf = (a: number): number => 0.105 + 0.045 * (1 - Math.pow(2 * a - 1, 2));
+      const flap: Surf = (a, v, out) => {
+        const top = 0.112;
+        const total = top + dropOf(a);
+        const q = v * total;
+        const x = lerp(-0.168, 0.168, a) * (1 - 0.1 * smoothstep(top, total, q));
+        if (q < top) out.set(x, 0.278 + 0.008 * Math.sin((q / top) * Math.PI), -0.054 + q);
+        else out.set(x, 0.278 - (q - top), 0.062 + 0.008 * Math.sin(((q - top) / (total - top)) * 1.4) * 0.0 + 0.004 * ((q - top) / (total - top)));
+      };
+      lay(g, flap, 0, 1, 0, 1, 30, 18, { flip: true, color: HIDE, thickness: 0.006, innerColor: "#3d2a1e", materialType: MAT_LEATHER, plumMask: 0.25, edgeWidth: 0.03, edgeBevel: 0.55, paint: (a, v, p) => hide(p, 1, 9).lerp(col("#6b4527"), smoothstep(0.85, 1, v) * 0.35).lerp(col("#b08560"), 0.25 * smoothstep(0.55, 0.9, vnoise(p.x * 30, p.y * 30, 14))) });
+      const fs: V3[] = [];
+      for (let i = 0; i <= 30; i++) fs.push(surfPoint(flap, 0.03 + (i / 30) * 0.94, 0.935 - 0.12 * Math.pow(Math.abs(2 * (0.03 + (i / 30) * 0.94) - 1), 2) * 0.35, 0.0045));
+      stitches(g, fs, 0.0032, "#d6c39a");
+      // the buckle strap: sewn to the tip of the flap, passing through a buckle on a tab riveted to the front
+      const tipY = 0.278 - 0.112 - dropOf(0.5) + 0.0;
+      void tipY;
+      const tp = surfPoint(flap, 0.5, 0.96, 0.004);
+      g.ribbon([[0, tp[1] + 0.012, tp[2]], [0, tp[1] - 0.02, tp[2] + 0.004], [0, tp[1] - 0.045, tp[2] + 0.006]], [0, 0, 1], 0.03, 0.005, { color: g.tone(PAL.leatherDark, 0.03), materialType: MAT_LEATHER, plumMask: 0.3, samples: 8, polyline: true });
+      g.ribbon([[0, tp[1] - 0.04, 0.058], [0, tp[1] - 0.075, 0.058]], [0, 0, 1], 0.036, 0.005, { color: "#5d3c24", materialType: MAT_LEATHER, plumMask: 0.3, samples: 4, polyline: true });
+      g.buckle([0, tp[1] - 0.05, 0.066], [0, 0, 1], [0, 1, 0], 0.034, { color: PAL.brass, topColor: PAL.brassBright, plumMask: 0.1 });
+      for (const sx of [-1, 1]) g.rivet([sx * 0.011, tp[1] - 0.07, 0.0645], [0, 0, 1], 0.0045, { color: PAL.brassBright, materialType: MAT_BRONZE, plumMask: 0.1 });
+      // the strap: a wide band riveted to a tab at each side, carried up in a loop
+      const loop: V3[] = [];
+      for (let i = 0; i <= 14; i++) {
+        const t = i / 14;
+        const x = -0.172 * Math.cos(Math.PI * t);
+        const y = 0.215 + 0.255 * Math.pow(Math.sin(Math.PI * t), 0.85);
+        loop.push([x * (1 - 0.18 * Math.sin(Math.PI * t)), y, 0.012 * Math.sin(Math.PI * t) ]);
+      }
+      g.ribbon(loop, [0, 0, 1], 0.028, 0.006, { color: g.tone("#6a4528", 0.03), materialType: MAT_LEATHER, plumMask: 0.3, samples: 40 });
+      for (const sx of [-1, 1]) {
+        g.ribbon([[sx * 0.168, 0.255, 0.0], [sx * 0.172, 0.215, 0.0], [sx * 0.172, 0.18, 0.0]], [0, 0, 1], 0.034, 0.006, { color: "#5d3c24", materialType: MAT_LEATHER, plumMask: 0.3, samples: 6, polyline: true });
+        g.rivets([[sx * 0.172, 0.23, 0.0095], [sx * 0.172, 0.2, 0.0095]], [0, 0, 1], 0.0048, { color: PAL.brassBright, materialType: MAT_BRONZE, plumMask: 0.1 });
+      }
+      // a keeper and an adjusting buckle part-way up the strap
+      const kp = loop[3];
+      g.buckle([kp[0], kp[1], kp[2] + 0.007], [0, 0, 1], [0, 1, 0], 0.03, { color: PAL.brass, topColor: PAL.brassBright, plumMask: 0.1 });
+    },
+  },
+
+  // A medieval Roman baron's surcoat: crimson wool to the knee with wide hanging sleeves, a collar, hem and
+  // sleeve edges of white ermine spotted with black tails, a gilt band above the hem and a gilt roundel on
+  // the breast, a cream cotte showing at the opening and a gilt cord at the waist.
+  medieval_surcoat: {
+    view: { yaw: 0.3, pitch: 0.14 },
+    build: (g) => {
+      const rows = [
+        [0.0, 0.014, 0.172, 0.118],
+        [0.3, 0.14, 0.15, 0.1],
+        [0.55, 0.26, 0.128, 0.085],
+        [0.75, 0.355, 0.126, 0.08],
+        [0.9, 0.42, 0.13, 0.07],
+        [0.96, 0.445, 0.1, 0.05],
+        [1.0, 0.456, 0.068, 0.04],
+      ];
+      const crim = cloth("#76302f", "#561f24", "#3d161b", 51);
+      const ridge = (th: number, v: number): number => pipe(th * 6 + 1.3 * Math.sin(th * 2 + 0.4) + v * 1.2);
+      const amt = (v: number): number => lerp(0.3, 1, smoothstep(0.7, 0.05, v));
+      const body = bodySurf(rows, (th, v) => amt(v) * 0.026 * (ridge(th, v) - 0.5), { drop: (th, v) => -0.012 * Math.cos(th * 2 + 0.8) * smoothstep(0.25, 0, v) });
+      lay(g, body, 0, TAU, 0, 1, 64, 26, {
+        color: "#76302f",
+        closeU: true,
+        edgeWidth: 0.02,
+        paint: (th, v, p) => crim(lerp(0.85, ridge(th, v), amt(v)), p, lean(ridge, th, v)).lerp(col("#6a5a52"), smoothstep(0.05, 0, v) * 0.3),
+        crease: (th, v) => -0.22 * (1 - ridge(th, v)) * amt(v),
+      });
+      lining(g, body, 0, TAU, 0.86, 1, 28, 4, C.hollow);
+      // the opening down the front: the cream cotte shows between two ermine bands
+      lay(g, body, -0.065, 0.065, 0.075, 1, 3, 20, { color: C.woolCream, off: 0.0016, thickness: 0.003, edgeBevel: 0.4, paint: (a, v, p) => col(C.woolCream).lerp(col(C.woolShade), 0.4 * smoothstep(0.55, 0.9, vnoise(p.x * 30, p.y * 30, 4)) + 0.3 * smoothstep(0.6, 0.9, v)) });
+      const ermine = (p: THREE.Vector3, k = 3): THREE.Color => col(C.ermine).lerp(col(C.ermineShade), 0.35 * vnoise(p.x * 40, p.y * 40 + p.z * 20, k));
+      for (const s of [-1, 1]) lay(g, body, s * 0.085 - 0.02, s * 0.085 + 0.02, 0.06, 1, 2, 20, { color: C.ermine, off: 0.003, thickness: 0.005, edgeBevel: 0.7, edgeWidth: 0.3, materialType: MAT_HAIR, plumMask: 0.2, paint: (a, v, p) => ermine(p) });
+      // hem: a thick roll of ermine with black tails
+      const spots = (pts: V3[], dy: number): void => {
+        pts.forEach((q, i) => g.blob([q[0], q[1] + dy, q[2]], [0.0034, 0.0075, 0.0032], { color: "#2a2422", materialType: MAT_HAIR, plumMask: 0.15, segs: 6, rot: [0.2 * Math.sin(i * 3), 0, 0.15 * Math.sin(i * 5)] }));
+      };
+      const hem: V3[] = [];
+      for (let i = 0; i < 24; i++) hem.push(surfPoint(body, (i / 24) * TAU, 0.022, 0.009));
+      roll(g, hem, () => 0.0145, { color: C.ermine, closed: true, segs: 48, sides: 6, materialType: MAT_HAIR, paint: (t, a, p) => ermine(p, 5).lerp(col(C.ermineShade), 0.3 * Math.max(0, -Math.sin(a))) });
+      const hemSp: V3[] = [];
+      for (let i = 0; i < 22; i++) hemSp.push(surfPoint(body, ((i + 0.5) / 22) * TAU, 0.022, 0.0226));
+      spots(hemSp, 0.0);
+      // the gilt band above the hem, with gilt studs
+      lay(g, body, 0, TAU, 0.085, 0.125, 64, 2, { color: PAL.gilt, closeU: true, off: 0.0015, thickness: 0.003, edgeBevel: 0.5, materialType: MAT_BRONZE, plumMask: 0.1, paint: (th, v, p) => col("#a98d4f").lerp(col("#7a6330"), 0.3 * smoothstep(0.5, 0.9, vnoise(p.x * 60, p.z * 60, 3))) });
+      for (let i = 0; i < 20; i++) {
+        const q = surfPoint(body, ((i + 0.5) / 20) * TAU, 0.105, 0.003);
+        g.rivet(q, surfNormal(body, ((i + 0.5) / 20) * TAU, 0.105), 0.0042, { color: PAL.giltBright, materialType: MAT_BRONZE, plumMask: 0.1 });
+      }
+      // collar: a roll of ermine round the neck, spotted
+      const collar: V3[] = [];
+      for (let i = 0; i < 18; i++) collar.push(surfPoint(body, (i / 18) * TAU, 0.995, 0.004));
+      roll(g, collar, () => 0.0125, { color: C.ermine, closed: true, segs: 36, sides: 6, materialType: MAT_HAIR, paint: (t, a, p) => ermine(p, 8) });
+      const colSp: V3[] = [];
+      for (let i = 0; i < 12; i++) colSp.push(surfPoint(body, ((i + 0.5) / 12) * TAU, 0.995, 0.0155));
+      spots(colSp, 0.0);
+      // the breast roundel: gilt, with a cross patty
+      const rp = surfPoint(body, -0.3, 0.72, 0.004);
+      g.lathe([[0.0, 0], [0.024, 0], [0.026, 0.002], [0.024, 0.0045], [0.0, 0.0045]], 18, { color: PAL.gilt, materialType: MAT_BRONZE, plumMask: 0.1, bevelBoost: 1.5, pos: rp, rot: aimY(surfNormal(body, -0.3, 0.72)) });
+      g.ring(rp, surfNormal(body, -0.3, 0.72), 0.02, 0.0016, { color: PAL.giltBright, materialType: MAT_BRONZE, plumMask: 0.1, segs: 18 });
+      for (const [w, h] of [
+        [0.007, 0.028],
+        [0.028, 0.007],
+      ] as const) g.slab(w, h, 0.003, { color: PAL.giltBright, materialType: MAT_BRONZE, plumMask: 0.1, pos: [rp[0], rp[1], rp[2] + 0.006], rot: [0, -0.3 * 0.9, 0] });
+      // the wide hanging sleeves, lined and edged in ermine
+      for (const sx of [-1, 1] as const) {
+        const sl = sleeveSurf(sx, { shoulder: [0.118, 0.405], len: 0.15, slope: 0.7, rv: 0.052, rd: 0.066, flare: 0.5 });
+        lay(g, sl, 0, TAU, 0, 1, 24, 10, { color: "#76302f", closeU: true, edgeWidth: 0.1, paint: (a, v, p) => crim(lerp(0.85, sleeveRidge(a, v), smoothstep(0.05, 0.6, v)), p).lerp(col("#591f26"), Math.max(0, -Math.cos(a)) * 0.5), crease: (a, v) => -0.2 * (1 - sleeveRidge(a, v)) * smoothstep(0.05, 0.6, v) });
+        lining(g, sl, 0, TAU, 0.3, 1, 24, 4, C.ermine);
+        const cuff: V3[] = [];
+        for (let i = 0; i < 12; i++) cuff.push(surfPoint(sl, (i / 12) * TAU, 1, 0.003));
+        roll(g, cuff, () => 0.0105, { color: C.ermine, closed: true, segs: 24, sides: 6, materialType: MAT_HAIR, paint: (t, a, p) => ermine(p, 11) });
+        const csp: V3[] = [];
+        for (let i = 0; i < 9; i++) csp.push(surfPoint(sl, ((i + 0.5) / 9) * TAU, 1, 0.0125));
+        spots(csp, 0.0);
+      }
+      // the gilt cord at the waist, knotted with two tasselled ends
+      const gv = 0.52;
+      const gp: V3[] = [];
+      for (let i = 0; i < 24; i++) gp.push(surfPoint(body, (i / 24) * TAU + 0.2, gv, 0.007));
+      roll(g, gp, () => 0.0062, { color: PAL.gilt, closed: true, segs: 36, sides: 5, materialType: MAT_BRONZE, paint: (t, a) => col("#a98d4f").lerp(col("#7a6330"), 0.5 * Math.max(0, Math.sin(a * 2 + t * 180))) });
+      const kp = surfPoint(body, 0.2, gv, 0.012);
+      g.blob(kp, [0.01, 0.009, 0.008], { color: PAL.gilt, materialType: MAT_BRONZE, plumMask: 0.1, segs: 8 });
+      for (const k of [-1, 1]) {
+        g.cord([[kp[0], kp[1] - 0.003, kp[2]], [kp[0] + k * 0.012, kp[1] - 0.04, kp[2] + 0.01], [kp[0] + k * 0.018, kp[1] - 0.08, kp[2] + 0.014]], 0.003, { color: PAL.gilt, materialType: MAT_BRONZE, plumMask: 0.1, sides: 5 });
+        g.blob([kp[0] + k * 0.018, kp[1] - 0.09, kp[2] + 0.014], [0.0065, 0.012, 0.0065], { color: PAL.giltBright, materialType: MAT_BRONZE, plumMask: 0.1, segs: 7 });
+      }
     },
   },
 };

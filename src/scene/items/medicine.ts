@@ -11,6 +11,7 @@ import {
   ITEM_PAL,
   LAID_Z,
   leaf,
+  mixHex,
   lerp,
   MAT_BRONZE,
   MAT_EARTH,
@@ -56,13 +57,13 @@ const C = {
   twig: "#7a6a50",
   straw: "#a99b70",
   // saffron and its pouch
-  saffron: "#93301f",
+  saffron: "#86392a",
   saffronDark: "#732419",
-  saffronBright: "#a43c26",
+  saffronBright: "#964332",
   saffronTip: "#b58a4a",
-  goldHide: "#b0935c",
-  goldHideDark: "#80653a",
-  goldHideLight: "#c9af7c",
+  goldHide: "#7a6545",
+  goldHideDark: "#51412b",
+  goldHideLight: "#978061",
   // rose water
   rose: "#bd8d86",
   roseDeep: "#9a6260",
@@ -90,17 +91,25 @@ const C = {
   willow: "#869066",
   willowPale: "#a7ae88",
   // resins
-  myrrh: "#8a5230",
-  myrrhDark: "#6e3f26",
-  myrrhLight: "#a56c3a",
-  gum: "#c4a46c",
-  gumLight: "#d9c08e",
+  myrrh: "#69402e",
+  myrrhDark: "#4d2e22",
+  myrrhLight: "#7d5238",
+  gum: "#d8cc9c",
+  gumLight: "#e8e0be",
   nard: "#5e4832",
   nardHair: "#84704c",
   soot: "#352c26",
 } as const;
 
 /** signed angle from `c` round to `th`, in -PI..PI */
+// dulled for the graded studio: brimstone and wax came out lemon
+const SULF_HEX = "#8f8456";
+const BEES_HEX = "#c3a76f";
+// the bronze recipe the writing items use: umber body, ochre where rubbed, sage where damp sits
+const BRZ_UMBER = mixHex(PAL.bronze, PAL.bronzeDark, 0.7);
+const BRZ_OCHRE = mixHex(PAL.bronze, PAL.bronzeBright, 0.12);
+const BRZ_SHADE = toneHex(PAL.bronzeDark, -0.1);
+const BRZ_SAGE = "#8aa998";
 const arc = (th: number, c: number): number => Math.atan2(Math.sin(th - c), Math.cos(th - c));
 const gauss = (x: number, w: number): number => Math.exp(-(x * x) / (w * w));
 const v3 = (p: readonly number[]): THREE.Vector3 => new THREE.Vector3(p[0], p[1], p[2]);
@@ -282,7 +291,7 @@ function comb(x: number, z: number, s: number): number {
 
 /** A moulded cake of beeswax: poured into a dish, so its foot is the smaller face; `print` stamps comb on its top. */
 function waxCake(g: GearSculptor, pos: V3, rot: V3, seed: number, print: boolean): void {
-  const hex = toneHex(ITEM_PAL.beeswax, (seed % 3) * 0.02 - 0.03, 0, -0.06);
+  const hex = toneHex(BEES_HEX, (seed % 3) * 0.02 - 0.03, 0, -0.06);
   const WAX = col(hex);
   const DEEP = col(toneHex(hex, -0.14, -0.012));
   const BLOOM = col(toneHex(hex, 0.12, 0, -0.16));
@@ -308,7 +317,7 @@ function waxCake(g: GearSculptor, pos: V3, rot: V3, seed: number, print: boolean
       rot,
       plumMask: 0.15,
       // poured in two goes: a line where the second met the first; bloom where hands have not rubbed it
-      paint: (_v, th, y) => WAX.clone().lerp(DEEP, 0.35 * ringNoise(th, 2, y * 30, seed) + 0.4 * gauss(y - 0.02, 0.004)).lerp(BLOOM, 0.5 * smoothstep(0.5, 0.85, ringNoise(th, 3.1, y * 22, seed + 4))),
+      paint: (_v, th, y) => WAX.clone().lerp(DEEP, 0.35 * ringNoise(th, 2, y * 30, seed) + 0.4 * gauss(y - 0.02, 0.004) + 0.5 * smoothstep(0.034, 0.05, y)).lerp(BLOOM, 0.5 * smoothstep(0.5, 0.85, ringNoise(th, 3.1, y * 22, seed + 4))),
       crease: (_v, _th, y) => -0.4 * gauss(y - 0.02, 0.004),
     }
   );
@@ -323,7 +332,7 @@ function waxCake(g: GearSculptor, pos: V3, rot: V3, seed: number, print: boolean
       const r = v * 0.147;
       const x = Math.sin(th) * r;
       const z = Math.cos(th) * r;
-      out.set(x, 0.0475 + 0.0055 * wall(x, z) - 0.004 * smoothstep(0.136, 0.147, r), z);
+      out.set(x, 0.0475 + 0.0065 * wall(x, z) - 0.004 * smoothstep(0.136, 0.147, r), z);
     },
     {
       color: hex,
@@ -336,11 +345,11 @@ function waxCake(g: GearSculptor, pos: V3, rot: V3, seed: number, print: boolean
       paint: (u, v) => {
         const th = u * TAU;
         const w = wall(Math.sin(th) * v * 0.147, Math.cos(th) * v * 0.147);
-        return WAX.clone().lerp(DEEP, (1 - w) * 0.75).lerp(BLOOM, w * 0.45);
+        return WAX.clone().lerp(DEEP, (1 - w) * 0.55).lerp(BLOOM, w * 0.3);
       },
       crease: (u, v) => {
         const th = u * TAU;
-        return -0.55 * (1 - wall(Math.sin(th) * v * 0.147, Math.cos(th) * v * 0.147));
+        return -0.45 * (1 - wall(Math.sin(th) * v * 0.147, Math.cos(th) * v * 0.147));
       },
       bevel: (u, v) => {
         const th = u * TAU;
@@ -350,34 +359,16 @@ function waxCake(g: GearSculptor, pos: V3, rot: V3, seed: number, print: boolean
   );
 }
 
-/** A broken lump (sulphur, chalk, resin): a few-sided stone, pale on its upper faces. */
-function lump(g: GearSculptor, c: V3, r: V3, color: string, seed: number, mat: number = MAT_EARTH, sit?: number): void {
-  const tone = g.tone(color, 0.045);
-  const BASE = col(tone);
-  const TOP = col(toneHex(tone, 0.09));
-  const LOW = col(toneHex(tone, -0.1));
-  orb(g, c, r, {
-    color: tone,
-    materialType: mat,
-    nu: 10,
-    nv: 7,
-    sit,
-    plumMask: 0.15,
-    bump: (th, ph) => 0.36 * (ringNoise(th, 1.5, ph * 3.2, seed) - 0.5) + 0.12 * Math.sin(th * 3 + seed),
-    paint: (th, ph) => BASE.clone().lerp(TOP, smoothstep(0.45, 0.95, ph) * (0.5 + 0.5 * ringNoise(th, 2.4, ph * 5, seed + 2))).lerp(LOW, smoothstep(0.4, 0.05, ph) * 0.8),
-  });
-}
-
 export const ITEMS: ItemSet = {
   // The bather's kit: a bronze scraper, its channelled blade hooked round, threaded with a flask of oil
   // on the ring it is carried to the baths by.
   bronze_strigil: {
     view: { yaw: 0.25, pitch: 0.66 },
     build: (g) => {
-      const BRZ = col(PAL.bronze);
-      const BRZ_B = col(PAL.bronzeBright);
-      const BRZ_D = col(PAL.bronzeDark);
-      const VERD = col(C.verdigris);
+      const BRZ = col(BRZ_UMBER);
+      const BRZ_B = col(BRZ_OCHRE);
+      const BRZ_D = col(BRZ_SHADE);
+      const VERD = col(BRZ_SAGE);
       // the scraper lies on its side, its handle end riding up on the ring
       const lift = (z: number): number => 0.1 * Math.max(0, z + 0.02);
       const spine = new THREE.CatmullRomCurve3(
@@ -392,55 +383,53 @@ export const ITEMS: ItemSet = {
             [-0.21, -0.103],
             [-0.272, -0.056],
           ] as const
-        ).map(([x, z]) => new THREE.Vector3(x, 0, z)),
+        ).map(([x, z]) => new THREE.Vector3(x * 0.82, 0, z)),
         false,
         "centripetal"
       );
-      const W = 0.054;
+      const K = 1.3;
+      const W = 0.105;
       const P = new THREE.Vector3();
       const T = new THREE.Vector3();
-      const Q = new THREE.Vector3();
-      const widthAt = (u: number): number => (u > 0.86 ? W * Math.sqrt(Math.max(0.03, 1 - Math.pow((u - 0.86) / 0.14, 2))) : lerp(0.038, W, smoothstep(0, 0.22, u)));
-      // the blade is a gutter: its back swells away from the inside of the hook
-      const skin = (u: number, v: number, out: THREE.Vector3): void => {
-        spine.getPointAt(u, P);
-        spine.getTangentAt(u, T);
-        const s = 2 * v - 1;
-        const d = 0.017 * smoothstep(0.04, 0.3, u) * (1 - s * s);
-        const w = widthAt(u);
-        out.set(P.x - T.z * d, lift(P.z) + (W - w) * 0.5 * smoothstep(0.8, 1, u) + v * w, P.z + T.x * d);
-      };
-      const inside = (u: number, v: number, p: THREE.Vector3): boolean => {
-        skin(u, v, Q);
-        return Q.distanceToSquared(p) > 1e-7;
-      };
-      g.patch(40, 8, skin, {
-        color: PAL.bronze,
+      const widthAt = (u: number): number => (u > 0.86 ? W * (0.55 + 0.45 * Math.sqrt(Math.max(0, 1 - Math.pow((u - 0.86) / 0.14, 2)))) : lerp(0.062, W, smoothstep(0, 0.22, u)));
+      // the blade is a solid, thick scoop: a channelled section swept along the sickle, tilted so the
+      // key light grazes it, its tip rounded off and closed
+      const TILT = 0.3;
+      const UPV: V3 = [0, Math.cos(TILT), 0];
+      g.blade({
+        color: BRZ_UMBER,
         materialType: MAT_BRONZE,
-        thickness: 0.005,
+        segs: 40,
+        section: "fuller",
         plumMask: 0.2,
-        bevelBoost: 1.2,
-        paint: (u, v, p) => {
-          const s = 2 * v - 1;
-          const hollow = 1 - s * s;
-          // the channel holds oil and scrapings and goes dark and green; its two lips are scraped bright
-          if (inside(u, v, p)) {
-            return BRZ.clone()
-              .lerp(BRZ_D, hollow * 0.8)
-              .lerp(VERD, hollow * 0.55 * smoothstep(0.4, 0.75, vnoise(u * 16, 2, 7)))
-              .lerp(BRZ_B, smoothstep(0.7, 1, Math.abs(s)) * 0.8);
-          }
-          return BRZ.clone()
-            .lerp(BRZ_B, 0.5 * vnoise(u * 9, v * 3, 4) + 0.3 * smoothstep(0.75, 1, Math.abs(s)))
-            .lerp(VERD, 0.4 * smoothstep(0.35, 0, v) * smoothstep(0.4, 0.8, vnoise(u * 12, 5, 9)));
+        edgeBevel: 0.0,
+        frame: (t) => {
+          spine.getPointAt(t, P);
+          spine.getTangentAt(t, T);
+          const nx = -T.z;
+          const nz = T.x;
+          return {
+            c: [K * P.x, 0.03 + K * lift(P.z), K * P.z],
+            w: [nx * Math.cos(TILT), -Math.sin(TILT), nz * Math.cos(TILT)],
+            th: [nx * Math.sin(TILT), UPV[1], nz * Math.sin(TILT)],
+          };
         },
-        crease: (u, v, p) => (inside(u, v, p) ? -0.5 * (1 - (2 * v - 1) * (2 * v - 1)) : 0),
+        halfWidth: (t) => 0.5 * K * widthAt(t) * (t > 0.93 ? Math.max(0.12, Math.sqrt(Math.max(0, 1 - Math.pow((t - 0.93) / 0.07, 2)))) : 1),
+        halfThick: (t) => 0.011 * (t > 0.93 ? Math.max(0.15, 1 - (t - 0.93) / 0.07) : 1),
+        paint: (t, w) => {
+          const edge = Math.abs(w);
+          // rubbed ochre at the lips, umber on the back, sage where the damp sat in the channel
+          return BRZ.clone()
+            .lerp(BRZ_D, 0.25 + 0.3 * vnoise(t * 14, 3, 2))
+            .lerp(BRZ_B, 0.55 * smoothstep(0.6, 1, edge))
+            .lerp(VERD, 0.0 * smoothstep(0.5, 0.75, vnoise(t * 11 + w * 2, 5, 9)) * (1 - edge));
+        },
       });
       // two mouldings where the handle becomes the blade
       for (const u of [0.035, 0.075]) {
         spine.getPointAt(u, P);
         spine.getTangentAt(u, T);
-        g.box(0.012, 0.047, 0.017, 0.004, { color: g.tone(PAL.bronze), topColor: PAL.bronzeBright, materialType: MAT_BRONZE, pos: [P.x, 0.021 + lift(P.z), P.z], rot: [0, Math.atan2(-T.z, T.x), 0], plumMask: 0.2, bevelBoost: 1.4 });
+        g.box(0.018, 0.07, 0.025, 0.006, { color: g.tone(BRZ_UMBER), topColor: BRZ_OCHRE, materialType: MAT_BRONZE, pos: [K * P.x, 0.037 + K * lift(P.z), K * P.z], rot: [0, Math.atan2(-T.z, T.x), 0], plumMask: 0.2, bevelBoost: 1.4 });
       }
       // the handle: the strap doubled back on itself into a long loop and soldered to the back of the blade
       const loop: V3[] = (
@@ -454,9 +443,9 @@ export const ITEMS: ItemSet = {
           [0.164, -0.02],
           [0.142, -0.078],
         ] as const
-      ).map(([x, z]) => [x, 0.02 + lift(z), z]);
-      g.ribbon(loop, (_t, p) => [p.x - 0.152, 0, p.z - 0.05], 0.038, 0.006, {
-        color: g.tone(PAL.bronze),
+      ).map(([x, z]) => [K * x, K * (0.02 + lift(z)), K * z]);
+      g.ribbon(loop, (_t, p) => [p.x - K * 0.152, 0, p.z - K * 0.05], 0.055, 0.009, {
+        color: g.tone(BRZ_UMBER),
         materialType: MAT_BRONZE,
         plumMask: 0.2,
         closed: true,
@@ -465,13 +454,13 @@ export const ITEMS: ItemSet = {
         // polished by the hand along its two long sides
         paint: (t) => BRZ.clone().lerp(BRZ_B, 0.55 * Math.pow(Math.abs(Math.sin(t * TAU)), 2)),
       });
-      for (const z of [-0.07, -0.05]) g.rivet([0.151 - (z + 0.07) * 0.3, 0.02, z], [1, 0, -0.35], 0.006, { color: PAL.bronzeBright, materialType: MAT_BRONZE, plumMask: 0.1 });
+      for (const z of [-0.07, -0.05]) g.rivet([K * (0.151 - (z + 0.07) * 0.3), K * 0.02, K * z], [1, 0, -0.35], 0.009, { color: PAL.bronzeBright, materialType: MAT_BRONZE, plumMask: 0.1 });
       // the carrying ring, through the handle's loop
-      g.ring([0.212, 0.0125, 0.2], [0.03, 1, 0.04], 0.075, 0.0085, { color: PAL.brass, topColor: PAL.brassBright, bottomColor: PAL.brassDark, materialType: MAT_BRONZE, plumMask: 0.2, sides: 7, segs: 30, bevelBoost: 1.3 });
+      g.ring([K * 0.212, 0.02, K * 0.17], [0.03, 1, 0.04], 0.1, 0.011, { color: PAL.brass, topColor: PAL.brassBright, bottomColor: PAL.brassDark, materialType: MAT_BRONZE, plumMask: 0.2, sides: 7, segs: 30, bevelBoost: 1.3 });
 
       // the oil flask: a globe of sea-green glass with a disc lip and two ears, half full
-      const AX = -0.06;
-      const AZ = 0.1;
+      const AX = -0.14;
+      const AZ = 0.16;
       const GLASS = col(ITEM_PAL.glass);
       const PALE = col(ITEM_PAL.glassLight);
       const DEEP = col(ITEM_PAL.glassDeep);
@@ -541,9 +530,9 @@ export const ITEMS: ItemSet = {
           [AX + 0.03, 0.188, AZ + 0.006],
           [AX + 0.064, 0.16, AZ + 0.01],
           [AX + 0.094, 0.092, AZ + 0.02],
-          [AX + 0.107, 0.03, AZ + 0.035],
-          [0.085, 0.0135, 0.16],
-          [0.135, 0.0145, 0.19],
+          [AX + 0.107, 0.045, AZ + 0.035],
+          [0.0, 0.034, 0.24],
+          [0.13, 0.034, 0.24],
         ],
         0.0095,
         0.003,
@@ -1139,13 +1128,11 @@ export const ITEMS: ItemSet = {
       const BC: V3 = [0.07, 0.065, -0.03];
       const BA: V3 = [-0.64, 0, 0.77];
       const run = (s: number, y: number, side = 0): V3 => [BC[0] + 0.77 * s + BA[0] * side, y, BC[2] + 0.64 * s + BA[2] * side];
-      clothRoll(g, BC, BA, 0.062, 0.13, 5, PAL.linen, [run(0.05, 0.012), run(0.09, 0.022), run(0.125, 0.034, 0.004), run(0.16, 0.017, 0.008), run(0.195, 0.012, 0.01), run(0.225, 0.016, 0.01)]);
+      clothRoll(g, BC, BA, 0.062, 0.13, 5, PAL.linen, [run(0.05, 0.012), run(0.09, 0.022), run(0.125, 0.034, 0.004), run(0.16, 0.017, 0.008), run(0.195, 0.012, 0.01), run(0.225, 0.016, 0.01), run(0.27, 0.024, 0.0), run(0.31, 0.014, -0.012), run(0.35, 0.012, -0.006)]);
       for (let k = 0; k < 6; k++) {
         const side = lerp(-0.055, 0.055, k / 5) + 0.01;
-        g.cord([run(0.224, 0.011, side), run(0.24, 0.008 + 0.004 * (k % 2), side + 0.004), run(0.252 + 0.008 * g.rnd(), 0.005, side - 0.003 + 0.01 * g.rnd())], 0.0022, { color: PAL.linenShade, materialType: MAT_HAIR, sides: 3, segs: 4, plumMask: 0.15 });
+        g.cord([run(0.35, 0.011, side - 0.012), run(0.366, 0.008 + 0.004 * (k % 2), side - 0.008), run(0.378 + 0.008 * g.rnd(), 0.005, side - 0.015 + 0.01 * g.rnd())], 0.0022, { color: PAL.linenShade, materialType: MAT_HAIR, sides: 3, segs: 4, plumMask: 0.15 });
       }
-      // the small roll of unbleached cloth
-      clothRoll(g, [-0.075, 0.046, 0.125], [0.3, 0, 0.95], 0.043, 0.1, 4, PAL.hemp);
 
       // the brooch that keeps the standing roll shut: bow, spring, pin and catch
       const a = -0.25;
@@ -1194,8 +1181,8 @@ export const ITEMS: ItemSet = {
         {
           color: C.glaze,
           materialType: MAT_EARTH,
-          segs: 56,
-          rows: 46,
+          segs: 42,
+          rows: 34,
           wobble: 0.012,
           thickness: 0.008,
           innerColor: C.glazeDeep,
@@ -1259,8 +1246,8 @@ export const ITEMS: ItemSet = {
         {
           color: C.glaze,
           materialType: MAT_EARTH,
-          segs: 32,
-          rows: 36,
+          segs: 24,
+          rows: 26,
           wobble: 0.012,
           pos: [0.066, 0.094, 0.1],
           rot: aimY(ld),
@@ -1270,25 +1257,15 @@ export const ITEMS: ItemSet = {
       );
 
       // two poppy heads on their stalks, laid across each other in front
-      poppyHead(g, [-0.2, 0.046, 0.06], [0.75, 0, 0.66], 0.043, 3);
+      poppyHead(g, [-0.14, 0.046, 0.12], [0.75, 0, 0.66], 0.043, 3);
       g.cord(
         [
-          [-0.2, 0.046, 0.06],
-          [-0.235, 0.03, 0.02],
-          [-0.262, 0.012, -0.05],
+          [-0.14, 0.046, 0.12],
+          [-0.175, 0.03, 0.09],
+          [-0.2, 0.012, 0.04],
         ],
         (t) => lerp(0.007, 0.0055, t),
         { color: C.straw, bottomColor: C.podDark, materialType: MAT_ORGANIC, segs: 8, sides: 5, plumMask: 0.15 }
-      );
-      poppyHead(g, [-0.1, 0.037, 0.205], [-0.86, 0.04, 0.1], 0.034, 8);
-      g.cord(
-        [
-          [-0.1, 0.037, 0.205],
-          [-0.05, 0.024, 0.21],
-          [0.01, 0.011, 0.232],
-        ],
-        (t) => lerp(0.006, 0.005, t),
-        { color: g.tone(C.straw, 0.03), bottomColor: C.podDark, materialType: MAT_ORGANIC, segs: 8, sides: 5, plumMask: 0.15 }
       );
     },
   },
@@ -1322,8 +1299,8 @@ export const ITEMS: ItemSet = {
       );
       const P2 = new THREE.Vector2();
       const NECK = 0.79;
-      const pleat = (v: number): number => 0.2 * gauss(v - NECK, 0.2) + 0.16 * smoothstep(NECK, 1, v);
-      const FOLDS = 9;
+      const pleat = (v: number): number => 0.26 * gauss(v - NECK, 0.22) + 0.2 * smoothstep(NECK, 1, v) + 0.035 * Math.sin(v * 9) + 0.16 * (1 - smoothstep(0, 0.22, v));
+      const FOLDS = 7;
       // the bag is soft: it lies flat where the table holds it up
       const skin = (u: number, v: number, out: THREE.Vector3): void => {
         const th = u * TAU;
@@ -1355,18 +1332,34 @@ export const ITEMS: ItemSet = {
       // which way round the bag is up
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q.clone().invert());
       const uTop = (Math.atan2(up.x, up.z) / TAU + 1) % 1;
-      const seam: V3[] = [];
-      for (let k = 0; k <= 12; k++) {
-        skin(uTop, lerp(0.06, 0.74, k / 12), S);
-        seam.push([S.x, S.y + 0.003, S.z]);
+      // two side seams, as a bag cut from one hide has: the one uppermost and the one on its back
+      for (const [off, tag] of [[0, 0], [0.5, 1]] as const) {
+        const seam: V3[] = [];
+        for (let k = 0; k <= 12; k++) {
+          skin(uTop + off, lerp(0.06, 0.74, k / 12), S);
+          seam.push([S.x, S.y + 0.003, S.z]);
+        }
+        g.cord(seam, 0.0055, { color: g.tone(C.goldHideDark, 0.03), topColor: C.goldHide, materialType: MAT_LEATHER, segs: 30, sides: 5, plumMask: 0.25 });
+        for (let k = 0; k < 11; k++) {
+          const v = lerp(0.1, 0.7, k / 10);
+          skin(uTop + off - 0.012, v, S);
+          skin(uTop + off + 0.012, v, S2);
+          g.rod([S.x, S.y + 0.005, S.z], [S2.x, S2.y + 0.005, S2.z], 0.0026, 0.0026, { color: tag ? PAL.bone : PAL.boneBright, materialType: MAT_HAIR, plumMask: 0.1, sides: 4 });
+        }
       }
-      g.cord(seam, 0.0048, { color: C.goldHideDark, topColor: C.goldHide, materialType: MAT_LEATHER, segs: 30, sides: 5, plumMask: 0.25 });
-      for (let k = 0; k < 11; k++) {
-        const v = lerp(0.1, 0.7, k / 10);
-        skin(uTop - 0.012, v, S);
-        skin(uTop + 0.012, v, S2);
-        g.rod([S.x, S.y + 0.005, S.z], [S2.x, S2.y + 0.005, S2.z], 0.0024, 0.0024, { color: PAL.boneBright, materialType: MAT_HAIR, plumMask: 0.1, sides: 4 });
+      // gathered at the bottom too: the round of hide puckered into a star of folds round a tied knot,
+      // seen from behind
+      for (let k = 0; k < FOLDS; k++) {
+        const pts: V3[] = [];
+        for (let j = 0; j <= 6; j++) {
+          skin((k + 0.5) / FOLDS, lerp(0.015, 0.3, j / 6), S);
+          pts.push([S.x, S.y + 0.002, S.z]);
+        }
+        g.cord(pts, (t) => lerp(0.0016, 0.0042, t), { color: g.tone(C.goldHideDark, 0.04), materialType: MAT_LEATHER, segs: 12, sides: 4, plumMask: 0.25 });
       }
+      skin(0, 0.0, S);
+      g.ring([S.x, Math.max(S.y, 0.02), S.z], arr(axis), 0.02, 0.0045, { color: PAL.leatherDark, topColor: PAL.leather, materialType: MAT_LEATHER, plumMask: 0.25, sides: 6, segs: 14 });
+      g.blob([S.x - axis.x * 0.008, Math.max(S.y, 0.02), S.z - axis.z * 0.008], [0.011, 0.01, 0.011], { color: PAL.leatherDark, materialType: MAT_LEATHER, plumMask: 0.25, segs: 7 });
       // the drawing thong round the neck, its two knotted ends fallen on the table
       const neckAt = origin.clone().addScaledVector(axis, 0.245);
       g.ring(arr(neckAt), arr(axis), 0.041, 0.0055, { color: PAL.leatherDark, topColor: PAL.leather, materialType: MAT_LEATHER, plumMask: 0.25, sides: 6, segs: 18 });
@@ -1396,7 +1389,7 @@ export const ITEMS: ItemSet = {
         paint: (_th, _ph, p) => SAF.clone().lerp(SAF_D, smoothstep(0.3, 0.7, vnoise(p.x * 60, p.z * 60, 9))),
       });
       const tones = [C.saffron, C.saffronBright, C.saffronDark, C.saffron, C.saffronBright, C.saffronTip];
-      for (let k = 0; k < 74; k++) {
+      for (let k = 0; k < 52; k++) {
         // most lie on the heap, some have run out across the table, a few still hang in the mouth
         const inMouth = k % 9 === 0;
         const far = k % 4 === 1;
@@ -1458,10 +1451,10 @@ export const ITEMS: ItemSet = {
           plumMask: 0.2,
           paint: (_v, th, y) => {
             // the stone's own bands, lying a little aslant and wandering: honey, milk, and thin brown veins
-            const w = y + 0.014 * Math.sin(th * 2 + 0.7) + 0.02 * (ringNoise(th, 1.5, y * 6, 4) - 0.5);
-            const a = 0.5 + 0.5 * Math.sin(w * 92);
-            const b = 0.5 + 0.5 * Math.sin(w * 150 + 1.3);
-            const c = ALA.clone().lerp(HONEY, smoothstep(0.4, 0.75, a) * 0.9).lerp(WHITE, smoothstep(0.7, 0.95, 1 - a) * 0.7).lerp(VEIN, smoothstep(0.8, 0.96, b) * 0.55);
+            const w = y + 0.014 * Math.sin(th * 2 + 0.7) + 0.05 * (ringNoise(th, 1.5, y * 6, 4) - 0.5) + 0.012 * Math.sin(th * 3 + y * 20);
+            const a = 0.5 + 0.5 * Math.sin(w * 58);
+            const b = 0.5 + 0.5 * Math.sin(w * 101 + 1.3);
+            const c = ALA.clone().lerp(HONEY, smoothstep(0.2, 0.9, a) * 0.42).lerp(WHITE, smoothstep(0.6, 1, 1 - a) * 0.3).lerp(VEIN, smoothstep(0.82, 0.98, b) * 0.2);
             // oil has crept from the lip and darkened the stone down one side
             return c.lerp(VEIN, 0.55 * gauss(arc(th, -0.2), 0.22 + (0.43 - y)) * smoothstep(0.26, 0.42, y) * (1 - smoothstep(0.425, 0.432, y)));
           },
@@ -1506,10 +1499,9 @@ export const ITEMS: ItemSet = {
       // the holes: big vents on top and round the sides, each a direction, a width and a depth
       const dirOf = (th: number, ph: number): V3 => [Math.sin(ph * Math.PI) * Math.sin(th), -Math.cos(ph * Math.PI), Math.sin(ph * Math.PI) * Math.cos(th)];
       const holes: { d: V3; rad: number; depth: number }[] = [];
-      for (let k = 0; k < 30; k++) {
-        const big = k % 5 === 0;
-        holes.push({ d: dirOf(g.rnd() * TAU, 0.3 + 0.68 * g.rnd()), rad: big ? 0.26 + 0.08 * g.rnd() : 0.11 + 0.1 * g.rnd(), depth: big ? 0.3 : 0.14 + 0.1 * g.rnd() });
-      }
+      // a sea sponge: a great many small pores, and a few chimney-like oscula on its crown
+      for (let k = 0; k < 90; k++) holes.push({ d: dirOf(g.rnd() * TAU, 0.15 + 0.8 * g.rnd()), rad: 0.055 + 0.05 * g.rnd(), depth: 0.05 + 0.06 * g.rnd() });
+      for (let k = 0; k < 4; k++) holes.push({ d: dirOf(k * 1.7 + 0.4, 0.12 + 0.09 * g.rnd()), rad: 0.15, depth: 0.34 });
       const pit = (list: typeof holes, d: V3): number => {
         let m = 0;
         for (const h of list) {
@@ -1518,11 +1510,12 @@ export const ITEMS: ItemSet = {
         }
         return m;
       };
-      const SP = col(ITEM_PAL.sponge);
-      const SP_L = col(toneHex(ITEM_PAL.sponge, 0.09, 0, -0.06));
-      const SP_D = col("#6f5836");
+      const SPH = "#a28050";
+      const SP = col(SPH);
+      const SP_L = col(toneHex(SPH, 0.07, 0, -0.04));
+      const SP_D = col("#4f3b24");
       orb(g, [-0.06, 0.122, -0.03], [0.17, 0.13, 0.15], {
-        color: ITEM_PAL.sponge,
+        color: SPH,
         materialType: MAT_HAIR,
         nu: 64,
         nv: 40,
@@ -1535,7 +1528,7 @@ export const ITEMS: ItemSet = {
           return SP.clone()
             .lerp(SP_L, 0.6 * smoothstep(0.45, 0.8, vnoise(p.x * 24, p.y * 24 + p.z * 17, 5)))
             .multiplyScalar(vnoise(p.x * 130, p.y * 130 + p.z * 90, 7) > 0.6 ? 0.86 : 1)
-            .lerp(SP_D, clamp(m * 4.2, 0, 0.92));
+            .lerp(SP_D, clamp(m * 5, 0, 0.95));
         },
         crease: (th, ph) => -clamp(pit(holes, dirOf(th, ph)) * 4, 0, 0.7),
       });
@@ -1558,13 +1551,13 @@ export const ITEMS: ItemSet = {
 
       // the pumice: light grey froth of stone, pitted all over, one face rubbed flat and pale
       const pits: typeof holes = [];
-      for (let k = 0; k < 34; k++) pits.push({ d: dirOf(g.rnd() * TAU, 0.2 + 0.78 * g.rnd()), rad: 0.09 + 0.09 * g.rnd(), depth: 0.05 + 0.05 * g.rnd() });
+      for (let k = 0; k < 60; k++) pits.push({ d: dirOf(g.rnd() * TAU, 0.2 + 0.78 * g.rnd()), rad: 0.07 + 0.07 * g.rnd(), depth: 0.05 + 0.06 * g.rnd() });
       const flat: V3 = [-0.25, 0.86, 0.44];
       const worn = (d: V3): number => smoothstep(0.72, 0.9, d[0] * flat[0] + d[1] * flat[1] + d[2] * flat[2]);
-      const PU = col(ITEM_PAL.pumice);
-      const PU_L = col(toneHex(ITEM_PAL.pumice, 0.08));
+      const PU = col("#c4bfb6");
+      const PU_L = col("#dcd8d0");
       const PU_D = col("#6c6862");
-      orb(g, [0.17, 0.066, 0.115], [0.1, 0.07, 0.08], {
+      orb(g, [0.2, 0.09, 0.14], [0.15, 0.1, 0.12], {
         color: ITEM_PAL.pumice,
         materialType: MAT_EARTH,
         nu: 40,
@@ -1584,8 +1577,6 @@ export const ITEMS: ItemSet = {
         },
         crease: (th, ph) => -clamp(pit(pits, dirOf(th, ph)) * 8, 0, 0.6),
       });
-      // a crumb broken from it
-      lump(g, [0.06, 0.018, 0.2], [0.03, 0.02, 0.024], ITEM_PAL.pumice, 5, MAT_EARTH, 0.7);
     },
   },
 
@@ -1594,93 +1585,78 @@ export const ITEMS: ItemSet = {
   cupping_vessel: {
     view: { yaw: 0.5, pitch: 0.4 },
     build: (g) => {
-      const BRZ = col(PAL.bronze);
-      const BRZ_B = col(PAL.bronzeBright);
-      const BRZ_D = col(PAL.bronzeDark);
+      // a cucurbitula: smooth bell of bronze, thick rolled rim, a ring on its crown. Umber in the shade,
+      // ochre-brown in the light, green where the damp sits in the hollows.
+      const UMBER = col(BRZ_SHADE);
+      const OCHRE = col(BRZ_UMBER);
+      const LIGHT = col(BRZ_OCHRE);
+      const VERD = col(BRZ_SAGE);
       const SOOT = col(C.soot);
-      const VERD = col(C.verdigris);
-      const cup = (k: number, pos: V3, rot: V3 | undefined, seed: number): void => {
-        // the marks of the planishing hammer, in rows round the body
-        const facet = (v: number, th: number): number => Math.sin(th * 15 + Math.floor(v * 11) * 1.9 + seed) * Math.sin(v * 11 * Math.PI);
-        const hammered = (v: number): number => smoothstep(0.34, 0.46, v) * (1 - smoothstep(0.86, 0.95, v));
-        const cordon = (v: number): number => gauss(v - 0.27, 0.02) + gauss(v - 0.33, 0.016);
+      const cup = (k: number, pos: V3, rot: V3 | undefined, axis: V3, seed: number): void => {
         turned(
           g,
           (
             [
-              [0.088, 0.004],
-              [0.093, 0.012],
-              [0.08, 0.03],
-              [0.07, 0.07],
-              [0.084, 0.12],
-              [0.11, 0.18],
-              [0.115, 0.235],
-              [0.096, 0.29],
-              [0.056, 0.325],
-              [0.02, 0.338],
-              [0, 0.34],
+              [0.086, 0.002],
+              [0.094, 0.012],
+              [0.108, 0.05],
+              [0.12, 0.1],
+              [0.115, 0.15],
+              [0.09, 0.2],
+              [0.05, 0.23],
+              [0.017, 0.245],
+              [0, 0.248],
             ] as const
           ).map(([r, y]) => [r * k, y * k] as const),
           {
-            color: PAL.bronze,
+            color: BRZ_UMBER,
             materialType: MAT_BRONZE,
-            segs: 60,
-            rows: 44,
-            wobble: 0.004,
-            thickness: 0.006 * k,
+            segs: 40,
+            rows: 30,
+            wobble: 0.003,
+            thickness: 0.007 * k,
             innerColor: C.soot,
             pos,
             rot,
             plumMask: 0.2,
             bevelBoost: 1.2,
-            relief: (v, th) => k * (0.0035 * cordon(v) - 0.0022 * hammered(v) * Math.max(0, facet(v, th))),
             paint: (v, th, y) => {
-              const f = facet(v, th) * hammered(v);
-              // bright where hands and cloths rub the swell of it, dark in the hammer marks, sooted and
-              // heat-stained at the mouth, green in the neck
-              return BRZ.clone()
-                .lerp(BRZ_B, clamp(0.35 - f * 0.45, 0, 0.8) * smoothstep(0.3, 0.6, v) + 0.6 * cordon(v) + 0.3 * ringNoise(th, 2, y * 9, seed))
-                .lerp(BRZ_D, clamp(f * 0.6, 0, 0.6) + 0.35 * ringNoise(th, 3.3, y * 7, seed + 5))
-                .lerp(VERD, 0.45 * gauss(v - 0.2, 0.05) * smoothstep(0.4, 0.75, ringNoise(th, 4, 2, seed + 2)))
-                .lerp(SOOT, 0.75 * smoothstep(0.1, 0.0, v) + 0.3 * smoothstep(0.2, 0.08, v) * ringNoise(th, 3, 1, seed + 8));
+              // the shoulder takes the light; the crown and the foot of the wall go dark
+              const lit = smoothstep(0.25, 0.55, v) * (1 - smoothstep(0.7, 0.95, v));
+              const c = UMBER.clone().lerp(OCHRE, 0.45 + 0.35 * ringNoise(th, 2, y * 8, seed)).lerp(LIGHT, lit * 0.55 * smoothstep(0.35, 0.7, ringNoise(th, 1.5, 3, seed + 1)));
+              // patina collects in the hollow under the rim and round the crown ring
+              c.lerp(VERD, 0.9 * smoothstep(0.26, 0.1, v) * smoothstep(0.4, 0.46, ringNoise(th, 2, 2, seed + 4)) + 0.55 * smoothstep(0.86, 0.97, v) * smoothstep(0.3, 0.6, ringNoise(th, 3, 7, seed + 6)));
+              return c.lerp(SOOT, 0.5 * smoothstep(0.08, 0, v));
             },
-            crease: (v) => -0.35 * gauss(v - 0.2, 0.05),
           }
         );
+        // the thick rolled rim, a torus laid on the lip
+        g.ring([pos[0], pos[1], pos[2]], axis, 0.092 * k, 0.0105 * k, { color: BRZ_UMBER, topColor: BRZ_OCHRE, materialType: MAT_BRONZE, plumMask: 0.15, sides: 8, segs: 32, bevelBoost: 1.1 });
       };
-      // the large one, mouth down, with the ring it hangs from in the surgeon's case
-      const AX = -0.095;
-      const AZ = -0.025;
-      cup(1, [AX, 0, AZ], undefined, 1);
-      g.ring([AX, 0.348, AZ], [1, 0, 0.3], 0.014, 0.0055, { color: PAL.bronze, topColor: PAL.bronzeBright, materialType: MAT_BRONZE, plumMask: 0.15, sides: 6, segs: 12 });
-      g.ring([AX + 0.012, 0.352, AZ + 0.03], [0.25, 0.55, 0.8], 0.03, 0.0048, { color: PAL.brass, topColor: PAL.brassBright, materialType: MAT_BRONZE, plumMask: 0.15, sides: 6, segs: 18, bevelBoost: 1.3 });
-      // the small one on its side, its mouth toward us
+      // the standing one, mouth down on the table, with its suspension ring
+      const AX = -0.13;
+      const AZ = -0.04;
+      cup(1.3, [AX, 0.016, AZ], undefined, [0, 1, 0], 1);
+      g.ring([AX, 0.016 + 0.248 * 1.3 + 0.014, AZ], [1, 0, 0.3], 0.02, 0.0075, { color: BRZ_UMBER, topColor: BRZ_OCHRE, materialType: MAT_BRONZE, plumMask: 0.15, sides: 6, segs: 14 });
+      // the small one on its side, mouth toward us, black inside from the burnt lint
       const mouthDir: V3 = [0.17, -0.1, 0.98];
-      cup(0.8, [0.17, 0.079, 0.1], aimY([-mouthDir[0], -mouthDir[1], -mouthDir[2]]), 4);
-      // a twist of the lint that is lit inside it, half burnt
-      const LINT = col(PAL.linen);
-      orb(g, [0.02, 0.022, 0.19], [0.045, 0.026, 0.034], {
-        color: PAL.linen,
-        materialType: MAT_HAIR,
-        nu: 16,
-        nv: 10,
-        sit: 0.7,
-        plumMask: 0.15,
-        bump: (th, ph) => 0.3 * (ringNoise(th, 3, ph * 5, 3) - 0.5) + 0.15 * Math.sin(th * 5 + ph * 9),
-        paint: (th, ph, p) => LINT.clone().lerp(col(PAL.linenShade), 0.6 * vnoise(p.x * 60, p.z * 60, 2)).lerp(SOOT, smoothstep(0.02, -0.03, p.x - 0.02 + (ringNoise(th, 2, ph, 4) - 0.5) * 0.02) * 0.9),
-      });
-      for (let k = 0; k < 5; k++) {
-        const a = 0.6 + k * 0.5;
-        g.cord(
-          [
-            [0.04 + 0.01 * Math.cos(a), 0.03, 0.19 + 0.012 * Math.sin(a)],
-            [0.062 + 0.01 * k, 0.03 + 0.01 * (k % 2), 0.186 + 0.014 * Math.sin(a * 2)],
-            [0.08 + 0.008 * k, 0.012, 0.178 + 0.02 * Math.sin(a * 3)],
-          ],
-          0.0026,
-          { color: PAL.linenShade, materialType: MAT_HAIR, segs: 4, sides: 3, plumMask: 0.15 }
-        );
-      }
+      const kk = 1.05;
+      cup(kk, [0.24, 0.125, 0.12], aimY([-mouthDir[0], -mouthDir[1], -mouthDir[2]]), mouthDir, 4);
+      // the spirit lamp that warms them: a squat bronze oil lamp with a short nozzle and a wick
+      turned(
+        g,
+        [
+          [0, 0.004],
+          [0.036, 0.004],
+          [0.05, 0.018],
+          [0.046, 0.034],
+          [0.03, 0.04],
+          [0.014, 0.036],
+        ],
+        { color: BRZ_UMBER, materialType: MAT_BRONZE, segs: 24, rows: 14, wobble: 0.003, thickness: 0.005, innerColor: C.soot, pos: [-0.04, 0, 0.27], plumMask: 0.2, paint: (v, th, y) => UMBER.clone().lerp(OCHRE, 0.5 + 0.4 * ringNoise(th, 2, y * 20, 9)).lerp(VERD, 0.3 * smoothstep(0.2, 0, v)) }
+      );
+      g.cord([[-0.04, 0.03, 0.27], [-0.018, 0.032, 0.302], [0.006, 0.03, 0.332]], 0.0065, { color: "#8a6a40", materialType: MAT_BRONZE, segs: 8, sides: 6, plumMask: 0.15 });
+      g.cord([[0.006, 0.03, 0.332], [0.012, 0.034, 0.34]], 0.0022, { color: PAL.linenShade, materialType: MAT_HAIR, segs: 3, sides: 3, plumMask: 0.15 });
     },
   },
 
@@ -1690,9 +1666,9 @@ export const ITEMS: ItemSet = {
     view: { yaw: 0.5, pitch: 0.46 },
     build: (g) => {
       const clay = claySkin(C.crock, { dark: C.crockDark, light: C.crockLight, seed: 19, sootTo: 0.07 });
-      const SUL = col(ITEM_PAL.sulfur);
-      const SUL_L = col(toneHex(ITEM_PAL.sulfur, 0.09, 0, -0.08));
-      const SUL_D = col(toneHex(ITEM_PAL.sulfur, -0.12, -0.01));
+      const SUL = col("#7a7250");
+      const SUL_L = col(toneHex(SULF_HEX, 0.09, 0, -0.08));
+      const SUL_D = col(toneHex(SULF_HEX, -0.12, -0.01));
       const CHALK = col(C.chalk);
       const runs: readonly (readonly [number, number])[] = [
         [-0.75, 0.15],
@@ -1748,39 +1724,39 @@ export const ITEMS: ItemSet = {
           { color: g.tone(C.crock, 0.03), bottomColor: C.crockDark, materialType: MAT_EARTH, segs: 10, sides: 7, plumMask: 0.2, bottomCreaseAO: 0.3 }
         );
       }
-      // the heap: powder and crumbs below, broken lumps of brimstone on top, each its own yellow
-      orb(g, [0, 0.262, 0], [0.146, 0.062, 0.146], {
-        color: ITEM_PAL.sulfur,
+      // brimstone: a skim of dull powder in the crock and a few broken, angular pieces, darker in the cracks
+      orb(g, [0, 0.252, 0], [0.148, 0.026, 0.148], {
+        color: "#7a7250",
         materialType: MAT_EARTH,
-        nu: 26,
-        nv: 12,
+        nu: 24,
+        nv: 8,
         plumMask: 0.15,
-        bump: (th, ph) => 0.14 * (ringNoise(th, 4, ph * 7, 3) - 0.5),
-        paint: (_th, _ph, p) => SUL.clone().lerp(SUL_D, smoothstep(0.35, 0.7, vnoise(p.x * 50, p.z * 50, 4))).lerp(SUL_L, 0.6 * smoothstep(0.6, 0.85, vnoise(p.x * 70 + 9, p.z * 70, 12))),
+        bump: (th, ph) => 0.2 * (ringNoise(th, 4, ph * 7, 3) - 0.5),
+        paint: (_th, _ph, p) => SUL.clone().lerp(SUL_D, smoothstep(0.35, 0.7, vnoise(p.x * 50, p.z * 50, 4))).lerp(SUL_L, 0.5 * smoothstep(0.6, 0.85, vnoise(p.x * 70 + 9, p.z * 70, 12))),
       });
-      const heapY = (rho: number): number => 0.262 + 0.062 * Math.sqrt(Math.max(0, 1 - Math.pow(rho / 0.146, 2)));
-      const spots: readonly (readonly [number, number, number, boolean])[] = [
-        [0.3, 0.02, 0.046, false],
-        [1.5, 0.075, 0.04, false],
-        [2.7, 0.085, 0.036, true],
-        [3.6, 0.06, 0.042, false],
-        [4.5, 0.09, 0.034, false],
-        [5.5, 0.08, 0.04, false],
-        [0.9, 0.105, 0.03, false],
-        [2.1, 0.035, 0.034, false],
-        [5.0, 0.03, 0.03, true],
-        [3.1, 0.112, 0.028, false],
-        [-0.3, 0.108, 0.03, true],
-        [4.05, 0.115, 0.026, false],
-      ];
-      spots.forEach(([a, rho, r, white], k) => {
-        const lift = rho < 0.05 ? 0.018 : 0;
-        lump(g, [Math.sin(a) * rho, heapY(rho) + r * 0.42 + lift, Math.cos(a) * rho], [r, r * (0.72 + 0.2 * g.rnd()), r * (0.82 + 0.3 * g.rnd())], white ? C.chalk : ITEM_PAL.sulfur, k + 2);
-      });
-      // three that rolled off, and the wooden paddle the fuller ladles it with
-      lump(g, [0.11, 0.022, 0.21], [0.034, 0.026, 0.03], ITEM_PAL.sulfur, 21, MAT_EARTH, 0.75);
-      lump(g, [0.205, 0.016, 0.125], [0.024, 0.019, 0.022], ITEM_PAL.sulfur, 22, MAT_EARTH, 0.75);
-      lump(g, [-0.06, 0.017, 0.215], [0.026, 0.02, 0.022], C.chalk, 23, MAT_EARTH, 0.75);
+      // crystalline lumps: few facets, a grey-white bloom on the upper faces, dark in the crevices
+      const BLOOM = col("#cfcdb8");
+      const shard = (pos: V3, size: V3, rot: V3, hex: string, k: number): void => {
+        const tone = g.tone(hex, 0.05);
+        const BASE = col(tone);
+        const DARK = col(toneHex(tone, -0.18, -0.01));
+        orb(g, pos, size, {
+          color: tone,
+          materialType: MAT_EARTH,
+          nu: 6,
+          nv: 4,
+          rot,
+          sit: 0.8,
+          plumMask: 0.15,
+          bump: (th, ph) => 0.5 * (ringNoise(th, 1.2, ph * 2.6, k + 3) - 0.5) + 0.2 * Math.sin(th * 3 + k),
+          paint: (th, ph) => BASE.clone().lerp(DARK, smoothstep(0.45, 0.05, ph) * 0.8 + 0.35 * smoothstep(0.6, 0.85, ringNoise(th, 3, ph * 4, k + 7))).lerp(BLOOM, smoothstep(0.55, 0.95, ph) * 0.45 * smoothstep(0.3, 0.7, ringNoise(th, 2.2, ph * 3, k + 1))),
+        });
+      };
+      shard([-0.06, 0.31, 0.01], [0.1, 0.075, 0.085], [0.3, 0.5, 0.2], SULF_HEX, 1);
+      shard([0.06, 0.305, 0.03], [0.085, 0.07, 0.09], [-0.2, 1.1, 0.3], SULF_HEX, 2);
+      shard([0.0, 0.3, -0.085], [0.08, 0.06, 0.07], [0.5, 0.2, -0.4], SULF_HEX, 3);
+      shard([0.1, 0.285, -0.06], [0.05, 0.045, 0.05], [0.1, 0.8, 0.6], C.chalk, 4);
+      shard([0.2, 0.04, 0.17], [0.06, 0.045, 0.05], [0.2, 0.6, 0.1], SULF_HEX, 5);
       g.blade({
         color: PAL.ash,
         materialType: MAT_ORGANIC,
@@ -1805,9 +1781,11 @@ export const ITEMS: ItemSet = {
       waxCake(g, [-0.052, 0.0515, -0.028], [0, 1.1, 0], 2, true);
       const d: V3 = [0.45, 0.42, 0.79];
       waxCake(g, [0.126, 0.118, 0.035], aimY(d), 3, true);
-      // crumbs broken from an edge
-      lump(g, [-0.13, 0.011, 0.15], [0.02, 0.012, 0.016], ITEM_PAL.beeswax, 3, MAT_SKIN_CLAY, 0.7);
-      lump(g, [-0.085, 0.009, 0.175], [0.013, 0.009, 0.012], ITEM_PAL.beeswax, 4, MAT_SKIN_CLAY, 0.7);
+      // a wedge cut from a fourth cake, to show it is solid all through: a pale, close-grained face
+      // inside a darker skin
+      const CUT = toneHex(BEES_HEX, 0.1, 0, -0.04);
+      g.box(0.15, 0.05, 0.1, 0.007, { color: toneHex(BEES_HEX, -0.12), topColor: toneHex(BEES_HEX, 0.16, 0, -0.06), bottomColor: toneHex(BEES_HEX, -0.2), materialType: MAT_SKIN_CLAY, pos: [-0.01, 0.025, 0.2], rot: [0, 0.18, 0], plumMask: 0.15, bevelBoost: 1.1 });
+      g.box(0.138, 0.036, 0.004, 0.0015, { color: CUT, topColor: toneHex(CUT, 0.04), materialType: MAT_SKIN_CLAY, pos: [-0.003, 0.028, 0.2495], rot: [0, 0.18, 0], plumMask: 0.15 });
     },
   },
 
@@ -2102,63 +2080,44 @@ export const ITEMS: ItemSet = {
         }
       );
       // the heap: each tear its own colour, the myrrh red-brown, the gum pale and clouded
-      const resin = (c: V3, r: V3, color: string, seed: number): void => {
-        const tone = g.tone(color, 0.04);
-        const BASE = col(tone);
-        const GLOW = col(toneHex(tone, 0.12, 0.01));
-        const CRUST = col(toneHex(tone, -0.1));
-        orb(g, c, r, {
-          color: tone,
+      const resin = (c: V3, r: V3, color: string, seed: number, yaw = 0): void => {
+        // a tear: round and glossy at the fat end, drawn out to a soft point, a glint on its shoulder
+        const R = Math.min(r[1], r[2]) * 0.95;
+        const len = r[0] * 1.5;
+        const dx = Math.cos(yaw);
+        const dz = Math.sin(yaw);
+        const tilt = 0.25 * Math.sin(seed * 1.7);
+        const a: V3 = [c[0] - dx * len * 0.3, c[1], c[2] - dz * len * 0.3];
+        const b: V3 = [c[0] + dx * len * 0.7, c[1] + tilt * R, c[2] + dz * len * 0.7];
+        const m: V3 = [(a[0] + b[0]) / 2, c[1] + R * 0.1, (a[2] + b[2]) / 2];
+        g.cord([a, m, b], (t) => R * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(t, 0.62))), 0.7) + 0.0006, {
+          color: g.tone(color, 0.03),
+          topColor: toneHex(color, 0.1, 0, -0.05),
+          bottomColor: toneHex(color, -0.12),
           materialType: MAT_GLASS,
-          nu: 12,
-          nv: 8,
+          segs: 12,
+          sides: 10,
           plumMask: 0.25,
-          bump: (th, ph) => 0.3 * (ringNoise(th, 1.7, ph * 3.4, seed) - 0.5) + 0.1 * Math.sin(th * 2 + seed),
-          // light comes through the top of a tear; its skin is dusty and dark where it was handled
-          paint: (th, ph) => BASE.clone().lerp(GLOW, smoothstep(0.45, 0.95, ph) * 0.8).lerp(CRUST, 0.7 * smoothstep(0.5, 0.8, ringNoise(th, 3, ph * 6, seed + 3))),
         });
+        g.blob([a[0] + dx * len * 0.12, c[1] + R * 0.55, a[2] + dz * len * 0.12], [R * 0.2, R * 0.12, R * 0.2], { color: "#fbf4da", materialType: MAT_GLASS, plumMask: 0.1, segs: 6 });
       };
-      const kinds = [C.myrrh, C.myrrhLight, C.gum, C.myrrhDark, C.myrrh, C.gumLight, C.myrrhLight];
+      const kinds = [C.myrrh, C.gum, C.myrrhLight, C.gumLight, C.myrrhDark, C.gum];
       let k = 0;
       for (const [count, rho, y, size] of [
-        [9, 0.088, 0.168, 0.036],
-        [6, 0.048, 0.196, 0.036],
-        [2, 0.016, 0.228, 0.034],
+        [6, 0.09, 0.172, 0.034],
+        [4, 0.05, 0.198, 0.032],
+        [1, 0.006, 0.226, 0.032],
       ] as const) {
         for (let i = 0; i < count; i++, k++) {
           const a = (i / count) * TAU + k * 0.37;
           const rr = rho * (0.85 + 0.3 * g.rnd());
           const s = size * (0.8 + 0.4 * g.rnd());
-          resin([Math.sin(a) * rr, y + (g.rnd() - 0.5) * 0.008, Math.cos(a) * rr], [s, s * (0.7 + 0.25 * g.rnd()), s * (0.8 + 0.3 * g.rnd())], kinds[k % kinds.length], k + 1);
+          // tears: long, uneven drops, never spheres, lying every which way
+          resin([Math.sin(a) * rr, y + (g.rnd() - 0.5) * 0.008, Math.cos(a) * rr], [s * 1.25, s * (0.55 + 0.2 * g.rnd()), s * (0.7 + 0.2 * g.rnd())], kinds[k % kinds.length], k + 1, g.rnd() * TAU);
         }
       }
-      // a tear that fell beside the foot
-      resin([0.165, 0.02, 0.15], [0.028, 0.02, 0.024], C.myrrh, 31);
-      resin([0.118, 0.014, 0.2], [0.018, 0.014, 0.016], C.gum, 32);
-      // spikenard: the dried root-spikes, each a dark spindle in its own coat of hair
-      for (const [a, rho, y, yaw] of [
-        [-0.75, 0.118, 0.186, 0.5],
-        [-0.35, 0.128, 0.181, 1.3],
-        [-1.15, 0.134, 0.183, -0.2],
-      ] as const) {
-        const c: V3 = [Math.sin(a) * rho, y, Math.cos(a) * rho];
-        const dx = Math.cos(yaw);
-        const dz = -Math.sin(yaw);
-        g.blob(c, [0.036, 0.011, 0.012], { color: g.tone(C.nard, 0.04), topColor: C.nardHair, materialType: MAT_HAIR, plumMask: 0.2, segs: 8, rot: [0, yaw, 0.12] });
-        for (let i = 0; i < 9; i++) {
-          const t = lerp(-0.8, 0.9, i / 8);
-          const side = i % 2 ? 1 : -1;
-          g.cord(
-            [
-              [c[0] + dx * t * 0.03, y + 0.004, c[2] + dz * t * 0.03],
-              [c[0] + dx * (t * 0.03 + 0.014) - dz * side * 0.012, y + 0.014, c[2] + dz * (t * 0.03 + 0.014) + dx * side * 0.012],
-              [c[0] + dx * (t * 0.03 + 0.034) - dz * side * 0.018, y + 0.012 + 0.006 * (i % 3), c[2] + dz * (t * 0.03 + 0.034) + dx * side * 0.018],
-            ],
-            (u) => lerp(0.0028, 0.0012, u),
-            { color: g.tone(C.nardHair, 0.05), materialType: MAT_HAIR, segs: 4, sides: 3, plumMask: 0.15 }
-          );
-        }
-      }
+      // one pale tear fallen beside the foot
+      resin([0.16, 0.02, 0.15], [0.03, 0.018, 0.02], C.gum, 32, 0.6);
     },
   },
 };

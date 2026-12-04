@@ -96,6 +96,11 @@ export interface WardrobeDollView extends WardrobeView {
   gearOnly?: boolean;
   /** frame a fixed box [minX, minY, minZ, maxX, maxY, maxZ] so the figure does not jump as kit changes */
   frameBox?: readonly [number, number, number, number, number, number];
+  /**
+   * seconds since the last drawn pose: a live figure steps its crossfade mixer by this much, so a change of
+   * `anim` blends. Unset, the pose settles on `anim` at once (icons, sheets).
+   */
+  dt?: number;
 }
 
 export type WardrobeCell =
@@ -371,10 +376,11 @@ export class WardrobeStage {
     });
   }
 
-  private pose(anim: CharacterAnimState, time: number): void {
-    // two steps so the crossfade mixer settles on the asked state
-    for (let i = 0; i < 2; i++) {
-      this.actor.applyPose(i === 0 ? 0 : 0.25, {
+  private pose(anim: CharacterAnimState, time: number, dt?: number): void {
+    // two steps so the crossfade mixer settles on the asked state, or one live step of `dt`
+    const steps = dt === undefined ? 2 : 1;
+    for (let i = 0; i < steps; i++) {
+      this.actor.applyPose(dt ?? (i === 0 ? 0 : 0.25), {
         anim,
         time,
         moveSpeed: 0,
@@ -452,7 +458,7 @@ export class WardrobeStage {
     }
     this.camera.layers.set(0);
     this.turntable.rotation.y = view.yaw ?? 0;
-    this.pose(view.anim ?? "idle", view.time ?? 0.6);
+    this.pose(view.anim ?? "idle", view.time ?? 0.6, view.dt);
     this.turntable.updateMatrixWorld(true);
     this.figureBounds(Boolean(view.gearOnly), this.box);
     if (this.box.isEmpty()) this.box.set(new THREE.Vector3(-0.3, 0, -0.3), new THREE.Vector3(0.3, 1.5, 0.3));

@@ -1,6 +1,6 @@
 "use client";
 
-// Full-screen interactive catalog & visual showcase of all 240 Blender 5.0 3D-rendered Roman
+// Full-screen interactive catalog & visual showcase of all 240 Roman (icons baked from their 3D meshes)
 // inventory items across 12 historical categories, with era filtering, rarity badges, period pricing,
 // Latin nomenclature, and prop provenance.
 import React, { useMemo, useState } from "react";

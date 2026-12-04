@@ -111,7 +111,7 @@ export interface HudApi {
   getGearCaches: () => WorldGearCacheView[];
   collectGearCache: (cacheId: string) => WorldGearCacheView | null;
   syncCollectedCaches: (collectedIds: ReadonlySet<string>) => void;
-  /** Live staged historical events (playable from top view or first person) */
+  /** Live staged historical events (playable from above or on foot) */
   getEventSnapshot: () => HistoricalEventSnapshot | null;
   startHistoricalEvent: (eventId: string, mode: HudView) => void;
   stopHistoricalEvent: () => void;

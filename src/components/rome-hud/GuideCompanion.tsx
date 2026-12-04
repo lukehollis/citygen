@@ -3,9 +3,9 @@
 // Little bottom-screen Roman character (Aurelia Severa) + interactive gameplay onboarding guide.
 // On first arrival above living Rome, Aurelia introduces the breathing city (rising smoke, walking
 // citizens), spotlights every corner of the HUD step-by-step, and lets you leap straight into a
-// playable historical date & event in First Person or Watch from Above. Afterwards she stays
+// playable historical date & event, on foot or from above. Afterwards she stays
 // tucked warmly at the bottom as a reactive clickable companion.
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import { AureliaMiniFigure, type AureliaMood } from "./AureliaMiniFigure";
 import {
   DEFAULT_OPENING_EVENT_ID,
@@ -38,49 +38,49 @@ interface OnboardingStep {
 export const ONBOARDING_STEPS: OnboardingStep[] = [
   {
     id: "welcome",
-    kicker: "13 March, 44 BC · Forum Romanum",
-    title: "Two Days Before the Ides — Look Down!",
-    text: "Salve, traveler! I'm Aurelia, a baker from the Subura. Look below into the sunlit Forum: oven smoke is rising, Romans crowd the Via Sacra, and five live dramas are unfolding right now—Caesar & his lictors, Brutus's whispered pact, Spurinna at Vesta's flame, and Cicero by the Rostra. Ready for a quick 20-second guide, or want to step straight onto the flagstones?",
+    kicker: "13 March, 44 BC · Rome",
+    title: "Welcome to Rome!",
+    text: "Salve! I'm Aurelia, a baker. Down there is the Forum, the heart of Rome. Julius Caesar is in town, and in two days something huge will happen. Want a quick tour, or jump right in?",
     mood: "welcome",
     target: null,
   },
   {
     id: "world",
-    kicker: "Guide 1 of 4 · Living City",
-    title: "Every citizen, shop & brick is real",
-    text: "Up top is Rome's live pulse—population, standing monuments, grain, aqueducts, and your purse. Click any passerby or house below to inspect their family tree, follow their whole day, or slice open every floor inside.",
+    kicker: "Tour 1 of 4",
+    title: "Everyone here is a real person",
+    text: "Click anyone walking by to see who they are and where they are going. Click a house to look inside.",
     mood: "point",
     target: "figures",
   },
   {
     id: "clock",
-    kicker: "Guide 2 of 4 · 2,400 Years",
-    title: "The clock & Time Machine",
-    text: "Top-right shows the year and Roman hour. Click the year—or press T—to open the Time Machine and watch Rome evolve from Iron Age Palatine huts to Imperial marble and medieval towers.",
+    kicker: "Tour 2 of 4",
+    title: "Travel through time",
+    text: "The year is in the top right corner. Click it (or press T) to watch Rome grow from a few huts to a city of marble.",
     mood: "point",
     target: "clock",
   },
   {
     id: "views",
-    kicker: "Guide 3 of 4 · Two Ways to Play",
-    title: "Float above, or step straight in",
-    text: "Bottom-left holds your plan of Rome and your three eyes: Above, On Foot, and First Person. Double-click any street—or press V—to step down onto the stones, and press E to talk with anyone you meet.",
+    kicker: "Tour 3 of 4",
+    title: "Fly above, or walk the streets",
+    text: "Next to the map, pick From above or On foot. Double-click any street to land there. On foot, press E to talk to people.",
     mood: "point",
     target: "views",
   },
   {
     id: "dock",
-    kicker: "Guide 4 of 4 · Events & Action",
-    title: "Events, Errands, Armory & Colosseum",
-    text: "Along the bottom bar you can open the Map, take street Errands, equip Roman armor, fight in the Colosseum—or open Events (C) to watch ten turning points of history unfold live in 3D!",
+    kicker: "Tour 4 of 4",
+    title: "Things to do",
+    text: "The bar at the bottom opens your map, your bag, your gear and the arena. Press C to pick a famous day in Rome's history.",
     mood: "proud",
     target: "dock",
   },
   {
     id: "launch",
-    kicker: "Step Into History",
-    title: "Pick a date & jump into Rome",
-    text: "Choose a historical moment below and leap straight into the crowd in First Person—or watch the banners, fires, and armies sweep across the city from above!",
+    kicker: "Your turn",
+    title: "Pick a day to visit",
+    text: "Choose a famous day below. You will land on foot right in the crowd.",
     mood: "welcome",
     target: null,
   },
@@ -98,7 +98,6 @@ const FEATURED_EVENT_IDS = [
 export function GuideCompanion({
   ready,
   viewMode,
-  view,
   year,
   placeTitle,
   onboardingStep,
@@ -112,13 +111,11 @@ export function GuideCompanion({
   onDismissReactive,
   onStartEvent,
   onOpenEventsPanel,
-  onSwitchView,
-  onOpenTimeMachine,
   onGuideTalk,
 }: {
   ready: boolean;
   viewMode: ViewMode;
-  view: HudView;
+  view?: HudView;
   year: number;
   placeTitle: string;
   onboardingStep: OnboardingStepId | null;
@@ -130,14 +127,12 @@ export function GuideCompanion({
   onFinishOnboarding: () => void;
   onToggleCompanion: () => void;
   onDismissReactive: () => void;
-  onStartEvent: (eventId: string, mode: "eyes" | "above" | "foot") => void;
+  onStartEvent: (eventId: string, mode: "above" | "foot") => void;
   onOpenEventsPanel: () => void;
-  onSwitchView: (mode: HudView) => void;
-  onOpenTimeMachine: () => void;
+  onSwitchView?: (mode: HudView) => void;
+  onOpenTimeMachine?: () => void;
   onGuideTalk: () => void;
 }) {
-  const [launchPerspective, setLaunchPerspective] = useState<"eyes" | "above">("eyes");
-
   const currentStep = useMemo(
     () => (onboardingStep ? ONBOARDING_STEPS.find((s) => s.id === onboardingStep) ?? null : null),
     [onboardingStep]
@@ -156,7 +151,7 @@ export function GuideCompanion({
     []
   );
 
-  // Determine Aurelia's live mood & speaking state
+  // Determine Aurelia's live mood
   const mood: AureliaMood = currentStep
     ? currentStep.mood
     : reactiveLine
@@ -169,30 +164,28 @@ export function GuideCompanion({
           ? "drama"
           : "idle";
 
-  const speaking = Boolean(currentStep || companionOpen || reactiveLine);
-
   const contextualTip = useMemo(() => {
     if (liveEventDef && activeEvent) {
       const act = liveEventDef.acts[activeEvent.actIndex] ?? liveEventDef.acts[0];
       return {
-        kicker: `${liveEventDef.dateLabel} · Act ${activeEvent.actIndex + 1}/3`,
-        title: liveEventDef.title,
-        body: `${act.aureliaLine} ${liveEventDef.aureliaTip}`,
+        kicker: liveEventDef.dateLabel,
+        title: liveEventDef.title.split(":")[0],
+        body: act.aureliaLine,
       };
     }
     if (viewMode === "walk") {
       return {
-        kicker: view === "eyes" ? "First Person · Street Guide" : "On Foot · Street Guide",
-        title: placeTitle || "On the Streets of Rome",
-        body: "Walk with WASD, hold Shift to sprint, hold F to reveal nearby shops and monuments, press E to speak with citizens, or press Q for the quick wheel. Want to witness a live historical event right here?",
+        kicker: "On foot",
+        title: placeTitle || "On the streets of Rome",
+        body: "Walk with W A S D. Press E to talk to someone near you. Hold F to see shops and monuments around you.",
       };
     }
     return {
-      kicker: `Aerial Guide · ${year < 0 ? `${Math.abs(Math.round(year))} BC` : `AD ${Math.round(year)}`}`,
-      title: placeTitle || "Above the Seven Hills",
-      body: "Drag to pan, scroll to zoom straight down onto the streets, or double-click any plaza to land there. Open Events (C) to watch 10 historical moments unfold live from above or in First Person!",
+      kicker: year < 0 ? `${Math.abs(Math.round(year))} BC` : `AD ${Math.round(year)}`,
+      title: placeTitle || "Above the seven hills",
+      body: "Drag to move, scroll to zoom. Double-click any street to walk there. Press C to watch a famous day in history.",
     };
-  }, [liveEventDef, activeEvent, viewMode, view, placeTitle, year]);
+  }, [liveEventDef, activeEvent, viewMode, placeTitle, year]);
 
   if (!ready) return null;
 
@@ -214,7 +207,7 @@ export function GuideCompanion({
           onWheel={(e) => e.stopPropagation()}
         >
           <div className="rh-guide-card-avatar">
-            <AureliaMiniFigure mood={mood} speaking size={76} />
+            <AureliaMiniFigure mood={mood} size={84} framing="figure" />
             <span className="rh-guide-nametag">Aurelia</span>
           </div>
 
@@ -245,11 +238,11 @@ export function GuideCompanion({
                     className="rh-btn rh-btn--primary"
                     onClick={() => {
                       onFinishOnboarding();
-                      onStartEvent(DEFAULT_OPENING_EVENT_ID, "eyes");
+                      onStartEvent(DEFAULT_OPENING_EVENT_ID, "foot");
                     }}
                   >
-                    <Icon name="eye" size={16} />
-                    Step Into the Forum · 13 March, 44 BC
+                    <Icon name="walk" size={16} />
+                    Jump in
                   </button>
                   <button
                     type="button"
@@ -257,26 +250,8 @@ export function GuideCompanion({
                     onClick={() => onSetOnboardingStep("world")}
                   >
                     <Icon name="compass" size={15} />
-                    Show Me What Everything Is
+                    Quick tour
                   </button>
-                </div>
-
-                <div className="rh-guide-quickdates" aria-label="Quick jump to historical events">
-                  <span>Or leap directly to:</span>
-                  {featuredEvents.slice(1, 5).map((ev) => (
-                    <button
-                      key={ev.id}
-                      type="button"
-                      className="rh-guide-datepill"
-                      onClick={() => {
-                        onFinishOnboarding();
-                        onStartEvent(ev.id, "eyes");
-                      }}
-                    >
-                      <b>{ev.dateLabel.split(",")[1]?.trim() ?? ev.dateLabel}</b>
-                      <i>{ev.shortTitle}</i>
-                    </button>
-                  ))}
                 </div>
               </>
             )}
@@ -310,7 +285,7 @@ export function GuideCompanion({
                       onSetOnboardingStep(ONBOARDING_STEPS[currentStepIndex + 1].id)
                     }
                   >
-                    {currentStepIndex === 4 ? "Pick a Historical Moment" : "Next"}
+                    {currentStepIndex === 4 ? "Pick a day" : "Next"}
                     <Icon name="chevron" size={14} />
                   </button>
                 </div>
@@ -320,29 +295,6 @@ export function GuideCompanion({
             {/* Step 5 (Launch): Pick your first historical date & perspective! */}
             {currentStep.id === "launch" && (
               <div className="rh-guide-launch">
-                <div className="rh-guide-persp" role="radiogroup" aria-label="Entry perspective">
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={launchPerspective === "eyes"}
-                    className="rh-btn rh-btn--small"
-                    onClick={() => setLaunchPerspective("eyes")}
-                  >
-                    <Icon name="eye" size={14} />
-                    Play First Person
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={launchPerspective === "above"}
-                    className="rh-btn rh-btn--small"
-                    onClick={() => setLaunchPerspective("above")}
-                  >
-                    <Icon name="eagle" size={14} />
-                    Watch from Above
-                  </button>
-                </div>
-
                 <div className="rh-guide-eventgrid">
                   {featuredEvents.map((ev) => (
                     <button
@@ -351,7 +303,7 @@ export function GuideCompanion({
                       className="rh-guide-eventcard"
                       onClick={() => {
                         onFinishOnboarding();
-                        onStartEvent(ev.id, launchPerspective);
+                        onStartEvent(ev.id, "foot");
                       }}
                     >
                       <small>{ev.dateLabel}</small>
@@ -370,14 +322,14 @@ export function GuideCompanion({
                     }}
                   >
                     <Icon name="flame" size={14} />
-                    Browse All {HISTORICAL_EVENTS.length} Events
+                    All {HISTORICAL_EVENTS.length} days
                   </button>
                   <button
                     type="button"
                     className="rh-btn rh-btn--small"
                     onClick={onFinishOnboarding}
                   >
-                    Explore Freely
+                    Just explore
                   </button>
                 </div>
               </div>
@@ -449,34 +401,8 @@ export function GuideCompanion({
               }}
             >
               <Icon name="flame" size={14} />
-              Historical Events ({completedEventCount}/{HISTORICAL_EVENTS.length})
+              Famous days ({completedEventCount}/{HISTORICAL_EVENTS.length})
             </button>
-
-            {viewMode === "aerial" ? (
-              <button
-                type="button"
-                className="rh-btn rh-btn--small"
-                onClick={() => {
-                  onToggleCompanion();
-                  onSwitchView("eyes");
-                }}
-              >
-                <Icon name="eye" size={14} />
-                Drop into First Person
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="rh-btn rh-btn--small"
-                onClick={() => {
-                  onToggleCompanion();
-                  onSwitchView("above");
-                }}
-              >
-                <Icon name="eagle" size={14} />
-                Rise Above City
-              </button>
-            )}
 
             <button
               type="button"
@@ -487,19 +413,7 @@ export function GuideCompanion({
               }}
             >
               <Icon name="compass" size={14} />
-              What&apos;s Everything?
-            </button>
-
-            <button
-              type="button"
-              className="rh-btn rh-btn--small"
-              onClick={() => {
-                onToggleCompanion();
-                onOpenTimeMachine();
-              }}
-            >
-              <Icon name="hourglass" size={14} />
-              Time Machine
+              Tour again
             </button>
 
             <button
@@ -511,7 +425,7 @@ export function GuideCompanion({
               }}
             >
               <Icon name="talk" size={14} />
-              Chat with Aurelia
+              Talk to Aurelia
             </button>
           </div>
         </aside>
@@ -528,7 +442,7 @@ export function GuideCompanion({
           title="Ask Aurelia what's happening, replay the guide, or pick a historical event (G)"
         >
           <span className="rh-guide-mascot-fig">
-            <AureliaMiniFigure mood={mood} speaking={speaking} size={52} />
+            <AureliaMiniFigure mood={mood} size={54} framing="bust" />
           </span>
           <span className="rh-guide-mascot-tag">
             <b>Aurelia</b>

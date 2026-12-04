@@ -57,7 +57,36 @@ export function inHudCorner(x: number, y: number): boolean {
   const h = window.innerHeight;
   if (x < 100 || x > w - 100 || y < 100 || y > h - 120) return true;
   if (x < 470 && y < 210) return true;
-  return x > w - 300 && y < 160;
+  if (x > w - 300 && y < 160) return true;
+  // the event card at the top centre: a mark (drawn above its point) never slips under it
+  const r = eventCardRect();
+  if (r && x > r.left - 90 && x < r.right + 90 && y < r.bottom + 70) return true;
+  // someone is speaking: their words win over a mark (a mark is drawn above its point, about 220 px wide)
+  return speechRects().some((b) => x > b.left - 110 && x < b.right + 110 && y > b.top - 6 && y < b.bottom + 52);
+}
+
+/** the event card's box and the speech bubbles' boxes, read at most every 120 ms (the marks ask many times a frame) */
+let cardRectAt = -1;
+let cardRect: DOMRect | null = null;
+let bubbleRects: DOMRect[] = [];
+function readOverlays(): void {
+  const now = performance.now();
+  if (now - cardRectAt <= 120) return;
+  cardRectAt = now;
+  const el = document.querySelector(".rh-evbar");
+  const r = el ? el.getBoundingClientRect() : null;
+  cardRect = r && r.width > 0 ? r : null;
+  bubbleRects = Array.from(document.querySelectorAll(".rh-evspeech, .glade-speech-bubble"))
+    .map((b) => b.getBoundingClientRect())
+    .filter((b) => b.width > 0);
+}
+function eventCardRect(): DOMRect | null {
+  readOverlays();
+  return cardRect;
+}
+function speechRects(): DOMRect[] {
+  readOverlays();
+  return bubbleRects;
 }
 
 export function formatDistance(m: number): string {
@@ -650,7 +679,8 @@ export default function WorldMarks({
       }
       // the places worth walking to: nearby uncollected gear caches + nearest monuments you are not standing in
       const here = ctrl.places.siteAt(walk.x, walk.z, y);
-      const cacheLimit = sight ? 5 : 2;
+      // walking, one nearby thing is named at a time (holding F names the rest)
+      const cacheLimit = sight ? 5 : 1;
       const cacheReach = sight ? 380 : 165;
       const nearCaches: SiteMark[] = api
         .getGearCaches()
@@ -668,7 +698,7 @@ export default function WorldMarks({
           z: c.z,
           cache: true,
         }));
-      const limit = sight ? 6 : 3;
+      const limit = sight ? 6 : 1;
       const found: SiteMark[] = [
         ...nearCaches,
         ...ctrl.city.sites
@@ -702,12 +732,30 @@ export default function WorldMarks({
         for (const { i } of people.slice(0, 7)) {
           const info = ctrl.crowd.agentInfo(i);
           if (!info || !info.active) continue;
+          const occ = info.citizen?.occupation ?? info.work?.occupation ?? info.role;
+          const behTag =
+            info.behavior === "sitting_resting" ? "resting"
+              : info.behavior === "dozing" ? "dozing"
+                : info.behavior === "sleeping" ? "sleeping"
+                  : info.behavior === "eating_meal" || info.behavior === "snacking" ? "eating"
+                    : info.behavior === "drinking_tavern" ? "drinking"
+                      : info.behavior === "social_circle" ? `group of ${info.circleSize ?? 3}`
+                        : info.behavior === "chatting_pair" ? "chatting"
+                          : info.behavior === "haggling" ? "bargaining"
+                            : info.behavior === "browsing_stall" ? "browsing"
+                              : info.behavior === "reading_notice" ? "reading"
+                                : info.behavior === "drawing_water" ? "at fountain"
+                                  : info.behavior === "praying" ? "praying"
+                                    : info.behavior === "playing_games" ? "playing"
+                                      : info.behavior === "cheering" ? "cheering"
+                                        : info.behavior === "dallying" || info.behavior === "people_watching" ? "lingering"
+                                          : "";
           labels.push({
             id: `p${i}`,
             kind: "person",
             index: i,
             name: (info.citizen?.name ?? cap(info.role)).split(",")[0],
-            note: info.citizen?.occupation ?? info.work?.occupation ?? info.role,
+            note: behTag ? `${occ} · ${behTag}` : occ,
             x: info.x,
             y: info.y,
             z: info.z,
@@ -1006,7 +1054,7 @@ export default function WorldMarks({
       {goal && (
         <>
           <span ref={goalRef} className="rh-wm is-goal" style={{ display: "none" }}>
-            <b>{goal.title}</b>
+            <b>{goal.title.split(":")[0]}</b>
             <small>
               {goal.note} · <i />
             </small>
@@ -1018,9 +1066,9 @@ export default function WorldMarks({
             <span ref={edgeRef} className="rh-edge" data-side="r" style={{ display: "none" }}>
               <i />
               <span>
-                <b>{goal.title}</b>
+                <b>{goal.title.split(":")[0]}</b>
                 <small>
-                  {goal.note} · <i />
+                  <i />
                 </small>
               </span>
             </span>

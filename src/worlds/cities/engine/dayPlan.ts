@@ -269,6 +269,10 @@ export function normalizeDayPlan(
 export function buildDailyPlan(input: DayPlanInput): DayPlanStop[] {
   const rng = makeRng(input.seed)
   const cal = input.calendar
+  // Secondary calendar-day whim RNG: varies daily errands, meal spots, and ±15m timing across days
+  // while remaining 100% deterministic and lockstep-identical for any shared UTC dayIndex.
+  const daySalt = Math.imul((cal?.dayIndex ?? 0) + 17, 0x45d9f3b)
+  const whimRng = makeRng((input.seed ^ daySalt) >>> 0)
   const yr = Math.round(input.year)
   const isIronAge = yr < -625
   const isMedieval = yr >= 550
@@ -277,14 +281,14 @@ export function buildDailyPlan(input: DayPlanInput): DayPlanStop[] {
   const homeMeal = input.homeMeal ?? home
   const homeMorning = input.homeMorning ?? home
 
-  const shopping = choose(input.shopping, rng) ?? home
-  const secondShop = choose(input.shopping.length > 1 ? input.shopping.filter(s => s !== shopping) : input.shopping, rng) ?? shopping
-  const baths = choose(input.baths, rng) ?? choose(input.leisure, rng) ?? shopping
-  const leisure = choose(input.leisure, rng) ?? baths
-  const worship = choose(input.worship, rng) ?? leisure
-  const civic = choose(input.civic, rng) ?? leisure
-  const school = choose(input.school, rng) ?? civic ?? home
-  const patrol = choose(input.patrol ?? [], rng) ?? civic
+  const shopping = choose(input.shopping, whimRng) ?? home
+  const secondShop = choose(input.shopping.length > 1 ? input.shopping.filter(s => s !== shopping) : input.shopping, whimRng) ?? shopping
+  const baths = choose(input.baths, whimRng) ?? choose(input.leisure, whimRng) ?? shopping
+  const leisure = choose(input.leisure, whimRng) ?? baths
+  const worship = choose(input.worship, whimRng) ?? leisure
+  const civic = choose(input.civic, whimRng) ?? leisure
+  const school = choose(input.school, whimRng) ?? civic ?? home
+  const patrol = choose(input.patrol ?? [], whimRng) ?? civic
   const freight = choose(input.freight ?? [], rng) ?? input.work ?? shopping
   const work = input.work ?? (input.role === 'priest' || input.role === 'monk' || input.role === 'clergy'
     ? worship
@@ -293,7 +297,11 @@ export function buildDailyPlan(input: DayPlanInput): DayPlanStop[] {
       : shopping)
 
   /** Scale an equinox hour into seasonal Roman horae while clamping safely in [0, 24]. */
-  const sh = (eqHour: number): number => scaleRomanHora(eqHour, cal)
+  const dayDrift = (whimRng() - 0.5) * 0.36
+  const sh = (eqHour: number): number => {
+    const shifted = eqHour <= 0.05 ? 0 : eqHour >= 23.95 ? 24 : Math.max(0.15, Math.min(23.85, eqHour + dayDrift))
+    return scaleRomanHora(shifted, cal)
+  }
 
   const stops: DayPlanStop[] = []
   const add = (fromEq: number, toEq: number, activity: PlannedActivity, place: PlanPlace, note?: string) => {

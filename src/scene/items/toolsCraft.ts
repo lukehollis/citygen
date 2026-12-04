@@ -22,7 +22,6 @@ import {
   MAT_SKIN_CLAY,
   MAT_TEXTILE,
   MAT_WOOD_Z,
-  mixHex,
   orb,
   PAL,
   ringNoise,
@@ -45,9 +44,14 @@ const LAVA = "#5b5a5c"; // Mayen and Orvieto millstone lava, a little warmer tha
 const LAVA_WORN = "#7c7873";
 const WILLOW = "#b79a62"; // peeled osier
 const WILLOW_RED = "#7c5638"; // osier woven with its bark on
-const PLASTER = "#ddd3bf"; // a gypsum mould
-const PLASTER_DARK = "#b3a68c";
+const PLASTER = "#bdb299"; // a gypsum mould
+const PLASTER_DARK = "#8a7e68";
 const WET_CLAY = "#9a8468";
+const WOOD = "#9d8a68"; // ash and elm, grey-brown rather than orange
+const WOOD_L = "#bba982"; // hand-polished
+const WOOD_D = "#7a6648";
+const WOOD_DK = "#54442f";
+const WOOD_GREY = "#8f8b7e"; // weathered end grain
 const TAN = "#a9794c"; // oak-bark tanned sole leather
 const TAN_FLESH = "#c69d6c"; // its paler flesh side and cut edges
 const SACKING = "#b9a57e";
@@ -328,10 +332,10 @@ function chain(g: GearSculptor, a: V3, b: V3, r: number, color: string, sag = 0)
  */
 function breadPeel(g: GearSculptor): void {
   const F = lean([-0.306, 0.016, 0]);
-  const PALE = col(PAL.ashBright);
+  const PALE = col(WOOD_L);
   const SOOT = col(ITEM_PAL.charcoal);
   const FLOUR = col(ITEM_PAL.flour);
-  const pole = poleGrain(PAL.ash, 3, PAL.oak, PAL.ashBright);
+  const pole = poleGrain(WOOD, 3, WOOD_D, WOOD_L);
 
   // the handle: a pommel to stop the hand, the shaft polished pale where the two hands slide
   turned(
@@ -348,7 +352,7 @@ function breadPeel(g: GearSculptor): void {
     ],
     {
       ...F.own,
-      color: PAL.ash,
+      color: WOOD,
       materialType: MAT_WOOD_Z,
       segs: 10,
       rows: 44,
@@ -357,7 +361,8 @@ function breadPeel(g: GearSculptor): void {
       paint: (_v, th, y) =>
         pole(th, y)
           .lerp(PALE, 0.6 * (hump(y, 0.17, 0.06) + hump(y, 0.37, 0.05)))
-          .lerp(col(PAL.oakDark), 0.5 * smoothstep(0.05, 0, y))
+          .lerp(col(WOOD_DK), 0.5 * smoothstep(0.05, 0, y))
+          .lerp(col(WOOD_GREY), 0.5 * smoothstep(0.1, 0.02, y) * ringNoise(th, 5, y * 30, 3))
           .lerp(FLOUR, 0.35 * smoothstep(0.36, 0.5, y) * ringNoise(th, 3, y * 40, 2)),
       crease: (_v, _th, y) => 0.3 * (hump(y, 0.17, 0.06) + hump(y, 0.37, 0.05)),
     }
@@ -365,7 +370,7 @@ function breadPeel(g: GearSculptor): void {
 
   // the blade: three thin boards, glued and battened, thinned to nothing at the leading edge
   const P = plankCols(3, 4);
-  const planks = [boardGrain(g.tone(PAL.ash, 0.05), 11, PAL.oak), boardGrain(g.tone(PAL.ashBright, 0.03), 12, PAL.ash), boardGrain(g.tone(PAL.ash, 0.05), 13, PAL.oak)];
+  const planks = [boardGrain(g.tone(WOOD_L, -0.02), 11, WOOD), boardGrain(g.tone(WOOD_L, 0.04), 12, WOOD), boardGrain(g.tone(WOOD_L, -0.04), 13, WOOD)];
   const half = (v: number): number => {
     const shoulder = lerp(0.024, 0.1, Math.pow(smoothstep(0, 0.17, v), 0.75));
     const corner = v > 0.9 ? Math.sqrt(Math.max(0, 1 - Math.pow(((v - 0.9) / 0.1) * 0.62, 2))) : 1;
@@ -379,7 +384,7 @@ function breadPeel(g: GearSculptor): void {
     nv: 30,
     ease: 1.35,
     thick: 0.014,
-    color: PAL.ash,
+    color: WOOD,
     materialType: MAT_WOOD_Z,
     plumMask: 0.15,
     edgeBevel: 0.9,
@@ -388,9 +393,11 @@ function breadPeel(g: GearSculptor): void {
       const c = planks[P.plank[i]](x, y);
       if (P.joint[i]) c.multiplyScalar(0.5);
       // flour worked into the grain where the loaves ride; the lip burnt black by the oven floor
-      c.lerp(FLOUR, 0.5 * smoothstep(0.4, 0.75, vnoise(x * 34, y * 34, 7)) * hump(v, 0.52, 0.32));
-      const burn = smoothstep(0.74, 1, v + 0.16 * (vnoise(x * 46, y * 30, 4) - 0.5) + 0.5 * Math.abs(x));
-      return c.lerp(SOOT, burn * 0.9);
+      c.lerp(FLOUR, 0.45 * smoothstep(0.76, 0.79, vnoise(x * 34, y * 34, 7)) * hump(v, 0.5, 0.3));
+      // the scorch is a crisp tongue-edged band at the lip, with a thin brown haze behind it
+      const edge = v + 0.1 * (vnoise(x * 40, y * 26, 4) - 0.5) + 0.35 * Math.abs(x);
+      c.lerp(col(WOOD_DK), 0.4 * smoothstep(0.62, 0.8, edge));
+      return c.lerp(SOOT, 0.92 * smoothstep(0.84, 0.86, edge));
     },
     crease: (_x, _y, v, i) => (P.joint[i] ? -0.6 : 0) + 0.35 * smoothstep(0.9, 1, v),
   });
@@ -398,7 +405,7 @@ function breadPeel(g: GearSculptor): void {
   // the handle is let onto the blade's face as a tongue and held with two clenched nails
   g.blade({
     ...F.own,
-    color: g.tone(PAL.ash, 0.03),
+    color: g.tone(WOOD, 0.03),
     materialType: MAT_WOOD_Z,
     segs: 12,
     section: "flat",
@@ -471,7 +478,7 @@ function handQuern(g: GearSculptor): void {
   const STONE_D = col(ITEM_PAL.basaltDark);
   const STONE_L = col(LAVA_WORN);
   const FLOUR = col(ITEM_PAL.flour);
-  const pits = (th: number, y: number, seed: number): number => smoothstep(0.62, 0.78, ringNoise(th, 23, y * 90, seed));
+  const pits = (th: number, y: number, seed: number): number => smoothstep(0.7, 0.73, ringNoise(th, 23, y * 90, seed));
 
   // flour fallen round the foot, thickest toward the viewer where the miller sweeps it out
   turned(
@@ -495,7 +502,8 @@ function handQuern(g: GearSculptor): void {
     }
   );
 
-  // the bed stone (meta): rough-pecked, its top edge chipped, flour drifted down it from the seam
+  // the bed stone (meta): dark vesicular lava, every bubble a built dimple with a raised rim, the top edge worn smooth
+  const vesicle = (th: number, y: number, seed: number): number => ringNoise(th, 34, y * 150, seed);
   turned(
     g,
     [
@@ -509,16 +517,25 @@ function handQuern(g: GearSculptor): void {
     {
       color: LAVA,
       materialType: MAT_EARTH,
-      segs: 56,
-      rows: 20,
-      wobble: 0.012,
+      segs: 84,
+      rows: 30,
+      wobble: 0.01,
       plumMask: 0.25,
-      relief: (v, th) => 0.0032 * (ringNoise(th, 31, v * 23, 2) - 0.5) * 2 * smoothstep(0, 0.1, v),
+      relief: (v, th) => {
+        const n = vesicle(th, v * 0.09, 2);
+        const worn = smoothstep(0.78, 0.9, v);
+        const pit = smoothstep(0.66, 0.74, n) * (1 - worn);
+        const rim = hump(n, 0.64, 0.035) * (1 - worn);
+        return (-0.0042 * pit + 0.0022 * rim) * smoothstep(0, 0.12, v);
+      },
       paint: (v, th, y) => {
-        const c = STONE.clone().lerp(STONE_D, 0.5 * ringNoise(th, 3, y * 9, 4) + 0.6 * pits(th, y, 6));
-        c.lerp(STONE_L, 0.4 * smoothstep(0.55, 0.9, ringNoise(th, 11, y * 40, 8)));
-        const drift = smoothstep(0.03, 0.09, y) * (0.35 + 0.65 * smoothstep(0.3, 0.7, ringNoise(th, 6, y * 12, 9)));
-        return c.lerp(FLOUR, clamp(drift * 0.85 + (v > 0.7 ? 0.5 : 0), 0, 0.92));
+        const n = vesicle(th, y, 2);
+        const worn = smoothstep(0.78, 0.9, v);
+        const c = STONE.clone().lerp(STONE_D, 0.55 * smoothstep(0.66, 0.74, n) * (1 - worn) + 0.12 * ringNoise(th, 3, y * 9, 4));
+        c.lerp(STONE_L, 0.5 * hump(n, 0.64, 0.035) * (1 - worn) + 0.55 * worn);
+        // flour spilled in one crisp-edged fan down the front face from the seam
+        const fan = smoothstep(0.55, 0.5, Math.abs(wrap(th, 0.7)) + 0.35 * (1 - y / 0.09) * ringNoise(th, 9, 0, 9)) * smoothstep(0.03, 0.05, y);
+        return c.lerp(FLOUR, clamp(0.88 * fan, 0, 0.9));
       },
       crease: (_v, th, y) => 0.4 * smoothstep(0.6, 0.9, ringNoise(th, 7, 0, 12)) * smoothstep(0.06, 0.085, y),
     }
@@ -569,18 +586,18 @@ function handQuern(g: GearSculptor): void {
       color: LAVA,
       materialType: MAT_EARTH,
       segs: 80,
-      rows: 26,
+      rows: 22,
       wobble: 0.01,
       plumMask: 0.25,
       cuts: [0.106, 0.194],
       relief: (v, th) => (v > 0.08 && v < 0.32 ? -0.0042 * groove(th) : 0) + 0.002 * (ringNoise(th, 29, v * 31, 4) - 0.5),
       paint: (v, th, y) => {
         const up = v > 0.36;
-        const c = STONE.clone().lerp(STONE_D, 0.45 * ringNoise(th, 3, y * 9, 14) + 0.55 * pits(th, y, 16));
+        const c = STONE.clone().lerp(STONE_D, 0.2 * ringNoise(th, 3, y * 9, 14) + 0.7 * pits(th, y, 16));
         c.lerp(STONE_D, 0.7 * groove(th) * side(y));
         // the rim and the lip of the eye are worn pale by hands and by the grain poured over them
         c.lerp(STONE_L, 0.55 * (hump(v, 0.45, 0.07) + hump(v, 0.8, 0.05)) + 0.3 * (1 - groove(th)) * side(y) * ringNoise(th, 9, y * 30, 3));
-        c.lerp(FLOUR, (up ? 0.3 * smoothstep(0.45, 0.8, ringNoise(th, 6, y * 30, 21)) : 0) + 0.7 * smoothstep(0.116, 0.1, y) * (0.5 + 0.5 * ringNoise(th, 8, 0, 2)));
+        c.lerp(FLOUR, (up ? 0.32 * smoothstep(0.74, 0.77, ringNoise(th, 9, y * 30, 21)) : 0) + 0.7 * smoothstep(0.116, 0.1, y) * (0.5 + 0.5 * ringNoise(th, 8, 0, 2)));
         return v > 0.86 ? c.lerp(col("#1c1a1a"), smoothstep(0.86, 0.95, v)) : c;
       },
       crease: (v, th, y) => -0.55 * groove(th) * side(y) + 0.35 * hump(v, 0.45, 0.06),
@@ -656,9 +673,10 @@ function handQuern(g: GearSculptor): void {
  * awl, laid on a sole cut from tanned hide.
  */
 function cobblerAwl(g: GearSculptor): void {
-  const HIDE = col(TAN);
-  const HIDE_L = col(TAN_FLESH);
-  const HIDE_D = col(PAL.leather);
+  const HIDE = col("#8b6d4d"); // dull vegetable-tanned sole leather, not orange
+  const HIDE_L = col("#b09a76");
+  const HIDE_D = col("#5a4531");
+  const HIDE_EDGE = col("#3f2f20");
 
   // a sole blank, cut out and its edge pricked for the first row of stitches
   const S = frame([1, 0, -0.34], [0, 1, 0], [-0.215, 0, 0.085]);
@@ -673,8 +691,8 @@ function cobblerAwl(g: GearSculptor): void {
   const soleLift = (x: number, v: number): number => 0.009 + 0.012 * smoothstep(0.8, 1, v) + 0.006 * smoothstep(0.2, 0, v) + 14 * Math.pow(Math.max(0, Math.abs(x - soleMid(v)) - soleHalf(v) * 0.6), 2);
   board(g, 0, LEN, soleHalf, {
     ...S.own,
-    nu: 12,
-    nv: 34,
+    nu: 14,
+    nv: 50,
     thick: 0.009,
     mid: soleMid,
     color: TAN,
@@ -687,9 +705,14 @@ function cobblerAwl(g: GearSculptor): void {
     paint: (x, y, v) => {
       const e = clamp(1 - Math.abs(x - soleMid(v)) / Math.max(0.01, soleHalf(v)), 0, 1);
       // grain side: handled dark in the waist, scuffed pale, the cut edge showing the paler core
-      return HIDE.clone()
-        .lerp(HIDE_D, 0.45 * vnoise(x * 22, y * 22, 5) + 0.25 * hump(v, 0.36, 0.14))
-        .lerp(HIDE_L, 0.5 * smoothstep(0.55, 0.9, vnoise(x * 50 + 3, y * 50, 8)) + 0.7 * smoothstep(0.16, 0, e));
+      const grain = HIDE.clone().lerp(HIDE_D, 0.25 * vnoise(x * 22, y * 22, 5) + 0.3 * hump(v, 0.36, 0.14));
+      // scuffed tread: crisp pale scrapes across the ball and heel, a darker worn heel patch
+      const tread = Math.pow(Math.max(0, Math.sin(y * 150)), 6) * (smoothstep(0.55, 0.8, v) + smoothstep(0.2, 0.05, v)) * smoothstep(0.3, 0.45, e);
+      grain.lerp(HIDE_L, 0.55 * smoothstep(0.7, 0.74, vnoise(x * 50 + 3, y * 50, 8)) + 0.5 * tread);
+      grain.lerp(HIDE_D, 0.6 * smoothstep(0.18, 0.08, v) * smoothstep(0.3, 0.5, vnoise(x * 18, y * 18, 2)));
+      // the edge is dyed and burnished dark, with a paler cut face right at the rim
+      grain.lerp(HIDE_EDGE, 0.85 * smoothstep(0.26, 0.17, e));
+      return grain.lerp(HIDE_L, 0.7 * smoothstep(0.05, 0, e));
     },
   });
   // the awl holes: a row pricked round the forepart, a hand's breadth done
@@ -698,7 +721,7 @@ function cobblerAwl(g: GearSculptor): void {
     const side = k < 11 ? 1 : -1;
     const vv = k < 11 ? v : lerp(0.99, 0.8, (k - 11) / 3);
     const x = soleMid(vv) + side * Math.max(0, soleHalf(vv) - 0.012) * (vv > 0.97 ? 0.3 : 1);
-    g.slab(0.005, 0.0016, 0.005, { color: PAL.leatherDark, materialType: MAT_LEATHER, pos: S.at([x, vv * LEN - (vv > 0.97 ? 0.012 : 0), soleLift(x, vv) + 0.0004]), rot: S.rot([HALF_PI, 0, 0.6]), plumMask: 0.1 });
+    g.slab(0.005, 0.0016, 0.005, { color: "#2e2218", materialType: MAT_LEATHER, pos: S.at([x, vv * LEN - (vv > 0.97 ? 0.012 : 0), soleLift(x, vv) + 0.0004]), rot: S.rot([HALF_PI, 0, 0.6]), plumMask: 0.1 });
   }
 
   // the half-moon knife (the round knife of every saddler since): forged black, the curved edge honed bright
@@ -836,9 +859,9 @@ function cobblerAwl(g: GearSculptor): void {
  */
 function woolShears(g: GearSculptor): void {
   const F = lean([-0.283, 0.019, 0]);
-  const BRZ = col(PAL.bronze);
-  const BRZ_B = col(PAL.bronzeBright);
-  const BRZ_D = col(PAL.bronzeDark);
+  const BRZ = col(PAL.iron);
+  const BRZ_B = col(PAL.ironBright);
+  const BRZ_D = col(PAL.ironDark);
 
   // the spring: one strip from blade to blade, bent round into the bow, twisted a quarter turn at each
   // shoulder so the bow bends flat-wise and the blades shut edge to edge
@@ -860,8 +883,8 @@ function woolShears(g: GearSculptor): void {
   const TH = new THREE.Vector3();
   g.blade({
     ...F.own,
-    color: PAL.bronze,
-    materialType: MAT_BRONZE,
+    color: PAL.iron,
+    materialType: MAT_METAL,
     segs: 64,
     section: "flat",
     frame: (t) => {
@@ -878,7 +901,7 @@ function woolShears(g: GearSculptor): void {
     plumMask: 0.12,
     edgeBevel: 0.9,
     // dark and green inside the bow where no hand reaches, bright on the shoulders
-    paint: (t) => BRZ.clone().lerp(BRZ_D, 0.75 * hump(t, 0.5, 0.2)).lerp(BRZ_B, 0.5 * (hump(t, 0.06, 0.05) + hump(t, 0.94, 0.05))),
+    paint: (t) => BRZ.clone().lerp(BRZ_D, 0.75 * hump(t, 0.5, 0.2)).lerp(BRZ_B, 0.5 * (hump(t, 0.06, 0.05) + hump(t, 0.94, 0.05)) + 0.35 * smoothstep(0.7, 0.74, vnoise(t * 90, 2, 5))),
     creaseAlong: (t) => -0.45 * hump(t, 0.5, 0.16),
   });
 
@@ -892,8 +915,8 @@ function woolShears(g: GearSculptor): void {
     const hw = (t: number): number => lerp(0.0165, 0.039, smoothstep(0, 0.15, t)) * Math.pow(Math.max(0, 1 - Math.max(0, t - 0.12) / 0.88), 0.92) + 0.0012;
     g.blade({
       ...F.own,
-      color: PAL.bronze,
-      materialType: MAT_BRONZE,
+      color: PAL.iron,
+      materialType: MAT_METAL,
       segs: 26,
       section: "backed",
       frame: (t) => ({ c: [s0[0] + d[0] * len * t + n[0] * hw(t), s0[1] + d[1] * len * t + n[1] * hw(t), -s * 0.0052], w: n, th: [0, 0, 1] }),
@@ -907,7 +930,7 @@ function woolShears(g: GearSculptor): void {
       paint: (t, w) =>
         BRZ.clone()
           .lerp(BRZ_D, 0.55 * smoothstep(0.2, 0, t) + (w < 0 ? 0.35 * vnoise(t * 9, s * 3, 4) : 0))
-          .lerp(BRZ_B, w > 0.5 ? 0.85 : 0),
+          .lerp(BRZ_B, w > 0.5 ? 0.95 : 0.2 * smoothstep(0.7, 0.74, vnoise(t * 40, w * 5, 8))),
     });
   }
 
@@ -992,13 +1015,13 @@ function loomShuttle(g: GearSculptor): void {
   for (const e of [-1, 1] as const) {
     for (const d of [0.118, 0.132, 0.215]) {
       const v = 0.5 + e * (0.5 - d);
-      g.slab(half(v) * 1.9, 0.0022, 0.0016, { color: PAL.oakDark, materialType: MAT_ORGANIC, pos: S.at([0, v * LEN, lift(v) + 0.0004]), rot: S.rot(), plumMask: 0.1 });
+      g.slab(half(v) * 1.9, 0.0022, 0.0016, { color: WOOD_DK, materialType: MAT_ORGANIC, pos: S.at([0, v * LEN, lift(v) + 0.0004]), rot: S.rot(), plumMask: 0.1 });
     }
     for (const d of [0.15, 0.174, 0.198]) {
       const v = 0.5 + e * (0.5 - d);
       const p = S.at([0, v * LEN, lift(v) + 0.0006]);
-      g.ring(p, S.dir([0, 0, 1]), 0.0062, 0.0014, { color: PAL.oakDark, materialType: MAT_ORGANIC, plumMask: 0.1, sides: 3, segs: 9 });
-      g.slab(0.003, 0.003, 0.0014, { color: PAL.oakDark, materialType: MAT_ORGANIC, pos: p, rot: S.rot(), plumMask: 0.1 });
+      g.ring(p, S.dir([0, 0, 1]), 0.0062, 0.0014, { color: WOOD_DK, materialType: MAT_ORGANIC, plumMask: 0.1, sides: 3, segs: 9 });
+      g.slab(0.003, 0.003, 0.0014, { color: WOOD_DK, materialType: MAT_ORGANIC, pos: p, rot: S.rot(), plumMask: 0.1 });
     }
   }
   // the weft: madder-red wool wound round and round the middle, every turn a ridge
@@ -1045,7 +1068,7 @@ function loomShuttle(g: GearSculptor): void {
   // the spindle, laid down on its whorl: a peeled stick, a notch at the top for the half-hitch
   const tilt = 0.097;
   const P = frame([0.97, -tilt, -0.24], [0, 1, 0], [-0.235, 0.0535, -0.035]);
-  const stick = poleGrain("#9a7c58", 6, PAL.oak, PAL.ashBright);
+  const stick = poleGrain(WOOD, 6, WOOD_D, WOOD_L);
   turned(
     g,
     [
@@ -1059,7 +1082,7 @@ function loomShuttle(g: GearSculptor): void {
       [0.0072, 0.479],
       [0, 0.49],
     ],
-    { ...P.own, color: "#9a7c58", materialType: MAT_WOOD_Z, segs: 9, rows: 36, wobble: 0.03, plumMask: 0.12, paint: (_v, th, y) => stick(th, y).lerp(col(PAL.ashBright), 0.4 * smoothstep(0.3, 0.44, y)) }
+    { ...P.own, color: WOOD, materialType: MAT_WOOD_Z, segs: 9, rows: 36, wobble: 0.03, plumMask: 0.12, paint: (_v, th, y) => stick(th, y).lerp(col(WOOD_L), 0.4 * smoothstep(0.3, 0.44, y)) }
   );
   // the whorl: a bicone of fired clay, cut round with two lines and worn at its belly
   turned(
@@ -1204,8 +1227,7 @@ function fish(g: GearSculptor, F: Frame, len: number, c: { back: string; flank: 
 }
 
 /**
- * The fisherman's creel. What names it: a bellied wicker basket, its lid thrown back, a bass and a red
- * mullet laid in it on wet leaves.
+ * The fisherman's creel. What names it: a bellied wicker basket, its lid thrown back, a silver bass laid in it on wet leaves.
  */
 function fishCreel(g: GearSculptor): void {
   const OV: [number, number] = [1, 0.74];
@@ -1346,17 +1368,12 @@ function fishCreel(g: GearSculptor): void {
     [[-0.05, 0.31, 0.06], [-0.5, 0.25, 1], 0.15],
     [[0.03, 0.31, 0.07], [0.35, 0.2, 1], 0.14],
     [[0.09, 0.31, 0.03], [1, 0.25, 0.45], 0.15],
-    [[-0.09, 0.31, 0.01], [-1, 0.3, 0.2], 0.13],
-    [[0.0, 0.315, -0.02], [0.15, 0.5, -0.4], 0.12],
   ];
   for (const [root, dir, len] of leaves) {
     leaf(g, root, dir, [0, 1, 0], len, 0.058, g.tone(ITEM_PAL.leafDark, 0.04), { tip: ITEM_PAL.leaf, curl: -0.45, thick: 0.004 });
   }
   // a bass on its side across the mouth, head out over the rim
-  fish(g, frame([-0.78, 0.07, 0.6], [0.6, 0, 0.78], [0.118, 0.338, -0.058]), 0.31, { back: "#566468", flank: ITEM_PAL.fishSilver, belly: "#e6e3d6", fin: "#7d8684", seed: 3 });
-  // a red mullet head down among the leaves, its tail up
-  fish(g, frame([-0.3, -0.86, 0.36], [0.6, 0, 0.8], [0.118, 0.44, -0.045]), 0.24, { back: "#93503f", flank: ITEM_PAL.fishRed, belly: "#e8cdb6", fin: "#a8604c", seed: 7 });
-
+  fish(g, frame([-0.78, 0.07, 0.6], [0.6, 0, 0.78], [0.118, 0.338, -0.058]), 0.31, { back: "#555f52", flank: ITEM_PAL.fishSilver, belly: "#dcd9cb", fin: "#6f7870", seed: 3 });
   // lugs of twisted withy and the shoulder strap, fallen in a loop on the table
   for (const sx of [-1, 1] as const) {
     g.ring([sx * 0.172, 0.268, 0], [0, 0, 1], 0.02, 0.0058, { color: g.tone(WILLOW_RED, 0.04), materialType: MAT_ORGANIC, plumMask: 0.2, sides: 6, segs: 12 });
@@ -1430,7 +1447,9 @@ function bronzeLadle(g: GearSculptor): void {
       paint: (_v, th, y) =>
         BRZ.clone()
           .lerp(BRZ_B, 0.4 * ringNoise(th, 11, y * 150, 2) + 0.5 * smoothstep(-0.01, 0.004, y))
-          .lerp(BRZ_D, 0.5 * ringNoise(th, 3, y * 20, 6))
+          .lerp(BRZ_D, 0.3 * ringNoise(th, 3, y * 20, 6) + 0.45 * smoothstep(0.7, 0.73, ringNoise(th, 26, y * 260, 12)))
+          // verdigris in a crisp-edged tide below the lip where the wine stood
+          .lerp(col("#6b8566"), 0.7 * smoothstep(0.58, 0.6, ringNoise(th, 5, y * 40, 14) + 4 * Math.min(0.15, Math.abs(y + 0.03))) * smoothstep(-0.07, -0.05, y) * smoothstep(0, -0.012, y))
           .lerp(col(ITEM_PAL.charcoal), 0.75 * smoothstep(-0.045, -0.09, y) * (0.6 + 0.4 * ringNoise(th, 5, y * 30, 8))),
       crease: (_v, _th, y) => -0.5 * hump(y, -0.006, 0.005),
     }
@@ -1475,14 +1494,21 @@ function bronzeLadle(g: GearSculptor): void {
     ...F.own,
     color: PAL.bronze,
     materialType: MAT_BRONZE,
-    segs: 30,
+    segs: 64,
     section: "flat",
     frame: (t) => ({ c: [0, lerp(HY0, HY1, t), 0], w: [1, 0, 0], th: [0, 0, 1] }),
     halfWidth: (t) => lerp(0.0098, 0.014, t) + 0.013 * smoothstep(0.84, 1, t) - 0.003 * smoothstep(0.1, 0, t),
     halfThick: () => 0.0056,
     plumMask: 0.12,
     edgeBevel: 0.9,
-    paint: (t, w) => BRZ.clone().lerp(BRZ_B, 0.6 * hump(t, 0.56, 0.16) * (1 - 0.4 * Math.abs(w))).lerp(BRZ_D, 0.5 * smoothstep(0.86, 1, t) + 0.4 * smoothstep(0.12, 0, t)),
+    paint: (t, w) =>
+      BRZ.clone()
+        // rubbed ochre where the thumb and fingers ride, brightest down the crown of the strap
+        .lerp(BRZ_B, 0.65 * hump(t, 0.5, 0.2) * (1 - 0.7 * Math.abs(w)) + 0.4 * smoothstep(0.6, 0.64, vnoise(t * 60, w * 3, 3)) * hump(t, 0.45, 0.25))
+        // dark recesses along both edges and in every hammer dimple
+        .lerp(BRZ_D, 0.6 * smoothstep(0.55, 0.95, Math.abs(w)) + 0.5 * smoothstep(0.72, 0.75, vnoise(t * 90, w * 4 + 5, 7)) + 0.5 * smoothstep(0.86, 1, t) + 0.4 * smoothstep(0.12, 0, t))
+        // a crisp-edged green bloom in the angle by the lower collars
+        .lerp(col("#6b8566"), 0.6 * smoothstep(0.5, 0.52, vnoise(t * 40, w * 6, 9)) * (hump(t, 0.2, 0.05) + hump(t, 0.9, 0.04))),
     creaseAlong: (t) => -0.4 * smoothstep(0.9, 1, t),
   });
   // mouldings: a pair of collars and a bead below the grip, one collar above
@@ -1625,8 +1651,8 @@ function balanceScales(g: GearSculptor): void {
       color: PAL.oak,
       materialType: MAT_ORGANIC,
       pos: [CX, 0, CZ],
-      segs: 16,
-      rows: 60,
+      segs: 14,
+      rows: 44,
       wobble: 0.004,
       plumMask: 0.2,
       paint: (_v, th, y) => column(th, y * 0.5).lerp(col(PAL.ash), 0.4 * (hump(y, 0.128, 0.02) + hump(y, 0.372, 0.006) + hump(y, 0.443, 0.006))),
@@ -1678,8 +1704,8 @@ function balanceScales(g: GearSculptor): void {
     ...BM.own,
     color: PAL.brass,
     materialType: MAT_BRONZE,
-    segs: 12,
-    rows: 64,
+    segs: 10,
+    rows: 40,
     wobble: 0,
     plumMask: 0.12,
     paint: (_v, th, y) => BRS.clone().lerp(BRS_B, 0.6 * (hump(Math.abs(y), 0.194, 0.006) + hump(y, 0, 0.014)) + 0.3 * Math.max(0, Math.cos(th))).lerp(BRS_D, 0.5 * hump(Math.abs(y), 0.203, 0.005) + 0.35 * ringNoise(th, 2, y * 20, 3)),
@@ -1721,8 +1747,8 @@ function balanceScales(g: GearSculptor): void {
         innerColor: PAL.brassBright,
         materialType: MAT_BRONZE,
         pos: pan,
-        segs: 30,
-        rows: 12,
+        segs: 22,
+        rows: 8,
         wobble: 0.004,
         thickness: 0.0034,
         plumMask: 0.15,
@@ -1799,17 +1825,17 @@ function steelyardScale(g: GearSculptor): void {
 
   // the gallows: a cross foot, a post tenoned into it, an arm tenoned through the post and pegged, a brace
   const PX = 0.232 + SH;
-  g.box(0.21, 0.034, 0.064, 0.008, { color: g.tone(PAL.oak, 0.04), topColor: PAL.ash, bottomColor: PAL.oakDark, materialType: MAT_WOOD_Z, pos: [PX - 0.012, 0.017, 0], plumMask: 0.3 });
-  g.box(0.064, 0.03, 0.2, 0.008, { color: g.tone(PAL.oak, 0.04), topColor: PAL.ash, bottomColor: PAL.oakDark, materialType: MAT_WOOD_Z, pos: [PX, 0.015, 0], plumMask: 0.3 });
-  g.box(0.036, 0.515, 0.036, 0.006, { color: g.tone(PAL.oak, 0.03), topColor: PAL.ash, bottomColor: PAL.oakDark, materialType: MAT_ORGANIC, pos: [PX, 0.034 + 0.2575, 0], plumMask: 0.2 });
+  g.box(0.21, 0.034, 0.064, 0.008, { color: g.tone(WOOD_D, 0.04), topColor: WOOD, bottomColor: WOOD_DK, materialType: MAT_WOOD_Z, pos: [PX - 0.012, 0.017, 0], plumMask: 0.3 });
+  g.box(0.064, 0.03, 0.2, 0.008, { color: g.tone(WOOD_D, 0.04), topColor: WOOD, bottomColor: WOOD_DK, materialType: MAT_WOOD_Z, pos: [PX, 0.015, 0], plumMask: 0.3 });
+  g.box(0.036, 0.515, 0.036, 0.006, { color: g.tone(WOOD_D, 0.03), topColor: WOOD, bottomColor: WOOD_DK, materialType: MAT_ORGANIC, pos: [PX, 0.034 + 0.2575, 0], plumMask: 0.2 });
   for (const sx of [-1, 1] as const) {
-    g.box(0.022, 0.1, 0.022, 0.004, { color: g.tone(PAL.oakDark, 0.04), topColor: PAL.oak, materialType: MAT_ORGANIC, pos: [PX + sx * 0.04, 0.07, 0], rot: [0, 0, sx * 0.72], plumMask: 0.2 });
+    g.box(0.022, 0.1, 0.022, 0.004, { color: g.tone(WOOD_DK, 0.04), topColor: WOOD_D, materialType: MAT_ORGANIC, pos: [PX + sx * 0.04, 0.07, 0], rot: [0, 0, sx * 0.72], plumMask: 0.2 });
   }
   const ARM_Y = 0.508;
   const ARM_X0 = -0.165 + SH;
-  g.box(PX + 0.04 - ARM_X0, 0.03, 0.03, 0.006, { color: g.tone(PAL.ash, 0.04), topColor: PAL.ashBright, bottomColor: PAL.oak, materialType: MAT_WOOD_Z, pos: [(PX + 0.04 + ARM_X0) / 2, ARM_Y, 0], plumMask: 0.2 });
-  g.rod([PX, ARM_Y, -0.024], [PX, ARM_Y, 0.026], 0.0062, 0.0062, { color: PAL.ashBright, materialType: MAT_ORGANIC, plumMask: 0.15, sides: 6 });
-  g.box(0.022, 0.165, 0.022, 0.004, { color: g.tone(PAL.oak, 0.04), topColor: PAL.ash, materialType: MAT_ORGANIC, pos: [PX - 0.066, ARM_Y - 0.07, 0], rot: [0, 0, 0.785], plumMask: 0.2 });
+  g.box(PX + 0.04 - ARM_X0, 0.03, 0.03, 0.006, { color: g.tone(WOOD, 0.04), topColor: WOOD_L, bottomColor: WOOD_D, materialType: MAT_WOOD_Z, pos: [(PX + 0.04 + ARM_X0) / 2, ARM_Y, 0], plumMask: 0.2 });
+  g.rod([PX, ARM_Y, -0.024], [PX, ARM_Y, 0.026], 0.0062, 0.0062, { color: WOOD_L, materialType: MAT_ORGANIC, plumMask: 0.15, sides: 6 });
+  g.box(0.022, 0.165, 0.022, 0.004, { color: g.tone(WOOD_D, 0.04), topColor: WOOD, materialType: MAT_ORGANIC, pos: [PX - 0.066, ARM_Y - 0.07, 0], rot: [0, 0, 0.785], plumMask: 0.2 });
 
   // from a staple under the arm an S-hook, and on it the steelyard by its fulcrum ring
   const FX = -0.088 + SH;
@@ -1955,7 +1981,26 @@ function steelyardScale(g: GearSculptor): void {
       paint: (_v, th) => CLOTH.clone().lerp(CLOTH_D, 0.55 * smoothstep(0.1, -0.9, Math.sin(th * 7 + 1))),
     }
   );
+  // the sack's own seam: a dark linen thread run up the front, crossed by stitches every finger
+  const seam: V3[] = [];
+  for (let k = 0; k <= 10; k++) {
+    const dy = lerp(-0.07, 0.066, k / 10);
+    const x = SX - 0.032 + 0.006 * Math.sin(k * 0.9);
+    const rr = 1 - Math.pow((x - SX) / 0.078, 2) - Math.pow(dy / 0.092, 2);
+    seam.push([x, SY + dy, 0.066 * Math.sqrt(Math.max(0.02, rr)) + 0.003]);
+  }
+  g.cord(seam, 0.0016, { color: PAL.hempDark, materialType: MAT_HAIR, segs: 30, sides: 4, plumMask: 0.15 });
+  for (let k = 1; k < 10; k++) {
+    const q = seam[k];
+    g.slab(0.014, 0.0022, 0.0014, { color: PAL.hempDark, materialType: MAT_HAIR, pos: [q[0], q[1], q[2] + 0.001], rot: [0, 0, k % 2 ? 0.5 : -0.5], plumMask: 0.1 });
+  }
+  // a patch sewn over a worn corner
+  g.slab(0.034, 0.03, 0.0035, { color: toneHex(SACKING, 0.06), materialType: MAT_TEXTILE, pos: [SX + 0.034, SY - 0.044, 0.0485], rot: [-0.55, 0.45, 0.2], plumMask: 0.2 });
   for (const dy of [-0.004, 0.003]) g.ring([SX, NECK + dy, 0], [0, 1, 0], 0.021, 0.0042, { color: g.tone(PAL.hempDark, 0.04), materialType: MAT_HAIR, plumMask: 0.2, sides: 5, segs: 14 });
+  g.blob([SX + 0.004, NECK + 0.0, 0.021], [0.0095, 0.007, 0.0075], { color: g.tone(PAL.hempDark, 0.05), materialType: MAT_HAIR, segs: 8, plumMask: 0.2 });
+  for (const sx of [-1, 1] as const) {
+    g.cord([[SX + 0.004, NECK - 0.002, 0.023], [SX + 0.004 + sx * 0.012, NECK - 0.02, 0.03], [SX + 0.004 + sx * 0.02, NECK - 0.04, 0.026]], 0.0028, { color: g.tone(PAL.hempDark, 0.05), materialType: MAT_HAIR, segs: 10, sides: 4, plumMask: 0.2 });
+  }
 
   // the poise: a pear of bronze run with lead, hung from a loop that slides along the bar
   const slide = BM.at([0, 0.168, 0]);
@@ -2006,25 +2051,33 @@ function porterYoke(g: GearSculptor): void {
   };
   const r0 = (t: number): number =>
     lerp(0.0135, 0.0215, Math.pow(Math.sin(Math.PI * t), 0.7)) * (1 + 0.5 * (hump(t, 0.025, 0.022) + hump(t, 0.975, 0.022)) - 0.26 * (hump(t, 0.078, 0.014) + hump(t, 0.922, 0.014)));
-  const ash = poleGrain(PAL.ash, 5, PAL.oak, PAL.ashBright);
-  const PALE = col(PAL.ashBright);
-  const GRIME = col(PAL.oakDark);
+  const ash = poleGrain(WOOD, 5, WOOD_D, WOOD_L);
+  const PALE = col(WOOD_L);
+  const GRIME = col(WOOD_DK);
   // the pole: riven ash, drawn down toward the ends, a knob left on each to stop the sling
   sweep(g, path, (t, phi) => r0(t) * (1 + 0.05 * (ringNoise(phi, 1.4, t * 9, 3) - 0.5)), {
     ...F.own,
-    color: PAL.ash,
+    color: WOOD,
     materialType: MAT_WOOD_Z,
     sides: 10,
     segs: 64,
     plumMask: 0.15,
     paint: (t, phi) =>
       ash(phi, t * LEN)
-        .lerp(PALE, 0.5 * (hump(t, 0.3, 0.07) + hump(t, 0.7, 0.07)))
-        .lerp(GRIME, 0.6 * (hump(t, 0.078, 0.03) + hump(t, 0.922, 0.03)) + 0.5 * smoothstep(0.03, 0, t)),
+        // the shoulder dip is rubbed to a pale polish; bark scabs and a knot or two elsewhere
+        .lerp(col("#4a3b2a"), 0.85 * smoothstep(0.64, 0.67, ringNoise(phi, 2.4, t * 24, 6)) * (1 - smoothstep(0.3, 0.38, Math.abs(t - 0.5))))
+        .lerp(PALE, 0.55 * (hump(t, 0.3, 0.07) + hump(t, 0.7, 0.07)) + 0.4 * hump(t, 0.5, 0.2))
+        .lerp(GRIME, 0.6 * (hump(t, 0.078, 0.03) + hump(t, 0.922, 0.03)) + 0.5 * smoothstep(0.03, 0, t))
+        .lerp(col(WOOD_GREY), 0.8 * (smoothstep(0.05, 0.012, t) + smoothstep(0.95, 0.988, t)) * ringNoise(phi, 3, t * 40, 8)),
     crease: (t) => -0.3 * (hump(t, 0.078, 0.014) + hump(t, 0.922, 0.014)),
     bevel: (t) => 0.18 + 0.5 * (hump(t, 0.025, 0.02) + hump(t, 0.975, 0.02)),
   });
 
+  // split end grain at both knobs: a grey cap and a check driven in
+  for (const [tt, sgn] of [[0.004, 1], [0.996, -1]] as const) {
+    g.ring(F.at(path(tt)), F.dir(tangent(tt)), r0(tt) * 0.8, 0.0085, { color: WOOD_GREY, materialType: MAT_WOOD_Z, plumMask: 0.15, sides: 6, segs: 12 });
+    g.slab(0.0024, 0.03, 0.0036, { color: WOOD_DK, materialType: MAT_WOOD_Z, pos: F.at([path(tt)[0] + 0.006, path(tt)[1] + sgn * 0.012, 0.012]), rot: F.rot([0, 0, 0]), plumMask: 0.1 });
+  }
   // the pad: a sheepskin folded round the middle, fleece out, lashed on with three thongs
   const FLEECE = col(ITEM_PAL.togaWhite);
   const FLEECE_D = col(PAL.wool);
@@ -2061,8 +2114,8 @@ function porterYoke(g: GearSculptor): void {
     const pts: V3[] = flat
       ? [p, [p[0] + 0.03, p[1], p[2] + 0.006], [p[0] + 0.055, p[1], p[2] + 0.028], [p[0] + 0.05, p[1], p[2] + 0.052], [p[0] + 0.028, p[1], p[2] + 0.058], [p[0] + 0.014, p[1], p[2] + 0.046]]
       : [p, [p[0], p[1] - 0.034, p[2]], [p[0] + 0.012, p[1] - 0.06, p[2]], [p[0] + 0.036, p[1] - 0.066, p[2]], [p[0] + 0.052, p[1] - 0.048, p[2]], [p[0] + 0.05, p[1] - 0.026, p[2]]];
-    g.cord(pts, (t) => lerp(0.0068, 0.0034, t), { color: PAL.iron, topColor: PAL.ironBright, bottomColor: PAL.ironDark, materialType: MAT_METAL, segs: 22, sides: 6, plumMask: 0.12, bevelBoost: 1.2 });
-    g.ring(flat ? [p[0] - 0.008, p[1], p[2]] : [p[0], p[1] + 0.008, p[2]], flat ? [0, 1, 0] : [0, 0, 1], 0.0095, 0.0034, { color: PAL.iron, topColor: PAL.ironBright, materialType: MAT_METAL, plumMask: 0.12, sides: 5, segs: 12 });
+    g.cord(pts, (t) => lerp(0.0068, 0.0034, t), { color: "#6e5446", topColor: PAL.iron, bottomColor: "#4e3a2e", materialType: MAT_METAL, segs: 22, sides: 6, plumMask: 0.12, bevelBoost: 1.2 });
+    g.ring(flat ? [p[0] - 0.008, p[1], p[2]] : [p[0], p[1] + 0.008, p[2]], flat ? [0, 1, 0] : [0, 0, 1], 0.0095, 0.0034, { color: "#6e5446", topColor: PAL.iron, materialType: MAT_METAL, plumMask: 0.12, sides: 5, segs: 12 });
   };
   // the upper one hangs: a doubled rope whipped together above the hook
   hitch(0.922);
@@ -2093,8 +2146,8 @@ function porterYoke(g: GearSculptor): void {
 
 /** One half of a lamp mould lying in its frame: +Y out of the face, the nozzle toward +X. */
 function mouldHalf(g: GearSculptor, M: Frame, upper: boolean, seed: number): void {
-  const A = 0.136;
-  const Bz = 0.098;
+  const A = 0.118;
+  const Bz = 0.088;
   const H = 0.062;
   const sdf = (x: number, z: number): number => {
     const body = Math.hypot(x + 0.014, z) - 0.06;
@@ -2121,34 +2174,18 @@ function mouldHalf(g: GearSculptor, M: Frame, upper: boolean, seed: number): voi
   const STONE = col(PLASTER);
   const STONE_D = col(PLASTER_DARK);
   const SLIP = col(WET_CLAY);
-  turned(
-    g,
-    [
-      [0, 0],
-      [A - 0.01, 0],
-      [A - 0.001, 0.008],
-      [A, 0.048],
-      [A - 0.004, 0.058],
-      [A - 0.009, H],
-    ],
-    {
-      ...M.own,
-      color: PLASTER,
-      materialType: MAT_EARTH,
-      segs: 40,
-      rows: 14,
-      wobble: 0.012,
-      oval: [1, Bz / A],
-      plumMask: 0.2,
-      relief: (v, th) => (v > 0.2 ? 0.0028 * (ringNoise(th, 9, v * 5, seed) - 0.5) : 0) - 0.006 * smoothstep(0.72, 0.9, ringNoise(th, 5, 0, seed + 2)) * smoothstep(0.55, 0.9, v),
-      paint: (_v, th, y) =>
-        STONE.clone()
-          .lerp(STONE_D, 0.55 * ringNoise(th, 3, y * 14, seed) + 0.3 * smoothstep(0.02, 0, y))
-          // thumbed with clay where it is picked up
-          .lerp(SLIP, 0.55 * smoothstep(0.55, 0.85, ringNoise(th, 4, y * 22, seed + 4)) * smoothstep(0.012, 0.04, y)),
-      crease: (_v, th, y) => 0.4 * smoothstep(0.7, 0.9, ringNoise(th, 5, 0, seed + 2)) * smoothstep(0.03, 0.06, y),
-    }
-  );
+  // a cast block of gypsum: crisp arrises, one corner knocked off, the sides smeared where wet clay was pressed
+  g.box(2 * A, H, 2 * Bz, 0.007, { ...M.own, pos: M.at([0, H / 2 - 0.0004, 0]), color: g.tone(PLASTER, 0.02), topColor: toneHex(PLASTER, 0.05), bottomColor: PLASTER_DARK, materialType: MAT_EARTH, plumMask: 0.2, bevelBoost: 1.5 });
+  for (const [cx, cz, r] of [
+    [A - 0.004, Bz - 0.004, 0.016],
+    [-A + 0.006, -Bz + 0.003, 0.011],
+    [A - 0.003, -Bz * 0.3, 0.008],
+  ] as const) {
+    g.blob(M.at([cx, H - 0.002, cz]), [r, 0.0045, r * 0.8], { rot: M.rot(), color: PLASTER_DARK, materialType: MAT_EARTH, segs: 7, plumMask: 0.1 });
+  }
+  for (const sx of [-1, 1] as const) {
+    g.blob(M.at([sx * A * 0.55, H * 0.45, Bz + 0.0006]), [0.02, 0.012, 0.0022], { rot: M.rot(), color: WET_CLAY, materialType: MAT_SKIN_CLAY, segs: 8, plumMask: 0.15 });
+  }
   const fa = A - 0.006;
   const fb = (Bz / A) * fa;
   g.patch(
@@ -2172,12 +2209,12 @@ function mouldHalf(g: GearSculptor, M: Frame, upper: boolean, seed: number): voi
         const d = depth(p.x, p.z);
         const near = clamp(1 + sdf(p.x, p.z) / 0.02, 0, 1);
         return STONE.clone()
-          .lerp(STONE_D, 0.45 * vnoise(p.x * 24, p.z * 24, seed + 1))
+          .lerp(STONE_D, 0.2 * vnoise(p.x * 24, p.z * 24, seed + 1) + 0.5 * smoothstep(0.74, 0.76, vnoise(p.x * 70, p.z * 70, seed + 8)))
           // slip dried in the hollow and smeared out over its lip by every lamp pulled from it
           .lerp(SLIP, clamp(d / 0.02, 0, 1) * 0.8 + 0.4 * near * near * vnoise(p.x * 40, p.z * 40, seed + 3));
       },
       crease: (_u, _v, p) => -0.55 * clamp(depth(p.x, p.z) / 0.022, 0, 1) + 0.3 * hump(sdf(p.x, p.z), 0.004, 0.004),
-      bevel: (_u, _v) => 0.15,
+      bevel: () => 0.15,
     }
   );
   // keys: three pegs on one half that seat in three sockets of the other
@@ -2196,8 +2233,8 @@ function mouldHalf(g: GearSculptor, M: Frame, upper: boolean, seed: number): voi
  * the lamp that came out of them.
  */
 function potterRibMold(g: GearSculptor): void {
-  mouldHalf(g, frame([0, 1, 0], [-0.42, 0, 1], [-0.128, 0, -0.062]), false, 3);
-  mouldHalf(g, frame([0, 1, 0], [0.36, 0, 1], [0.136, 0, -0.03]), true, 11);
+  mouldHalf(g, frame([0, 1, 0], [-0.42, 0, 1], [-0.165, 0, -0.1]), false, 3);
+  mouldHalf(g, frame([0, 1, 0], [0.36, 0, 1], [0.17, 0, -0.085]), true, 11);
 
   // the lamp: round body, a short round nozzle, a ring handle, the discus sunk and moulded with a rosette
   const LAMP = frame([0, 1, 0], [-0.5, 0, 1], [-0.022, 0, 0.142]);
@@ -2317,25 +2354,43 @@ function shepherdCrook(g: GearSculptor): void {
     return k;
   };
   const r0 = (t: number): number => lerp(0.0205, 0.0162, smoothstep(0, SHAFT, t)) * lerp(1, 0.86, smoothstep(SHAFT, 0.95, t)) * (1 + 0.32 * hump(t, 0.99, 0.02));
-  const wood = poleGrain("#9c7c58", 9, PAL.oakDark, PAL.ashBright);
-  const PALE = col(PAL.ashBright);
-  const DARK = col(PAL.oakDark);
+  const wood = poleGrain(WOOD, 9, WOOD_DK, WOOD_L);
+  const PALE = col(WOOD_L);
+  const DARK = col(WOOD_DK);
   // one seasoned stem, the crook steamed round at its head: knots where the side shoots were trimmed,
   // polished by the hand below the crook, dark and scuffed at the foot
   sweep(g, path, (t, phi) => r0(t) * (1 + 0.34 * knot(t, phi) + 0.06 * (ringNoise(phi, 1.3, t * 14, 4) - 0.5)), {
     ...F.own,
-    color: "#9c7c58",
+    color: WOOD,
     materialType: MAT_WOOD_Z,
     sides: 10,
     segs: 96,
     plumMask: 0.15,
     paint: (t, phi) =>
       wood(phi, t * 0.9)
-        .lerp(DARK, clamp(0.85 * knot(t, phi) + 0.55 * smoothstep(0.07, 0, t), 0, 0.9))
-        .lerp(PALE, 0.55 * hump(t, 0.47, 0.06) + 0.45 * smoothstep(0.8, 0.97, t)),
+        // bark left in crisp scabs along the lower staff, and none where the hand has rubbed it away
+        .lerp(col("#4a3b2a"), 0.9 * smoothstep(0.62, 0.65, ringNoise(phi, 2.6, t * 26, 5)) * smoothstep(0.1, 0.2, t) * (1 - smoothstep(0.34, 0.4, t)) )
+        .lerp(DARK, clamp(0.85 * knot(t, phi) + 0.3 * smoothstep(0.07, 0, t), 0, 0.9))
+        // the hand-polished zone is oiled darker honey with a pale rubbed crown; the butt has gone grey and split
+        .lerp(col("#6d5a3d"), 0.6 * hump(t, 0.47, 0.07))
+        .lerp(PALE, 0.35 * hump(t, 0.47, 0.03) + 0.45 * smoothstep(0.8, 0.97, t))
+        .lerp(col(WOOD_GREY), 0.8 * smoothstep(0.045, 0.01, t) * ringNoise(phi, 3, t * 40, 8)),
     crease: (t, phi) => 0.3 * hump(t, 0.47, 0.05) - 0.3 * knot(t, phi),
     bevel: (t, phi) => 0.18 + 0.5 * knot(t, phi) + 0.5 * hump(t, 0.99, 0.02),
   });
+  // the butt: grey end grain with two checks split into it, an iron ferrule worn at the lip
+  const bt = F.at(path(0.004));
+  g.ring(bt, F.dir([0, 1, 0]), r0(0) * 0.8, 0.0075, { color: WOOD_GREY, materialType: MAT_WOOD_Z, plumMask: 0.15, sides: 6, segs: 12 });
+  for (const [ang, ln] of [[0.4, 0.034], [2.3, 0.024]] as const) {
+    g.slab(0.0022, ln, 0.0034, { color: WOOD_DK, materialType: MAT_WOOD_Z, pos: F.at([Math.cos(ang) * r0(0) * 0.8, 0.012, Math.sin(ang) * r0(0) * 0.8]), rot: F.rot([0, 0, 0]), plumMask: 0.1 });
+  }
+  // where the crook was scarfed onto the staff: a rawhide lashing, wrapped tight, and a whittled peg through it
+  for (let k = 0; k < 6; k++) {
+    const t = 0.578 + k * 0.0075;
+    g.ring(F.at(path(t)), F.dir([0, 1, 0]), r0(t) + 0.0028, 0.0046, { color: g.tone(PAL.rawhide, 0.05), materialType: MAT_LEATHER, plumMask: 0.2, sides: 5, segs: 12 });
+  }
+  const pg = path(0.6);
+  g.rod(F.at([pg[0] - 0.026, pg[1], -0.004]), F.at([pg[0] + 0.026, pg[1], 0.004]), 0.0062, 0.0062, { color: WOOD_L, materialType: MAT_ORGANIC, plumMask: 0.15, sides: 6 });
   // two trimmed stubs, cut ends pale
   for (const [t, phi] of [
     [0.2, 2.9],
@@ -2343,7 +2398,7 @@ function shepherdCrook(g: GearSculptor): void {
   ] as const) {
     const p = path(t);
     const d: V3 = [-Math.cos(phi) * 0.8, 0.6, Math.sin(phi) * 0.8];
-    g.rod(F.at([p[0] + d[0] * 0.012, p[1] + d[1] * 0.012, d[2] * 0.012]), F.at([p[0] + d[0] * 0.034, p[1] + d[1] * 0.034, d[2] * 0.034]), 0.0085, 0.0068, { color: "#8c6e4c", topColor: PAL.ashBright, materialType: MAT_ORGANIC, plumMask: 0.15, sides: 6 });
+    g.rod(F.at([p[0] + d[0] * 0.012, p[1] + d[1] * 0.012, d[2] * 0.012]), F.at([p[0] + d[0] * 0.034, p[1] + d[1] * 0.034, d[2] * 0.034]), 0.0085, 0.0068, { color: WOOD_D, topColor: WOOD_L, materialType: MAT_ORGANIC, plumMask: 0.15, sides: 6 });
   }
   // the grip: a thong whipped round below the crook, its end left as a wrist loop
   const G0 = 0.33;
@@ -2415,9 +2470,9 @@ function shepherdCrook(g: GearSculptor): void {
 export const CRAFT: ItemSet = {
   bread_peel: { view: { yaw: 0, pitch: 0.05 }, build: breadPeel },
   hand_quern: { view: { yaw: 0.5, pitch: 0.46 }, build: handQuern },
-  cobbler_awl: { view: { yaw: 0, pitch: 0.72 }, build: cobblerAwl },
+  cobbler_awl: { view: { yaw: 0.75, pitch: 0.7 }, build: cobblerAwl },
   wool_shears: { view: { yaw: 0.28, pitch: 0.05 }, build: woolShears },
-  loom_shuttle: { view: { yaw: 0, pitch: 0.62 }, build: loomShuttle },
+  loom_shuttle: { view: { yaw: 0.8, pitch: 0.7 }, build: loomShuttle },
   fish_creel: { view: { yaw: 0.42, pitch: 0.46 }, build: fishCreel },
   bronze_ladle: { view: { yaw: 0, pitch: 0.05 }, build: bronzeLadle },
   balance_scales: { view: { yaw: 0.2, pitch: 0.18 }, build: balanceScales },

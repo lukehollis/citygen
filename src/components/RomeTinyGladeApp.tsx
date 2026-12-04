@@ -119,6 +119,7 @@ import {
   type CityEconomySummary,
   type CityPlan,
   type DayPlanStop,
+  type InnerLifeSnapshot,
   type MusedCityCameraSpec,
   type MusedCitySceneController,
   type MusedCitySelection,
@@ -349,20 +350,24 @@ const HERO_ROLES: {
   anim: CharacterAnimState;
   speed: number;
 }[] = [
-  { role: "dominus", anim: "walk", speed: 0.78 },
-  { role: "vilicus", anim: "inspect_tablet", speed: 0.0 },
-  { role: "vilica", anim: "carry_walk", speed: 0.85 },
-  { role: "cellarius", anim: "carry_walk", speed: 0.82 },
-  { role: "aquaria", anim: "walk", speed: 0.9 },
-  { role: "agricola", anim: "chat", speed: 0.0 },
-  { role: "vindemiator", anim: "walk", speed: 0.88 },
-  { role: "pastor", anim: "walk", speed: 0.76 },
-  { role: "bubulcus", anim: "carry_walk", speed: 0.8 },
-  { role: "puella", anim: "wave", speed: 0.0 },
-  { role: "dominus", anim: "chat", speed: 0.0 },
-  { role: "vilica", anim: "walk", speed: 0.86 },
-  { role: "aquaria", anim: "carry_walk", speed: 0.84 },
-  { role: "puella", anim: "walk", speed: 0.92 },
+  { role: "dominus", anim: "loiter_gaze", speed: 0.92 },
+  { role: "vilicus", anim: "inspect_tablet", speed: 1.02 },
+  { role: "vilica", anim: "loiter_gaze", speed: 0.96 },
+  { role: "cellarius", anim: "idle", speed: 0.94 },
+  { role: "aquaria", anim: "draw_water", speed: 1.0 },
+  { role: "agricola", anim: "chat", speed: 0.96 },
+  { role: "vindemiator", anim: "loiter_gaze", speed: 0.98 },
+  { role: "pastor", anim: "idle", speed: 0.88 },
+  { role: "bubulcus", anim: "idle", speed: 0.92 },
+  { role: "puella", anim: "cheer_react", speed: 1.12 },
+  { role: "dominus", anim: "chat", speed: 0.9 },
+  { role: "vilica", anim: "loiter_gaze", speed: 0.95 },
+  { role: "aquaria", anim: "loiter_gaze", speed: 0.98 },
+  { role: "puella", anim: "loiter_gaze", speed: 1.1 },
+  { role: "vilicus", anim: "loiter_gaze", speed: 0.96 },
+  { role: "agricola", anim: "sit_rest", speed: 0.94 },
+  { role: "cellarius", anim: "eat_drink", speed: 0.92 },
+  { role: "pastor", anim: "loiter_gaze", speed: 0.86 },
 ];
 
 function formatClock(h: number): string {
@@ -490,10 +495,14 @@ export default function RomeTinyGladeApp() {
   >(null);
   /** the spot picked from above (a click on the city), offered as a place to go down and walk */
   const [dropSpot, setDropSpot] = useState<{ x: number; z: number } | null>(null);
+  const dropSpotRef = useRef<{ x: number; z: number } | null>(null);
+  useEffect(() => {
+    dropSpotRef.current = dropSpot;
+  }, [dropSpot]);
   /** go down to the street at a spot, for the scene's own pointer handlers */
   const exploreAtRef = useRef<((at: { x: number; z: number }) => void) | null>(null);
-  /** the street camera last used, so going down again arrives the same way: first person to begin with */
-  const groundCamRef = useRef<"follow" | "eyes">("eyes");
+  /** the street camera last used, so going down again arrives the same way (always behind the walker) */
+  const groundCamRef = useRef<"follow" | "eyes">("follow");
   /** how the city was seen from above before going down, so rising again returns to that view */
   const aerialPoseRef = useRef<{ distance: number; pitch: number; heading: number } | null>(null);
   /** the next rise from the street stops close above the walker (it came from zooming out) */
@@ -981,6 +990,7 @@ export default function RomeTinyGladeApp() {
           carrying: info.carrying,
           inside: info.inside,
           economy: nextEcon,
+          innerLife: info.innerLife,
           x: info.x,
           y: info.y,
           z: info.z,
@@ -1182,6 +1192,7 @@ export default function RomeTinyGladeApp() {
       carrying?: string | null;
       schedule?: DayPlanStop[];
       economy?: AgentEconomySnapshot;
+      innerLife?: InnerLifeSnapshot;
     }
   ): TalkPersona => {
     const ctrl = controllerRef.current;
@@ -1219,6 +1230,13 @@ export default function RomeTinyGladeApp() {
         `Today in Rome: ${cal.seasonLabel} — ${cal.dayLabel} (daytime hora = ${cal.dayHoraMinutes} min${cal.mareClausum ? "; Mare Clausum winter shipping closure in effect" : ""})`
       );
       facts.push(`Word on the streets today: ${cal.gossipHeadline}`);
+    }
+    if (opts.innerLife) {
+      const il = opts.innerLife;
+      facts.push(
+        `Inner temperament & live mood: ${il.temperament} nature, currently feeling ${il.mood} (energy ${Math.round(il.energy * 100)}%, hunger ${Math.round(il.hunger * 100)}%, social ${Math.round(il.social * 100)}%)`
+      );
+      facts.push(`Private thought right now: "${il.thought}"`);
     }
     if (cit) {
       facts.push(formatLifespan(cit));
@@ -1461,7 +1479,8 @@ export default function RomeTinyGladeApp() {
         : null;
     if (startTheme) setHudTheme(startTheme);
     const startWalking = params.get("mode") === "walk" || params.get("mode") === "eyes";
-    const startFirstPerson = params.get("mode") === "eyes";
+    // there is no first-person view any more: ?mode=eyes lands on foot like ?mode=walk
+    const startFirstPerson = false;
     const eventParam = params.get("event");
     const onboardParam = params.get("onboard");
     const camParam = (params.get("cam") ?? "").split(",").map(Number);
@@ -1997,6 +2016,20 @@ export default function RomeTinyGladeApp() {
     };
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
     renderer.domElement.addEventListener("pointerup", onPointerUp);
+    // where the pointer is over the view: the place under it is named on demand (see projectAtlasLabels)
+    let pointerOver: { x: number; y: number } | null = null;
+    const onPointerTrack = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      const r = renderer.domElement.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      pointerOver = x >= 0 && y >= 0 && x <= r.width && y <= r.height ? { x, y } : null;
+    };
+    const onPointerGone = () => {
+      pointerOver = null;
+    };
+    window.addEventListener("pointermove", onPointerTrack, { passive: true });
+    document.documentElement.addEventListener("pointerleave", onPointerGone);
 
     // One zoom from the whole city down to your own eyes. Zooming in past the closest the map
     // camera goes sets you down on the street; zooming out past the farthest the street camera
@@ -2329,6 +2362,7 @@ export default function RomeTinyGladeApp() {
                 carrying: picked.carrying,
                 schedule: picked.schedule,
                 economy: picked.economy,
+                innerLife: picked.innerLife,
               }),
             });
             return true;
@@ -2452,7 +2486,7 @@ export default function RomeTinyGladeApp() {
           },
           auditArmoryGeometries: () => combat.armory.auditAllGeometries(),
           eventIds: HISTORICAL_EVENTS.map((ev) => ev.id),
-          startEvent: (eventId, mode = "eyes") => {
+          startEvent: (eventId, mode = "foot") => {
             const ev = getHistoricalEvent(eventId);
             if (!ev) return false;
             startHistoricalEventRef.current?.(eventId, mode);
@@ -2744,28 +2778,105 @@ export default function RomeTinyGladeApp() {
             hc.actor.root.visible = true;
             hc.actor.root.position.set(info.x, info.y, info.z);
             let heading = info.heading;
-            let anim: CharacterAnimState = info.walking ? "walk" : info.talking ? "chat" : hc.anim;
-            let lookYaw = Math.sin(heroAnimClock * 0.7 + hc.phase) * 0.22;
-            // Familiar residents you've talked to on civs.mused.com glance over and wave as you pass!
-            if (playerSpatial && info.citizen?.code && knownCitizenRefsRef.current.has(info.citizen.code)) {
+            let anim: CharacterAnimState;
+            let lookYaw = Math.sin(heroAnimClock * 0.55 + hc.phase) * 0.28;
+            let lookPitch = 0;
+
+            if (info.walking) {
+              const heavyCarry =
+                Boolean(info.carrying) ||
+                info.carriedProp === "amphora" ||
+                info.carriedProp === "sack" ||
+                info.carriedProp === "basket";
+              anim = heavyCarry ? "carry_walk" : "walk";
+              lookYaw = Math.sin(heroAnimClock * 0.45 + hc.phase) * 0.18;
+            } else {
+              switch (info.behavior) {
+                case "sleeping":
+                case "dozing":
+                  anim = "sleep_recline";
+                  lookYaw = 0;
+                  lookPitch = 0.24;
+                  break;
+                case "sitting_resting":
+                  anim = "sit_rest";
+                  lookYaw = Math.sin(heroAnimClock * 0.42 + hc.phase) * 0.36;
+                  break;
+                case "eating_meal":
+                case "snacking":
+                case "drinking_tavern":
+                  anim = "eat_drink";
+                  lookPitch = 0.14;
+                  break;
+                case "praying":
+                  anim = "pray_offering";
+                  lookYaw = 0;
+                  lookPitch = -0.14;
+                  break;
+                case "cheering":
+                case "playing_games":
+                  anim = info.posture === "sit" ? "sit_rest" : "cheer_react";
+                  lookPitch = info.behavior === "playing_games" ? 0.22 : -0.10;
+                  break;
+                case "reading_notice":
+                  anim = "inspect_tablet";
+                  lookPitch = 0.14;
+                  break;
+                case "drawing_water":
+                  anim = "draw_water";
+                  lookPitch = 0.18;
+                  break;
+                case "chatting_pair":
+                case "social_circle":
+                case "haggling":
+                case "salutatio_queue":
+                  anim = info.talking ? "chat" : info.posture === "cheer" ? "cheer_react" : "loiter_gaze";
+                  break;
+                case "browsing_stall":
+                  anim = info.talking ? "chat" : "loiter_gaze";
+                  lookPitch = 0.12;
+                  break;
+                case "tending_work":
+                  anim = hc.anim === "inspect_tablet" || hc.anim === "draw_water" ? hc.anim : "chat";
+                  break;
+                case "dallying":
+                case "people_watching":
+                case "listening_orator":
+                default:
+                  anim = info.talking ? "chat" : "loiter_gaze";
+                  lookYaw = Math.sin(heroAnimClock * 0.48 + hc.phase) * 0.44;
+                  break;
+              }
+            }
+
+            // Passing player social awareness: familiar residents wave warmly; curious strangers glance over!
+            if (playerSpatial) {
               const dist = Math.hypot(playerSpatial.x - info.x, playerSpatial.z - info.z);
-              if (dist < 6.5) {
+              const known = Boolean(info.citizen?.code && knownCitizenRefsRef.current.has(info.citizen.code));
+              if (known && dist < 6.5) {
                 const toPlayer = Math.atan2(playerSpatial.x - info.x, playerSpatial.z - info.z);
                 const rel = Math.atan2(Math.sin(toPlayer - heading), Math.cos(toPlayer - heading));
                 lookYaw = Math.max(-0.75, Math.min(0.75, rel));
-                if (!info.walking) {
+                if (!info.walking && info.behavior !== "sleeping" && info.behavior !== "dozing") {
                   heading = toPlayer;
                   anim = "wave";
                 }
+              } else if (!known && dist < 4.5 && info.behavior !== "sleeping" && info.behavior !== "dozing") {
+                const toPlayer = Math.atan2(playerSpatial.x - info.x, playerSpatial.z - info.z);
+                const rel = Math.atan2(Math.sin(toPlayer - heading), Math.cos(toPlayer - heading));
+                if (Math.abs(rel) < 1.15) {
+                  lookYaw = Math.max(-0.65, Math.min(0.65, rel * 0.72));
+                }
               }
             }
+
             hc.actor.root.rotation.y = heading;
             hc.actor.applyPose(dt, {
               anim,
               time: heroAnimClock + hc.phase,
-              moveSpeed: info.walking ? hc.speed : 0,
+              moveSpeed: info.walking ? (info.moveSpeed > 0.1 ? info.moveSpeed : hc.speed) : 0,
               lookYaw,
-              lookPitch: 0,
+              lookPitch,
               phase: hc.phase,
             });
           }
@@ -2789,7 +2900,15 @@ export default function RomeTinyGladeApp() {
           }
 
           if (eventStage.currentEvent && !interiorOpenRef.current) {
-            const bubbles = eventStage.getProjectedSpeechBubbles(camera, cw, ch);
+            let bubbles = eventStage.getProjectedSpeechBubbles(camera, cw, ch);
+            // the "Explore here" pin is the player's own mark: a bubble never sits on it
+            const pin = dropSpotRef.current;
+            if (pin && !walking && bubbles.length) {
+              const pv = new THREE.Vector3(pin.x, cityCtrl ? cityCtrl.heightAt(pin.x, pin.z) : 0, pin.z).project(camera);
+              const px = (pv.x * 0.5 + 0.5) * cw;
+              const py = (-pv.y * 0.5 + 0.5) * ch;
+              bubbles = bubbles.filter((b) => Math.abs(b.screenX - px) > 220 || b.screenY < py - 150 || b.screenY > py + 110);
+            }
             const speechKey = bubbles
               .map((b) => `${b.id}@${Math.round(b.screenX / 4)},${Math.round(b.screenY / 4)}`)
               .join("|");
@@ -2869,7 +2988,7 @@ export default function RomeTinyGladeApp() {
               const avoidBoxes: { x: number; y: number; hw: number; hh: number }[] = [];
               // Keep world labels cleanly clear of ALL active HUD chrome (guide card, director bar, corners, dock, time machine)
               for (const el of document.querySelectorAll(
-                ".tm-read, .tm-slab, .rh-guide-card, .rh-guide-popover, .rh-evbar, .rh-figures, .rh-tl, .rh-tr, .rh-bl, .rh-br, .rh-dock"
+                ".tm-read, .tm-slab, .rh-guide-card, .rh-guide-popover, .rh-guide-toast, .rh-evbar, .rh-evspeech, .glade-speech-bubble, .rh-figures, .rh-tl, .rh-tr, .rh-bl, .rh-br, .rh-dock, .rh-toast"
               )) {
                 const r = el.getBoundingClientRect();
                 if (r.width < 2 || r.height < 2) continue;
@@ -2887,7 +3006,8 @@ export default function RomeTinyGladeApp() {
                   if (pv.z >= -1 && pv.z <= 1 && pv.x >= -1 && pv.x <= 1 && pv.y >= -1 && pv.y <= 1) {
                     const sx = (pv.x * 0.5 + 0.5) * cw;
                     const sy = (-pv.y * 0.5 + 0.5) * ch;
-                    avoidBoxes.push({ x: sx, y: sy - 16, hw: 112, hh: 26 });
+                    // a named figure is a diamond over its head (its name shows on hover)
+                    avoidBoxes.push({ x: sx, y: sy - 16, hw: 28, hh: 26 });
                   }
                 }
               }
@@ -2896,6 +3016,7 @@ export default function RomeTinyGladeApp() {
                   leftInset,
                   rightInset,
                   avoidBoxes,
+                  pointer: pointerOver,
                 })
               );
             } else {
@@ -2923,6 +3044,8 @@ export default function RomeTinyGladeApp() {
       cancelAnimationFrame(rafId);
       delete window.__tgReview;
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("pointermove", onPointerTrack);
+      document.documentElement.removeEventListener("pointerleave", onPointerGone);
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
       renderer.domElement.removeEventListener("wheel", onZoomThrough);
@@ -3490,6 +3613,7 @@ export default function RomeTinyGladeApp() {
         carrying: picked.carrying,
         schedule: picked.schedule,
         economy: picked.economy,
+        innerLife: picked.innerLife,
       }),
     });
     return true;
@@ -4410,7 +4534,7 @@ export default function RomeTinyGladeApp() {
             <button
               key={lbl.id}
               type="button"
-              className={`glade-atlas-label glade-atlas-label--${lbl.kind}`}
+              className={`glade-atlas-label glade-atlas-label--${lbl.kind}${lbl.focus ? " is-focus" : ""}`}
               style={{ left: `${lbl.x}px`, top: `${lbl.y}px` }}
               title={`${lbl.name}${lbl.subtitle ? ` — ${lbl.subtitle}` : ""} (click to inspect)`}
               onClick={() => {
@@ -4462,8 +4586,8 @@ export default function RomeTinyGladeApp() {
         />
       )}
 
-      {/* Floating 3D Speech Bubble above the speaking character while walking or conversing */}
-      {!hudHidden && talkState && speechBubble && (
+      {/* The speaker's words over their head, on foot only: from above the conversation panel already says it */}
+      {!hudHidden && talkState && speechBubble && viewMode === "walk" && (
         <div
           className={`glade-speech-bubble ${speechBubble.thinking ? "is-thinking" : ""}`}
           style={{ left: `${speechBubble.x}px`, top: `${speechBubble.y}px` }}
@@ -4619,6 +4743,33 @@ export default function RomeTinyGladeApp() {
                 )}
               </p>
 
+              {selection.innerLife && (
+                <div className="glade-econ-box" style={{ marginBottom: "0.55rem" }}>
+                  <div className="glade-lifespan-head">
+                    <span>
+                      Inner Life · <strong>{selection.innerLife.mood}</strong>
+                    </span>
+                    <small>{selection.innerLife.temperament}</small>
+                  </div>
+                  <p
+                    style={{
+                      margin: "0.28rem 0 0.42rem",
+                      fontStyle: "italic",
+                      fontSize: "0.84rem",
+                      opacity: 0.92,
+                    }}
+                  >
+                    &ldquo;{selection.innerLife.thought}&rdquo;
+                  </p>
+                  <div className="glade-econ-meta">
+                    <span>Energy {Math.round(selection.innerLife.energy * 100)}%</span>
+                    <span>Satiety {Math.round((1 - selection.innerLife.hunger) * 100)}%</span>
+                    <span>Social {Math.round(selection.innerLife.social * 100)}%</span>
+                    <span>Curiosity {Math.round(selection.innerLife.curiosity * 100)}%</span>
+                  </div>
+                </div>
+              )}
+
               <div className="glade-action-row">
                 <button
                   type="button"
@@ -4675,6 +4826,7 @@ export default function RomeTinyGladeApp() {
                         carrying: selection.carrying,
                         schedule: selection.schedule,
                         economy: selection.economy,
+                        innerLife: selection.innerLife,
                       }),
                     });
                   }}

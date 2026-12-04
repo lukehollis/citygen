@@ -17,6 +17,9 @@ import {
   MAT_LEATHER,
   MAT_METAL,
   MAT_ORGANIC,
+  mixHex,
+  MAT_SKIN_CLAY,
+  leaf,
   MAT_TEXTILE,
   MAT_WOOD_Z,
   orb,
@@ -37,13 +40,10 @@ const TAU = Math.PI * 2;
 const SOOT = "#2a2422";
 const EMBER = "#8a3d2c"; // a coal's dull red face, never orange
 const ASH = "#b4aea3";
-const VERDIGRIS = "#7e9a88";
 const OLIVE_TOP = "#737d5c";
 const OLIVE_TOP_DARK = "#5b664b";
-const OLIVE_UNDER = "#b9bea8";
 const BARK = "#74695b";
 const BARK_DARK = "#4b4239";
-const LICHEN = "#a9a67a";
 const MOSS = "#7d8563";
 const SOIL = "#4a3b30";
 const BRAMBLE = "#6e5136";
@@ -57,13 +57,6 @@ function placer(pos: V3, rot: V3 = [0, 0, 0]): (x: number, y: number, z: number)
     const v = new THREE.Vector3(x, y, z).applyEuler(e);
     return [v.x + pos[0], v.y + pos[1], v.z + pos[2]];
   };
-}
-
-/** Euler XYZ of: roll about the part's own Z, then pitch about its X, then yaw about the vertical. */
-function yawPitchRoll(yaw: number, pitch: number, roll: number): V3 {
-  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll, "YXZ"));
-  const e = new THREE.Euler().setFromQuaternion(q, "XYZ");
-  return [e.x, e.y, e.z];
 }
 
 type P4 = readonly [number, number, number, number];
@@ -345,7 +338,7 @@ function woven(g: GearSculptor, radiusAt: (y: number) => number, o: WovenSpec): 
       pts.push([o.cx + Math.sin(a) * r * ov[0], y + (g.rnd() - 0.5) * dy * 0.14, o.cz + Math.cos(a) * r * ov[1]]);
     }
     const c = g.tone(o.colors[j % o.colors.length], 0.04);
-    g.cord(pts, rr, { color: c, topColor: toneHex(c, 0.05), bottomColor: toneHex(c, -0.07), materialType: MAT_HAIR, segs: n * 2, sides: o.sides ?? 4, plumMask: 0.25 });
+    g.cord(pts, rr, { color: c, topColor: toneHex(c, 0.05), bottomColor: toneHex(c, -0.07), materialType: MAT_HAIR, segs: n + 6, sides: o.sides ?? 4, plumMask: 0.25 });
   }
   for (let i = 0; i < o.stakes; i++) {
     const a = (i / o.stakes) * TAU;
@@ -375,8 +368,8 @@ function fruit(g: GearSculptor, c: V3, r: number, hex: string, o: { blush?: stri
   orb(g, c, [r, r * (o.squash ?? 0.92), r], {
     color: hex,
     materialType: MAT_EARTH,
-    nu: 12,
-    nv: 9,
+    nu: 10,
+    nv: 7,
     plumMask: 0.15,
     // a pear draws in to its neck; every fruit dimples where the stalk was
     bump: (_th, ph) => (o.pear ? -0.34 * smoothstep(0.5, 0.95, ph) + 0.1 * Math.sin(ph * Math.PI) : 0) - 0.16 * smoothstep(0.86, 1, ph),
@@ -891,15 +884,15 @@ export const GOODS: ItemSet = {
       const tall = (y: number): number => 0.074 + 0.052 * Math.sin(Math.min(1, y / 0.165) * (Math.PI / 2)) - 0.011 * smoothstep(0.165, 0.214, y);
       woven(g, tall, { cx: AX, cz: AZ, stakes: 14, rows: 10, y0: 0.008, y1: 0.21, depth: 0.0048, colors: [ITEM_PAL.wheat, ITEM_PAL.wheatDark, PAL.hemp, toneHex(ITEM_PAL.wheat, 0.04), PAL.hempDark], stakeColor: PAL.hempDark, lining: "#5a4a34" });
       // foot and rim: borders of rods laid down and woven away
-      g.cord(loop(0.082, 0.007, 20, { cx: AX, cz: AZ }), twist(0.0085, 16), { color: PAL.hempDark, materialType: MAT_HAIR, segs: 60, sides: 5, plumMask: 0.25 });
-      g.cord(loop(0.117, 0.216, 24, { cx: AX, cz: AZ }), twist(0.0098, 22, 0.24), { color: g.tone(PAL.hemp, 0.03), topColor: ITEM_PAL.wheat, materialType: MAT_HAIR, segs: 88, sides: 6, plumMask: 0.25 });
+      g.cord(loop(0.082, 0.007, 20, { cx: AX, cz: AZ }), twist(0.0085, 16), { color: PAL.hempDark, materialType: MAT_HAIR, segs: 40, sides: 5, plumMask: 0.25 });
+      g.cord(loop(0.117, 0.216, 24, { cx: AX, cz: AZ }), twist(0.0098, 22, 0.24), { color: g.tone(PAL.hemp, 0.03), topColor: ITEM_PAL.wheat, materialType: MAT_HAIR, segs: 56, sides: 5, plumMask: 0.25 });
       // the hoop: three withies twisted together, bound to the rim at each end
       const hoop: V3[] = [];
       for (let i = 0; i <= 12; i++) {
         const a = lerp(-Math.PI / 2, Math.PI / 2, i / 12);
         hoop.push([AX + Math.sin(a) * 0.118 * 0.94, 0.212 + Math.cos(a) * 0.16, AZ + Math.sin(a) * 0.118 * 0.34]);
       }
-      g.cord(hoop, twist(0.0078, 26, 0.22), { color: PAL.hempDark, topColor: PAL.hemp, materialType: MAT_HAIR, segs: 70, sides: 6, plumMask: 0.25 });
+      g.cord(hoop, twist(0.0078, 26, 0.22), { color: PAL.hempDark, topColor: PAL.hemp, materialType: MAT_HAIR, segs: 40, sides: 5, plumMask: 0.25 });
       for (const s of [-1, 1]) {
         for (const dy of [0.012, 0.03]) g.ring([AX + s * 0.111, 0.212 + dy, AZ + s * 0.04], [0, 1, 0], 0.0105, 0.003, { color: PAL.rawhide, materialType: MAT_HAIR, plumMask: 0.2, sides: 4, segs: 9 });
       }
@@ -926,7 +919,7 @@ export const GOODS: ItemSet = {
       const OV: [number, number] = [1.18, 0.86];
       const tray = (y: number): number => 0.094 + 0.036 * Math.sin(Math.min(1, y / 0.075) * (Math.PI / 2));
       woven(g, tray, { cx: BX, cz: BZ, oval: OV, stakes: 12, rows: 4, y0: 0.006, y1: 0.076, depth: 0.0062, colors: [PAL.oak, "#8a6a44", PAL.walnut, PAL.hempDark], stakeColor: PAL.walnut, lining: PAL.walnut, sides: 5 });
-      g.cord(loop(0.134, 0.08, 26, { cx: BX, cz: BZ, oval: OV }), twist(0.0105, 30, 0.26), { color: g.tone(PAL.oak, 0.03), topColor: "#8a6a44", materialType: MAT_HAIR, segs: 96, sides: 6, plumMask: 0.25 });
+      g.cord(loop(0.134, 0.08, 26, { cx: BX, cz: BZ, oval: OV }), twist(0.0105, 30, 0.26), { color: g.tone(PAL.oak, 0.03), topColor: "#8a6a44", materialType: MAT_HAIR, segs: 60, sides: 5, plumMask: 0.25 });
       g.cord(loop(0.095, 0.006, 20, { cx: BX, cz: BZ, oval: OV }), 0.008, { color: PAL.walnut, materialType: MAT_HAIR, segs: 50, sides: 5, plumMask: 0.25 });
       // an ear handle at each end
       for (const s of [-1, 1]) {
@@ -1015,6 +1008,1036 @@ export const GOODS: ItemSet = {
         0.0036,
         { color: PAL.walnut, materialType: MAT_ORGANIC, plumMask: 0.2, sides: 5 }
       );
+    },
+  },
+
+  // The garden urn of a peristyle: a moulded terracotta vase on a waisted foot, gadrooned on the belly, with
+  // scroll handles and a swagged frieze, planted with an olive that has been clipped to a cloud.
+  olive_urn: {
+    view: { yaw: 0.5, pitch: 0.3 },
+    build: (g) => {
+      const CL = ITEM_PAL.terracotta;
+      const SLIP = col(ITEM_PAL.terracottaLight);
+      const GREEN = col("#6a7552");
+      const LIME = col(ITEM_PAL.slip);
+      const sk = claySkin(CL, { dark: ITEM_PAL.terracottaDark, light: ITEM_PAL.terracottaLight, seed: 5, bands: [{ y0: 0.208, y1: 0.214, color: ITEM_PAL.terracottaDark }, { y0: 0.246, y1: 0.255, color: ITEM_PAL.terracottaLight }] });
+      const prof: [number, number][] = [
+        [0.07, 0],
+        [0.074, 0.006],
+        [0.07, 0.012],
+        [0.05, 0.02],
+        [0.039, 0.03],
+        [0.037, 0.038],
+        [0.048, 0.043],
+        [0.05, 0.05],
+        [0.07, 0.066],
+        [0.108, 0.09],
+        [0.127, 0.14],
+        [0.118, 0.18],
+        [0.094, 0.208],
+        [0.082, 0.224],
+        [0.092, 0.234],
+        [0.116, 0.246],
+        [0.114, 0.255],
+        [0.1, 0.255],
+      ];
+      const gad = (v: number, th: number): number => 0.0058 * Math.pow(Math.abs(Math.sin(th * 9)), 0.75) * smoothstep(0.47, 0.53, v) * (1 - smoothstep(0.62, 0.68, v));
+      turned(g, prof, {
+        color: CL,
+        materialType: MAT_EARTH,
+        segs: 24,
+        rows: 38,
+        thickness: 0.007,
+        innerColor: "#3d2f27",
+        wobble: 0.008,
+        cuts: [0.208, 0.214, 0.246, 0.255],
+        relief: gad,
+        paint: (v, th, y, r) => {
+          const c = sk(v, th, y, r).clone();
+          // crests of the gadroons are rubbed pale, the grooves between hold dirt
+          c.lerp(SLIP, clamp(gad(v, th) * 90, 0, 0.5));
+          // lime bloom bleeding out of the clay above the soil, ending in a tide line
+          const tide = 0.236 + 0.008 * ringNoise(th, 4, 0, 3);
+          if (y > tide && y < tide + 0.02) c.lerp(LIME, 0.5 * smoothstep(0.35, 0.7, ringNoise(th, 6, y * 40, 2)));
+          // damp and moss crawl up the foot to a ragged line
+          const moss = 0.012 + 0.02 * ringNoise(th, 5, 0, 9);
+          c.lerp(GREEN, (1 - smoothstep(moss - 0.001, moss, y)) * 0.55);
+          return c;
+        },
+        crease: (v, th) => -0.4 * (1 - smoothstep(0, 0.06, v)) - 0.5 * Math.pow(Math.abs(Math.sin(th * 9)), 4) * smoothstep(0.47, 0.53, v) * (1 - smoothstep(0.62, 0.68, v)),
+      });
+      // frieze: eight swags of fruit and leaf hung between rosettes
+      const rAt = (y: number): number => 0.118 - ((y - 0.18) / 0.028) * 0.024;
+      for (let k = 0; k < 8; k++) {
+        const a0 = (k / 8) * TAU + 0.2;
+        const a1 = ((k + 1) / 8) * TAU + 0.2;
+        const pts: V3[] = [];
+        for (let i = 0; i <= 8; i++) {
+          const t = i / 8;
+          const a = lerp(a0, a1, t);
+          const y = 0.205 - 0.03 * Math.sin(t * Math.PI);
+          const r = rAt(y) + 0.0045;
+          pts.push([Math.sin(a) * r, y, Math.cos(a) * r]);
+        }
+        g.cord(pts, 0.0058, { color: g.tone(ITEM_PAL.terracottaDark, 0.03), topColor: ITEM_PAL.terracottaLight, materialType: MAT_EARTH, segs: 16, sides: 5, plumMask: 0.2 });
+        const rr = rAt(0.205) + 0.003;
+        g.blob([Math.sin(a0) * rr, 0.205, Math.cos(a0) * rr], [0.0105, 0.0105, 0.004], { color: g.tone(ITEM_PAL.terracottaLight, 0.03), materialType: MAT_EARTH, rot: [0, a0, 0], plumMask: 0.2, segs: 8 });
+      }
+      // handles: a flat strap rising from the shoulder in a scroll to the neck
+      for (const s of [-1, 1]) {
+        const h: P4[] = [
+          [0.12, 0.158, 0, 0.0085],
+          [0.152, 0.186, 0, 0.0085],
+          [0.15, 0.226, 0, 0.0085],
+          [0.116, 0.246, 0, 0.0085],
+          [0.086, 0.232, 0, 0.0085],
+        ].map(([x, y, z, r]) => [x * s, y, z, r] as const);
+        limb(g, h, { color: CL, materialType: MAT_EARTH, per: 6, sides: 8, side: [0, 0, 1], squash: [1, 1.7], plumMask: 0.2, bevelBoost: 1.2, paint: (t) => col(CL).lerp(SLIP, 0.35 * (1 - t)).lerp(col(ITEM_PAL.terracottaDark), 0.15 * t) });
+        g.blob([s * 0.125, 0.16, 0], [0.011, 0.016, 0.011], { color: g.tone(ITEM_PAL.terracottaLight, 0.03), materialType: MAT_EARTH, plumMask: 0.2, segs: 7 });
+      }
+      // the soil, a crust of pebbles on it
+      turned(g, [[0, 0.239], [0.07, 0.241], [0.1, 0.236]], { color: SOIL, topColor: "#5d4a3b", materialType: MAT_EARTH, segs: 22, rows: 3, wobble: 0.03, plumMask: 0.15 });
+      for (let k = 0; k < 9; k++) {
+        const a = g.rnd() * TAU;
+        const r = 0.03 + 0.06 * g.rnd();
+        orb(g, [Math.sin(a) * r, 0.243, Math.cos(a) * r], [0.009, 0.006, 0.008], { color: g.tone("#8f867a", 0.06), materialType: MAT_EARTH, nu: 6, nv: 4, plumMask: 0.15 });
+      }
+      // the olive: a short gnarled trunk, three leaders, its crown clipped to a cloud
+      const BK = col(BARK);
+      const BKD = col(BARK_DARK);
+      const bark = (_t: number, phi: number): THREE.Color => BK.clone().lerp(BKD, 0.35 + 0.5 * Math.pow(Math.abs(Math.sin(phi * 3)), 3));
+      limb(
+        g,
+        [
+          [0.002, 0.236, 0, 0.026],
+          [0.012, 0.268, 0.004, 0.02],
+          [-0.006, 0.306, 0, 0.0155],
+          [0.004, 0.345, -0.004, 0.0135],
+          [0, 0.375, 0, 0.012],
+        ],
+        { color: BARK, materialType: MAT_ORGANIC, per: 5, sides: 9, plumMask: 0.2, paint: bark, bump: (_t, phi) => 0.18 * Math.sin(phi * 3 + 1) * Math.pow(Math.abs(Math.sin(phi * 2)), 0.5), crease: (_t, phi) => -0.25 * Math.pow(Math.abs(Math.sin(phi * 3)), 6) }
+      );
+      const leaders: [number, number, number][] = [
+        [0.052, 0.41, 0.012],
+        [-0.046, 0.405, -0.026],
+        [0.004, 0.41, 0.058],
+      ];
+      for (const [x, y, z] of leaders) limb(g, [[0, 0.366, 0, 0.011], [x * 0.5, (0.366 + y) / 2 - 0.004, z * 0.5, 0.008], [x, y, z, 0.0052]], { color: BARK, materialType: MAT_ORGANIC, per: 4, sides: 6, plumMask: 0.2, paint: bark });
+      // the cloud: three dark lobes, then the leaves laid over them, grey-green above and silver beneath
+      const lobes: [number, number, number, number, number][] = [
+        [0.0, 0.452, 0.0, 0.05, 0.036],
+        [0.062, 0.424, 0.012, 0.042, 0.032],
+        [-0.062, 0.42, -0.012, 0.042, 0.032],
+        [0.012, 0.416, 0.066, 0.038, 0.03],
+        [-0.016, 0.418, -0.066, 0.038, 0.03],
+        [0.034, 0.482, -0.03, 0.03, 0.024],
+      ];
+      for (const [x, y, z, rx, ry] of lobes) orb(g, [x, y, z], [rx, ry, rx * 0.94], { color: "#3d4730", materialType: MAT_HAIR, nu: 12, nv: 7, plumMask: 0.2, bump: (th, ph) => 0.1 * (ringNoise(th, 2, ph * 3, 3) - 0.5) });
+      let n = 0;
+      for (const [x, y, z, rx, ry] of lobes) {
+        const count = rx > 0.045 ? 16 : 11;
+        for (let k = 0; k < count; k++) {
+          const th = g.rnd() * TAU;
+          const ph = Math.acos(lerp(-0.2, 0.97, g.rnd()));
+          const nx = Math.sin(ph) * Math.sin(th);
+          const ny = Math.cos(ph);
+          const nz = Math.sin(ph) * Math.cos(th);
+          const root: V3 = [x + nx * rx * 0.98, y + ny * ry * 0.98, z + nz * rx * 0.92];
+          // leaves seen from beneath are silver and catch the light: tip them up so their backs show
+          const under = n++ % 3 === 0;
+          const tx = Math.cos(th) * (g.rnd() - 0.5) * 2;
+          const tz = -Math.sin(th) * (g.rnd() - 0.5) * 2;
+          leaf(g, root, [nx * 0.5 + tx, ny * 0.5 + (g.rnd() - 0.5) * 0.8 - 0.1, nz * 0.5 + tz], under ? [-nx, -ny, -nz] : [nx, ny, nz], 0.026 + 0.01 * g.rnd(), 0.0095, under ? "#bfc6ae" : g.tone(OLIVE_TOP, 0.05), { tip: under ? "#dfe3d0" : OLIVE_TOP_DARK, curl: 0.16 });
+        }
+      }
+      // a few black olives among the twigs
+      for (const [dx, dy, dz] of [[0.03, 0.396, 0.07], [-0.07, 0.44, 0.02], [0.08, 0.43, -0.012], [-0.02, 0.418, 0.075]] as const) {
+        orb(g, [dx, dy, dz], [0.0085, 0.0105, 0.0085], { color: "#3a3040", materialType: MAT_EARTH, nu: 7, nv: 5, plumMask: 0.15, paint: (_th, ph) => col("#3a3040").lerp(col("#6e6578"), smoothstep(0.55, 0.9, ph) * 0.5) });
+      }
+    },
+  },
+
+  // The altar of a roadside sanctuary: a travertine ara on a stepped base, the die carrying a boxed
+  // inscription, a cornice, and two bolsters (pulvini) with rosette ends that frame the sooted hearth.
+  votive_altar_mini: {
+    view: { yaw: 0.52, pitch: 0.36 },
+    build: (g) => {
+      const skin = travertineSkin(4, { mossTo: 0.05, sootFrom: 0.262, streakFrom: 0.236 });
+      const HW = 0.068;
+      const HD = 0.052;
+      const TR = { materialType: MAT_EARTH, plumMask: 0.2 } as const;
+      moulded(
+        g,
+        [[0.022, 0], [0.022, 0.011], [0.012, 0.018], [0.012, 0.026], [0.004, 0.031], [0.004, 0.04]],
+        HW,
+        HD,
+        { color: ITEM_PAL.travertine, ...TR, per: 3, sideSegs: 6, corner: 0.006, paint: (p) => skin(p) }
+      );
+      moulded(g, [[0, 0.04], [0, 0.236]], HW, HD, { color: ITEM_PAL.travertine, ...TR, per: 8, sideSegs: 8, corner: 0.004, paint: (p) => skin(p) });
+      moulded(
+        g,
+        [[0, 0.236], [0.005, 0.24], [0.005, 0.246], [0.014, 0.251], [0.014, 0.256], [0.02, 0.26], [0.02, 0.27], [-HD, 0.27]],
+        HW,
+        HD,
+        { color: ITEM_PAL.travertine, ...TR, per: 2, sideSegs: 6, corner: 0.006, paint: (p) => skin(p) }
+      );
+      travertinePores(g, 30, HW, HD, 0.05, 0.23);
+      // the inscription: a framed field, its letters cut and filled dark
+      const F = HD + 0.0006;
+      const frame = (x: number, y: number, w: number, h: number): void => g.slab(w, h, 0.003, { color: g.tone(ITEM_PAL.travertineDark, 0.02), materialType: MAT_EARTH, pos: [x, y, F + 0.0014], plumMask: 0.2 });
+      frame(0, 0.206, 0.104, 0.006);
+      frame(0, 0.07, 0.104, 0.006);
+      frame(-0.0505, 0.138, 0.006, 0.142);
+      frame(0.0505, 0.138, 0.006, 0.142);
+      const INK = "#5a4e42";
+      const glyph = (x: number, y: number, h: number, kind: string): void => {
+        const w = h * 0.5;
+        const t = h * 0.14;
+        const sl = (cx: number, cy: number, sw: number, sh: number, rz = 0): void => g.slab(sw, sh, 0.0022, { color: INK, materialType: MAT_EARTH, pos: [x + cx, y + cy, F + 0.0016], rot: [0, 0, rz], plumMask: 0.1, creaseSunMask: -0.5 });
+        const ang = Math.atan2(w * 0.5, h);
+        if (kind === "I") sl(0, 0, t, h);
+        if (kind === "L") { sl(-w * 0.4, 0, t, h); sl(0, -h / 2 + t / 2, w, t); }
+        if (kind === "V") { sl(-w * 0.22, 0, t, h * 1.02, ang); sl(w * 0.22, 0, t, h * 1.02, -ang); }
+        if (kind === "M") { sl(-w * 0.5, 0, t, h); sl(w * 0.5, 0, t, h); sl(-w * 0.2, 0, t, h * 0.82, ang * 0.9); sl(w * 0.2, 0, t, h * 0.82, -ang * 0.9); }
+        if (kind === "O") g.ring([x, y, F + 0.0016], [0, 0, 1], h * 0.46, t * 0.5, { color: INK, materialType: MAT_EARTH, plumMask: 0.1, sides: 4, segs: 14 });
+        if (kind === "T") { sl(0, h / 2 - t / 2, w, t); sl(0, 0, t, h); }
+        if (kind === "E") { sl(-w * 0.4, 0, t, h); for (const dy of [-1, 0, 1]) sl(0, dy * (h / 2 - t / 2), w * 0.8, t); }
+      };
+      // IOM above, V L M below: Iovi optimo maximo, votum libens merito
+      glyph(-0.032, 0.17, 0.034, "I");
+      glyph(0, 0.17, 0.034, "O");
+      glyph(0.034, 0.17, 0.034, "M");
+      glyph(-0.032, 0.115, 0.024, "V");
+      glyph(0, 0.115, 0.024, "L");
+      glyph(0.034, 0.115, 0.024, "M");
+      // a garland carved on each flank, hung from two nails, and a patera
+      for (const s of [-1, 1]) {
+        const pts: V3[] = [];
+        for (let i = 0; i <= 8; i++) {
+          const t = i / 8;
+          pts.push([s * (HW + 0.0016), 0.2 - 0.07 * Math.sin(t * Math.PI), lerp(-0.034, 0.034, t)]);
+        }
+        g.cord(pts, 0.0058, { color: g.tone(ITEM_PAL.travertineDark, 0.03), topColor: ITEM_PAL.travertine, materialType: MAT_EARTH, segs: 18, sides: 5, plumMask: 0.2 });
+        for (const z of [-0.034, 0.034]) g.rivet([s * (HW + 0.0016), 0.2, z], [s, 0, 0], 0.0075, { color: ITEM_PAL.travertineDark, materialType: MAT_EARTH, plumMask: 0.15 });
+        g.ring([s * (HW + 0.002), 0.105, 0], [s, 0, 0], 0.017, 0.0034, { color: g.tone(ITEM_PAL.travertineDark, 0.03), materialType: MAT_EARTH, plumMask: 0.15, sides: 5, segs: 16 });
+        g.rivet([s * (HW + 0.002), 0.105, 0], [s, 0, 0], 0.0085, { color: ITEM_PAL.travertineDark, materialType: MAT_EARTH, plumMask: 0.15 });
+      }
+      // the bolsters
+      const TOP = 0.27;
+      const PY = TOP + 0.017;
+      for (const s of [-1, 1]) {
+        turned(g, [[0, -0.088], [0.0145, -0.085], [0.0185, -0.076], [0.0195, -0.03], [0.0195, 0.03], [0.0185, 0.076], [0.0145, 0.085], [0, 0.088]], {
+          color: ITEM_PAL.travertine,
+          materialType: MAT_EARTH,
+          segs: 14,
+          rows: 14,
+          wobble: 0.006,
+          pos: [s * 0.062, PY, 0],
+          rot: LAID_Z,
+          plumMask: 0.2,
+          paint: (_v, th, y) => skin(new THREE.Vector3(s * 0.062 + Math.sin(th) * 0.02, PY + Math.cos(th) * 0.02, y)),
+        });
+        for (const e of [-1, 1]) {
+          // a spiral volute carved on each end, wound from the rim in to the eye
+          const sp: V3[] = [];
+          for (let i = 0; i <= 26; i++) {
+            const t = i / 26;
+            const a = t * TAU * 1.8 * e * s;
+            const r = lerp(0.0148, 0.0028, t);
+            sp.push([s * 0.062 + Math.cos(a) * r, PY + Math.sin(a) * r, e * 0.0888]);
+          }
+          g.cord(sp, 0.0022, { color: g.tone(ITEM_PAL.travertineDark, 0.03), topColor: ITEM_PAL.travertine, materialType: MAT_EARTH, segs: 40, sides: 4, plumMask: 0.15 });
+          g.rivet([s * 0.062, PY, e * 0.0888], [0, 0, e], 0.0042, { color: ITEM_PAL.travertineDark, materialType: MAT_EARTH, plumMask: 0.15, height: 0.003 });
+        }
+        // the band tied round each bolster
+        for (const dz of [-0.007, 0.007]) g.ring([s * 0.062, PY, dz], [0, 0, 1], 0.0205, 0.0032, { color: g.tone(ITEM_PAL.travertineDark, 0.03), materialType: MAT_EARTH, plumMask: 0.15, sides: 5, segs: 18 });
+        g.blob([s * 0.062, PY + 0.0215, 0], [0.0075, 0.0055, 0.0095], { color: g.tone(ITEM_PAL.travertineDark, 0.03), materialType: MAT_EARTH, plumMask: 0.15, segs: 7 });
+      }
+      // a stepped pediment between the bolsters on the front, and the focus dish behind it
+      for (const [w, h, y] of [[0.074, 0.007, TOP], [0.054, 0.007, TOP + 0.007], [0.034, 0.007, TOP + 0.014], [0.016, 0.006, TOP + 0.021]] as const) {
+        g.box(w, h, 0.012, 0.0018, { color: g.tone(ITEM_PAL.travertine, 0.03), materialType: MAT_EARTH, pos: [0, y + h / 2, HD - 0.004], plumMask: 0.2 });
+      }
+      turned(g, [[0.03, TOP], [0.04, TOP + 0.003], [0.044, TOP + 0.011], [0.04, TOP + 0.011]], { color: ITEM_PAL.travertineDark, materialType: MAT_EARTH, segs: 20, rows: 4, wobble: 0.01, thickness: 0.004, innerColor: "#4a4038", pos: [0, 0, -0.006], plumMask: 0.2 });
+      // the back carries a jug and a patera, cut in low relief
+      const BZ = -(HD + 0.0014);
+      const rel = (hex: string = ITEM_PAL.travertineDark): PartColorSpec => ({ color: g.tone(hex, 0.03), materialType: MAT_EARTH, plumMask: 0.15 });
+      turned(g, [[0.013, 0], [0.02, 0.008], [0.027, 0.03], [0.02, 0.052], [0.01, 0.062], [0.012, 0.072], [0.021, 0.08]], { ...rel(), segs: 14, rows: 12, wobble: 0.01, pos: [0.016, 0.1, BZ], scale: [1, 1, 0.3] });
+      g.cord([[0.034, 0.168, BZ], [0.054, 0.164, BZ], [0.056, 0.14, BZ], [0.04, 0.122, BZ]], 0.0034, { ...rel(), segs: 14, sides: 5 });
+      g.ring([-0.026, 0.128, BZ], [0, 0, 1], 0.019, 0.0036, { ...rel(), sides: 5, segs: 18 });
+      g.rivet([-0.026, 0.128, BZ], [0, 0, -1], 0.01, { ...rel(), height: 0.004 });
+      for (const [x, y, w, h] of [[0, 0.206, 0.104, 0.006], [0, 0.07, 0.104, 0.006], [-0.0505, 0.138, 0.006, 0.142], [0.0505, 0.138, 0.006, 0.142]] as const) g.slab(w, h, 0.003, { ...rel(), pos: [x, y, BZ] });
+      // the hearth: ash, a split log burnt black, a cake half burnt, grains of incense
+      turned(g, [[0, TOP], [0.034, TOP + 0.002], [0.044, TOP + 0.001]], { color: "#4d4640", materialType: MAT_EARTH, segs: 18, rows: 3, wobble: 0.04, oval: [0.8, 1], plumMask: 0.1, paint: (_v, th) => col("#4d4640").lerp(col(ASH), 0.5 * ringNoise(th, 4, 1, 8)) });
+      for (const [x, z, a] of [[-0.012, 0.006, 0.4], [0.014, -0.012, -0.7], [0.004, 0.026, 1.5]] as const) {
+        g.rod([x - Math.cos(a) * 0.026, TOP + 0.009, z - Math.sin(a) * 0.026], [x + Math.cos(a) * 0.026, TOP + 0.01, z + Math.sin(a) * 0.026], 0.0062, 0.0055, { color: SOOT, topColor: "#5a4a40", materialType: MAT_EARTH, sides: 5, plumMask: 0.1 });
+      }
+      orb(g, [0.002, TOP + 0.011, -0.002], [0.02, 0.006, 0.02], { color: ITEM_PAL.crust, materialType: MAT_EARTH, nu: 12, nv: 5, plumMask: 0.15, paint: (th, ph) => col(ITEM_PAL.crust).lerp(col(SOOT), 0.75 * smoothstep(0.35, 0.8, ringNoise(th, 2.4, ph * 2, 3))) });
+      for (let k = 0; k < 5; k++) orb(g, [-0.03 + 0.02 * g.rnd() + 0.02 * k, TOP + 0.004, 0.03 * (g.rnd() - 0.5)], [0.0042, 0.0036, 0.0042], { color: "#c9bf8a", materialType: MAT_EARTH, nu: 6, nv: 4, plumMask: 0.1 });
+      // a laurel wreath laid on the paving before the altar
+      const WZ = 0.138;
+      g.ring([0.012, 0.0045, WZ], [0, 1, 0], 0.036, 0.0042, { color: g.tone(PAL.hempDark, 0.03), materialType: MAT_HAIR, plumMask: 0.2, sides: 4, segs: 28 });
+      for (let k = 0; k < 18; k++) {
+        const a = (k / 18) * TAU;
+        const r = 0.036;
+        leaf(g, [0.012 + Math.sin(a) * r, 0.006, WZ + Math.cos(a) * r], [Math.cos(a) * 0.7 + Math.sin(a) * 0.3, 0.12, -Math.sin(a) * 0.7 + Math.cos(a) * 0.3], [0, 1, 0], 0.03, 0.0105, k % 3 === 0 ? ITEM_PAL.leafDark : ITEM_PAL.leaf, { curl: 0.1 });
+      }
+      for (const k of [2, 8, 13]) g.rivet([0.012 + Math.sin((k / 18) * TAU) * 0.036, 0.0085, WZ + Math.cos((k / 18) * TAU) * 0.036], [0, 1, 0], 0.005, { color: ITEM_PAL.pomegranate, materialType: MAT_EARTH, plumMask: 0.1, height: 0.006 });
+    },
+  },
+
+  // Two straw skeps on the hive bench of a villa: coiled straw bound with bramble, the big one under a
+  // hackle of loose straw, the small one under a roof tile, bees at the flight hole, a cake of wax beside.
+  wicker_beehive: {
+    view: { yaw: 0.45, pitch: 0.34 },
+    build: (g) => {
+      const STRAW = col("#bea468");
+      const STRAW_D = col("#8c7344");
+      const STRAW_G = col("#8d8668");
+      const BRAM = col(BRAMBLE);
+      const BY = 0.092;
+      // --- the bench: a plank on four splayed legs, a stretcher between them
+      const wood = (hex: string): PartColorSpec => {
+        const c = g.tone(hex, 0.05);
+        return { color: c, topColor: toneHex(c, 0.03), bottomColor: toneHex(c, -0.07), materialType: MAT_WOOD_Z, plumMask: 0.2 };
+      };
+      for (let k = 0; k < 2; k++) g.box(0.46, 0.016, 0.082 - 0.002, 0.004, { ...wood("#8a6a46"), pos: [0, BY + 0.008, (k - 0.5) * 0.082] });
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) g.rod([sx * 0.19, 0.0, sz * 0.056], [sx * 0.17, BY, sz * 0.05], 0.011, 0.0095, { color: g.tone(PAL.walnut, 0.04), materialType: MAT_WOOD_Z, sides: 6, plumMask: 0.2 });
+        g.box(0.02, 0.014, 0.12, 0.004, { ...wood(PAL.oak), pos: [sx * 0.18, 0.035, 0] });
+      }
+      // the straw of the skep: one long spiral coil, bramble-bound, every turn ridged
+      const skep = (cx: number, cz: number, R: number, H: number, coils: number, seed: number, soot: boolean): void => {
+        const prof: [number, number][] = [
+          [R, 0],
+          [R * 1.03, H * 0.06],
+          [R * 1.0, H * 0.3],
+          [R * 0.9, H * 0.56],
+          [R * 0.7, H * 0.78],
+          [R * 0.4, H * 0.93],
+          [R * 0.12, H * 0.99],
+          [0, H],
+        ];
+        const phase = (v: number, th: number): number => coils * v + th / TAU;
+        const ridge = (v: number, th: number): number => 0.5 + 0.5 * Math.sin(TAU * phase(v, th));
+        turned(g, prof, {
+          color: ITEM_PAL.wheat,
+          materialType: MAT_HAIR,
+          segs: 34,
+          rows: coils * 4,
+          wobble: 0.012,
+          pos: [cx, BY + 0.016, cz],
+          plumMask: 0.25,
+          relief: (v, th) => 0.0105 * Math.pow(ridge(v, th), 0.8),
+          paint: (v, th, y) => {
+            const p = phase(v, th);
+            const c = STRAW.clone().lerp(STRAW_D, 0.3 + 0.4 * ringNoise(th, 3, y * 20, seed));
+            // the groove between two turns, and the bramble that sews them: a dark spiral every third turn
+            c.lerp(STRAW_D, (1 - ridge(v, th)) * 0.75);
+            if (Math.floor(p + 0.5) % 3 === 0) c.lerp(BRAM, 0.5 * smoothstep(0.1, 0.6, ridge(v, th)));
+            // rain-greyed crown, soot above the flight hole, damp at the foot
+            c.lerp(STRAW_G, smoothstep(0.55, 0.95, v) * 0.5);
+            if (soot) c.lerp(col(SOOT), 0.5 * (1 - smoothstep(0.0, 0.2, y)) * smoothstep(-0.7, 0.2, Math.cos(th)));
+            c.lerp(col(MOSS), (1 - smoothstep(0.01, 0.03, y)) * 0.45);
+            return c;
+          },
+          crease: (v, th) => -0.5 * (1 - ridge(v, th)),
+        });
+        // loose ends of straw where a coil was cut, and the flight hole
+        for (let k = 0; k < 7; k++) {
+          const a = g.rnd() * TAU;
+          const y = BY + 0.016 + H * (0.15 + 0.5 * g.rnd());
+          const r = prof.reduce((m, q, i) => (i > 0 && q[1] >= y - BY - 0.016 && prof[i - 1][1] <= y - BY - 0.016 ? lerp(prof[i - 1][0], q[0], (y - BY - 0.016 - prof[i - 1][1]) / (q[1] - prof[i - 1][1])) : m), R * 0.9);
+          g.rod([cx + Math.sin(a) * r, y, cz + Math.cos(a) * r], [cx + Math.sin(a) * (r + 0.016), y + (g.rnd() - 0.4) * 0.012, cz + Math.cos(a) * (r + 0.016)], 0.0018, 0.0006, { color: g.tone(ITEM_PAL.wheat, 0.06), materialType: MAT_HAIR, sides: 4, plumMask: 0.2 });
+        }
+        const hz = cz + R * 1.0;
+        g.blob([cx, BY + 0.016 + 0.019, hz], [R * 0.2, R * 0.16, 0.007], { color: "#241d1a", materialType: MAT_EARTH, plumMask: 0.1, segs: 10 });
+        g.blob([cx, BY + 0.016 + 0.0075, hz + 0.002], [R * 0.26, 0.005, 0.0045], { color: "#241d1a", materialType: MAT_EARTH, plumMask: 0.1, segs: 8 });
+        // the alighting board: a thin plank, its front worn pale by many feet
+        g.box(R * 0.8, 0.005, 0.03, 0.0015, { ...wood(PAL.ashBright), pos: [cx, BY + 0.0185, hz + 0.012] });
+      };
+      skep(-0.085, -0.01, 0.1, 0.17, 14, 3, true);
+      skep(0.135, 0.01, 0.068, 0.118, 10, 6, false);
+      // the hackle: a cap of loose straw over the big skep, tied under its crown
+      const HX = -0.085;
+      const HY = BY + 0.016;
+      turned(
+        g,
+        [[0.082, HY + 0.1], [0.088, HY + 0.108], [0.066, HY + 0.15], [0.04, HY + 0.185], [0.012, HY + 0.212], [0, HY + 0.222]],
+        {
+          color: ITEM_PAL.wheat,
+          materialType: MAT_HAIR,
+          segs: 30,
+          rows: 12,
+          wobble: 0.03,
+          thickness: 0.006,
+          innerColor: "#8d7a4c",
+          pos: [HX, 0, -0.01],
+          plumMask: 0.25,
+          relief: (v, th) => 0.0026 * Math.sin(th * 22) * (0.5 + 0.5 * ringNoise(th, 6, v * 8, 1)) + 0.008 * (1 - smoothstep(0, 0.14, v)) * (ringNoise(th, 7, 0, 4) - 0.4),
+          paint: (v, th) => STRAW.clone().lerp(STRAW_D, 0.3 + 0.45 * Math.abs(Math.sin(th * 11 + v * 3))).lerp(STRAW_G, smoothstep(0.5, 1, v) * 0.5).multiplyScalar(0.8 + 0.25 * v),
+        }
+      );
+      // a withy tied round it, and the knot of loose straw at the peak
+      g.cord(loop(0.0715, HY + 0.136, 22, { cx: HX, cz: -0.01 }), twist(0.0042, 12, 0.2), { color: BRAMBLE, topColor: "#8a6a44", materialType: MAT_HAIR, segs: 44, sides: 5, plumMask: 0.2 });
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * TAU;
+        g.rod([HX, HY + 0.218, -0.01], [HX + Math.sin(a) * 0.016, HY + 0.236, -0.01 + Math.cos(a) * 0.016], 0.0026, 0.0007, { color: g.tone(ITEM_PAL.wheat, 0.07), materialType: MAT_HAIR, sides: 4, plumMask: 0.2 });
+      }
+      // the small skep wears a roof tile, bedded on a stone against the wind
+      const TX = 0.135;
+      const TY = BY + 0.016 + 0.118;
+      g.box(0.112, 0.012, 0.094, 0.004, { color: g.tone(ITEM_PAL.terracotta, 0.04), topColor: ITEM_PAL.terracottaLight, bottomColor: ITEM_PAL.terracottaDark, materialType: MAT_EARTH, pos: [TX, TY + 0.0, 0.012], rot: [0.06, 0.2, 0.09], plumMask: 0.2 });
+      g.box(0.112, 0.006, 0.012, 0.002, { color: ITEM_PAL.terracottaDark, materialType: MAT_EARTH, pos: [TX, TY + 0.008, 0.012 - 0.03], rot: [0.06, 0.2, 0.09], plumMask: 0.2 });
+      orb(g, [0.09, TY + 0.016, 0.02], [0.016, 0.01, 0.014], { color: ITEM_PAL.basalt, materialType: MAT_EARTH, nu: 8, nv: 5, plumMask: 0.15, sit: 0.5 });
+      // a cake of wax on the bench
+      orb(g, [0.012, BY + 0.016 + 0.01, 0.052], [0.034, 0.011, 0.026], {
+        color: ITEM_PAL.beeswax,
+        materialType: MAT_SKIN_CLAY,
+        nu: 14,
+        nv: 6,
+        sit: 0.4,
+        plumMask: 0.15,
+        paint: (th, ph) => col(ITEM_PAL.beeswax).lerp(col("#a98a46"), 0.4 * ringNoise(th, 3, ph * 3, 6)).lerp(col("#efe0a8"), 0.35 * smoothstep(0.7, 1, ph)),
+      });
+      // bees at the flight hole and on the straw
+      const bee = (x: number, y: number, z: number, a: number): void => {
+        g.blob([x, y, z], [0.0042, 0.0034, 0.0075], { color: "#b08a35", materialType: MAT_HAIR, rot: [0, a, 0], plumMask: 0.1, segs: 6 });
+        g.blob([x, y + 0.0004, z + Math.cos(a) * 0.003], [0.0046, 0.0036, 0.002], { color: "#2b2420", materialType: MAT_HAIR, rot: [0, a, 0], plumMask: 0.1, segs: 5 });
+        g.slab(0.0072, 0.0004, 0.0052, { color: "#e8eadc", materialType: MAT_HAIR, pos: [x - 0.0026, y + 0.0036, z], rot: [0, a, 0.3], plumMask: 0.1 });
+        g.slab(0.0072, 0.0004, 0.0052, { color: "#e8eadc", materialType: MAT_HAIR, pos: [x + 0.0026, y + 0.0036, z], rot: [0, a, -0.3], plumMask: 0.1 });
+      };
+      bee(-0.095, BY + 0.037, 0.104, 0.4);
+      bee(-0.068, BY + 0.056, 0.092, -0.5);
+      bee(-0.108, BY + 0.05, 0.088, 1.2);
+      bee(-0.03, BY + 0.1, 0.105, 2.2);
+      bee(0.14, BY + 0.058, 0.082, 0.2);
+    },
+  },
+
+  // Cargo of the Emporium wharf: five amphorae, tall pointed wine jars and fat oil jars, stood on a
+  // timber dunnage board in a bed of straw and lashed together with rope, the shoulders stamped and
+  // lettered, one mouth sealed with pitch and gypsum, the rest plugged with cork.
+  amphora_crate: {
+    view: { yaw: 0.5, pitch: 0.4 },
+    build: (g) => {
+      const wineProf: [number, number][] = [
+        [0, 0],
+        [0.0075, 0.0015],
+        [0.0115, 0.022],
+        [0.027, 0.07],
+        [0.05, 0.125],
+        [0.0585, 0.17],
+        [0.0565, 0.22],
+        [0.044, 0.268],
+        [0.026, 0.3],
+        [0.0185, 0.325],
+        [0.0195, 0.35],
+        [0.0285, 0.359],
+        [0.0295, 0.367],
+        [0.0215, 0.367],
+      ];
+      const oilProf: [number, number][] = [
+        [0, 0],
+        [0.014, 0.003],
+        [0.036, 0.024],
+        [0.074, 0.075],
+        [0.092, 0.135],
+        [0.09, 0.19],
+        [0.07, 0.232],
+        [0.038, 0.254],
+        [0.034, 0.268],
+        [0.04, 0.276],
+        [0.047, 0.283],
+        [0.0455, 0.289],
+        [0.034, 0.289],
+      ];
+      type Am = { x: number; z: number; oil: boolean; lean: [number, number]; yaw: number; clay: string; seal?: boolean; seed: number };
+      const BASE = 0.034;
+      const jars: Am[] = [
+        { x: -0.14, z: 0.075, oil: false, lean: [-0.02, 0.05], yaw: 0, clay: ITEM_PAL.buff, seed: 1 },
+        { x: 0.0, z: 0.085, oil: true, lean: [0.03, 0.0], yaw: 0, clay: ITEM_PAL.terracottaLight, seed: 2 },
+        { x: 0.15, z: 0.07, oil: false, lean: [0.02, -0.04], yaw: 0, clay: ITEM_PAL.buffDark, seed: 3, seal: true },
+        { x: -0.065, z: -0.07, oil: true, lean: [-0.04, 0.02], yaw: 0, clay: ITEM_PAL.terracotta, seed: 4 },
+        { x: 0.085, z: -0.075, oil: false, lean: [-0.03, -0.03], yaw: 0, clay: ITEM_PAL.buff, seed: 5 },
+      ];
+      // the bearers and the boards on them
+      for (const x of [-0.17, 0.17]) g.box(0.044, 0.02, 0.26, 0.004, { color: g.tone(PAL.oakDark, 0.04), topColor: PAL.oak, materialType: MAT_WOOD_Z, pos: [x, 0.01, 0], plumMask: 0.2 });
+      for (let k = 0; k < 4; k++) {
+        const z = lerp(-0.098, 0.098, k / 3);
+        g.box(0.46, 0.014, 0.05, 0.003, { color: g.tone(PAL.ash, 0.05), topColor: PAL.ashBright, bottomColor: PAL.oakDark, materialType: MAT_WOOD_Z, pos: [0, 0.027, z], plumMask: 0.2 });
+      }
+      // nails and a stencilled owner's mark on the end board
+      for (const x of [-0.17, 0.17]) for (const z of [-0.098, 0.098]) g.rivet([x, 0.034, z], [0, 1, 0], 0.006, { color: PAL.iron, materialType: MAT_METAL, plumMask: 0.1 });
+      for (const j of jars) {
+        // each jar's toe is bedded in a ring of straw
+        turned(g, [[0, 0.036], [0.034, 0.04], [0.05, 0.034], [0.062, 0.03]], { color: ITEM_PAL.wheat, materialType: MAT_HAIR, segs: 14, rows: 3, wobble: 0.08, pos: [j.x, 0, j.z], plumMask: 0.25, paint: (_v, th) => col(ITEM_PAL.wheat).lerp(col(ITEM_PAL.wheatDark), 0.6 * ringNoise(th, 3, 1, j.seed)) });
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * TAU + j.seed;
+          g.rod([j.x + Math.sin(a) * 0.04, 0.036, j.z + Math.cos(a) * 0.04], [j.x + Math.sin(a) * 0.068, 0.04 + 0.01 * g.rnd(), j.z + Math.cos(a) * 0.068], 0.0016, 0.0006, { color: g.tone(ITEM_PAL.wheat, 0.07), materialType: MAT_HAIR, sides: 4, plumMask: 0.2 });
+        }
+      }
+      for (const j of jars) {
+        const prof = j.oil ? oilProf : wineProf;
+        const H = j.oil ? 0.289 : 0.367;
+        const rot: V3 = [j.lean[0], j.yaw, j.lean[1]];
+        const at = placer([j.x, BASE, j.z], rot);
+        const body = j.oil ? ITEM_PAL.terracotta : ITEM_PAL.buff;
+        const sk = claySkin(j.clay, { dark: toneHex(j.clay, -0.1), light: toneHex(j.clay, 0.07), seed: j.seed, bands: j.oil ? [{ y0: 0.2, y1: 0.205, color: ITEM_PAL.terracottaDark }] : [{ y0: 0.318, y1: 0.324, color: toneHex(j.clay, -0.13) }] });
+        const ty = j.oil ? 0.232 : 0.282;
+        turned(g, prof, {
+          color: body,
+          materialType: MAT_EARTH,
+          segs: 14,
+          rows: 20,
+          thickness: 0.005,
+          innerColor: "#3d2f27",
+          wobble: 0.014,
+          pos: [j.x, BASE, j.z],
+          rot,
+          cuts: j.oil ? [0.2, 0.205] : [0.318, 0.324],
+          plumMask: 0.2,
+          relief: (v, th) => (j.oil ? 0.0016 : 0.0022) * Math.sin(v * (j.oil ? 40 : 56) + th * 0.0) * (v > 0.1 && v < 0.78 ? 1 : 0) * (0.5 + 0.5 * ringNoise(th, 2, v * 5, j.seed)),
+          paint: (v, th, y, r) => {
+            const c = sk(v, th, y, r).clone();
+            // a painted label on the shoulder: red-brown block with a notched edge, facing the viewer
+            const d = Math.abs(Math.atan2(Math.sin(th - 0.1), Math.cos(th - 0.1)));
+            const tit = (1 - smoothstep(0.2, 0.24, d)) * smoothstep(ty - 0.014, ty - 0.012, y) * (1 - smoothstep(ty + 0.014, ty + 0.016, y));
+            c.lerp(col(j.oil ? "#2f2824" : "#4a3328"), tit * (0.7 + 0.25 * ringNoise(th, 14, y * 140, j.seed)));
+            // salt-bloom and rope-wear pale at the belly, pitch dribbled under the mouth, wet-dark toe
+            c.lerp(col(ITEM_PAL.slip), 0.28 * smoothstep(0.82, 0.95, ringNoise(th, 7, y * 38, j.seed + 4)) * smoothstep(0.08, 0.2, y));
+            c.lerp(col(ITEM_PAL.pitch), (1 - smoothstep(0.02, 0.05, y)) * 0.45);
+            if (y > H - 0.062 && y < H - 0.02) c.lerp(col(ITEM_PAL.pitch), 0.5 * smoothstep(0.55, 0.85, ringNoise(th, 6, 0, j.seed + 9)) * (1 - smoothstep(H - 0.04, H - 0.02, y)));
+            return c;
+          },
+        });
+        // the handles: two thick bars from neck to shoulder, a thumb ridge on each
+        const hs = j.oil
+          ? ([[0.034, 0.27], [0.062, 0.275], [0.082, 0.25], [0.078, 0.222]] as const)
+          : ([[0.0195, 0.345], [0.04, 0.35], [0.052, 0.326], [0.046, 0.296]] as const);
+        for (const s of [-1, 1]) {
+          const pts = hs.map(([x, y]) => at(s * x, y, 0));
+          g.cord(pts, 0.0072, { color: g.tone(j.clay, 0.04), topColor: toneHex(j.clay, 0.07), bottomColor: toneHex(j.clay, -0.1), materialType: MAT_EARTH, segs: 14, sides: 6, plumMask: 0.2 });
+        }
+        // the mouth: cork bung in the wine, a pitched lid on the sealed jar, a rag in the oil
+        const lipY = j.oil ? 0.289 : 0.367;
+        if (j.seal) {
+          turned(g, [[0, lipY - 0.002], [0.025, lipY], [0.031, lipY + 0.008], [0.027, lipY + 0.017], [0.012, lipY + 0.021], [0, lipY + 0.022]], { color: ITEM_PAL.pitch, topColor: "#4b4038", materialType: MAT_EARTH, segs: 14, rows: 8, wobble: 0.04, pos: [j.x, BASE, j.z], rot, plumMask: 0.1, paint: (v, th) => col(ITEM_PAL.pitch).lerp(col("#d8d2c0"), 0.55 * smoothstep(0.55, 0.8, v) * (0.4 + 0.5 * ringNoise(th, 3, 1, 4))) });
+        } else {
+          turned(g, [[0, lipY - 0.008], [0.017, lipY - 0.007], [0.0205, lipY - 0.002], [0.017, lipY + 0.006], [0, lipY + 0.007]], { color: "#a58a5f", materialType: MAT_HAIR, segs: 10, rows: 5, wobble: 0.05, pos: [j.x, BASE, j.z], rot, plumMask: 0.15 });
+        }
+      }
+      // the rope: two turns round the bellies and a tail, hugging the group's outline
+      const turn = (y: number, depthBelly: number, jitter: number): void => {
+        const pts: V3[] = [];
+        const N = 44;
+        for (let i = 0; i <= N; i++) {
+          const a = (i / N) * TAU;
+          const nx = Math.sin(a);
+          const nz = Math.cos(a);
+          let h = 0;
+          for (const j of jars) {
+            const r = j.oil ? 0.088 : 0.058;
+            h = Math.max(h, j.x * nx + j.z * nz + r);
+          }
+          h += depthBelly + jitter * Math.sin(a * 5);
+          pts.push([nx * h, y, nz * h]);
+        }
+        g.cord(pts, twist(0.0038, 44, 0.12), { color: g.tone(PAL.hempDark, 0.03), topColor: PAL.hemp, bottomColor: "#6e5a38", materialType: MAT_HAIR, segs: 120, sides: 5, plumMask: 0.25 });
+      };
+      turn(0.14, 0.0035, 0.0006);
+      turn(0.185, 0.0035, 0.0008);
+      // a wooden tally tag hung from the rope with a cord, and the knot with its tail
+      g.slab(0.034, 0.026, 0.004, { color: g.tone(PAL.ashBright, 0.04), materialType: MAT_ORGANIC, pos: [0.215, 0.115, 0.1], rot: [0, 0.55, 0.12], plumMask: 0.2 });
+      g.slab(0.02, 0.002, 0.0044, { color: SOOT, materialType: MAT_ORGANIC, pos: [0.2155, 0.118, 0.1015], rot: [0, 0.55, 0.12], plumMask: 0.1 });
+      g.cord([[0.205, 0.17, 0.145], [0.21, 0.145, 0.15], [0.214, 0.128, 0.11]], 0.0022, { color: PAL.hempDark, materialType: MAT_HAIR, segs: 8, sides: 4, plumMask: 0.2 });
+      g.cord([[0.15, 0.185, 0.152], [0.17, 0.176, 0.176], [0.19, 0.15, 0.18], [0.2, 0.12, 0.17]], twist(0.0044, 8, 0.2), { color: PAL.hemp, materialType: MAT_HAIR, segs: 20, sides: 5, plumMask: 0.25 });
+    },
+  },
+
+  // The porter's two-wheeled barrow of the Subura: a slatted bed on two stout bearers over a spoked axle,
+  // two long shafts with a cross-bar and a pair of prop legs, two grain sacks roped down under their load.
+  cargo_handcart: {
+    view: { yaw: -0.5, pitch: 0.42 },
+    build: (g) => {
+      const wood = (hex: string, mat: number = MAT_WOOD_Z): PartColorSpec => {
+        const c = g.tone(hex, 0.05);
+        return { color: c, topColor: toneHex(c, 0.03), bottomColor: toneHex(c, -0.07), materialType: mat, plumMask: 0.2 };
+      };
+      const WR = 0.141;
+      const WZ = 0.128;
+      const iron = (hex: string = PAL.iron): PartColorSpec => ({ color: g.tone(hex, 0.03), topColor: PAL.ironBright, bottomColor: PAL.ironDark, materialType: MAT_METAL, plumMask: 0.15, bevelBoost: 1.2 });
+      // --- the wheels
+      for (const sz of [-1, 1]) {
+        const z = sz * WZ;
+        g.ring([0, WR, z], [0, 0, 1], 0.1235, 0.0125, { ...wood("#86694a"), sides: 6, segs: 30 });
+        // the tyre: an iron hoop nailed on, its heads standing along it
+        g.ring([0, WR, z], [0, 0, 1], 0.1355, 0.0058, { ...iron(), sides: 5, segs: 36 });
+        for (let k = 0; k < 14; k++) {
+          const a = (k / 14) * TAU + 0.2;
+          g.rivet([Math.sin(a) * 0.1412, WR + Math.cos(a) * 0.1412, z + sz * 0.0035 * (k % 2 ? 1 : -1)], [Math.sin(a), Math.cos(a), 0], 0.0048, { color: PAL.ironDark, topColor: PAL.ironBright, materialType: MAT_METAL, plumMask: 0.1, height: 0.004 });
+        }
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * TAU + 0.39;
+          g.rod([Math.sin(a) * 0.022, WR + Math.cos(a) * 0.022, z + sz * 0.004], [Math.sin(a) * 0.115, WR + Math.cos(a) * 0.115, z - sz * 0.003], 0.0078, 0.0058, { color: g.tone("#6a4f36", 0.05), materialType: MAT_WOOD_Z, sides: 6, plumMask: 0.2 });
+        }
+        // the hub: turned oak with two iron bands and a linchpin through the axle end
+        turned(g, [[0, -0.034], [0.015, -0.032], [0.022, -0.022], [0.0275, -0.008], [0.0275, 0.012], [0.024, 0.026], [0.015, 0.032], [0, 0.034]], { color: "#4f3a28", materialType: MAT_ORGANIC, segs: 14, rows: 10, wobble: 0.01, pos: [0, WR, z], rot: LAID_Z, plumMask: 0.2, paint: (_v, th, y) => col("#6a4f36").lerp(col("#4f3a28"), 0.4 + 0.4 * ringNoise(th, 2, y * 20, 3)) });
+        for (const d of [-0.017, 0.022]) g.ring([0, WR, z + d], [0, 0, 1], 0.0275, 0.003, { ...iron(PAL.ironDark), sides: 5, segs: 16 });
+        g.rod([0, WR + 0.002, z + sz * 0.036], [0, WR + 0.002, z + sz * 0.046], 0.007, 0.007, { ...iron(), sides: 6 });
+        g.rod([0.0, WR - 0.011, z + sz * 0.04], [0.0, WR + 0.014, z + sz * 0.04], 0.0032, 0.0032, { ...iron(PAL.ironDark), sides: 5 });
+      }
+      g.rod([0, WR, -0.17], [0, WR, 0.17], 0.0105, 0.0105, { color: "#4f3a28", materialType: MAT_ORGANIC, sides: 8, plumMask: 0.2 });
+      // --- the frame: two bearers on the axle, cross-boards, then the floor
+      const BY = WR + 0.0105;
+      for (const sz of [-1, 1]) g.box(0.4, 0.02, 0.022, 0.0045, { ...wood("#4f3a28"), pos: [-0.01, BY + 0.01, sz * 0.082] });
+      for (let k = 0; k < 7; k++) g.box(0.034, 0.014, 0.21, 0.004, { ...wood(k % 2 ? "#86694a" : "#a08460"), pos: [lerp(-0.15, 0.15, k / 6), BY + 0.027, 0] });
+      const FY = BY + 0.034;
+      // side stakes, two rails each side, and a back board
+      for (const sx of [-0.15, -0.05, 0.05, 0.15]) {
+        for (const sz of [-1, 1]) g.box(0.016, 0.075, 0.016, 0.004, { ...wood("#6a4f36"), pos: [sx, FY + 0.0375, sz * 0.1] });
+      }
+      for (const sz of [-1, 1]) {
+        for (const y of [0.035, 0.07]) g.box(0.34, 0.017, 0.011, 0.003, { ...wood("#86694a"), pos: [0, FY + y, sz * 0.1] });
+      }
+      for (const y of [0.035, 0.07]) g.box(0.011, 0.025, 0.2, 0.003, { ...wood("#86694a"), pos: [-0.158, FY + y, 0] });
+      for (const sz of [-1, 1]) for (const sx of [-0.15, 0.15]) g.rivet([sx, FY + 0.09, sz * 0.1 + sz * 0.0085], [0, 0, sz], 0.0045, { color: PAL.iron, materialType: MAT_METAL, plumMask: 0.1 });
+      // --- the shafts, each a long ash pole worn pale at the grip, bound to the bearer; the cross-bar; prop legs
+      for (const sz of [-1, 1]) {
+        g.cord([[-0.19, BY + 0.016, sz * 0.082], [0.0, BY + 0.016, sz * 0.082], [0.14, BY + 0.028, sz * 0.084], [0.25, BY + 0.05, sz * 0.086], [0.31, BY + 0.066, sz * 0.088]], 0.0105, { color: g.tone("#86694a", 0.04), topColor: "#a08460", bottomColor: "#6a4f36", materialType: MAT_ORGANIC, segs: 24, sides: 7, plumMask: 0.2 });
+        for (const x of [-0.1, 0.1]) g.ring([x, BY + 0.016, sz * 0.082], [1, 0, 0], 0.013, 0.0032, { color: PAL.hempDark, materialType: MAT_HAIR, plumMask: 0.2, sides: 4, segs: 10 });
+        g.rod([0.205, BY + 0.04, sz * 0.086], [0.215, 0.0, sz * 0.086 + sz * 0.012], 0.0092, 0.0085, { color: g.tone("#4f3a28", 0.04), materialType: MAT_WOOD_Z, sides: 6, plumMask: 0.2 });
+      }
+      g.rod([0.292, BY + 0.062, -0.095], [0.292, BY + 0.062, 0.095], 0.0075, 0.0075, { color: "#6a4f36", materialType: MAT_ORGANIC, sides: 6, plumMask: 0.2 });
+      g.rod([0.214, 0.028, -0.103], [0.214, 0.028, 0.103], 0.0062, 0.0062, { color: "#4f3a28", materialType: MAT_ORGANIC, sides: 6, plumMask: 0.2 });
+      // --- the load: two sacks of grain, necks tied, and a rope across them to the stakes
+      const SAC = col(PAL.linen);
+      const SAC_D = col(PAL.linenShade);
+      const sack = (x: number, z: number, yaw: number, seed: number, s: number): void => {
+        orb(g, [x, FY + 0.036 * s + 0.004, z], [0.06 * s, 0.05 * s, 0.043 * s], {
+          color: PAL.linen,
+          materialType: MAT_TEXTILE,
+          nu: 16,
+          nv: 10,
+          sit: 0.45,
+          rot: [0, yaw, 0],
+          plumMask: 0.2,
+          bump: (th, ph) => 0.06 * Math.sin(th * 5 + seed) * Math.sin(ph * Math.PI) - 0.1 * smoothstep(0.8, 1, ph) + 0.05 * (ringNoise(th, 3, ph * 3, seed) - 0.5),
+          paint: (th, ph) => SAC.clone().lerp(SAC_D, 0.35 * smoothstep(0.1, 0.5, ringNoise(th, 2.4, ph * 4, seed)) + 0.35 * (1 - ph)).lerp(col("#a3957a"), 0.2 * Math.pow(Math.abs(Math.sin(th * 4 + seed)), 5)),
+          crease: (th, ph) => -0.25 * Math.pow(Math.abs(Math.sin(th * 5 + seed)), 6) * Math.sin(ph * Math.PI),
+        });
+        // the tied neck with its frayed tuft, and a patch sewn on the side
+        g.ring([x - Math.sin(yaw) * 0.0, FY + 0.036 * s + 0.004 + 0.047 * s, z], [0, 1, 0], 0.016 * s, 0.0042, { color: PAL.hempDark, materialType: MAT_HAIR, plumMask: 0.2, sides: 4, segs: 10 });
+        for (let k = 0; k < 4; k++) g.rod([x, FY + 0.036 * s + 0.004 + 0.049 * s, z], [x + 0.014 * (k - 1.5) * s, FY + 0.036 * s + 0.004 + 0.064 * s, z + 0.006 * ((k % 2) - 0.5)], 0.0033, 0.0011, { color: g.tone(PAL.linen, 0.04), materialType: MAT_TEXTILE, sides: 4, plumMask: 0.2 });
+        g.slab(0.03 * s, 0.025 * s, 0.002, { color: g.tone(PAL.rawhide, 0.04), materialType: MAT_TEXTILE, pos: [x + 0.012 * s, FY + 0.036 * s, z + 0.044 * s], rot: [0, yaw, 0.1], plumMask: 0.2 });
+      };
+      sack(-0.055, -0.01, 0.35, 1, 1.12);
+      sack(0.055, 0.012, -0.5, 2, 1.0);
+      g.cord([[-0.152, FY + 0.075, 0.108], [-0.1, FY + 0.115, 0.07], [0.0, FY + 0.12, 0.04], [0.1, FY + 0.1, 0.07], [0.152, FY + 0.075, 0.108]], twist(0.0036, 18, 0.14), { color: g.tone(PAL.hemp, 0.03), materialType: MAT_HAIR, segs: 36, sides: 5, plumMask: 0.25 });
+      g.cord([[-0.152, FY + 0.075, -0.108], [-0.1, FY + 0.1, -0.06], [0.0, FY + 0.105, -0.03], [0.1, FY + 0.085, -0.05], [0.152, FY + 0.075, -0.108]], twist(0.0036, 18, 0.14), { color: g.tone(PAL.hemp, 0.03), materialType: MAT_HAIR, segs: 36, sides: 5, plumMask: 0.25 });
+    },
+  },
+
+  // The Ostian grain freighter in miniature, as a guild keeps one on its wall: a round-bellied carvel hull
+  // with a swan-neck stern, one mast and its great square sail, a small topsail and an artemon at the bow, a
+  // deckhouse aft, two steering oars. A bill of lading with its wax seal lies before the cradle.
+  harbor_corbita_model: {
+    view: { yaw: -0.55, pitch: 0.3 },
+    build: (g) => {
+      const L = 0.46;
+      const Y0 = 0.06;
+      const beam = (u: number): number => 0.084 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 2.5)), 0.5) * (u > 0 ? 0.94 : 1);
+      const sheer = (u: number): number => Y0 + 0.1 + 0.018 * Math.pow(Math.max(0, u), 2.5) + 0.052 * Math.pow(Math.max(0, -u), 2.3);
+      const keel = (u: number): number => Y0 + 0.0 + 0.026 * Math.pow(Math.abs(u), 2.4);
+      const X = (u: number): number => (u * L) / 2;
+      const zOf = (u: number, v: number): number => beam(u) * Math.pow(Math.sin(clamp(v, 0, 1) * (Math.PI / 2)), 0.78) * (1 - 0.1 * smoothstep(0.72, 1, v));
+      const yOf = (u: number, v: number): number => lerp(keel(u), sheer(u), v);
+      const HULL = ITEM_PAL.terracottaDark;
+      const planks = ["#8a6a48", "#7a5a3c", "#92724e", "#6f5236"];
+      const S = 6;
+      // --- the hull: six strakes a side, every strake its own board, a dark seam between
+      for (const sz of [-1, 1]) {
+        g.patch(
+          18,
+          S * 3,
+          (a, b, out) => {
+            const u = a * 2 - 1;
+            const k = Math.floor(b * S * 3 + 1e-6);
+            const strake = Math.floor(k / 3);
+            const within = k % 3;
+            const v = clamp((strake + (within === 0 ? 0.03 : within === 1 ? 0.5 : 0.97)) / S, 0, 1);
+            const bulge = within === 1 ? 0.0028 : 0;
+            out.set(X(u), yOf(u, v), sz * (zOf(u, v) + bulge));
+          },
+          {
+            color: HULL,
+            materialType: MAT_ORGANIC,
+            thickness: 0.006,
+            innerColor: "#4a3a2c",
+            flip: sz < 0,
+            plumMask: 0.2,
+            paint: (a, b) => {
+              const k = Math.round(b * S * 3);
+              const strake = Math.floor(k / 3);
+              const c = col(planks[strake % planks.length]);
+              c.lerp(col("#40301f"), k % 3 === 0 ? 0.55 : 0);
+              // the garboard and waterline are tarred black
+              if (strake === 0) c.lerp(col(ITEM_PAL.pitch), 0.7);
+              c.multiplyScalar(0.9 + 0.2 * vnoise(a * 30, strake * 3, 2 + strake));
+              // salt-pale along the wales
+              if (strake === 4) c.lerp(col("#b0a07c"), 0.25);
+              return c;
+            },
+            crease: (_a, b) => (Math.round(b * S * 3) % 3 === 0 ? -0.5 : 0),
+          }
+        );
+      }
+      // stem and stern closed with solid posts, the keel laid along
+      const keelPts: V3[] = [];
+      for (let i = 0; i <= 14; i++) {
+        const u = lerp(-1, 1, i / 14);
+        keelPts.push([X(u), keel(u) - 0.003, 0]);
+      }
+      g.cord(keelPts, 0.0075, { color: PAL.oakDark, topColor: PAL.oak, materialType: MAT_ORGANIC, segs: 30, sides: 6, plumMask: 0.2 });
+      // wales: two heavy rubbing strakes standing proud along each side, and the gunwale
+      for (const sz of [-1, 1]) {
+        for (const v of [0.5, 0.8]) {
+          const pts: V3[] = [];
+          for (let i = 1; i <= 21; i++) {
+            const u = lerp(-0.96, 0.96, i / 22);
+            pts.push([X(u), yOf(u, v), sz * (zOf(u, v) + 0.0048)]);
+          }
+          g.cord(pts, 0.0052, { color: g.tone(PAL.oakDark, 0.04), topColor: PAL.oak, materialType: MAT_ORGANIC, segs: 26, sides: 5, plumMask: 0.2 });
+        }
+        const gun: V3[] = [];
+        for (let i = 0; i <= 22; i++) {
+          const u = lerp(-1, 1, i / 22);
+          gun.push([X(u), sheer(u) + 0.002, sz * Math.max(0.002, zOf(u, 1) - 0.0)]);
+        }
+        g.cord(gun, 0.0062, { color: g.tone(PAL.ash, 0.04), topColor: PAL.ashBright, materialType: MAT_ORGANIC, segs: 30, sides: 5, plumMask: 0.2 });
+        // frames standing up as bulwark stanchions
+        for (let i = 2; i < 22; i += 2) {
+          const u = lerp(-0.92, 0.92, i / 22);
+          if (u < -0.46 && u > -0.7) continue;
+          g.rod([X(u), sheer(u) - 0.004, sz * zOf(u, 0.97)], [X(u), sheer(u) + 0.022, sz * zOf(u, 1)], 0.0034, 0.0028, { color: g.tone(PAL.oak, 0.05), materialType: MAT_ORGANIC, sides: 4, plumMask: 0.2 });
+        }
+      }
+      // the bow: stem post with a painted eye each side
+      g.cord([[X(1), keel(1) - 0.002, 0], [X(0.99), sheer(0.99) - 0.03, 0], [X(1.02), sheer(1) + 0.012, 0]], 0.0068, { color: PAL.oakDark, materialType: MAT_ORGANIC, segs: 10, sides: 6, plumMask: 0.2 });
+      for (const sz of [-1, 1]) {
+        g.blob([X(0.8), yOf(0.8, 0.82), sz * (zOf(0.8, 0.82) + 0.0068)], [0.0105, 0.0072, 0.0026], { color: "#e6ddc8", materialType: MAT_EARTH, plumMask: 0.1, segs: 8 });
+        g.blob([X(0.805), yOf(0.805, 0.82), sz * (zOf(0.805, 0.82) + 0.0088)], [0.0042, 0.0042, 0.0018], { color: "#2a2422", materialType: MAT_EARTH, plumMask: 0.1, segs: 6 });
+      }
+      // --- deck, laid in planks that follow the sheer
+      g.patch(
+        28,
+        9,
+        (a, b, out) => {
+          const u = a * 2 - 1;
+          out.set(X(u), sheer(u) - 0.016, lerp(-1, 1, b) * beam(u) * 0.97);
+        },
+        { color: PAL.ash, materialType: MAT_WOOD_Z, thickness: 0.004, innerColor: PAL.oakDark, flip: true, plumMask: 0.2, paint: (a, b) => col(PAL.ash).lerp(col(PAL.ashBright), 0.4 * (Math.round(b * 9) % 2)).multiplyScalar(0.88 + 0.2 * vnoise(a * 18, b * 9, 3)) }
+      );
+      // the hatch: a coaming with its cover boards and a pair of sacks beside it
+      const HX = -0.04;
+      const HY = sheer(HX / (L / 2)) - 0.016;
+      for (const sx of [-1, 1]) g.box(0.006, 0.014, 0.08, 0.002, { color: g.tone(PAL.oakDark, 0.04), materialType: MAT_WOOD_Z, pos: [HX + sx * 0.04, HY + 0.007, 0], plumMask: 0.2 });
+      for (const sz of [-1, 1]) g.box(0.086, 0.014, 0.006, 0.002, { color: g.tone(PAL.oakDark, 0.04), materialType: MAT_WOOD_Z, pos: [HX, HY + 0.007, sz * 0.04], plumMask: 0.2 });
+      for (let k = 0; k < 3; k++) g.box(0.026, 0.005, 0.07, 0.0015, { color: g.tone(PAL.ash, 0.05), materialType: MAT_WOOD_Z, pos: [HX + (k - 1) * 0.027, HY + 0.014, 0], plumMask: 0.2 });
+      for (const [sx, sz, s] of [[0.1, 0.035, 1], [0.11, -0.03, 0.9]] as const) orb(g, [sx, HY + 0.012, sz], [0.026 * s, 0.017 * s, 0.018 * s], { color: PAL.linen, materialType: MAT_TEXTILE, nu: 10, nv: 6, sit: 0.5, plumMask: 0.2 });
+      // --- the deckhouse aft, boarded, with a door and a pitched roof
+      const DX = -0.172;
+      const DY = sheer(DX / (L / 2)) - 0.016;
+      for (const [w, d, x, z] of [[0.074, 0.006, 0, 0.034], [0.074, 0.006, 0, -0.034], [0.006, 0.07, -0.034, 0], [0.006, 0.07, 0.034, 0]] as const) {
+        g.box(w, 0.04, d, 0.002, { color: g.tone(PAL.ashBright, 0.05), materialType: MAT_WOOD_Z, pos: [DX + x, DY + 0.02, z], plumMask: 0.2 });
+      }
+      g.slab(0.016, 0.028, 0.002, { color: SOOT, materialType: MAT_WOOD_Z, pos: [DX + 0.037, DY + 0.016, 0.0], rot: [0, Math.PI / 2, 0], plumMask: 0.1 });
+      for (const sz of [-1, 1]) {
+        g.box(0.088, 0.006, 0.05, 0.0015, { color: g.tone(ITEM_PAL.terracotta, 0.04), materialType: MAT_EARTH, pos: [DX, DY + 0.048 + 0.0, sz * 0.021], rot: [-sz * 0.4, 0, 0], plumMask: 0.2 });
+      }
+      // --- the swan-neck stern: the sternpost curls up and over into a goose's head
+      const goose: V3[] = [[X(-1) + 0.004, sheer(-1) - 0.03, 0], [X(-1.02), sheer(-1) + 0.0, 0], [X(-1.03), sheer(-1) + 0.034, 0], [X(-1.0), sheer(-1) + 0.062, 0], [X(-0.97), sheer(-1) + 0.074, 0], [X(-0.935), sheer(-1) + 0.066, 0]];
+      g.cord(goose, (t) => lerp(0.0078, 0.0052, t), { color: g.tone(PAL.oak, 0.04), topColor: PAL.ashBright, materialType: MAT_ORGANIC, segs: 22, sides: 6, plumMask: 0.2 });
+      const gh: V3 = [X(-0.935) + 0.002, sheer(-1) + 0.064, 0];
+      g.blob(gh, [0.0125, 0.0095, 0.009], { color: "#d9cdb0", materialType: MAT_ORGANIC, plumMask: 0.15, segs: 8 });
+      g.rod([gh[0] + 0.006, gh[1] - 0.001, 0], [gh[0] + 0.024, gh[1] - 0.008, 0], 0.0048, 0.0028, { color: PAL.saffron, materialType: MAT_ORGANIC, sides: 5, plumMask: 0.15 });
+      // --- two steering oars slung over the quarters
+      for (const sz of [-1, 1]) {
+        const top: V3 = [X(-0.72), sheer(-0.72) + 0.03, sz * (zOf(-0.72, 1) + 0.01)];
+        const bot: V3 = [X(-1.06), Y0 - 0.0, sz * (zOf(-0.72, 1) + 0.034)];
+        g.rod(top, bot, 0.0048, 0.0042, { color: g.tone(PAL.ash, 0.04), materialType: MAT_ORGANIC, sides: 6, plumMask: 0.2 });
+        g.box(0.034, 0.056, 0.0075, 0.0025, { color: g.tone(PAL.ashBright, 0.04), materialType: MAT_ORGANIC, pos: [bot[0] - 0.003, bot[1] + 0.006, bot[2]], rot: [0, 0, 0.12], plumMask: 0.2 });
+        g.ring([X(-0.72) - 0.002, sheer(-0.72) - 0.002, sz * (zOf(-0.72, 1) + 0.006)], [0, 0, 1], 0.0095, 0.0028, { color: PAL.hempDark, materialType: MAT_HAIR, plumMask: 0.2, sides: 4, segs: 10 });
+      }
+      // --- mast, yard, sail
+      const MX = 0.026;
+      const MB = sheer(MX / (L / 2)) - 0.016;
+      const MT = MB + 0.34;
+      g.rod([MX, MB - 0.04, 0], [MX, MT, 0], 0.0085, 0.0058, { color: g.tone(PAL.ashBright, 0.03), topColor: PAL.ashBright, materialType: MAT_ORGANIC, sides: 8, plumMask: 0.2 });
+      g.box(0.032, 0.02, 0.032, 0.004, { color: PAL.oakDark, materialType: MAT_WOOD_Z, pos: [MX, MB + 0.01, 0], plumMask: 0.2 });
+      g.blob([MX, MT + 0.004, 0], [0.01, 0.008, 0.01], { color: PAL.oakDark, materialType: MAT_ORGANIC, plumMask: 0.2, segs: 7 });
+      const YY = MB + 0.285;
+      const YL = 0.17;
+      g.rod([MX + 0.002, YY, -YL], [MX + 0.002, YY, YL], 0.0054, 0.0044, { color: g.tone(PAL.ash, 0.04), materialType: MAT_ORGANIC, sides: 6, plumMask: 0.2 });
+      g.ring([MX + 0.0, YY, 0], [0, 1, 0], 0.011, 0.003, { color: PAL.hempDark, materialType: MAT_HAIR, plumMask: 0.2, sides: 4, segs: 10 });
+      // the sail: panels of linen sewn side to side, belly forward in the wind, the foot hauled up in the brails
+      const SB = YY - 0.19;
+      const sail = (w: number): number => 0.035 * Math.sin(Math.PI * (1 - w * w) * 0.5) ;
+      g.patch(
+        14,
+        10,
+        (a, b, out) => {
+          const w = a * 2 - 1;
+          const h = 1 - b;
+          const bil = 0.036 * Math.pow(Math.max(0, 1 - w * w), 0.8) * Math.sin(Math.PI * clamp(h * 0.95 + 0.05, 0, 1));
+          const foot = 0.018 * Math.pow(Math.abs(w), 3);
+          out.set(MX + 0.006 + bil, lerp(YY - 0.002, SB + foot, b), w * lerp(YL * 0.98, YL * 0.84, b));
+        },
+        {
+          color: "#e4d8bc",
+          materialType: MAT_TEXTILE,
+          thickness: 0.0028,
+          innerColor: PAL.linenShade,
+          flip: true,
+          plumMask: 0.2,
+          paint: (a, b) => {
+            const panel = Math.floor(a * 7);
+            const c = col("#e4d8bc").lerp(col("#c9b998"), 0.2 + 0.3 * vnoise(panel * 3.1, b * 3, 5)).multiplyScalar(0.9 + 0.1 * (panel % 2));
+            // a darker band where the reef points hang, a stain along the foot
+            c.lerp(col(PAL.linenDark), 0.4 * Math.exp(-Math.pow((b - 0.55) / 0.035, 2)));
+            c.lerp(col("#8a7a5e"), 0.45 * smoothstep(0.82, 1, b));
+            return c;
+          },
+          crease: (a, b) => -0.3 * Math.pow(Math.abs(Math.sin(a * 7 * Math.PI)), 12) - 0.2 * smoothstep(0.85, 1, b),
+        }
+      );
+      void sail;
+      // brails: lines from the yard down the sail's face to the foot, and the sheets to the quarters
+      for (const w of [-0.66, -0.22, 0.22, 0.66]) {
+        const pts: V3[] = [];
+        for (let i = 0; i <= 8; i++) {
+          const b = i / 8;
+          const h = 1 - b;
+          const bil = 0.036 * Math.pow(Math.max(0, 1 - w * w), 0.8) * Math.sin(Math.PI * clamp(h * 0.95 + 0.05, 0, 1));
+          pts.push([MX + 0.0105 + bil, lerp(YY - 0.002, SB + 0.018 * Math.pow(Math.abs(w), 3), b), w * lerp(YL * 0.98, YL * 0.84, b)]);
+        }
+        g.cord(pts, 0.0017, { color: PAL.hempDark, materialType: MAT_HAIR, segs: 14, sides: 4, plumMask: 0.2 });
+      }
+      for (const sz of [-1, 1]) {
+        g.cord([[MX + 0.008, SB + 0.016, sz * YL * 0.82], [MX - 0.02, SB - 0.02, sz * 0.1], [X(-0.55), sheer(-0.55) + 0.014, sz * (zOf(-0.55, 1) - 0.002)]], 0.002, { color: PAL.hempDark, materialType: MAT_HAIR, segs: 14, sides: 4, plumMask: 0.2 });
+        g.cord([[MX, YY + 0.004, sz * YL], [MX + 0.02, YY - 0.02, sz * 0.12], [X(0.35), sheer(0.35) + 0.012, sz * (zOf(0.35, 1) - 0.002)]], 0.0018, { color: PAL.hempDark, materialType: MAT_HAIR, segs: 14, sides: 4, plumMask: 0.2 });
+      }
+      // topsail: a small triangle set above the yard
+      g.patch(
+        6,
+        4,
+        (a, b, out) => {
+          const w = (a * 2 - 1) * (1 - b);
+          out.set(MX + 0.005 + 0.012 * Math.sin(Math.PI * Math.min(1, b + 0.2)) * (1 - w * w * 3), lerp(YY + 0.003, MT - 0.004, b), w * 0.075);
+        },
+        { color: PAL.linenShade, materialType: MAT_TEXTILE, thickness: 0.0022, innerColor: PAL.linenDark, flip: true, plumMask: 0.2 }
+      );
+      // the artemon: a bowsprit raking forward with a little sail under it
+      const BS0: V3 = [X(0.84), sheer(0.84) - 0.012, 0];
+      const BS1: V3 = [X(1.0) + 0.074, sheer(1) + 0.054, 0];
+      g.rod(BS0, BS1, 0.0058, 0.0042, { color: g.tone(PAL.ash, 0.04), materialType: MAT_ORGANIC, sides: 6, plumMask: 0.2 });
+      g.patch(
+        6,
+        5,
+        (a, b, out) => {
+          const t = a;
+          const px = lerp(BS0[0] + 0.012, BS1[0] - 0.006, t);
+          const py = lerp(BS0[1] + 0.022, BS1[1] - 0.004, t) - b * 0.056 * (1 - t * 0.45);
+          out.set(px, py, 0.004 * Math.sin(Math.PI * b) + 0.0);
+        },
+        { color: PAL.linen, materialType: MAT_TEXTILE, thickness: 0.0022, innerColor: PAL.linenShade, flip: false, plumMask: 0.2 }
+      );
+      g.cord([[X(0.99), sheer(1) + 0.004, 0], [MX + 0.06, MB + 0.12, 0], [MX, MT - 0.02, 0]], 0.0018, { color: PAL.hempDark, materialType: MAT_HAIR, segs: 16, sides: 4, plumMask: 0.2 });
+      // --- the cradle: a base board, two shaped blocks under the keel
+      g.box(0.34, 0.012, 0.14, 0.004, { color: g.tone(PAL.oakDark, 0.04), materialType: MAT_WOOD_Z, pos: [0.0, 0.006, 0], plumMask: 0.2 });
+      for (const x of [-0.1, 0.1]) {
+        g.box(0.036, Y0 - 0.012 + 0.004, 0.11, 0.004, { color: g.tone(PAL.oak, 0.05), materialType: MAT_WOOD_Z, pos: [x, 0.012 + (Y0 - 0.012) / 2, 0], plumMask: 0.2 });
+        for (const sz of [-1, 1]) g.rivet([x, 0.052, sz * 0.056], [0, 0, sz], 0.0045, { color: PAL.iron, materialType: MAT_METAL, plumMask: 0.1 });
+      }
+      // --- the bill of lading: a papyrus rolled at one end, a sheet of ruled lines, the seal on a cord
+      const PZ = 0.19;
+      g.patch(
+        6,
+        4,
+        (a, b, out) => {
+          out.set(lerp(-0.07, 0.07, a) + 0.14, 0.0018 + 0.006 * Math.pow(1 - b, 2.5) * 0.0 + 0.0, lerp(PZ - 0.05, PZ + 0.05, b));
+        },
+        { color: ITEM_PAL.papyrus, materialType: MAT_TEXTILE, thickness: 0.0025, innerColor: ITEM_PAL.papyrusDark, flip: true, plumMask: 0.2, paint: (a, b) => col(ITEM_PAL.papyrus).lerp(col(ITEM_PAL.papyrusDark), 0.4 * vnoise(a * 9, b * 6, 5) + 0.3 * (1 - b)) }
+      );
+      for (let k = 0; k < 5; k++) g.slab(0.1 - (k === 4 ? 0.04 : 0) - (k % 2) * 0.012, 0.0014, 0.0034, { color: ITEM_PAL.ink, materialType: MAT_TEXTILE, pos: [0.14 - 0.004, 0.0034, PZ - 0.032 + k * 0.016], plumMask: 0.1 });
+      turned(g, [[0, -0.06], [0.014, -0.058], [0.0185, -0.05], [0.0195, 0.05], [0.0145, 0.058], [0, 0.06]], { color: ITEM_PAL.papyrus, materialType: MAT_TEXTILE, segs: 14, rows: 10, wobble: 0.02, pos: [0.14, 0.0195, PZ - 0.052], rot: LAID_X, plumMask: 0.2, paint: (_v, th) => col(ITEM_PAL.papyrus).lerp(col(ITEM_PAL.papyrusDark), 0.4 + 0.3 * ringNoise(th, 2, 1, 4)) });
+      g.cord([[0.2, 0.02, PZ - 0.052], [0.215, 0.006, PZ - 0.03], [0.205, 0.005, PZ - 0.012]], 0.0022, { color: "#7b3a2c", materialType: MAT_HAIR, segs: 10, sides: 4, plumMask: 0.2 });
+      g.lathe([[0.0, 0.0], [0.0125, 0.0], [0.0135, 0.0035], [0.0105, 0.0058], [0.0, 0.006]], 12, { color: "#8a2f2a", topColor: "#a04a3a", materialType: MAT_EARTH, pos: [0.205, 0.0018, PZ - 0.01], plumMask: 0.15, bevelBoost: 1.5 });
+      g.ring([0.205, 0.0075, PZ - 0.01], [0, 1, 0], 0.0065, 0.0013, { color: "#6e231f", materialType: MAT_EARTH, plumMask: 0.1, sides: 4, segs: 10 });
+    },
+  },
+
+  // An honorary monument of the Forum in the palm of the hand: a gilded bronze emperor in cuirass and cloak
+  // on a walking horse, the near foreleg raised, his right arm out in the gesture of address, on a marble
+  // plinth with its cut inscription.
+  equestrian_bronze_mini: {
+    view: { yaw: 0.62, pitch: 0.26 },
+    build: (g) => {
+      const GILT = toneHex(mixHex(PAL.bronze, PAL.bronzeDark, 0.75), -0.03, 0, -0.16);
+      const GILT_B = toneHex(mixHex(PAL.bronze, PAL.bronzeBright, 0.12), -0.02, 0, -0.12);
+      const GILT_D = toneHex(PAL.bronzeDark, -0.1);
+      const PATINA = "#5f8473";
+      const cast = (hex: string = GILT): PartColorSpec => ({ color: g.tone(hex, 0.03), topColor: GILT_B, bottomColor: GILT_D, materialType: MAT_BRONZE, plumMask: 0.15, bevelBoost: 1.25 });
+      const gilt = (patina = 0.0): ((t: number, phi: number, p: THREE.Vector3, up: number) => THREE.Color) => {
+        const B = col(GILT);
+        const Bt = col(GILT_B);
+        const D = col(GILT_D);
+        const P = col(PATINA);
+        return (_t, _phi, p, up) => {
+          const c = B.clone();
+          // rubbed ochre only on the high points: the crown of a form, found by how far it faces the sky
+          c.lerp(Bt, Math.pow(clamp(up, 0, 1), 4) * 0.7 * smoothstep(0.2, 0.7, vnoise(p.x * 30, p.z * 30 + p.y * 20, 5) + 0.25));
+          // green-black patina settles in the recesses, under every belly and at the plinth
+          const pat = patina * clamp(0.2 + clamp(-up, 0, 1) * 1.1 + (1 - smoothstep(0.098, 0.16, p.y)) * 0.7 + 0.5 * smoothstep(0.6, 0.9, vnoise(p.x * 36 + p.y * 20, p.z * 36 + p.y * 30, 3)), 0, 0.9);
+          c.lerp(D, clamp(-up, 0, 1) * 0.4);
+          c.lerp(P, pat).multiplyScalar(1 - 0.35 * pat);
+          return c;
+        };
+      };
+      // --- plinth
+      const PY = 0.098;
+      const sk = (p: THREE.Vector3): THREE.Color => {
+        const c = col(ITEM_PAL.marble).lerp(col(ITEM_PAL.marbleVein), 0.4 * smoothstep(0.55, 0.7, vnoise(p.x * 9 + p.y * 7, p.z * 11 + p.y * 9, 6)) + 0.12 * vnoise(p.x * 30, p.y * 30 + p.z * 12, 3));
+        c.lerp(col(MOSS), (1 - smoothstep(0, 0.02, p.y)) * 0.35 * vnoise(p.x * 40, p.z * 40, 8));
+        return c;
+      };
+      const HW = 0.15;
+      const HD = 0.074;
+      moulded(g, [[0.016, 0], [0.016, 0.01], [0.008, 0.016], [0.008, 0.024], [0, 0.03], [0, 0.04]], HW, HD, { color: ITEM_PAL.marble, materialType: MAT_EARTH, plumMask: 0.2, per: 3, sideSegs: 10, corner: 0.005, paint: (p) => sk(p) });
+      moulded(g, [[0, 0.04], [0, 0.082]], HW, HD, { color: ITEM_PAL.marble, materialType: MAT_EARTH, plumMask: 0.2, per: 4, sideSegs: 12, corner: 0.004, paint: (p) => sk(p) });
+      moulded(g, [[0, 0.082], [0.005, 0.086], [0.005, 0.09], [0.012, 0.094], [0.012, PY], [-HD, PY]], HW, HD, { color: ITEM_PAL.marble, materialType: MAT_EARTH, plumMask: 0.2, per: 2, sideSegs: 10, corner: 0.005, paint: (p) => sk(p) });
+      // the inscription, cut in three lines and filled dark
+      const F = HD + 0.0006;
+      for (const [y, words] of [[0.067, [4, 3, 5]], [0.052, [5, 6]], [0.039, [3, 4]]] as const) {
+        const total = words.reduce((m, w) => m + w, 0) + words.length - 1;
+        let i = 0;
+        for (const wd of words) {
+          for (let k = 0; k < wd; k++, i++) {
+            const x = (i - (total - 1) / 2) * 0.0105;
+            const tall = 0.0078 - 0.0012 * (y < 0.05 ? 1 : 0);
+            g.slab(0.0026 + 0.0026 * ((i * 5) % 3), tall, 0.0022, { color: "#5a4e42", materialType: MAT_EARTH, pos: [x, y, F + 0.001], plumMask: 0.1, creaseSunMask: -0.5 });
+            if ((i * 5) % 3 === 0) g.slab(0.0026 + 0.0026 * ((i * 5) % 3) + 0.004, 0.0024, 0.0022, { color: "#5a4e42", materialType: MAT_EARTH, pos: [x, y + (i % 2 ? 0.0026 : 0), F + 0.001], plumMask: 0.1 });
+          }
+          i++;
+        }
+      }
+      // --- the horse, walking, facing +x; hooves on the plinth
+      const horse = gilt(1.0);
+      const hp = (pts: readonly (readonly [number, number, number, number])[]): P4[] => pts.map(([x, y, z, r]) => [x, PY + y, z, r] as const);
+      const H = (o: Partial<LimbSpec> = {}): LimbSpec => ({ ...cast(), per: 5, sides: 9, plumMask: 0.15, bevelBoost: 1.2, paint: horse, ...o });
+      // barrel, from the croup to the withers
+      limb(g, hp([[-0.14, 0.17, 0, 0.034], [-0.1, 0.178, 0, 0.056], [-0.03, 0.172, 0, 0.062], [0.05, 0.174, 0, 0.058], [0.1, 0.19, 0, 0.05], [0.125, 0.205, 0, 0.04]]), H({ sides: 12, per: 6 }));
+      // the neck, arched, and the head with its mouth drawn in
+      limb(g, hp([[0.1, 0.19, 0, 0.05], [0.136, 0.248, 0, 0.04], [0.166, 0.292, 0, 0.031], [0.186, 0.31, 0, 0.027]]), H({ squash: [1, 0.78] }));
+      limb(g, hp([[0.18, 0.314, 0, 0.03], [0.205, 0.296, 0, 0.031], [0.228, 0.268, 0, 0.021], [0.239, 0.252, 0, 0.0165]]), H({ squash: [1, 0.82], per: 5 }));
+      g.blob([PY * 0 + 0.244, PY + 0.246, 0], [0.0095, 0.0105, 0.0135], { ...cast(GILT_D), segs: 8 });
+      for (const sz of [-1, 1]) {
+        g.blob([0.202, PY + 0.292, sz * 0.021], [0.0042, 0.0042, 0.0042], { color: "#2a2422", materialType: MAT_BRONZE, plumMask: 0.1, segs: 5 });
+        leaf(g, [0.178, PY + 0.322, sz * 0.012], [-0.15, 1, sz * 0.25], [1, 0, 0], 0.024, 0.0085, GILT, { mat: MAT_BRONZE, curl: 0.2, tip: GILT_B });
+        g.rod([0.22, PY + 0.274, sz * 0.008], [0.178, PY + 0.262, sz * 0.012], 0.0016, 0.0016, { color: GILT_D, materialType: MAT_BRONZE, sides: 4, plumMask: 0.1 });
+      }
+      // the mane: a crest rope with separate locks hung from it, falling over the near side of the neck
+      g.cord([[0.112, PY + 0.236, 0], [0.138, PY + 0.28, 0.0], [0.165, PY + 0.324, 0], [0.186, PY + 0.345, 0]], 0.0075, cast(GILT_D));
+      for (let k = 0; k < 6; k++) {
+        const t = k / 5;
+        leaf(g, [lerp(0.118, 0.184, t), PY + lerp(0.246, 0.342, t), 0.004], [-0.35, -0.9, 0.55], [1, 0, 0.2], 0.05 - 0.004 * k, 0.0125, k % 2 ? GILT : GILT_D, { mat: MAT_BRONZE, curl: 0.35, tip: GILT_B, thick: 0.004 });
+      }
+      leaf(g, [0.192, PY + 0.342, 0], [0.55, 0.2, 0], [0, 1, 0], 0.02, 0.01, GILT_D, { mat: MAT_BRONZE, curl: 0.3, thick: 0.004 });
+      // the tail, streaming in thick locks
+      limb(g, hp([[-0.142, 0.182, 0, 0.0125], [-0.176, 0.176, 0, 0.016], [-0.2, 0.148, 0, 0.02], [-0.208, 0.1, 0, 0.0165], [-0.2, 0.058, 0, 0.007]]), H({ sides: 8, per: 6, squash: [0.8, 1.2] }));
+      for (const dz of [-0.011, 0.011]) limb(g, hp([[-0.186, 0.168, dz * 0.4, 0.007], [-0.208, 0.14, dz, 0.0105], [-0.212, 0.092, dz * 1.2, 0.0085], [-0.204, 0.05, dz * 1.1, 0.004]]), H({ sides: 6, per: 5 }));
+      // legs: a walking step. Far side hind and fore down, near side hind down, near fore lifted at the knee
+      const leg = (pts: readonly (readonly [number, number, number, number])[]): void => limb(g, hp(pts), H({ sides: 8, per: 6, squash: [1.0, 1.0] }));
+      leg([[-0.1, 0.18, -0.034, 0.03], [-0.082, 0.126, -0.036, 0.0215], [-0.118, 0.072, -0.034, 0.0125], [-0.108, 0.028, -0.034, 0.0105], [-0.104, 0.005, -0.034, 0.0125]]);
+      leg([[-0.1, 0.18, 0.034, 0.03], [-0.07, 0.124, 0.036, 0.0215], [-0.088, 0.068, 0.036, 0.0125], [-0.074, 0.026, 0.036, 0.0105], [-0.068, 0.005, 0.036, 0.0125]]);
+      leg([[0.1, 0.19, -0.032, 0.0305], [0.108, 0.13, -0.034, 0.02], [0.104, 0.07, -0.034, 0.0125], [0.1, 0.028, -0.034, 0.0105], [0.1, 0.005, -0.034, 0.0125]]);
+      leg([[0.1, 0.19, 0.034, 0.0305], [0.128, 0.152, 0.036, 0.02], [0.152, 0.136, 0.036, 0.0125], [0.136, 0.108, 0.036, 0.0108], [0.128, 0.094, 0.036, 0.0125]]);
+      // hoofs, a rim of bronze at each; the lifted one sits clear of the plinth
+      for (const [x, y, z, ry] of [[-0.104, 0.0, -0.034, 0], [-0.068, 0.0, 0.036, 0], [0.1, 0.0, -0.034, 0], [0.128, 0.09, 0.036, 0.35]] as const) {
+        g.lathe([[0.0175, 0], [0.0175, 0.004], [0.0135, 0.01], [0.0125, 0.0125]], 9, { ...cast(GILT_D), pos: [x, PY + y, z], rot: [ry * 0.5, 0, -ry] });
+      }
+      // harness: a breastband, a girth, a bridle with its browband and reins, a saddlecloth
+      g.patch(
+        10,
+        6,
+        (u, v, out) => {
+          const a = lerp(-0.4, Math.PI + 0.4, u);
+          const r = 0.064 + 0.002 + 0.012 * (1 - v);
+          out.set(-0.014 + Math.sin(a) * 0.0, PY + 0.172 + Math.cos(a) * r * 1.0, (v * 2 - 1) * 0.07 * Math.sin(a + 0.0) * 0 + Math.sin(a) * r);
+        },
+        { color: PAL.tyrian, materialType: MAT_BRONZE, thickness: 0.003, innerColor: GILT_D, plumMask: 0.15, paint: () => col(GILT).lerp(col(GILT_D), 0.25) }
+      );
+      g.cord(
+        [[0.12, PY + 0.148, -0.034], [0.108, PY + 0.14, 0], [0.12, PY + 0.148, 0.034]],
+        0.0042,
+        cast(GILT_D)
+      );
+      g.cord([[0.19, PY + 0.311, -0.019], [0.2, PY + 0.292, -0.021], [0.214, PY + 0.272, -0.017]], 0.0025, cast(GILT_D));
+      g.cord([[0.19, PY + 0.311, 0.019], [0.2, PY + 0.292, 0.021], [0.214, PY + 0.272, 0.017]], 0.0025, cast(GILT_D));
+      g.cord([[0.236, PY + 0.256, 0.0], [0.19, PY + 0.226, 0.03], [0.14, PY + 0.262, 0.026], [0.09, PY + 0.294, 0.026]], 0.0018, cast(GILT_D));
+      // --- the rider
+      const rider = gilt(0.5);
+      const R = (o: Partial<LimbSpec> = {}): LimbSpec => ({ ...cast(), per: 5, sides: 9, plumMask: 0.15, bevelBoost: 1.2, paint: rider, ...o });
+      const rp = (pts: readonly (readonly [number, number, number, number])[]): P4[] => pts.map(([x, y, z, r]) => [x, PY + y, z, r] as const);
+      // cuirass torso with a belt, and pteryges, a skirt of leather straps
+      limb(g, rp([[-0.016, 0.234, 0, 0.03], [-0.012, 0.262, 0, 0.0295], [-0.006, 0.292, 0, 0.0285], [-0.004, 0.316, 0, 0.0295], [-0.006, 0.33, 0, 0.018]]), R({ sides: 10, squash: [0.92, 1.15] }));
+      g.ring([-0.014, PY + 0.246, 0], [0.02, 1, 0], 0.03, 0.0042, { ...cast(GILT_D), sides: 5, segs: 14 });
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * TAU;
+        g.blade({ ...cast(), segs: 4, section: "flat", frame: (t) => ({ c: [-0.014 + Math.sin(a) * (0.034 + t * 0.008), PY + 0.246 - t * 0.026, Math.cos(a) * (0.034 + t * 0.008) * 1.1], w: [Math.cos(a), 0, -Math.sin(a)], th: [Math.sin(a), 0.2, Math.cos(a)] }), halfWidth: () => 0.0072, halfThick: () => 0.0012, plumMask: 0.12, edgeBevel: 0.6 });
+      }
+      // head, with a laurel wreath and a short beard of curls
+      g.blob([-0.002, PY + 0.349, 0], [0.0195, 0.0235, 0.0195], { ...cast(), segs: 10 });
+      g.blob([0.012, PY + 0.344, 0], [0.0075, 0.012, 0.011], { ...cast(GILT_D), segs: 7 });
+      g.ring([-0.004, PY + 0.357, 0], [0.12, 1, 0], 0.0178, 0.0026, { ...cast(GILT_B), sides: 4, segs: 14 });
+      for (const sz of [-1, 1]) for (let k = 0; k < 4; k++) leaf(g, [-0.004 - 0.0 + 0.016 * Math.cos(k * 0.5) * -0.2 - k * 0.003, PY + 0.358 + k * 0.001, sz * (0.018 - k * 0.002)], [-0.8, 0.1, sz * 0.4], [0, 1, 0], 0.014, 0.005, GILT_B, { mat: MAT_BRONZE, curl: 0.1 });
+      // neck and shoulders
+      limb(g, rp([[-0.005, 0.324, 0, 0.0115], [-0.002, 0.336, 0, 0.0105]]), R({ sides: 7 }));
+      // right arm out in the gesture of address, hand open
+      limb(g, rp([[-0.004, 0.31, 0.03, 0.0125], [0.03, 0.305, 0.058, 0.0105], [0.066, 0.326, 0.076, 0.0092], [0.084, 0.338, 0.082, 0.0075]]), R({ sides: 8, per: 6 }));
+      g.blob([0.093, PY + 0.343, 0.084], [0.0105, 0.0072, 0.0092], { ...cast(GILT_B), segs: 7, rot: [0.3, 0.4, 0.3] });
+      for (let k = 0; k < 3; k++) g.rod([0.098, PY + 0.343 + (k - 1) * 0.0034, 0.086 + (k - 1) * 0.003], [0.11, PY + 0.349 + (k - 1) * 0.004, 0.092 + (k - 1) * 0.005], 0.0022, 0.0016, { ...cast(GILT_B), sides: 4 });
+      // left arm at the reins, the hand closed on them
+      limb(g, rp([[-0.004, 0.31, -0.03, 0.0125], [0.016, 0.278, -0.044, 0.0105], [0.048, 0.268, -0.036, 0.0092], [0.066, 0.268, -0.022, 0.0078]]), R({ sides: 8, per: 6 }));
+      g.blob([0.07, PY + 0.269, -0.02], [0.0088, 0.0082, 0.0088], { ...cast(GILT_B), segs: 7 });
+      // legs astride, the boots resting on the ribs
+      for (const sz of [-1, 1]) {
+        limb(g, rp([[-0.014, 0.236, sz * 0.026, 0.0155], [0.032, 0.21, sz * 0.054, 0.0138], [0.04, 0.17, sz * 0.058, 0.011], [0.038, 0.14, sz * 0.056, 0.0105]]), R({ sides: 8, per: 6 }));
+        g.blob([0.05, PY + 0.132, sz * 0.056], [0.0185, 0.0102, 0.0105], { ...cast(GILT_D), segs: 8 });
+      }
+      // the paludamentum: pinned at the right shoulder, falling behind in two folds with a gap between
+      for (const sd of [-1, 1]) {
+        g.patch(
+          10,
+          10,
+          (u, v, out) => {
+            const x = lerp(-0.006, -0.13, Math.pow(v, 0.9));
+            const y = lerp(0.322, 0.2, Math.pow(v, 0.75)) + 0.004 * Math.sin(u * 5 + v * 3) * v;
+            const outer = lerp(0.034, 0.07, Math.pow(v, 0.7));
+            const z = sd * lerp(0.008 + 0.01 * v, outer, u) + sd * 0.006 * Math.sin(u * 6 + v * 4) * v;
+            out.set(x, PY + y, z);
+          },
+          {
+            ...cast(),
+            thickness: 0.006,
+            innerColor: GILT_D,
+            flip: sd < 0,
+            plumMask: 0.15,
+            paint: (u, v) => col(GILT).lerp(col(GILT_B), 0.25 * Math.pow(Math.abs(Math.sin(u * Math.PI * 3)), 3) * (1 - v)).lerp(col(PATINA), 0.5 * v).lerp(col(GILT_D), 0.25),
+            crease: (u) => -0.3 * Math.pow(Math.abs(Math.sin(u * Math.PI * 3)), 6),
+          }
+        );
+      }
+      g.blob([0.002, PY + 0.322, 0.03], [0.0072, 0.0072, 0.0042], { ...cast(GILT_B), segs: 7 });
     },
   },
 

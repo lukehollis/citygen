@@ -55,3 +55,82 @@
 | 7. Tiny Glade painterly cohesion | **2 / 2** | Golden 10:15 AM sunlit Forum opening, quiet `PAL` colours, soft textured embers/petals, deep gouache multi-tongue fire |
 | 8. Clean HUD & playability | **2 / 2** | Live Scenes pills, seamless Top View / On Foot / First Person transitions, `0` overlapping HUD chrome, `0` console errors |
 | **Total** | **16 / 16** | **0 P0 · 0 P1 open** |
+
+---
+
+## Addendum (late evening): Aurelia's guide portraits drawn from her 3D figure
+
+The flat SVG figurine in the guide card and the round **Guide (G)** button was replaced by Aurelia's own 3D body
+(`vilica`, seed `4480`, `baker_bread_basket` costume, the figure staged in the Forum vignette), drawn live by
+one shared transparent `WardrobeStage` and copied into each portrait canvas (`AureliaMiniFigure.tsx`). Card:
+full figure, 84 × 102 px; button: round bust, 54 px. Moods `welcome`/`proud` wave; every other mood stands at rest.
+Reviewed at 2× pixel ratio on a review page in the snapshot server (`scratch/shadow-dev-3047`, `/aurelia-test`) and
+then in `/rome` on the 44 BC welcome card, tour step 1 and the button.
+
+| ID | Severity | Where | Defect | Fix |
+|---|---|---|---|---|
+| A-01 | **P1** | card, button (`point`, `drama`, speaking) | The `chat` state lifts both forearms and stands the bread basket on its edge beside her face (basket axis tilt 84–101° vs 10° at rest, 22–25° waving); at 54 px it read as a tan disc. | Portrait uses only `wave` and `idle`; the `speaking` prop was dropped. |
+| A-02 | P2 | card | Basket rim clipped at the right edge of the figure frame. | Frame box widened on her left side to `maxX 0.68`. |
+| A-03 | P2 | button | Head sat low in the round crop; face turned away. | Bust box raised to `0.78–1.62 m`, yaw `0.34 → 0.28`. |
+| A-04 | P2 | card + button together | One shared body: a second portrait drawn with a different state got `dt = 0` and froze on the first one's pose. | All portraits on screen take the first visible portrait's pose. |
+
+Round 2 (after fixes): basket level at the hip at rest and while waving, whole figure inside the card frame, no
+console errors. Cost: median `0.20 ms`, max `0.40 ms` of main-thread time per portrait frame (12 fps at rest, 24 fps
+waving). Open: the mouth no longer moves while she speaks (the rig's face is geometry); the `chat` state's basket
+tilt also applies to any staged actor wearing `baker_bread_basket` with `chat`/`inspect_tablet`/`carry_walk`.
+Gates run: `tsc --noEmit`, eslint on touched files, wearable-gear skill `tsc`, `wardrobe_gate.ts --report` (pass),
+`verify_historical_events.ts` (pass), `verify_combat_system.ts` (pass). Not run: `next build` (shared `.next`),
+`living_city_quality_gate.ts`, `verify_rome_simulation.ts` (neither loads the touched files).
+
+---
+
+## Addendum (night of 3–4 December): HUD declutter for young players, two views only, no tabs
+
+The bar for this pass was the player's own: "labels only show up on hover", "overlapping text and icons when
+chatting", "simplify and make it easy for Roblox-age players", "take out first person everywhere — only From Above
+and On Foot", "no complex overlapping panels and panels with multiple tabs". Played on the private dev server
+(`scratch/shadow-dev-ui`, port 3049) at 1280 × 860, from above, on foot, talking, and in every dock panel.
+Row 8 of the scorecard above ("Top View / On Foot / First Person") is superseded: there is no first-person view.
+
+**Round 0 (the player's screenshots).** From above: a name over every landmark, every staged figure and every
+goal at once; three to five speech bubbles at the same time; the event card was a control desk (act tabs,
+scene pills, a view radio, play/restart). Talking: the talk panel's tab row, the nameplate and the event bubbles
+overlapped. First person was offered by the event card, the guide, the view switch and the walk controller.
+
+| ID | Severity | Where | Defect | Fix |
+|---|---|---|---|---|
+| D-01 | **P0** | from above | Persistent labels over everything | `scene.ts` label pass: at most 5 ambient landmark labels (10 far back), everything else only for the one place under the pointer (`focus`, `is-focus`); staged figures are small diamonds with their names on hover |
+| D-02 | **P0** | from above / on foot | Several speech bubbles at once, over the card | `getProjectedSpeechBubbles` keeps one bubble (watched scene first, then nearest the centre) and skips the card's area |
+| D-03 | **P0** | everywhere | First person | `walkController.setFirstPerson` always keeps the third-person follow camera; events start on foot; the view switch has two views (From above / On foot); copy says "on foot" |
+| D-04 | **P1** | event card | Control desk with tabs | One small card: date, title, one line, progress, one scene stepper ("n of N"), one action; hides while a panel, a chat or a meeting is open |
+| D-05 | **P1** | talking | Talk panel tab row and toggles over the scene | One header with ×, one "Walk with …" action, two footer links |
+| D-06 | P2 | corners | Every key listed at once | One or two keys that matter now; the rest behind "?" |
+
+**Round 1 (playtest).**
+
+| ID | Severity | Where | Defect | Fix |
+|---|---|---|---|---|
+| D-07 | P1 | from above, after rising | The "Explore here" pin sat under the event bubble | Bubbles near the projected pin are dropped (`dropSpotRef`) |
+| D-08 | P1 | top bar | Eight unlabeled numbers (people, buildings, monuments, grain, water, wine, works, purse) | People, Buildings, Monuments and Coins, each labelled; goods and water live in the City panel |
+| D-09 | P1 | dock | Ten medals, two of them (Economy, Resources) only details of City | Eight medals; "Trade and goods" and "Food, water and supplies" are links at the foot of City, with a back arrow; keys 2 and 3 still open them |
+| D-10 | P2 | left edge | A vertical "City" handle repeated the dock's City medal | Removed (J still reopens the last panel) |
+| D-11 | P2 | panels | A new panel opened at the old one's scroll position | The panel body is keyed by panel |
+| D-12 | P2 | on foot | "E Talk" twice (under the person and in the corner) | The corner hint goes quiet while the person's own prompt shows |
+| D-13 | P2 | on foot | Scene stepper on the card (it flies the camera) | Only from above |
+| D-14 | P1 | on foot | A cache mark ("Forum watchpost footlocker") under the event bubble | World marks yield to speech bubbles |
+| D-15 | P1 | meeting someone | Event card, another speaker's bubble and world marks stayed up around the reply list | All hidden while you are talking to someone (`data-meet`) |
+
+**Round 2 (panels).**
+
+| ID | Severity | Where | Defect | Fix |
+|---|---|---|---|---|
+| D-16 | **P1** | Famous days | Four filter tabs and an "End active event" button | One list, oldest first, one sentence each, "Go there" / "Watch from above"; the card's × ends an event |
+| D-17 | **P1** | Armory | Seven tabs and a strip of thirteen category pills | One list of your things; "Buy from the armorer" and "Every Roman thing (240)" sit one step inside with a back arrow; the kinds are one dropdown |
+| D-18 | **P1** | People | Three tabs | Famous people of the year; "People living nearby" and "Famous Romans of other years" one step inside |
+
+After round 2 there is no `role="tablist"` left under `src/components`; every panel is one list with at most two
+"more" links. 0 P0 and 0 P1 open.
+
+Open (P2): Aurelia's card portrait appears about two seconds after the card (the stage loads on first use); the
+reply list can cover the person you are meeting when they stand right of a farther anchor; cache marks carry long
+names; the City panel's prose is still dense for young readers.

@@ -1,4 +1,4 @@
-// Verification gate for the 240-item Roman Inventory Catalog & Blender 5.0 3D Prop Icon Atlas.
+// Verification gate for the 240-item Roman Inventory Catalog & the icon atlas baked from the items' meshes.
 import fs from "node:fs";
 import path from "node:path";
 import {

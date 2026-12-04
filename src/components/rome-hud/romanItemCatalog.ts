@@ -1,5 +1,5 @@
 // Comprehensive 240-item historically grounded Roman Inventory Catalog & 3D Prop Icon Atlas Registry.
-// Every item maps 1:1 to a studio-lit Blender 5.0 3D prop render packed in
+// Every item maps 1:1 to an icon baked from its own 3D mesh (`src/scene/items/`, `bun scripts/bake_roman_item_icons.ts`) and packed in
 // `/worlds/cities/item-icons/roman-items-atlas.webp` (16 cols x 15 rows, 160x160 cells).
 //
 // Strictly respects historical non-anachronism across all eras of Rome:
@@ -353,7 +353,7 @@ const RAW_ITEMS: readonly RawItemTuple[] = [
   ["brass_door_key", "Roman Bronze Rotary Key", "Clavis Aenea", "cargo", "Household", "common", -300, 1450, 14, 0.14, "Ornate ring-bowed warded bronze key guarding a domus atrium door or wine cellar."],
   ["iron_strongbox", "Iron-Bound Arca Chest", "Arca Ferrata", "cargo", "Furniture", "rare", -300, 1450, 160, 14.0, "Heavy oak household money strongbox banded in forged iron with brass keyhole escutcheon."],
   ["folding_sella", "Sella Curulis Stool", "Sella Curulis", "cargo", "Magistrate Seat", "imperial", -509, 500, 290, 5.2, "Ivory-inlaid crossed-leg folding chair topped with a Tyrian velvet cushion — seat of consuls and praetors."],
-  // --- Direct renders of real sculpted Blender 5.0 Tiny Glade city `.glb` props ---
+  // --- Items that are the city's own street props (`.glb`), modelled again as items ---
   ["bronze_brazier", "Tripod Coal Brazier", "Focus Aereus", "cargo", "City Prop", "uncommon", -650, 550, 64, 9.5, "Sculpted bronze three-legged temple and atrium coal brazier glowing with warm embers.", { propSource: "brazier-tripod.glb" }],
   ["market_basket", "Market Produce Baskets", "Corbes Mercatus", "cargo", "City Prop", "common", -800, 1450, 14, 3.8, "Clustered woven street-market baskets brimming with fresh seasonal produce.", { goodId: "produce", propSource: "produce-baskets.glb" }],
   ["olive_urn", "Terracotta Olive Urn", "Urna Olearia", "cargo", "City Prop", "uncommon", -600, 1450, 38, 12.0, "Monumental molded garden and courtyard terracotta urn planted with clipped Mediterranean olive.", { propSource: "urn-olive.glb" }],

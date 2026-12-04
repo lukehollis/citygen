@@ -48,6 +48,7 @@ import { PropLayer } from './propLayer'
 import { CityLivingNatureLayer } from './livingNature'
 import { CityNightGlowLayer } from './nightGlow'
 import type { AgentEconomySnapshot, CityEconomySummary, ShopEconomySnapshot } from './livingWorld'
+import type { InnerLifeSnapshot } from './npcBehavior'
 import { BASELINE_REALITY_ID, RealityEngine } from './realityEngine'
 import type {
   CounterfactualComparison,
@@ -95,7 +96,7 @@ export interface MusedCityCameraSpec {
 }
 
 export type MusedCitySelection =
-  | { kind: 'person'; index: number; person: Person; activity: string; activityShown: string; carrying: string | null; schedule: DayPlanStop[]; inside?: InteriorDestination; economy?: AgentEconomySnapshot; x: number; y: number; z: number }
+  | { kind: 'person'; index: number; person: Person; activity: string; activityShown: string; carrying: string | null; schedule: DayPlanStop[]; inside?: InteriorDestination; economy?: AgentEconomySnapshot; innerLife?: InnerLifeSnapshot; x: number; y: number; z: number }
   | { kind: 'lot'; index: number; lot: LotInfo; shopEconomy?: ShopEconomySnapshot; realityState?: LotRealityState; x: number; z: number }
   | { kind: 'site'; index: number; site: GeneratedCity['sites'][number]; realityState?: SiteRealityState }
   | { kind: 'flow'; index: number; flow: Flow }
@@ -128,6 +129,8 @@ export interface ProjectedAtlasLabel {
   priority: number
   lotIndex?: number
   siteIndex?: number
+  /** the label under the pointer: drawn with its second line, everything else is a quiet name */
+  focus?: boolean
 }
 
 export interface MusedInteriorView {
@@ -178,6 +181,8 @@ export interface AtlasLabelProjectionOptions {
   topInset?: number
   bottomInset?: number
   avoidBoxes?: { x: number; y: number; hw: number; hh: number }[]
+  /** where the pointer is over the view (px), or null: the place under it is named on demand */
+  pointer?: { x: number; y: number } | null
 }
 
 export interface RoomLabelProjectionOptions {
@@ -1491,6 +1496,7 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       schedule: info.schedule,
       inside: info.inside,
       economy: runtime.crowd.agentEconomy(agentIndex, currentHour) ?? undefined,
+      innerLife: info.innerLife,
       x: info.x,
       y: info.y,
       z: info.z,
@@ -2308,33 +2314,84 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       })
     }
 
-    // Screen-space collision decluttering & balanced category quotas on far-back views
+    // Few names, and the rest on demand. A view is read by its landmarks: from the streets up only the
+    // biggest monuments and the great parks and quarters keep a quiet name (five at most), from far back
+    // the towns, forests and roads around the city (ten at most). Every other place (a street, a square,
+    // a shop) is named only when the pointer comes to it, so the city is never buried under its labels.
     candidates.sort((a, b) => b.sortScore - a.sortScore)
     const accepted: ProjectedAtlasLabel[] = []
     const seenNames = new Set<string>()
-    const maxLabels = isFarBack ? 24 : 22
+    const ambientMax = isFarBack ? 10 : 5
     const counts = { urban: 0, village: 0, city: 0, forest: 0, region: 0, road: 0 }
-    for (const c of candidates) {
-      if (accepted.length >= maxLabels) break
-      if (isFarBack) {
-        if ((c.kind === 'site' || c.kind === 'zone' || c.kind === 'park') && counts.urban >= 4) continue
-        if (c.kind === 'village' && counts.village >= 5) continue
-        if (c.kind === 'city' && counts.city >= 5) continue
-        if (c.kind === 'forest' && counts.forest >= 4) continue
-        if (c.kind === 'region' && counts.region >= 3) continue
-        if (c.kind === 'road' && counts.road >= 4) continue
+    const halfW = (c: { name: string }) => Math.min(116, 30 + c.name.length * 3.9)
+    const fits = (c: ProjectedAtlasLabel & { sortScore: number }) => {
+      const hw = halfW(c)
+      if (c.x - hw < leftSafe || c.x + hw > width - rightSafe) return false
+      return !avoidBoxes.some(b => Math.abs(b.x - c.x) < b.hw + hw && Math.abs(b.y - c.y) < b.hh + 22)
+    }
+    const toLabel = (c: ProjectedAtlasLabel & { sortScore: number }, focus: boolean): ProjectedAtlasLabel => ({
+      id: c.id,
+      kind: c.kind,
+      category: c.category,
+      name: c.name,
+      subtitle: c.subtitle,
+      x: c.x,
+      y: c.y,
+      worldX: c.worldX,
+      worldZ: c.worldZ,
+      priority: c.priority,
+      lotIndex: c.lotIndex,
+      siteIndex: c.siteIndex,
+      focus,
+    })
+
+    // 1. the place under the pointer (its pill sits just above its anchor)
+    const ptr = opts?.pointer ?? null
+    if (ptr) {
+      let best: (ProjectedAtlasLabel & { sortScore: number }) | null = null
+      let bestD = Infinity
+      for (const c of candidates) {
+        const dx = Math.abs(ptr.x - c.x)
+        const dy = Math.abs(ptr.y - (c.y - 14))
+        if (dx > Math.max(64, halfW(c)) || dy > 40) continue
+        const d = dx + dy * 1.6 - c.priority * 0.4
+        if (d < bestD && fits(c)) {
+          bestD = d
+          best = c
+        }
       }
-      // Pill half-width safe clamp against screen edges & open left/right HUD panels (matches CSS max-width: 224px)
-      const estHalfW = Math.min(116, 32 + Math.max(c.name.length, c.subtitle.length * 0.78) * 3.8)
-      if (c.x - estHalfW < leftSafe || c.x + estHalfW > width - rightSafe) continue
-      // Avoid overlapping visible HUD overlays & Notable figure gold plates!
-      if (avoidBoxes.some(b => Math.abs(b.x - c.x) < b.hw + estHalfW && Math.abs(b.y - c.y) < b.hh + 22)) continue
-      // Deduplicate labels across ALL kinds (including identical lot shop names in the same viewport)
-      const dedupeKey = c.kind === 'lot' ? `lot:${c.name.trim().toLowerCase()}` : c.name.trim().toLowerCase()
+      if (best) {
+        accepted.push(toLabel(best, true))
+        seenNames.add(best.kind === 'lot' ? `lot:${best.name.trim().toLowerCase()}` : best.name.trim().toLowerCase())
+      }
+    }
+
+    // 2. the landmarks that name the view
+    const ambientKinds: ProjectedAtlasLabel['kind'][] = isFarBack
+      ? ['city', 'village', 'forest', 'region', 'road', 'site', 'park', 'zone']
+      : ['site', 'park', 'zone', 'city', 'village', 'forest', 'region']
+    let ambient = 0
+    for (const c of candidates) {
+      if (ambient >= ambientMax) break
+      if (!ambientKinds.includes(c.kind)) continue
+      // close in, only the big monuments and the great named precincts: not every house-sized shrine
+      if (!isFarBack && c.kind === 'site' && c.siteIndex !== undefined) {
+        const st = runtime.city.sites[c.siteIndex]
+        if (st && Math.max(st.L, st.W) < 34) continue
+      }
+      if (!isFarBack && c.kind === 'zone' && c.priority < 80) continue
+      if (isFarBack) {
+        if ((c.kind === 'site' || c.kind === 'zone' || c.kind === 'park') && counts.urban >= 2) continue
+        if (c.kind === 'village' && counts.village >= 2) continue
+        if (c.kind === 'city' && counts.city >= 3) continue
+        if (c.kind === 'forest' && counts.forest >= 2) continue
+        if (c.kind === 'region' && counts.region >= 2) continue
+        if (c.kind === 'road' && counts.road >= 2) continue
+      }
+      if (!fits(c)) continue
+      const dedupeKey = c.name.trim().toLowerCase()
       if (seenNames.has(dedupeKey)) continue
-      const padX = c.kind === 'road' ? 148 : 196
-      const padY = c.kind === 'road' ? 36 : 44
-      const overlaps = accepted.some(o => Math.abs(o.x - c.x) < padX && Math.abs(o.y - c.y) < padY)
+      const overlaps = accepted.some(o => Math.abs(o.x - c.x) < halfW(o) + halfW(c) + 24 && Math.abs(o.y - c.y) < 40)
       if (overlaps) continue
       seenNames.add(dedupeKey)
       if (c.kind === 'site' || c.kind === 'zone' || c.kind === 'park') counts.urban++
@@ -2343,20 +2400,8 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       else if (c.kind === 'forest') counts.forest++
       else if (c.kind === 'region') counts.region++
       else if (c.kind === 'road') counts.road++
-      accepted.push({
-        id: c.id,
-        kind: c.kind,
-        category: c.category,
-        name: c.name,
-        subtitle: c.subtitle,
-        x: c.x,
-        y: c.y,
-        worldX: c.worldX,
-        worldZ: c.worldZ,
-        priority: c.priority,
-        lotIndex: c.lotIndex,
-        siteIndex: c.siteIndex,
-      })
+      accepted.push(toLabel(c, false))
+      ambient++
     }
     return accepted
   }

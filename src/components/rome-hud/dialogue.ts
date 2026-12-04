@@ -47,6 +47,8 @@ export function residentDialogue(
     food?: string;
     gens?: string;
     carrying?: string | null;
+    mood?: string;
+    thought?: string;
   },
   year: number,
   metBefore: boolean
@@ -61,7 +63,13 @@ export function residentDialogue(
     .filter(Boolean)
     .join(" ");
   const replies: DialogueReply[] = [
-    { id: "doing", text: "What are you about?", answer: `Just now? ${stop(cap(who.activity))}`, spoken: true, icon: "talk" },
+    {
+      id: "doing",
+      text: "What are you about?",
+      answer: who.thought ? `${stop(cap(who.activity))} ${stop(who.thought)}` : `Just now? ${stop(cap(who.activity))}`,
+      spoken: true,
+      icon: "talk",
+    },
   ];
   if (who.worry) {
     replies.push({ id: "worry", text: "What troubles you?", answer: stop(who.worry), spoken: true, icon: "talk" });

@@ -28,6 +28,12 @@ export type CharacterAnimState =
   | "chat"
   | "wave"
   | "crouch_admire"
+  | "sit_rest"
+  | "eat_drink"
+  | "sleep_recline"
+  | "pray_offering"
+  | "loiter_gaze"
+  | "cheer_react"
   | "combat_idle"
   | "combat_walk"
   | "combat_slash_1"
@@ -186,6 +192,12 @@ const ALL_ANIM_STATES: readonly CharacterAnimState[] = [
   "chat",
   "wave",
   "crouch_admire",
+  "sit_rest",
+  "eat_drink",
+  "sleep_recline",
+  "pray_offering",
+  "loiter_gaze",
+  "cheer_react",
   "combat_idle",
   "combat_walk",
   "combat_slash_1",
@@ -5925,6 +5937,191 @@ function evaluateClipPose(
       break;
     }
 
+    case "sit_rest": {
+      // Relaxed seated posture on stone exedra, bench, or curb — thighs forward, knees cleanly bent >= 0
+      const breath = Math.sin(t * 1.35 + phase);
+      const scan = Math.sin(t * 0.48 + phase * 1.7);
+
+      out[P_HIPL_RX] = -1.28 * stolaFactor;
+      out[P_HIPL_RZ] = 0.075;
+      out[P_KNEEL_RX] = 1.34 * stolaFactor;
+      out[P_ANKLEL_RX] = -0.06 * stolaFactor;
+
+      out[P_HIPR_RX] = -1.24 * stolaFactor;
+      out[P_HIPR_RZ] = -0.075;
+      out[P_KNEER_RX] = 1.30 * stolaFactor;
+      out[P_ANKLER_RX] = -0.06 * stolaFactor;
+
+      out[P_WAIST_RX] = 0.08 + breath * 0.015;
+      out[P_CHEST_RX] = 0.06 + breath * 0.018;
+      out[P_CHEST_RY] = scan * 0.08;
+      out[P_HEAD_RY] = scan * 0.22;
+      out[P_HEAD_RX] = 0.04;
+
+      // Forearms resting loosely across thighs/knees
+      out[P_SHL_RX] = -0.58 + breath * 0.02;
+      out[P_SHL_RZ] = 0.08;
+      out[P_ELBL_RX] = -0.78;
+
+      out[P_SHR_RX] = -0.54 + breath * 0.02;
+      out[P_SHR_RZ] = -0.08;
+      out[P_ELBR_RX] = -0.74;
+      break;
+    }
+
+    case "eat_drink": {
+      // Natural standing or perched dining cycle: right hand brings bread/cup to mouth & lowers gently
+      const cycle = Math.sin(t * 1.15 + phase);
+      const sip = smoothstep(0.15, 0.85, (cycle + 1) * 0.5);
+      const sway = Math.sin(t * 0.62 + phase);
+
+      out[P_PELVIS_OX] = sway * 0.012;
+      out[P_WAIST_RX] = 0.04 + sip * 0.04;
+      out[P_CHEST_RX] = 0.03 + sip * 0.03;
+      out[P_HEAD_RX] = 0.06 + sip * 0.14;
+      out[P_HEAD_RY] = sway * 0.12;
+
+      // Left arm cradles plate/loaf or rests casually near waist
+      out[P_SHL_RX] = -0.52;
+      out[P_SHL_RY] = -0.18;
+      out[P_SHL_RZ] = 0.08;
+      out[P_ELBL_RX] = -0.92;
+
+      // Right arm smoothly raises food/wine cup toward mouth then relaxes
+      out[P_SHR_RX] = THREE.MathUtils.lerp(-0.46, -1.16, sip);
+      out[P_SHR_RY] = THREE.MathUtils.lerp(0.12, 0.34, sip);
+      out[P_SHR_RZ] = THREE.MathUtils.lerp(-0.10, 0.06, sip);
+      out[P_ELBR_RX] = THREE.MathUtils.lerp(-0.74, -1.52, sip);
+
+      out[P_HIPL_RZ] = 0.045;
+      out[P_HIPR_RZ] = -0.045;
+      out[P_KNEEL_RX] = 0.08;
+      out[P_KNEER_RX] = 0.06;
+      out[P_HIPL_RX] = -0.04;
+      out[P_HIPR_RX] = -0.03;
+      out[P_ANKLEL_RX] = -0.04;
+      out[P_ANKLER_RX] = -0.03;
+      break;
+    }
+
+    case "sleep_recline": {
+      // Drowsy midday bench doze / deep sleeping rest with slow rhythmic breathing & nodded head
+      const breath = Math.sin(t * 0.78 + phase);
+      const nod = Math.sin(t * 0.39 + phase * 1.3);
+
+      out[P_HIPL_RX] = -1.26 * stolaFactor;
+      out[P_HIPL_RZ] = 0.06;
+      out[P_KNEEL_RX] = 1.32 * stolaFactor;
+      out[P_ANKLEL_RX] = -0.06 * stolaFactor;
+
+      out[P_HIPR_RX] = -1.22 * stolaFactor;
+      out[P_HIPR_RZ] = -0.06;
+      out[P_KNEER_RX] = 1.28 * stolaFactor;
+      out[P_ANKLER_RX] = -0.06 * stolaFactor;
+
+      out[P_WAIST_RX] = 0.22 + breath * 0.025;
+      out[P_CHEST_RX] = 0.16 + breath * 0.03;
+      out[P_HEAD_RX] = 0.34 + Math.max(0, nod) * 0.09;
+      out[P_HEAD_RZ] = 0.12 + nod * 0.04;
+
+      // Arms folded softly across lap/belly
+      out[P_SHL_RX] = -0.62;
+      out[P_SHL_RY] = -0.26;
+      out[P_SHL_RZ] = -0.08;
+      out[P_ELBL_RX] = -1.04;
+
+      out[P_SHR_RX] = -0.60;
+      out[P_SHR_RY] = 0.26;
+      out[P_SHR_RZ] = 0.08;
+      out[P_ELBR_RX] = -1.02;
+      break;
+    }
+
+    case "pray_offering": {
+      // Classical Roman orans / quiet devotion gesture before a compitum shrine or sanctuary altar
+      const breath = Math.sin(t * 1.1 + phase);
+      out[P_WAIST_RX] = -0.03 + breath * 0.015;
+      out[P_CHEST_RX] = -0.05 + breath * 0.02;
+      out[P_HEAD_RX] = -0.14 + breath * 0.02;
+
+      out[P_SHL_RX] = -0.94 + breath * 0.03;
+      out[P_SHL_RY] = 0.22;
+      out[P_SHL_RZ] = 0.24;
+      out[P_ELBL_RX] = -0.66;
+
+      out[P_SHR_RX] = -0.94 + breath * 0.03;
+      out[P_SHR_RY] = -0.22;
+      out[P_SHR_RZ] = -0.24;
+      out[P_ELBR_RX] = -0.66;
+
+      out[P_HIPL_RZ] = 0.03;
+      out[P_HIPR_RZ] = -0.03;
+      break;
+    }
+
+    case "loiter_gaze": {
+      // Unhurried dallying, people-watching, or admiring a monument / shopfront with natural weight shift
+      const sway = Math.sin(t * 0.54 + phase);
+      const glance = Math.sin(t * 0.38 + phase * 1.9);
+
+      out[P_PELVIS_OX] = sway * 0.026;
+      out[P_PELVIS_RZ] = -sway * 0.03;
+      out[P_WAIST_RY] = glance * 0.09;
+      out[P_CHEST_RY] = glance * 0.16;
+      out[P_HEAD_RY] = glance * 0.34;
+      out[P_HEAD_RX] = Math.sin(t * 0.29 + phase) * 0.07;
+
+      // Left arm tucked casually behind back/waist; right arm lightly bent near chin/chest
+      out[P_SHL_RX] = 0.16;
+      out[P_SHL_RZ] = 0.12;
+      out[P_ELBL_RX] = -0.58;
+
+      out[P_SHR_RX] = -0.34 + sway * 0.04;
+      out[P_SHR_RY] = 0.18;
+      out[P_SHR_RZ] = -0.08;
+      out[P_ELBR_RX] = -0.92;
+
+      out[P_HIPL_RZ] = 0.045;
+      out[P_HIPR_RZ] = -0.045;
+      out[P_KNEEL_RX] = Math.max(0, -sway) * 0.12;
+      out[P_KNEER_RX] = Math.max(0, sway) * 0.12;
+      out[P_HIPL_RX] = -out[P_KNEEL_RX] * 0.5;
+      out[P_HIPR_RX] = -out[P_KNEER_RX] * 0.5;
+      out[P_ANKLEL_RX] = -out[P_KNEEL_RX] * 0.5;
+      out[P_ANKLER_RX] = -out[P_KNEER_RX] * 0.5;
+      break;
+    }
+
+    case "cheer_react": {
+      // Expressive crowd applause / Forum cheer / joyful game reaction
+      const pulse = Math.sin(t * Math.PI * 2 * 1.9 + phase);
+      const bounce = Math.abs(Math.sin(t * Math.PI * 2 * 0.95 + phase));
+
+      out[P_CHEST_RX] = -0.08;
+      out[P_HEAD_RX] = -0.10;
+      out[P_HEAD_RY] = pulse * 0.09;
+
+      out[P_SHL_RX] = -2.25 + pulse * 0.18;
+      out[P_SHL_RZ] = 0.24;
+      out[P_ELBL_RX] = -0.38 - Math.max(0, pulse) * 0.16;
+
+      out[P_SHR_RX] = -2.42 - pulse * 0.18;
+      out[P_SHR_RZ] = -0.26;
+      out[P_ELBR_RX] = -0.32 - Math.max(0, -pulse) * 0.16;
+
+      const dip = (1 - bounce) * 0.14;
+      out[P_HIPL_RX] = -dip * 0.5;
+      out[P_HIPL_RZ] = 0.05;
+      out[P_KNEEL_RX] = dip;
+      out[P_ANKLEL_RX] = -dip * 0.5;
+
+      out[P_HIPR_RX] = -dip * 0.5;
+      out[P_HIPR_RZ] = -0.05;
+      out[P_KNEER_RX] = dip;
+      out[P_ANKLER_RX] = -dip * 0.5;
+      break;
+    }
+
     case "combat_idle": {
       const breath = Math.sin(t * Math.PI * 2 * 0.65 + phase);
       const bob = Math.sin(t * 2.4 + phase);
@@ -6647,6 +6844,12 @@ export function createRomanCharacterRigFactory(): RomanCharacterRigFactory {
       chat: 0,
       wave: 0,
       crouch_admire: 0,
+      sit_rest: 0,
+      eat_drink: 0,
+      sleep_recline: 0,
+      pray_offering: 0,
+      loiter_gaze: 0,
+      cheer_react: 0,
       combat_idle: 0,
       combat_walk: 0,
       combat_slash_1: 0,

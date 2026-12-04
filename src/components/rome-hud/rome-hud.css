@@ -649,6 +649,53 @@
   font-size: 15px;
 }
 
+/* the rest of the keys wait behind "?" so the corner holds one line, not a column of shortcuts */
+.rh-br.rh-keys {
+  pointer-events: auto;
+}
+
+.rh-keys-more {
+  display: none;
+  justify-items: end;
+  gap: 5px;
+  margin-block-end: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--rh-edge);
+  border-radius: 2px;
+  background: var(--rh-plaster);
+  box-shadow: var(--rh-shadow-panel);
+}
+
+.rh-keys-more > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+.rh-keys:hover .rh-keys-more,
+.rh-keys:focus-within .rh-keys-more {
+  display: grid;
+}
+
+.rh-keys-q {
+  inline-size: 26px;
+  block-size: 26px;
+  padding: 0;
+  border: 1px solid var(--rh-edge);
+  border-radius: 50%;
+  background: var(--rh-ground);
+  color: var(--rh-ink-dim);
+  font: 700 13px/1 var(--rh-font-display);
+  cursor: help;
+}
+
+.rh-keys:hover .rh-keys-q,
+.rh-keys-q:focus-visible {
+  color: var(--rh-accent);
+  border-color: var(--rh-accent);
+}
+
 .rh-keys kbd {
   min-inline-size: 30px;
   padding: 4px 8px;
@@ -886,12 +933,65 @@
 }
 
 .rh-panel-head .rh-title {
+  flex: 1;
   overflow: hidden;
   font-size: 15px;
   line-height: 1.2;
   letter-spacing: 0.16em;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* a panel that sits one step inside City: a quiet way back, never a tab strip */
+.rh-panel-back {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 26px;
+  block-size: 26px;
+  margin-inline-start: -8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rh-ink-dim);
+  cursor: pointer;
+}
+
+.rh-panel-back:hover {
+  color: var(--rh-accent);
+}
+
+.rh-panel-more {
+  display: grid;
+  margin-block-start: 14px;
+  border-block-start: 1px solid var(--rh-line);
+}
+
+.rh-panel-more button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 2px;
+  border: 0;
+  border-block-end: 1px solid var(--rh-line);
+  background: none;
+  color: var(--rh-ink);
+  font: 600 13.5px/1.2 var(--rh-font-body);
+  text-align: start;
+  cursor: pointer;
+}
+
+.rh-panel-more button .rh-icon:first-child {
+  color: var(--rh-accent);
+}
+
+.rh-panel-more button .rh-icon:last-child {
+  margin-inline-start: auto;
+  color: var(--rh-ink-dim);
+}
+
+.rh-panel-more button:hover {
+  color: var(--rh-accent);
 }
 
 .rh-panel-x {
@@ -1727,9 +1827,66 @@ button.rh-slot {
   pointer-events: auto;
 }
 
+/*
+ * Quiet by default: a named figure and the event's marker show only their diamond over the crowd, and
+ * say who or what they are when the pointer comes to them (or keyboard focus does). A square full of
+ * floating names and titles is unreadable; one diamond per figure is enough to find them.
+ */
+.rh-wm.is-goal {
+  pointer-events: auto;
+  cursor: default;
+}
+
+.rh-plate > b,
+.rh-plate > small,
+.rh-wm.is-goal > b,
+.rh-wm.is-goal > small {
+  opacity: 0;
+  transform: translateY(5px);
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease;
+}
+
+/* revealed, the name sits on its own dark capsule so it reads over any roof or crowd */
+.rh-plate > b,
+.rh-wm.is-goal > b {
+  padding: 2px 9px 1px;
+  border: 1px solid var(--rh-edge);
+  border-radius: 999px;
+  background: rgba(23, 11, 9, 0.9);
+  text-shadow: none;
+}
+
+.rh-plate > small,
+.rh-wm.is-goal > small {
+  padding: 0 7px 1px;
+  border-radius: 2px;
+  background: rgba(23, 11, 9, 0.72);
+  text-shadow: none;
+}
+
+.rh-plate:hover > b,
+.rh-plate:hover > small,
+.rh-plate:focus-visible > b,
+.rh-plate:focus-visible > small,
+.rh-wm.is-goal:hover > b,
+.rh-wm.is-goal:hover > small {
+  opacity: 1;
+  transform: none;
+}
+
 @media (hover: hover) {
   .rh-plate:hover b {
     color: var(--rh-accent);
+  }
+}
+
+@media (hover: none) {
+  /* touch screens have no hover: the figure's name stays, its title does not */
+  .rh-plate > b {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -1997,6 +2154,11 @@ button.rh-slot {
 }
 
 .rh-root[data-wheel="on"] .rh-talk {
+  visibility: hidden;
+}
+
+/* while you are talking to someone, only they and their words are on screen: no marks over the street */
+.rh-root[data-meet="on"] .rh-wm {
   visibility: hidden;
 }
 
@@ -2531,6 +2693,32 @@ button.rh-slot {
   color: var(--rh-accent);
 }
 
+/* the place under the pointer says what kind of place it is too, and comes up gently */
+.glade-shell[data-hud-theme] .glade-atlas-label.is-focus {
+  max-width: 380px;
+  border-color: var(--rh-accent);
+  background: var(--rh-solid);
+  animation: glade-label-in 120ms ease-out;
+}
+
+.glade-shell[data-hud-theme] .glade-atlas-label.is-focus small {
+  display: inline;
+  margin-inline-start: 7px;
+  color: var(--rh-ink-dim);
+  font: italic 500 11.5px/1.55 var(--rh-font-body);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+@keyframes glade-label-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* the stops of a resident's day: the same capsule, numbered in the order of the day */
 .glade-shell[data-hud-theme] .glade-route-pin {
   gap: 7px;
@@ -2765,6 +2953,70 @@ button.rh-slot {
 
 .glade-shell[data-hud-theme] .glade-talk-panel a {
   color: var(--rh-accent);
+}
+
+/* the one thing to do with them is a plain button, not a tab strip */
+.glade-shell[data-hud-theme] .glade-talk-panel .glade-talk-controls {
+  padding: 2px 0 10px;
+  border: 0;
+}
+
+.glade-shell[data-hud-theme] .glade-talk-panel .glade-talk-controls .glade-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px 7px;
+  border: 1px solid var(--rh-accent);
+  border-radius: 2px;
+  background: rgba(212, 169, 98, 0.1);
+  color: var(--rh-ink);
+}
+
+.glade-shell[data-hud-theme] .glade-talk-panel .glade-talk-controls .glade-mini-btn:hover {
+  background: rgba(212, 169, 98, 0.22);
+}
+
+/* close is a quiet cross in the corner, not a second button competing with the conversation */
+.glade-shell[data-hud-theme] .glade-talk-x {
+  inline-size: 28px;
+  block-size: 28px;
+  margin: -4px -8px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rh-ink-dim);
+  font: 400 22px/1 var(--rh-font-body);
+  cursor: pointer;
+}
+
+.glade-shell[data-hud-theme] .glade-talk-x:hover {
+  color: var(--rh-ink);
+}
+
+/* what else there is waits in one quiet line at the foot */
+.glade-shell[data-hud-theme] .glade-talk-foot {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding-block-start: 8px;
+}
+
+.glade-shell[data-hud-theme] .glade-talk-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rh-accent);
+  font: 600 12.5px/1.4 var(--rh-font-body);
+  cursor: pointer;
+}
+
+.glade-shell[data-hud-theme] .glade-talk-link:hover {
+  text-decoration: underline;
+}
+
+.glade-shell[data-hud-theme] .glade-talk-foot .glade-talk-note {
+  margin-inline-start: auto;
 }
 
 /* inside the dossier, the shop card and the interior: rows and hairlines instead of boxes and pills */
@@ -3073,19 +3325,15 @@ button.rh-slot {
 
 /* --- narrow screens -------------------------------------------------------------------------------- */
 
-@media (max-width: 1320px) {
+@media (max-width: 960px) {
   .rh-figures .rh-chip span {
     display: none;
   }
 }
 
 @media (max-width: 1040px) {
-  .rh-figures li:nth-child(n + 5):not(:last-child) {
-    display: none;
-  }
-
-  .rh-keys > span:nth-child(n + 3) {
-    display: none;
+  .rh-keys-more {
+    display: none !important;
   }
 }
 
@@ -4173,128 +4421,19 @@ button.rh-slot {
     0 4px 14px rgba(224, 105, 77, 0.35);
 }
 
-/* --- Animated Little Aurelia Figurine SVG ----------------------------------------------------------- */
+/* --- Aurelia's portrait: her own 3D figure, drawn live (AureliaMiniFigure.tsx) ------------------- */
 
-.rh-aurelia-svg {
+.rh-aurelia-canvas {
   display: block;
-  overflow: visible;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.5));
 }
 
-.rh-aurelia-body {
-  transform-origin: 42px 86px;
-  animation: rh-aur-bob 3.2s ease-in-out infinite;
+.rh-aurelia-canvas.is-figure {
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
 }
 
-.rh-aurelia-svg.is-speaking .rh-aurelia-head {
-  transform-origin: 42px 42px;
-  animation: rh-aur-nod 1.15s ease-in-out infinite;
-}
-
-.rh-aurelia-eyes {
-  transform-origin: 42px 30.5px;
-  animation: rh-aur-blink 4.6s ease-in-out infinite;
-}
-
-.rh-aurelia-arm-r.is-waving {
-  transform-origin: 55px 51px;
-  animation: rh-aur-wave 1.35s ease-in-out infinite;
-}
-
-.rh-aurelia-arm-r.is-pointing {
-  transform-origin: 55px 50px;
-  animation: rh-aur-point 1.6s ease-in-out infinite;
-}
-
-.rh-aurelia-mouth {
-  transform-origin: 42px 37px;
-  animation: rh-aur-talk 0.34s ease-in-out infinite alternate;
-}
-
-.rh-aurelia-steam {
-  animation: rh-aur-steam 2.6s ease-in-out infinite;
-}
-
-.rh-aurelia-steam.is-b {
-  animation-delay: 1.2s;
-}
-
-@keyframes rh-aur-bob {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-2.4px);
-  }
-}
-
-@keyframes rh-aur-nod {
-  0%,
-  100% {
-    transform: rotate(0deg);
-  }
-  45% {
-    transform: rotate(-2.5deg) translateY(-0.6px);
-  }
-  75% {
-    transform: rotate(1.8deg);
-  }
-}
-
-@keyframes rh-aur-blink {
-  0%,
-  92%,
-  100% {
-    transform: scaleY(1);
-  }
-  96% {
-    transform: scaleY(0.12);
-  }
-}
-
-@keyframes rh-aur-wave {
-  0%,
-  100% {
-    transform: rotate(0deg);
-  }
-  30% {
-    transform: rotate(11deg);
-  }
-  65% {
-    transform: rotate(-8deg);
-  }
-}
-
-@keyframes rh-aur-point {
-  0%,
-  100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-2.2px) rotate(-5deg);
-  }
-}
-
-@keyframes rh-aur-talk {
-  0% {
-    transform: scaleY(0.55);
-  }
-  100% {
-    transform: scaleY(1.15);
-  }
-}
-
-@keyframes rh-aur-steam {
-  0%,
-  100% {
-    opacity: 0.25;
-    transform: translateY(1px);
-  }
-  50% {
-    opacity: 0.85;
-    transform: translateY(-2.5px);
-  }
+.rh-aurelia-canvas.is-bust {
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, rgba(217, 176, 98, 0.2), rgba(217, 176, 98, 0.04) 62%, transparent 72%);
 }
 
 /* --- Bottom Guide Shell, Onboarding Card, Whisper & Persistent Mascot ------------------------------- */
@@ -4600,7 +4739,6 @@ button.rh-slot {
 .rh-guide-mascot-fig {
   display: grid;
   place-items: center;
-  margin-block-start: -10px;
 }
 
 .rh-guide-mascot-tag {
@@ -4717,14 +4855,13 @@ button.rh-slot {
 .rh-evbar {
   position: absolute;
   left: 50%;
-  top: 64px;
+  top: 60px;
   z-index: 12;
   pointer-events: auto;
   display: grid;
-  gap: 7px;
-  inline-size: min(740px, calc(100vw - 440px));
-  min-inline-size: min(500px, calc(100vw - 32px));
-  padding: 9px 14px 10px;
+  gap: 6px;
+  inline-size: min(340px, calc(100vw - 32px));
+  padding: 9px 12px 10px;
   border: 1px solid var(--rh-edge);
   border-radius: 2px;
   background: var(--rh-plaster);
@@ -4732,36 +4869,22 @@ button.rh-slot {
   transform: translateX(-50%);
 }
 
-.rh-evbar.is-street {
-  top: 14px;
+/* one panel at a time: a side panel or a conversation takes the stage and the card steps aside */
+.rh-root[data-side="open"] .rh-evbar,
+.rh-root[data-talk] .rh-evbar {
+  display: none;
 }
 
-/* When the left sidebar panel is open, shift the Event Director Bar cleanly to the right of it */
-.rh-root[data-side="open"] .rh-evbar {
-  left: calc(50% + 222px);
-  inline-size: min(630px, calc(100vw - 492px));
-  min-inline-size: min(410px, calc(100vw - 492px));
-}
-
-.rh-evbar-top {
+.rh-evbar-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.rh-evbar-id {
-  display: inline-flex;
-  align-items: center;
   gap: 6px;
-  min-inline-size: 0;
 }
 
 .rh-evbar-dot {
   flex: none;
-  inline-size: 8px;
-  block-size: 8px;
+  inline-size: 7px;
+  block-size: 7px;
   border-radius: 50%;
   background: var(--rh-accent);
   box-shadow: 0 0 8px var(--rh-accent);
@@ -4787,210 +4910,133 @@ button.rh-slot {
 }
 
 .rh-evbar-date {
+  flex: 1;
   color: var(--rh-accent);
-  font: 700 11px/1 var(--rh-font-display);
+  font: 700 10.5px/1 var(--rh-font-display);
   letter-spacing: 0.11em;
   text-transform: uppercase;
   white-space: nowrap;
 }
 
-.rh-evbar-sep {
+.rh-evbar-x {
+  display: grid;
+  place-items: center;
+  inline-size: 22px;
+  block-size: 22px;
+  margin: -4px -6px -4px 0;
+  border: 0;
+  background: none;
   color: var(--rh-ink-dim);
+  cursor: pointer;
+}
+
+.rh-evbar-x:hover {
+  color: var(--rh-ink);
 }
 
 .rh-evbar-title {
   color: var(--rh-ink);
-  font: 700 13.5px/1.15 var(--rh-font-display);
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font: 700 15px/1.2 var(--rh-font-display);
+  letter-spacing: 0.03em;
 }
 
-.rh-evbar-tag {
-  padding: 1px 6px;
-  border: 1px solid var(--rh-line);
-  border-radius: 2px;
-  color: var(--rh-ink-dim);
-  font: 700 9.5px/1.2 var(--rh-font-display);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.rh-evbar-cams {
-  display: inline-flex;
-  border: 1px solid var(--rh-edge);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.rh-evbar-cam {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 9px;
-  border: 0;
-  background: rgba(23, 11, 9, 0.72);
+.rh-evbar-line {
+  margin: 0;
   color: var(--rh-ink);
-  font: 700 10px/1 var(--rh-font-display);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-
-.rh-evbar-cam + .rh-evbar-cam {
-  border-inline-start: 1px solid var(--rh-line);
-}
-
-.rh-evbar-cam .rh-icon {
-  color: var(--rh-accent);
-}
-
-.rh-evbar-cam[aria-pressed="true"] {
-  background: var(--rh-accent);
-  color: var(--rh-ink-on-accent);
-}
-
-.rh-evbar-cam[aria-pressed="true"] .rh-icon {
-  color: inherit;
-}
-
-.rh-evbar-cam:not([aria-pressed="true"]):hover {
-  background: var(--rh-raise);
-}
-
-.rh-evbar-ctrl {
-  display: inline-flex;
-  gap: 4px;
-}
-
-.rh-evbar-iconbtn {
-  display: grid;
-  place-items: center;
-  inline-size: 25px;
-  block-size: 25px;
-  padding: 0;
-  border: 1px solid var(--rh-line);
-  border-radius: 2px;
-  background: rgba(23, 11, 9, 0.6);
-  color: var(--rh-ink-dim);
-  cursor: pointer;
-}
-
-.rh-evbar-iconbtn:hover {
-  border-color: var(--rh-accent);
-  color: var(--rh-accent);
-}
-
-.rh-evbar-acts {
-  display: grid;
-  gap: 4px;
+  font-size: 13px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .rh-evbar-track {
-  block-size: 3px;
-  border-radius: 2px;
-  background: rgba(244, 235, 220, 0.12);
-  overflow: hidden;
+  block-size: 2px;
+  background: rgba(244, 235, 220, 0.1);
 }
 
 .rh-evbar-fill {
   block-size: 100%;
-  background: linear-gradient(90deg, var(--rh-accent), #f2ce78);
-  transition: width 0.16s linear;
+  background: var(--rh-accent);
+  transition: width 400ms linear;
 }
 
-.rh-evbar-actbtns {
+.rh-evbar-step {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.rh-evbar-act {
-  display: inline-flex;
+  grid-template-columns: 28px 1fr 28px;
   align-items: center;
-  gap: 5px;
-  padding: 2px 6px;
-  border: 1px solid transparent;
+  border: 1px solid var(--rh-line);
   border-radius: 2px;
-  background: rgba(244, 235, 220, 0.03);
-  color: var(--rh-ink-dim);
-  font: 600 12.5px/1.2 var(--rh-font-body);
-  text-align: start;
-  cursor: pointer;
-  overflow: hidden;
 }
 
-.rh-evbar-act i {
-  flex: none;
-  color: var(--rh-accent);
-  font: 700 10px/1 var(--rh-font-display);
-  font-style: normal;
-}
-
-.rh-evbar-act span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rh-evbar-act.is-now {
-  border-color: var(--rh-edge);
-  background: var(--rh-wash);
-  color: var(--rh-ink);
-}
-
-.rh-evbar-act:hover {
-  color: var(--rh-ink);
-}
-
-.rh-evbar-foot {
+.rh-evbar-step button {
   display: grid;
-  gap: 6px;
-}
-
-.rh-evbar-narration {
-  margin: 0;
-  color: var(--rh-ink);
-  font-size: 13.5px;
-  line-height: 1.3;
-}
-
-.rh-evbar-narration b {
+  place-items: center;
+  block-size: 30px;
+  border: 0;
+  background: none;
   color: var(--rh-accent);
+  cursor: pointer;
 }
 
-.rh-evbar-playrow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
+.rh-evbar-step button:hover {
+  background: rgba(212, 169, 98, 0.14);
 }
 
-.rh-evbar-obj {
+.rh-evbar-step span {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-inline-size: 0;
+}
+
+.rh-evbar-step b {
+  max-inline-size: 100%;
+  overflow: hidden;
+  color: var(--rh-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rh-evbar-step small {
+  color: var(--rh-ink-dim);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.rh-evbar-goal {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   color: var(--rh-ink-dim);
-  font-size: 13px;
-  font-style: italic;
+  font-size: 12px;
 }
 
-.rh-evbar-obj .rh-icon {
+.rh-evbar-goal .rh-icon {
   color: var(--rh-accent);
 }
 
-.rh-evbar-obj.is-done {
+.rh-evbar-goal.is-done {
   color: var(--rh-accent);
-  font-style: normal;
   font-weight: 600;
 }
 
 .rh-evbar-ctas {
-  display: inline-flex;
+  display: flex;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+.rh-evbar-ctas:empty {
+  display: none;
+}
+
+.rh-evbar-ctas .rh-btn {
+  flex: 1;
+  justify-content: center;
 }
 
 /* --- Historical Events Left Panel ------------------------------------------------------------------- */
@@ -5000,24 +5046,16 @@ button.rh-slot {
   gap: 10px;
 }
 
-.rh-events-progress {
+.rh-events-seen {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 2px;
-  background: rgba(244, 235, 220, 0.04);
-  font-size: 13.5px;
-}
-
-.rh-events-progress span {
-  display: inline-flex;
-  align-items: center;
   gap: 6px;
+  margin-block-start: 6px;
+  color: var(--rh-ink-dim);
+  font-size: 13px;
 }
 
-.rh-events-progress .rh-icon {
+.rh-events-seen .rh-icon {
   color: var(--rh-accent);
 }
 
@@ -5343,50 +5381,7 @@ button.rh-slot {
   white-space: nowrap;
 }
 
-/* --- Forum Live Mini-Scene Selector Pills & In-World 3D Speech Bubbles --- */
-.rh-evbar-scenes {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 12px 6px;
-  border-top: 1px solid rgba(226, 200, 148, 0.14);
-  background: rgba(20, 11, 8, 0.42);
-}
-
-.rh-evbar-scenes-lbl {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--rh-accent);
-  margin-inline-end: 2px;
-}
-
-.rh-evbar-scene {
-  border: 1px solid rgba(226, 200, 148, 0.24);
-  background: rgba(244, 235, 220, 0.06);
-  color: var(--rh-ink);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  padding: 3px 9px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
-}
-
-.rh-evbar-scene:hover {
-  border-color: var(--rh-accent);
-  background: rgba(212, 169, 98, 0.18);
-}
-
-.rh-evbar-scene.is-now {
-  border-color: var(--rh-accent);
-  background: rgba(164, 52, 42, 0.72);
-  color: #fff6e5;
-}
-
+/* --- In-world speech bubbles --- */
 .rh-evspeech-layer {
   position: fixed;
   inset: 0;
@@ -5704,4 +5699,36 @@ button.rh-slot {
   .rome-loader-stylus {
     animation: none;
   }
+}
+
+/* a view one step inside a panel (the armorer, the catalogue, residents): its name and the way back */
+.rh-subhead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 10px;
+  padding-block-end: 8px;
+  border-block-end: 1px solid var(--rh-line);
+}
+
+.rh-subhead b {
+  font: 700 13px/1.2 var(--rh-font-display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.rh-subhead .rh-panel-back {
+  margin-inline-start: -6px;
+}
+
+/* the catalogue's kinds: one quiet dropdown, never a strip of twelve pills */
+.rh-compendium-kind {
+  inline-size: 100%;
+  margin-block-start: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--rh-edge);
+  border-radius: 2px;
+  background: var(--rh-ground);
+  color: var(--rh-ink);
+  font: 500 13.5px/1.2 var(--rh-font-body);
 }

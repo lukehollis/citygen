@@ -1,6 +1,6 @@
 "use client";
 
-// Crisp 3D-rendered Roman prop icon sourced from the packed Blender 5.0 WebP sprite atlas.
+// A Roman item's icon, cut from the WebP atlas baked from the items' own 3D meshes.
 // Scales cleanly to any slot size (16px inline resident inventory badges up to 120px inspector hero cards)
 // using pure CSS background-position/background-size with zero extra network requests after atlas load.
 import React from "react";

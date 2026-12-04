@@ -50,15 +50,25 @@ const W = 1600, H = 1000
 mkdirSync(outDir, { recursive: true })
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
 
+// Ensure local HTTP_PROXY settings never intercept localhost / 127.0.0.1 CDP or page fetches
+const existingNoProxy = (process.env.NO_PROXY ?? process.env.no_proxy ?? '').split(',').map(s => s.trim()).filter(Boolean)
+for (const host of ['localhost', '127.0.0.1']) {
+  if (!existingNoProxy.includes(host)) existingNoProxy.push(host)
+}
+const mergedNoProxy = existingNoProxy.join(',')
+process.env.NO_PROXY = mergedNoProxy
+process.env.no_proxy = mergedNoProxy
+
 const chrome = spawn(
   process.env.CHROME_BIN ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   [
     '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${path.join(os.tmpdir(), `tg-art-stations-${port}`)}`,
     '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', `--window-size=${W},${H}`, '--hide-scrollbars', '--mute-audio',
+    '--proxy-bypass-list=<-loopback>',
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
     '--js-flags=--max-old-space-size=12000', 'about:blank',
   ],
-  { stdio: 'ignore' },
+  { stdio: 'ignore', env: { ...process.env, NO_PROXY: mergedNoProxy, no_proxy: mergedNoProxy } },
 )
 
 async function debuggerUrl(): Promise<string> {

@@ -33,6 +33,13 @@ const HELM_VIEW = { yaw: 0.62, pitch: 0.16 } as const;
 const HARNESS_VIEW = { yaw: 0.5, pitch: 0.14 } as const;
 /** the unseen head a helmet is raised round, at display scale */
 const HR = 0.165;
+/** the late helmet's plate: a dulled steel grey, not tinned white; its ridge a worn brass */
+const SPANG = mixHex(PAL.tin, PAL.iron, 0.55);
+const SPANG_G = mixHex(PAL.brass, PAL.bronze, 0.7);
+const SPANG_GB = mixHex(PAL.brassBright, PAL.bronzeBright, 0.6);
+/** the coolus bowl: a brass leaning to bronze, so the whole helmet is not one yellow sheet */
+const COOLUS = mixHex(PAL.brass, PAL.bronze, 0.85);
+const COOLUS_B = mixHex(PAL.brassBright, PAL.bronzeBright, 0.8);
 
 interface Dome {
   /** outer radius of the bowl wall */
@@ -81,7 +88,12 @@ interface BowlSpec {
   /** part of the round only (a half bowl): start and end angle */
   span?: readonly [number, number];
   seed?: number;
+  /** verdigris (or rust) gathered low on the bowl in crisp-edged patches */
+  patina?: string;
 }
+
+/** Bronze green in the angle of a rim and the hollows of a recess: sage, never a bright paint. */
+const VERDIGRIS = "#6d8672";
 
 function buildBowl(g: GearSculptor, s: BowlSpec, nu = 44, nv = 16): void {
   const d = s.dome;
@@ -89,6 +101,7 @@ function buildBowl(g: GearSculptor, s: BowlSpec, nu = 44, nv = 16): void {
   const base = col(s.color);
   const bright = col(s.bright);
   const dark = col(s.dark);
+  const pat = s.patina ? col(s.patina) : null;
   const th0 = s.span?.[0] ?? 0;
   const th1 = s.span?.[1] ?? TAU;
   const seed = s.seed ?? 17;
@@ -116,10 +129,13 @@ function buildBowl(g: GearSculptor, s: BowlSpec, nu = 44, nv = 16): void {
         // the crown is rubbed brighter than the brow; each hammer course its own tone
         const th = lerp(th0, th1, u);
         const tone = ringNoise(th, 2.2, v * 5, seed);
-        return base
+        const c = base
           .clone()
           .lerp(bright, smoothstep(0.35, 1, v) * 0.35 + tone * 0.2)
           .lerp(dark, (1 - smoothstep(0.0, 0.16, v)) * 0.3 + smoothstep(0.55, 0.9, ringNoise(th, 4.3, v * 9, seed + 5)) * 0.22);
+        // verdigris gathers low on the bowl, in patches with an edge
+        if (pat) c.lerp(pat, smoothstep(0.6, 0.66, ringNoise(th, 5.2, v * 8, seed + 13)) * (1 - smoothstep(0.08, 0.62, v)) * 0.7);
+        return c;
       },
       crease: (u, v) => {
         if (!s.emboss) return 0;
@@ -394,11 +410,11 @@ export const ITEMS: ItemSet = {
       const c = 0.232;
       const dome: Dome = { R: 0.188, y0: c + 0.03, H: 0.152, n: 2.1 };
       const rimY = (theta: number): number => c + lerp(0.05, 0.0, smoothstep(0.6, 2.5, Math.abs(theta)));
-      const bowl: BowlSpec = { dome, rimY, color: PAL.brass, bright: PAL.brassBright, dark: PAL.brassDark, mat: MAT_BRONZE, seed: 5 };
+      const bowl: BowlSpec = { dome, rimY, color: COOLUS, bright: COOLUS_B, dark: PAL.bronzeDark, mat: MAT_BRONZE, seed: 5, patina: VERDIGRIS };
       buildBowl(g, bowl, 44, 16);
       liningRoll(g, bowl, -1.3, 1.3);
       // the rim is turned out and hammered back on itself
-      rimBinding(g, bowl, -2.05, 2.05, toneHex(PAL.brass, -0.02), PAL.brassBright, 0.004);
+      rimBinding(g, bowl, -2.05, 2.05, toneHex(COOLUS, -0.02), COOLUS_B, 0.004);
       // spinning marks: fine rings chased round the bowl low down
       for (const dy of [0.012, 0.022]) {
         const pts: V3[] = [];
@@ -422,7 +438,7 @@ export const ITEMS: ItemSet = {
         g.rivet(ring(side * 1.16, domeR(dome, browY) + 0.003, browY + 0.004), radial(side * 1.16, 0.3), 0.011, { color: PAL.brassBright, topColor: PAL.giltBright, materialType: MAT_BRONZE, plumMask: 0.1 });
       }
       // the neck guard: broad and nearly flat, a ring under it to hang the helmet from the pack
-      const guard = buildNeckGuard(g, bowl, { halfSpan: 1.12, reach: 0.105, drop: 0.016, ribs: 0, color: PAL.brass, bright: PAL.brassBright, mat: MAT_BRONZE, edge: PAL.bronze, rivets: [0.5] });
+      const guard = buildNeckGuard(g, bowl, { halfSpan: 1.12, reach: 0.105, drop: 0.016, ribs: 0, color: COOLUS, bright: COOLUS_B, mat: MAT_BRONZE, edge: PAL.bronze, rivets: [0.5] });
       const hang = guard(0.5, 0.6);
       g.ring([hang[0], hang[1] - 0.016, hang[2]], [1, 0, 0], 0.014, 0.0034, { color: PAL.bronze, topColor: PAL.bronzeBright, materialType: MAT_BRONZE, plumMask: 0.1, sides: 5, segs: 12 });
       // the crest knob: turned, slotted across for the crest's pin
@@ -448,8 +464,8 @@ export const ITEMS: ItemSet = {
         rear: (v) => 1.3 - 0.22 * (1 - smoothstep(0, 0.5, v)),
         yBot: c - 0.14,
         yTop: c + 0.012,
-        color: toneHex(PAL.brass, -0.02),
-        bright: PAL.brassBright,
+        color: toneHex(COOLUS, -0.02),
+        bright: COOLUS_B,
         mat: MAT_BRONZE,
         bosses: [[0.5, 0.56, 0.012]],
         bossColor: PAL.bronze,
@@ -482,9 +498,10 @@ export const ITEMS: ItemSet = {
       const N = profile.length - 1;
       const OZ = 1.05;
       const OX = 0.95;
-      const BRZ = col(PAL.bronze);
-      const BRZ_B = col(PAL.bronzeBright);
+      const BRZ = col(mixHex(PAL.bronze, PAL.bronzeDark, 0.22));
+      const BRZ_B = col(mixHex(PAL.bronzeBright, PAL.bronze, 0.35));
       const BRZ_D = col(PAL.bronzeDark);
+      const VERD = col(VERDIGRIS);
       // the visor: the face plate stands a plate's thickness proud of the bowl, from the neck to the brow
       const visor = (v: number, th: number): number => {
         const a = Math.abs(wrapPi(th));
@@ -505,7 +522,8 @@ export const ITEMS: ItemSet = {
         paint: (v, th, y) =>
           BRZ.clone()
             .lerp(BRZ_B, smoothstep(c, c + 0.2, y) * 0.4 + ringNoise(th, 2.4, y * 9, 4) * 0.22 + 0.25 * visor(v, th) * Math.pow(Math.max(0, Math.cos(th)), 4))
-            .lerp(BRZ_D, smoothstep(0.55, 0.9, ringNoise(th, 4.1, y * 14, 9)) * 0.3 + (1 - smoothstep(0, 0.05, y)) * 0.25),
+            .lerp(BRZ_D, smoothstep(0.55, 0.9, ringNoise(th, 4.1, y * 14, 9)) * 0.3 + (1 - smoothstep(0, 0.05, y)) * 0.25)
+            .lerp(VERD, smoothstep(0.6, 0.66, ringNoise(th, 5.4, y * 22, 21)) * (1 - smoothstep(0.03, 0.17, y)) * 0.7),
         crease: (v, th) => {
           const e = visor(v, th);
           // dirt in the step where the visor meets the bowl; dents knocked bright on the crown
@@ -580,7 +598,7 @@ export const ITEMS: ItemSet = {
       const rimY = (theta: number): number => c + lerp(0.078, -0.03, smoothstep(1.25, 2.5, Math.abs(theta)));
       const bowl: BowlSpec = { dome, rimY, color: PAL.iron, bright: PAL.ironBright, dark: PAL.ironDark, mat: MAT_METAL, seed: 8 };
       buildBowl(g, bowl, 44, 16);
-      rimBinding(g, bowl, 1.2, TAU - 1.2, PAL.brass, PAL.brassBright, 0.004);
+      rimBinding(g, bowl, 1.2, TAU - 1.2, SPANG_G, SPANG_GB, 0.004);
       // the brow band: a broad strip of brass riveted round the front, a line chased along it
       const browY = c + 0.094;
       const band: V3[] = [];
@@ -588,10 +606,10 @@ export const ITEMS: ItemSet = {
         const th = lerp(-1.3, 1.3, i / 20);
         band.push(ring(th, domeR(dome, browY) + 0.0005, browY));
       }
-      g.ribbon(band, (t) => radial(lerp(-1.3, 1.3, t)), 0.03, 0.006, { color: g.tone(PAL.brass, 0.03), topColor: PAL.brassBright, materialType: MAT_BRONZE, plumMask: 0.12, samples: 30, crown: 0.2 });
+      g.ribbon(band, (t) => radial(lerp(-1.3, 1.3, t)), 0.03, 0.006, { color: g.tone(SPANG_G, 0.03), topColor: SPANG_GB, materialType: MAT_BRONZE, plumMask: 0.12, samples: 30, crown: 0.2 });
       for (let k = 0; k < 7; k++) {
         const th = lerp(-1.2, 1.2, k / 6);
-        g.rivet(ring(th, domeR(dome, browY) + 0.0075, browY), radial(th), 0.0058, { color: PAL.brassBright, materialType: MAT_BRONZE, plumMask: 0.1 });
+        g.rivet(ring(th, domeR(dome, browY) + 0.0075, browY), radial(th), 0.0058, { color: SPANG_GB, materialType: MAT_BRONZE, plumMask: 0.1 });
       }
       buildNeckGuard(g, bowl, { halfSpan: 1.36, reach: 0.118, drop: 0.058, ribs: 2, color: PAL.iron, bright: PAL.ironBright, mat: MAT_METAL });
       // the visor: two plates from the temples, meeting on a bar down the nose, flaring off the throat
@@ -641,9 +659,9 @@ export const ITEMS: ItemSet = {
             [eR, 0],
           ],
           16,
-          { color: PAL.brassDark, topColor: PAL.brass, materialType: MAT_BRONZE, pos: ec, rot: aimY(en), plumMask: 0.15 }
+          { color: PAL.bronzeDark, topColor: SPANG_G, materialType: MAT_BRONZE, pos: ec, rot: aimY(en), plumMask: 0.15 }
         );
-        g.ring([ec[0] + en[0] * 0.003, ec[1], ec[2] + en[2] * 0.003], en, eR + 0.002, 0.0062, { color: PAL.brass, topColor: PAL.brassBright, materialType: MAT_BRONZE, plumMask: 0.1, sides: 6, segs: 20, bevelBoost: 1.3 });
+        g.ring([ec[0] + en[0] * 0.003, ec[1], ec[2] + en[2] * 0.003], en, eR + 0.002, 0.0062, { color: SPANG_G, topColor: SPANG_GB, materialType: MAT_BRONZE, plumMask: 0.1, sides: 6, segs: 20, bevelBoost: 1.3 });
         const tx: V3 = [Math.cos(side * eTh), 0, -Math.sin(side * eTh)];
         const hole = (dx: number, dy: number, r: number): void => {
           g.lathe(
@@ -660,9 +678,9 @@ export const ITEMS: ItemSet = {
         for (let k = 0; k < 6; k++) hole(Math.cos((k / 6) * TAU) * eR * 0.4, Math.sin((k / 6) * TAU) * eR * 0.4, 0.0068);
         for (let k = 0; k < 11; k++) hole(Math.cos((k / 11) * TAU + 0.3) * eR * 0.74, Math.sin((k / 11) * TAU + 0.3) * eR * 0.74, 0.0058);
         // hinge at the temple, rivets down the outer edge
-        g.box(0.032, 0.042, 0.009, 0.0025, { color: g.tone(PAL.brass, 0.03), topColor: PAL.brassBright, materialType: MAT_BRONZE, pos: at(span - 0.02, c + 0.05, 0.004), rot: [0, side * (span - 0.02), 0], plumMask: 0.1, bevelBoost: 1.3 });
-        g.cord([at(span + 0.01, c + 0.074, 0.008), at(span + 0.01, c + 0.05, 0.008), at(span + 0.01, c + 0.026, 0.008)], 0.0052, { color: PAL.brassDark, topColor: PAL.brass, materialType: MAT_BRONZE, segs: 4, sides: 6, plumMask: 0.1 });
-        for (const y of [c - 0.1, c - 0.062, c - 0.024]) g.rivet(at(span - 0.08, y, 0.003), radial(side * (span - 0.08)), 0.0062, { color: PAL.brassBright, materialType: MAT_BRONZE, plumMask: 0.1 });
+        g.box(0.032, 0.042, 0.009, 0.0025, { color: g.tone(SPANG_G, 0.03), topColor: SPANG_GB, materialType: MAT_BRONZE, pos: at(span - 0.02, c + 0.05, 0.004), rot: [0, side * (span - 0.02), 0], plumMask: 0.1, bevelBoost: 1.3 });
+        g.cord([at(span + 0.01, c + 0.074, 0.008), at(span + 0.01, c + 0.05, 0.008), at(span + 0.01, c + 0.026, 0.008)], 0.0052, { color: PAL.bronzeDark, topColor: SPANG_G, materialType: MAT_BRONZE, segs: 4, sides: 6, plumMask: 0.1 });
+        for (const y of [c - 0.1, c - 0.062, c - 0.024]) g.rivet(at(span - 0.08, y, 0.003), radial(side * (span - 0.08)), 0.0062, { color: SPANG_GB, materialType: MAT_BRONZE, plumMask: 0.1 });
         // the feather: a quill pushed into a brass socket at the temple
         const sth = side * 1.42;
         const root = ring(sth, domeR(dome, c + 0.12) + 0.004, c + 0.118);
@@ -675,7 +693,7 @@ export const ITEMS: ItemSet = {
             [0.009, 0.036],
           ],
           8,
-          { color: PAL.brass, topColor: PAL.brassBright, bottomColor: PAL.brassDark, materialType: MAT_BRONZE, pos: root, rot: [-0.32, 0, -side * 0.2], plumMask: 0.1, bevelBoost: 1.3 }
+          { color: SPANG_G, topColor: SPANG_GB, bottomColor: PAL.bronzeDark, materialType: MAT_BRONZE, pos: root, rot: [-0.32, 0, -side * 0.2], plumMask: 0.1, bevelBoost: 1.3 }
         );
         leaf(g, [root[0] + side * 0.006, root[1] + 0.03, root[2] - 0.01], [side * 0.22, 1, -0.36], [side, 0.1, 0.25], 0.215, 0.056, PAL.bone, { tip: PAL.madder, curl: -0.16, thick: 0.006 });
       }
@@ -687,9 +705,9 @@ export const ITEMS: ItemSet = {
           [0, yBot + 0.008, visorR(yBot) + 0.006],
         ],
         0.0072,
-        { color: PAL.brass, topColor: PAL.brassBright, materialType: MAT_BRONZE, segs: 10, sides: 6, plumMask: 0.1, bevelBoost: 1.3 }
+        { color: SPANG_G, topColor: SPANG_GB, materialType: MAT_BRONZE, segs: 10, sides: 6, plumMask: 0.1, bevelBoost: 1.3 }
       );
-      g.rivet([0, yBot + 0.04, visorR(yBot + 0.04) + 0.012], [0, 0, 1], 0.0095, { color: PAL.brassBright, materialType: MAT_BRONZE, plumMask: 0.1 });
+      g.rivet([0, yBot + 0.04, visorR(yBot + 0.04) + 0.012], [0, 0, 1], 0.0095, { color: SPANG_GB, materialType: MAT_BRONZE, plumMask: 0.1 });
       // the lining at the throat
       const pad: V3[] = [];
       for (let i = 0; i <= 14; i++) {
@@ -712,23 +730,23 @@ export const ITEMS: ItemSet = {
         const a = Math.abs(theta);
         return c + lerp(0.036, 0.008, smoothstep(1.3, 2.6, a)) + 0.024 * Math.exp(-Math.pow((a - 0.42) / 0.2, 2));
       };
-      const half = (th0: number, th1: number, color: string, seed: number): BowlSpec => ({ dome, rimY, color, bright: PAL.tinBright, dark: PAL.iron, mat: MAT_METAL, span: [th0, th1], seed });
-      const left = half(0.035, Math.PI - 0.035, PAL.tin, 3);
-      const right = half(Math.PI + 0.035, TAU - 0.035, toneHex(PAL.tin, -0.04, 0.01), 12);
+      const half = (th0: number, th1: number, color: string, seed: number): BowlSpec => ({ dome, rimY, color, bright: PAL.steelBright, dark: PAL.iron, mat: MAT_METAL, span: [th0, th1], seed });
+      const left = half(0.012, Math.PI - 0.012, SPANG, 3);
+      const right = half(Math.PI + 0.012, TAU - 0.012, toneHex(SPANG, -0.04, 0.01), 12);
       buildBowl(g, left, 22, 16);
       buildBowl(g, right, 22, 16);
       // the ridge: a gilt strip with a standing spine, riveted through both halves
       const s0 = -0.8;
       const s1 = 0.9;
-      const GILT = col(PAL.gilt);
-      const GILT_B = col(PAL.giltBright);
+      const GILT = col(SPANG_G);
+      const GILT_B = col(SPANG_GB);
       const GILT_D = col(PAL.brassDark);
       const flange: V3[] = [];
       for (let i = 0; i <= 18; i++) flange.push(crownArc(dome, lerp(s0, s1, i / 18), 0.0005).p);
-      g.ribbon(flange, (t) => crownArc(dome, lerp(s0, s1, t), 0).n, 0.05, 0.005, { color: PAL.gilt, topColor: PAL.giltBright, materialType: MAT_BRONZE, plumMask: 0.12, samples: 36, crown: 0.1 });
+      g.ribbon(flange, (t) => crownArc(dome, lerp(s0, s1, t), 0).n, 0.05, 0.005, { color: SPANG_G, topColor: SPANG_GB, materialType: MAT_BRONZE, plumMask: 0.12, samples: 36, crown: 0.1 });
       const spineH = (t: number): number => 0.01 + 0.016 * Math.pow(Math.sin(Math.PI * clamp(t, 0, 1)), 0.5);
       g.blade({
-        color: PAL.gilt,
+        color: SPANG_G,
         materialType: MAT_BRONZE,
         segs: 20,
         section: "flat",
@@ -746,12 +764,12 @@ export const ITEMS: ItemSet = {
       });
       for (let k = 0; k < 7; k++) {
         const q = crownArc(dome, lerp(s0 + 0.08, s1 - 0.08, k / 6), 0.005);
-        for (const sx of [-1, 1] as const) g.rivet([sx * 0.018, q.p[1], q.p[2]], [sx * 0.2, q.n[1], q.n[2]], 0.0052, { color: PAL.tinBright, materialType: MAT_METAL, plumMask: 0.1 });
+        for (const sx of [-1, 1] as const) g.rivet([sx * 0.018, q.p[1], q.p[2]], [sx * 0.2, q.n[1], q.n[2]], 0.0052, { color: PAL.steelBright, materialType: MAT_METAL, plumMask: 0.1 });
       }
       // the nasal: a gilt T riveted to the brow, its bar down the nose
       const browTop = crownArc(dome, s0 + 0.03, 0.006).p;
       g.blade({
-        color: PAL.gilt,
+        color: SPANG_G,
         materialType: MAT_BRONZE,
         segs: 8,
         section: "flat",
@@ -762,7 +780,7 @@ export const ITEMS: ItemSet = {
         edgeBevel: 0.9,
         paint: (t, w) => GILT.clone().lerp(GILT_B, (1 - Math.abs(w)) * 0.5).lerp(GILT_D, smoothstep(0.75, 1, t) * 0.3),
       });
-      for (const sx of [-1, 1] as const) g.rivet([sx * 0.032, lerp(browTop[1], c - 0.05, 0.26), domeR(dome, c + 0.05) + 0.012], [0, 0, 1], 0.0052, { color: PAL.tinBright, materialType: MAT_METAL, plumMask: 0.1 });
+      for (const sx of [-1, 1] as const) g.rivet([sx * 0.032, lerp(browTop[1], c - 0.05, 0.26), domeR(dome, c + 0.05) + 0.012], [0, 0, 1], 0.0052, { color: PAL.steelBright, materialType: MAT_METAL, plumMask: 0.1 });
       // the lining is sewn in through a row of holes round the rim: its leather edge shows, and the thread
       rimBinding(g, left, 0.14, Math.PI - 0.03, PAL.leather, PAL.leatherLight, 0.0032, MAT_LEATHER);
       rimBinding(g, right, Math.PI + 0.03, TAU - 0.14, PAL.leatherDark, PAL.leather, 0.0032, MAT_LEATHER);
@@ -779,10 +797,10 @@ export const ITEMS: ItemSet = {
         const r = HR + 0.024 + 0.05 * Math.pow(v, 1.6);
         return out.set(r * Math.sin(th), y, r * Math.cos(th));
       };
-      const TIN = col(PAL.tin);
-      const TIN_B = col(PAL.tinBright);
+      const TIN = col(SPANG);
+      const TIN_B = col(PAL.steelBright);
       g.patch(20, 8, ng, {
-        color: g.tone(PAL.tin, 0.03),
+        color: g.tone(SPANG, 0.03),
         materialType: MAT_METAL,
         thickness: 0.008,
         innerColor: PAL.leatherDark,
@@ -808,8 +826,8 @@ export const ITEMS: ItemSet = {
         rear: (v) => 1.5 - 0.3 * (1 - smoothstep(0, 0.55, v)) - 0.12 * Math.exp(-Math.pow((v - 0.8) / 0.14, 2)),
         yBot: c - 0.142,
         yTop: c + 0.0,
-        color: toneHex(PAL.tin, -0.02),
-        bright: PAL.tinBright,
+        color: toneHex(SPANG, -0.02),
+        bright: PAL.steelBright,
         mat: MAT_METAL,
         hang: "leather",
         edged: PAL.leather,
@@ -943,12 +961,13 @@ export const ITEMS: ItemSet = {
           0.0055 * Math.exp(-(cx * cx + cy * cy) / 0.00013)
         );
       };
-      const BRZ = col(PAL.bronze);
-      const BRZ_B = col(PAL.bronzeBright);
+      const BRZ = col(mixHex(PAL.bronze, PAL.bronzeDark, 0.25));
+      const BRZ_B = col(mixHex(PAL.bronzeBright, PAL.bronze, 0.3));
       const BRZ_D = col(PAL.bronzeDark);
+      const VERD = col(VERDIGRIS);
       g.patch(
-        40,
-        40,
+        46,
+        46,
         (u, v, out) => {
           const [mx, my] = [lerp(-half, half, u), lerp(-half, half, v)];
           plate(mx, my, emboss(mx, my), out);
@@ -968,7 +987,9 @@ export const ITEMS: ItemSet = {
             const e = emboss(mx, my);
             return BRZ.clone()
               .lerp(BRZ_B, clamp(e * 110, 0, 0.75) + vnoise(mx * 14, my * 14, 4) * 0.15)
-              .lerp(BRZ_D, clamp(0.4 - e * 120, 0, 0.4) + smoothstep(0.55, 0.9, vnoise(mx * 22 + 3, my * 22, 8)) * 0.3 + smoothstep(-0.02, -0.108, my) * 0.2);
+              .lerp(BRZ_D, clamp(0.4 - e * 120, 0, 0.4) + smoothstep(0.55, 0.9, vnoise(mx * 22 + 3, my * 22, 8)) * 0.3 + smoothstep(-0.02, -0.108, my) * 0.2)
+              // verdigris in the ground of the pattern and at the rim
+              .lerp(VERD, smoothstep(0.62, 0.68, vnoise(mx * 26 + 7, my * 26, 41)) * clamp(0.45 - e * 120, 0, 0.45) * 1.5);
           },
           crease: (u, v) => {
             const [mx, my] = [lerp(-half, half, u), lerp(-half, half, v)];
@@ -1159,9 +1180,10 @@ export const ITEMS: ItemSet = {
       const phiMax = (v: number): number => 1.72 * Math.pow(Math.sin(Math.PI * clamp(v * 0.86 + 0.07, 0, 1)), 0.2);
       // the plate's radius: close on the arm, then leaning out from the shoulder to a rolled lip
       const plateR = (y: number): number => armR + 0.012 + 0.012 * smoothstep(0.27, 0.36, y) + 0.06 * Math.pow(clamp((y - 0.36) / 0.14, 0, 1), 2.1);
-      const BRZ = col(PAL.bronze);
-      const BRZ_B = col(PAL.bronzeBright);
+      const BRZ = col(mixHex(PAL.bronze, PAL.bronzeDark, 0.3));
+      const BRZ_B = col(mixHex(PAL.bronzeBright, PAL.bronze, 0.4));
       const BRZ_D = col(PAL.bronzeDark);
+      const VERD = col(VERDIGRIS);
       // the trident and the medallion ring, beaten up from behind
       const emboss = (x: number, y: number): number => {
         const ring = 0.004 * Math.exp(-Math.pow((Math.hypot(x, y - 0.355) - 0.07) / 0.006, 2));
@@ -1193,7 +1215,9 @@ export const ITEMS: ItemSet = {
             // the flare is rubbed bright where it has turned blows; the arm part is dull with handling
             return BRZ.clone()
               .lerp(BRZ_B, clamp(e * 130, 0, 0.7) + smoothstep(0.3, 0.5, y) * 0.3 + vnoise(th * 5, y * 12, 4) * 0.18)
-              .lerp(BRZ_D, smoothstep(0.55, 0.9, vnoise(th * 7 + 3, y * 18, 9)) * 0.3 + (1 - smoothstep(0, 0.1, y)) * 0.3);
+              .lerp(BRZ_D, smoothstep(0.55, 0.9, vnoise(th * 7 + 3, y * 18, 9)) * 0.3 + (1 - smoothstep(0, 0.1, y)) * 0.3)
+              // verdigris in the hollow of the flare and along the foot, in patches with an edge
+              .lerp(VERD, smoothstep(0.6, 0.66, vnoise(th * 9 + 5, y * 24, 31)) * Math.max(1 - smoothstep(0.02, 0.2, y), smoothstep(0.38, 0.47, y) * 0.6) * 0.7);
           },
           crease: (u, v) => {
             const y = lerp(0.006, top, v);

@@ -26,7 +26,6 @@ import {
   toneHex,
   turned,
   vnoise,
-  wicker,
   type GearSculptor,
   type ItemSet,
   type V3,
@@ -41,9 +40,6 @@ const LUNA_VEIN = "#8c959b";
 const LUNA_FRESH = "#ebe9e2"; // a fresh break
 const QUARRY_EARTH = "#a8946c";
 const RUST = "#8a6244";
-const OSIER = "#8c7147";
-const OSIER_DARK = "#6a5334";
-const OSIER_LIGHT = "#a98d5c";
 const SAPWOOD = "#c5a878";
 const WEATHERED = "#8f8371"; // oak gone silver where the sun and rain reach it
 const FLEECE = "#e4d9be";
@@ -558,7 +554,7 @@ function nail(g: GearSculptor, tip: V3, dir: V3, len: number, shank: number, hea
   const b = new THREE.Vector3().crossVectors(d, a);
   const w = a.clone().multiplyScalar(Math.cos(roll)).addScaledVector(b, Math.sin(roll));
   const t = new THREE.Vector3().crossVectors(d, w);
-  const tone = g.tone(PAL.iron, 0.05);
+  const tone = g.tone(toneHex(PAL.iron, -0.14), 0.04);
   const SCALE = col(PAL.ironDark);
   const BASE = col(tone);
   g.blade({
@@ -575,7 +571,7 @@ function nail(g: GearSculptor, tip: V3, dir: V3, len: number, shank: number, hea
     halfThick: (s) => shank * (0.1 + 0.9 * Math.pow(s, 0.75)),
     edgeBevel: 0.75,
     // forge scale left dark along the flats, rust gathering under the head
-    paint: (s, ww) => BASE.clone().lerp(SCALE, (1 - Math.abs(ww)) * 0.45 + 0.25 * vnoise(s * 9, roll * 5, 3)),
+    paint: (s, ww) => BASE.clone().lerp(SCALE, (1 - Math.abs(ww)) * 0.5 + 0.25 * vnoise(s * 9, roll * 5, 3)).lerp(col("#4e372c"), 0.6 * smoothstep(0.72, 0.98, s)),
     creaseAlong: (s) => -0.55 * smoothstep(0.86, 1, s),
   });
   // the head: spread under the hammer, then four blows to a low point, never quite on the shank's line
@@ -601,7 +597,7 @@ function nail(g: GearSculptor, tip: V3, dir: V3, len: number, shank: number, hea
     plumMask: 0.15,
     bevel: 0.6,
     bevelBoost: 1.3,
-    faceColor: (fi) => (fi % 2 === 1 ? toneHex(PAL.steel, ((fi * 37) % 9) * 0.012 - 0.05) : toneHex(PAL.ironDark, 0.02)),
+    faceColor: (fi) => (fi % 2 === 1 ? toneHex("#4e372c", ((fi * 37) % 9) * 0.012 - 0.04) : toneHex(PAL.ironDark, 0.0)),
   });
 }
 
@@ -868,11 +864,11 @@ export const MATERIALS: ItemSet = {
         color: STONE,
         materialType: MAT_EARTH,
         segs: 24,
-        rows: 22,
+        rows: 14,
         wobble: 0.004,
         plumMask: 0.2,
         // travertine's own pitting, and dust left in the hollows behind the leaves
-        paint: (v, th, y) => S.clone().lerp(D, 0.25 + 0.4 * smoothstep(0.45, 0.8, ringNoise(th, 9, y * 40, 2)) + 0.25 * (1 - smoothstep(0.1, 0.3, v))),
+        paint: (v, th, y) => S.clone().lerp(D, clamp(0.45 + 0.35 * smoothstep(0.45, 0.8, ringNoise(th, 9, y * 40, 2)) + 0.3 * (1 - smoothstep(0.1, 0.3, v)), 0, 0.92)).lerp(col("#4a3d2e"), 0.7 * smoothstep(0.76, 0.86, ringNoise(th, 34, y * 120, 6)) + 0.5 * smoothstep(0.8, 0.9, ringNoise(th, 6, y * 150, 3))),
         crease: (v) => -0.35 * (1 - smoothstep(0.2, 0.75, v)),
       });
 
@@ -899,39 +895,38 @@ export const MATERIALS: ItemSet = {
               rho = bellR(y0 + H) + off + 0.012 + curl * (1 - Math.cos(a));
               y = y0 + H + curl * Math.sin(a);
             }
-            const flute = 0.0075 * Math.cos(TAU * s) * (1 - 0.6 * smoothstep(0.78, 1, v));
+            const flute = 0.012 * Math.cos(TAU * s) * (1 - 0.6 * smoothstep(0.78, 1, v)) + 0.006 * Math.exp(-Math.pow(s / 0.18, 2));
             const th = th0 + (s * halfW * WIDTH[Math.round(v * 12)]) / rho;
             out.set(Math.sin(th) * (rho + flute), y, Math.cos(th) * (rho + flute));
           },
           {
             color: tone,
             materialType: MAT_EARTH,
-            thickness: 0.01,
+            thickness: 0.016,
             innerColor: DARK,
             plumMask: 0.2,
             paint: (u, v) => {
               const valley = (1 - Math.cos(TAU * (u * 2 - 1))) / 2;
               return C.clone()
-                .lerp(D, valley * 0.6 * (1 - 0.5 * smoothstep(0.75, 1, v)))
-                .lerp(L, Math.pow(1 - valley, 3) * 0.5)
-                .multiplyScalar(0.88 + 0.12 * v);
+                .lerp(D, valley * 0.85 * (1 - 0.4 * smoothstep(0.75, 1, v)))
+                .lerp(L, Math.pow(1 - valley, 3) * 0.7 + 0.5 * Math.exp(-Math.pow((u * 2 - 1) / 0.12, 2)))
+                .multiplyScalar(0.85 + 0.15 * v);
             },
             crease: (u, v) => -0.6 * ((1 - Math.cos(TAU * (u * 2 - 1))) / 2) * (1 - smoothstep(0.75, 1, v)),
           }
         );
       };
       for (let k = 0; k < 8; k++) {
-        acanthus((k / 8) * TAU + Math.PI / 8, 0.034, 0.2, 0.05, 0.004, 0.026);
+        acanthus((k / 8) * TAU + Math.PI / 8, 0.034, 0.2, 0.058, 0.004, 0.026);
       }
       for (let k = 0; k < 8; k++) {
-        acanthus((k / 8) * TAU, 0.032, 0.108, 0.05, 0.013, 0.022);
+        acanthus((k / 8) * TAU, 0.032, 0.108, 0.058, 0.013, 0.022);
       }
 
       // a scroll: a flat band that climbs out of the leaves and winds in on itself
       const scroll = (o: { origin: (a: number, b: number) => V3; across: V3; path: (t: number) => XY; halfW: (t: number) => number; halfT: (t: number) => number; segs: number }): void => {
         const tone = g.tone(STONE, 0.03);
         const C = col(tone);
-        const L = col(toneHex(tone, 0.07));
         g.blade({
           color: tone,
           materialType: MAT_EARTH,
@@ -952,7 +947,7 @@ export const MATERIALS: ItemSet = {
           halfWidth: o.halfW,
           halfThick: o.halfT,
           edgeBevel: 0.7,
-          paint: (t, w) => C.clone().lerp(L, Math.pow(Math.abs(w), 2) * 0.6).lerp(D, (1 - Math.abs(w)) * 0.35),
+          paint: (t, w) => C.clone().lerp(col(toneHex(STONE, 0.14)), Math.pow(Math.abs(w), 2) * 0.8).lerp(D, (1 - Math.abs(w)) * 0.55),
           creaseAlong: (t) => -0.25 * smoothstep(0.4, 0, t),
         });
       };
@@ -1036,15 +1031,15 @@ export const MATERIALS: ItemSet = {
         const phi = angDiff(th, Math.round(th / (Math.PI / 2)) * (Math.PI / 2));
         return Math.min((A / Math.cos(phi)) * (1 - 0.16 * Math.pow(Math.cos(2 * phi), 2)), DC / Math.cos(Math.PI / 4 - Math.abs(phi)));
       };
-      const sideSteps = [-45, -39.6, -33, -22, -11, 0, 11, 22, 33, 39.6];
+      const chipAt = (th: number): number => Math.max(smoothstep(0.3, 0.05, Math.abs(angDiff(th, Math.PI / 4))), smoothstep(0.3, 0.05, Math.abs(angDiff(th, (5 * Math.PI) / 4))) * 0.8);
+      const sideSteps = [-45, -39.6, -30, -15, 0, 15, 30, 39.6];
       const ths: number[] = [];
       for (let k = 0; k < 4; k++) for (const dgr of sideSteps) ths.push((k * Math.PI) / 2 + (dgr * Math.PI) / 180);
       const PROFILE: readonly XY[] = [
         [0.84, 0.362],
         [0.9, 0.366],
         [0.9, 0.384],
-        [0.915, 0.39],
-        [0.97, 0.404],
+        [0.95, 0.398],
         [1, 0.41],
         [1, 0.432],
         [0.985, 0.438],
@@ -1056,12 +1051,15 @@ export const MATERIALS: ItemSet = {
         (u, v, out) => {
           const th = ths[Math.round(u * ths.length) % ths.length];
           const [k, y] = PROFILE[Math.round(v * (PROFILE.length - 1))];
-          const r = plan(th) * k;
-          out.set(Math.sin(th) * r, y, Math.cos(th) * r);
+          // two corners of the abacus are knocked off: the arris broken back and down
+          const chip = chipAt(th) * smoothstep(0.38, 0.43, y);
+          const r = plan(th) * k * (1 - 0.13 * chip);
+          out.set(Math.sin(th) * r, y - 0.014 * chip, Math.cos(th) * r);
         },
         {
           color: STONE,
           materialType: MAT_EARTH,
+          thickness: 0.008,
           closeU: true,
           plumMask: 0.2,
           paint: (u, v, p) => AB.clone().lerp(D, (v < 0.55 ? 0.3 : 0) + 0.25 * noise3(p.x * 20, p.y * 20, p.z * 20, 4)),
@@ -1075,10 +1073,11 @@ export const MATERIALS: ItemSet = {
         3,
         (u, v, out) => {
           const th = ths[Math.round(u * ths.length) % ths.length];
-          const r = plan(th) * 0.985 * v;
-          out.set(Math.sin(th) * r, 0.438 + 0.002 * (1 - v), Math.cos(th) * r);
+          const chip = chipAt(th) * v * v;
+          const r = plan(th) * 0.985 * v * (1 - 0.13 * chip);
+          out.set(Math.sin(th) * r, 0.438 + 0.002 * (1 - v) - 0.014 * chip, Math.cos(th) * r);
         },
-        { color: STONE, materialType: MAT_EARTH, closeU: true, plumMask: 0.15, paint: (_u, v, p) => AB.clone().lerp(D, 0.2 + 0.35 * noise3(p.x * 26, 0, p.z * 26, 6) * v), bevel: (_u, v) => 0.12 + 0.4 * smoothstep(0.7, 1, v) }
+        { color: STONE, materialType: MAT_EARTH, closeU: true, flip: true, plumMask: 0.15, paint: (_u, v, p) => AB.clone().lerp(D, 0.2 + 0.35 * noise3(p.x * 26, 0, p.z * 26, 6) * v), bevel: (_u, v) => 0.12 + 0.4 * smoothstep(0.7, 1, v) }
       );
       g.slab(0.05, 0.004, 0.05, { color: "#4a443c", materialType: MAT_EARTH, pos: [0, 0.4395, 0], plumMask: 0.1 });
       // the flower in the middle of each side
@@ -1137,7 +1136,9 @@ export const MATERIALS: ItemSet = {
             const edge = i === 0 || i === XS.length - 1 ? 0.003 : 0;
             const end = v < 0.01 || v > 0.99 ? 0.002 : 0;
             const x = XS[i] * taper;
-            return [x, T + FH * RISE[i] * cut * notch + sag - end, x, edge + sag * 0.5, lerp(-LEN / 2, LEN / 2, v)];
+            // the eaves tile has lost a corner to frost: the near flange breaks away short and low
+            const chip = seed === 3 && i <= 3 && v > 0.9 ? (1 - i / 4) * smoothstep(0.9, 1, v) : 0;
+            return [x, T + FH * RISE[i] * cut * notch + sag - end - chip * 0.02, x, edge + sag * 0.5, lerp(-LEN / 2, LEN / 2, v) - chip * 0.045];
           },
           color: hex,
           materialType: MAT_EARTH,
@@ -1147,6 +1148,13 @@ export const MATERIALS: ItemSet = {
             // a firing cloud across the pan, the flange tops rubbed pale, the lapped end dusty
             const c = C.clone().lerp(DEEP, 0.7 * vnoise(p.x * 9 + seed, p.z * 7, seed + 2));
             c.lerp(PALE, top ? RISE[i] * 0.55 + 0.35 * smoothstep(0.6, 0.9, vnoise(p.x * 30, p.z * 30, seed + 5)) : 0.1);
+            // soot and lichen where the eaves tile stays damp, lime mortar dabbed along the flanges
+            if (seed === 3) {
+              const low = smoothstep(0.72, 0.98, v) * (0.35 + 0.65 * smoothstep(0.35, 0.65, vnoise(p.x * 18, p.z * 6, 41)));
+              c.lerp(col("#3f3530"), 0.8 * low);
+              if (top) c.lerp(col("#8d9072"), 0.5 * smoothstep(0.55, 0.68, vnoise(p.x * 45 + 3, p.z * 45, 17)) * smoothstep(0.25, 0.8, v));
+            }
+            if (top && (i === 1 || i === 2 || i === 11 || i === 12)) c.lerp(col("#b9ab93"), 0.65 * smoothstep(0.5, 0.7, vnoise(p.x * 60, p.z * 25, seed + 9)));
             return c.multiplyScalar(1 + 0.05 * Math.sin(p.x * 260 + seed));
           },
           crease: (i, _v, top) => (top && (i === 4 || i === 9) ? -0.45 : 0),
@@ -1181,9 +1189,10 @@ export const MATERIALS: ItemSet = {
           bevel: (i, _v, top) => (top ? 0.35 * Math.pow(Math.sin((Math.PI * i) / (N - 1)), 6) : 0),
         });
       };
-      const CLAY_A = toneHex(ITEM_PAL.terracotta, 0.03, 0, -0.06);
-      const CLAY_B = toneHex(ITEM_PAL.terracottaLight, -0.02, 0, -0.05);
-      const CLAY_C = toneHex(ITEM_PAL.terracotta, -0.03, -0.005, -0.08);
+      // three kiln-loads: a deep brick red, a buff, and an in-between ochre-brown
+      const CLAY_A = "#85574a";
+      const CLAY_B = "#a07c64";
+      const CLAY_C = "#6d4c40";
       tegula(0, 0, CLAY_A, 3);
       tegula(LEN - LAP, T + 0.001, CLAY_B, 8);
       imbrex(0.004, 0.001, CLAY_B, 5);
@@ -1352,7 +1361,7 @@ export const MATERIALS: ItemSet = {
       for (const z0 of [-0.105, 0.11]) {
         for (const dz of [0, 0.019]) {
           const loop = hug(outline, RR * 0.85, 0.02).map(([x, y], i): V3 => [x, y, z0 + dz + 0.004 * Math.sin(i * 1.3 + z0 * 20)]);
-          rope(g, loop, RR, { color: PAL.hemp, strands: 3, across: 2, closed: true, lay: 3, rowsPerTurn: 7, dirt: (_t, p) => 0.5 * (1 - smoothstep(0.03, 0.09, p.y)) });
+          rope(g, loop, RR, { color: toneHex(PAL.hemp, -0.08), strands: 3, across: 2, closed: true, lay: 3, rowsPerTurn: 7, dirt: (_t, p) => 0.5 * (1 - smoothstep(0.03, 0.09, p.y)) });
         }
         knot(g, [-0.03, BEAR + 0.217 + RR * 2.2, z0 + 0.01], 0.014, PAL.hemp, MAT_HAIR, [
           [
@@ -1373,27 +1382,23 @@ export const MATERIALS: ItemSet = {
   iron_nails_bundle: {
     view: { yaw: -0.5, pitch: 0.42 },
     build: (g) => {
-      const LEN = 0.42;
-      const SHANK = 0.0125;
-      const HEAD = 0.026;
+      const LEN = 0.4;
+      const SHANK = 0.02;
+      const HEAD = 0.044;
       // the sheaf lies along X, heads to +X and propped on a loose nail
       const TILT = 0.2;
       const base: V3 = [-0.2, 0.012, 0];
       const axis = new THREE.Vector3(Math.cos(TILT), Math.sin(TILT), 0);
       const up = new THREE.Vector3(-Math.sin(TILT), Math.cos(TILT), 0);
       const side = new THREE.Vector3(0, 0, 1);
-      const rowsOf = [
-        [-0.5, 0.5],
-        [-1, 0, 1],
-        [-0.5, 0.5],
-      ];
+      const rowsOf = [[-0.5, 0.5], [0]];
       let k = 0;
       rowsOf.forEach((row, ri) => {
         for (const cx of row) {
           const cyy = ri * 0.866 + 0.55;
           // close at the points, spread at the heads, and no two heads quite level
-          const tipS = 0.0185;
-          const headS = 0.036;
+          const tipS = 0.03;
+          const headS = 0.062;
           const stagger = ((k * 37) % 5) * 0.012 - 0.02;
           const tip: V3 = [base[0] + axis.x * stagger + up.x * cyy * tipS + side.x * cx * tipS, base[1] + axis.y * stagger + up.y * cyy * tipS, base[2] + cx * tipS];
           const headP = new THREE.Vector3(base[0], base[1], base[2]).addScaledVector(axis, LEN + stagger).addScaledVector(up, cyy * headS).addScaledVector(side, cx * headS);
@@ -1404,10 +1409,10 @@ export const MATERIALS: ItemSet = {
       });
       // rawhide bindings round the sheaf, shrunk on wet
       for (const [s, rad] of [
-        [0.3, 0.036],
-        [0.62, 0.046],
+        [0.3, 0.052],
+        [0.62, 0.07],
       ] as const) {
-        const c = new THREE.Vector3(base[0], base[1], base[2]).addScaledVector(axis, LEN * s).addScaledVector(up, 1.41 * lerp(0.0185, 0.036, s));
+        const c = new THREE.Vector3(base[0], base[1], base[2]).addScaledVector(axis, LEN * s).addScaledVector(up, 1.0 * lerp(0.03, 0.062, s));
         for (const off of [-0.008, 0.008]) {
           const loop: V3[] = [];
           for (let i = 0; i < 10; i++) {
@@ -1415,9 +1420,9 @@ export const MATERIALS: ItemSet = {
             const r = rad * (1 + 0.06 * Math.cos(a * 6));
             loop.push([c.x + axis.x * off + up.x * Math.cos(a) * r, c.y + axis.y * off + up.y * Math.cos(a) * r, c.z + Math.sin(a) * r]);
           }
-          rope(g, loop, 0.0062, { color: PAL.rawhide, strands: 2, across: 3, closed: true, lay: 2.6, mat: MAT_LEATHER, bite: 0.6 });
+          rope(g, loop, 0.0105, { color: "#6f4a34", strands: 2, across: 3, closed: true, lay: 2.6, mat: MAT_LEATHER, bite: 0.6 });
         }
-        knot(g, [c.x + up.x * rad * 1.1, c.y + up.y * rad * 1.1, c.z + 0.012], 0.011, PAL.rawhide, MAT_LEATHER, [
+        knot(g, [c.x + up.x * rad * 1.1, c.y + up.y * rad * 1.1, c.z + 0.012], 0.017, "#6f4a34", MAT_LEATHER, [
           [
             [c.x + 0.02, c.y + rad * 1.25, c.z + 0.04],
             [c.x + 0.03, c.y + rad * 0.7, c.z + 0.068],
@@ -1435,84 +1440,115 @@ export const MATERIALS: ItemSet = {
     },
   },
 
-  // Oak charcoal for the forges, in the tall wicker pannier the burners carry it down in: heaped lumps
-  // with the grey bloom of a clean burn, their ends cracked from the heart, coal dust in the weave.
+  // Oak charcoal for the forges in the burners' coarse jute sack: slumped and open, the mouth rolled down
+  // in a cuff and corded, the side seam stitched, coal dust ground into the weave, lumps heaped in the
+  // mouth and a few that spilled at its foot.
   charcoal_sack: {
     view: { yaw: 0.5, pitch: 0.36 },
     build: (g) => {
-      const RIM_Y = 0.36;
-      const RIM_R = 0.168;
-      const w = wicker(26, 17, 0.0065, [OSIER, OSIER_DARK, OSIER_LIGHT, OSIER]);
+      const JUTE = "#988262";
+      const JUTE_D = "#7a6544";
+      const JUTE_L = "#bea980";
       const DUST = col(COAL);
+      const BODY: readonly XY[] = [
+        [0, 0.0],
+        [0.1, 0.004],
+        [0.165, 0.035],
+        [0.2, 0.13],
+        [0.19, 0.25],
+        [0.165, 0.335],
+        [0.15, 0.38],
+      ];
+      const bodyR = (y: number): number => {
+        for (let i = 0; i < BODY.length - 1; i++) if (y <= BODY[i + 1][1]) return lerp(BODY[i][0], BODY[i + 1][0], clamp((y - BODY[i][1]) / (BODY[i + 1][1] - BODY[i][1] || 1), 0, 1));
+        return BODY[BODY.length - 1][0];
+      };
+      const WARP = 24;
+      const CUFF_Y = 0.38;
+      turned(g, BODY, {
+        color: JUTE,
+        materialType: MAT_HAIR,
+        segs: 72,
+        rows: 34,
+        wobble: 0.035,
+        plumMask: 0.25,
+        // coarse sacking: raised warp threads up the bag and weft threads across it
+        relief: (v, th) => (v > 0.04 ? 0.0075 * (Math.max(0, Math.sin(th * WARP)) * 0.8 + Math.max(0, Math.sin(v * 110)) * 0.7) + 0.02 * Math.cos(th - 0.8) * Math.sin(Math.PI * v) : 0),
+        paint: (v, th, y) => {
+          const c = col(JUTE).lerp(col(JUTE_D), 0.7 * (Math.sin(th * WARP) > 0.2 ? 0 : 1) * (0.5 + 0.5 * Math.sin(v * 110)));
+          c.lerp(col(JUTE_L), 0.35 * smoothstep(0.45, 0.7, ringNoise(th, 3, y * 6, 5)));
+          // coal dust: dense at the foot and under the mouth, in patches between
+          const dust = 0.15 + 0.6 * (1 - smoothstep(0.03, 0.14, y)) + 0.5 * smoothstep(0.3, 0.37, y) + 0.6 * smoothstep(0.55, 0.75, ringNoise(th, 2, y * 6, 9));
+          return c.lerp(DUST, clamp(dust, 0, 0.8));
+        },
+        crease: (v) => (v < 0.06 ? -0.4 : 0),
+      });
+      // the mouth rolled down over the sack's own shoulder
       turned(
         g,
         [
-          [0, 0.006],
-          [0.088, 0.006],
-          [0.1, 0.018],
-          [0.112, 0.1],
-          [0.136, 0.22],
-          [0.16, 0.33],
-          [RIM_R, RIM_Y],
+          [0.15, CUFF_Y - 0.01],
+          [0.17, CUFF_Y + 0.004],
+          [0.188, CUFF_Y + 0.026],
+          [0.178, CUFF_Y + 0.052],
+          [0.156, CUFF_Y + 0.048],
         ],
-        {
-          color: OSIER,
-          materialType: MAT_ORGANIC,
-          segs: 52,
-          rows: 34,
-          wobble: 0.012,
-          plumMask: 0.3,
-          relief: (v, th) => (v > 0.06 ? w.relief(v, th) : 0),
-          // coal dust has sifted through the weave: black toward the rim, and where the load rubs the belly
-          paint: (v, th, y) => w.paint(v, th).lerp(DUST, clamp(0.55 * smoothstep(0.55, 1, v) + 0.3 * smoothstep(0.5, 0.8, ringNoise(th, 3, y * 9, 4)), 0, 0.8)),
-        }
+        { color: JUTE, materialType: MAT_HAIR, segs: 48, rows: 8, wobble: 0.02, thickness: 0.01, innerColor: JUTE_D, plumMask: 0.25, relief: (_v, th) => 0.003 * Math.max(0, Math.sin(th * 18)), paint: (v, th, y) => col(JUTE_L).lerp(DUST, 0.45 * smoothstep(0.5, 0.9, ringNoise(th, 4, y * 20, 2)) + 0.3 * (1 - v)) }
       );
-      // the border and the foot: rods twisted together, as a basket-maker finishes a rim
-      for (const [y, r, rr] of [
-        [RIM_Y + 0.004, RIM_R + 0.002, 0.0125],
-        [0.014, 0.1, 0.0095],
-      ] as const) {
-        const loop: V3[] = [];
-        for (let i = 0; i < 16; i++) {
-          const a = (i / 16) * TAU;
-          loop.push([Math.sin(a) * r, y, Math.cos(a) * r]);
-        }
-        rope(g, loop, rr, { color: OSIER_DARK, strands: 2, across: 3, closed: true, lay: 2.4, rowsPerTurn: 8, mat: MAT_ORGANIC, bite: 0.7, dirt: () => (y > 0.1 ? 0.35 : 0), dirtColor: COAL });
+      // the cord that ties the roll: wound once, knotted at the front, tails hanging
+      const loop: V3[] = [];
+      for (let i = 0; i <= 20; i++) {
+        const a = (i / 20) * TAU;
+        loop.push([Math.sin(a) * (bodyR(CUFF_Y - 0.012) + 0.007), CUFF_Y - 0.012, Math.cos(a) * (bodyR(CUFF_Y - 0.012) + 0.007)]);
       }
-      // two lugs of twisted withy to lash it to the pack saddle
-      for (const sx of [-1, 1] as const) {
-        const lug: V3[] = [];
-        for (let i = 0; i <= 8; i++) {
-          const a = Math.PI * (i / 8);
-          lug.push([sx * (RIM_R + 0.006 + Math.sin(a) * 0.012), RIM_Y - 0.03 + Math.sin(a) * 0.075, Math.cos(a) * 0.05]);
-        }
-        rope(g, lug, 0.0085, { color: OSIER, strands: 2, across: 3, lay: 2.6, mat: MAT_ORGANIC, bite: 0.7 });
-        for (const sz of [-1, 1] as const) g.ring([sx * (RIM_R - 0.002), RIM_Y - 0.03, sz * 0.05], [sz * 0.3, 0.2, 1], 0.014, 0.0045, { color: OSIER_LIGHT, materialType: MAT_ORGANIC, plumMask: 0.3, sides: 5, segs: 8 });
+      rope(g, loop, 0.0085, { color: "#6a5334", strands: 2, across: 3, lay: 2.4, rowsPerTurn: 8, mat: MAT_HAIR, bite: 0.7 });
+      knot(g, [0, CUFF_Y - 0.012, bodyR(CUFF_Y - 0.012) + 0.012], 0.014, "#6a5334", MAT_HAIR, [
+        [
+          [0.012, CUFF_Y - 0.04, bodyR(CUFF_Y - 0.04) + 0.02],
+          [0.03, CUFF_Y - 0.085, bodyR(CUFF_Y - 0.085) + 0.025],
+        ],
+        [
+          [-0.014, CUFF_Y - 0.03, bodyR(CUFF_Y - 0.03) + 0.02],
+          [-0.026, CUFF_Y - 0.07, bodyR(CUFF_Y - 0.07) + 0.03],
+        ],
+      ]);
+      // the side seam, a dark waxed thread with its stitches
+      const SA = 2.2;
+      const seam: V3[] = [];
+      for (let i = 0; i <= 12; i++) {
+        const y = 0.04 + (i / 12) * 0.28;
+        seam.push([Math.sin(SA) * (bodyR(y) + 0.004), y, Math.cos(SA) * (bodyR(y) + 0.004)]);
       }
-      // the load: a bed of small stuff, then the lumps
+      g.cord(seam, 0.0045, { color: "#3a2f22", materialType: MAT_HAIR, segs: 24, sides: 5, plumMask: 0.2 });
+      for (let i = 0; i < 10; i++) {
+        const y = 0.05 + i * 0.03;
+        g.slab(0.026, 0.004, 0.005, { color: "#3a2f22", materialType: MAT_HAIR, pos: [Math.sin(SA) * (bodyR(y) + 0.006), y, Math.cos(SA) * (bodyR(y) + 0.006)], rot: [0, SA + Math.PI / 2, 0.5], plumMask: 0.2 });
+      }
+      // the load: a bed of small stuff, then the lumps heaped out of the mouth
+      const TOP = CUFF_Y + 0.045;
       turned(
         g,
         [
-          [RIM_R - 0.006, RIM_Y - 0.012],
-          [0.13, RIM_Y + 0.022],
-          [0.07, RIM_Y + 0.05],
-          [0, RIM_Y + 0.058],
+          [0.15, TOP - 0.03],
+          [0.13, TOP + 0.01],
+          [0.08, TOP + 0.06],
+          [0, TOP + 0.08],
         ],
         { color: COAL, materialType: MAT_EARTH, segs: 22, rows: 6, wobble: 0.05, plumMask: 0.15, relief: (v, th) => 0.012 * (ringNoise(th, 6, v * 5, 3) - 0.5), paint: (v, th) => col(COAL).lerp(col(COAL_BLOOM), 0.7 * smoothstep(0.4, 0.8, ringNoise(th, 8, v * 6, 7))) }
       );
-      const N = 17;
+      const N = 22;
       for (let i = 0; i < N; i++) {
         const a = i * 2.4 + 0.4;
-        const rho = RIM_R * 0.84 * Math.sqrt((i + 0.4) / N);
-        const y = RIM_Y + 0.012 + 0.075 * (1 - Math.pow(rho / RIM_R, 2)) + 0.012 * g.rnd();
+        const rho = 0.15 * 0.9 * Math.sqrt((i + 0.4) / N);
+        const y = TOP + 0.02 + 0.1 * (1 - Math.pow(rho / 0.16, 2)) + 0.012 * g.rnd();
         const lean = 0.5 * (g.rnd() - 0.3);
         const b = a + 1.2 + g.rnd() * 1.6;
-        coal(g, [Math.sin(a) * rho, y, Math.cos(a) * rho], [Math.sin(b), lean, Math.cos(b)], 0.075 + 0.045 * g.rnd(), 0.027 + 0.014 * g.rnd(), i + 1);
+        coal(g, [Math.sin(a) * rho, y, Math.cos(a) * rho], [Math.sin(b), lean, Math.cos(b)], 0.085 + 0.045 * g.rnd(), 0.032 + 0.014 * g.rnd(), i + 1);
       }
-      // three that rolled off, and a fourth standing on end to show its heart
-      coal(g, [-0.19, 0.03, 0.12], [0.8, 0.05, 0.5], 0.1, 0.034, 31);
-      coal(g, [-0.11, 0.026, 0.2], [0.3, 0.0, -0.9], 0.07, 0.03, 32);
-      coal(g, [0.07, 0.024, 0.2], [0.9, 0.1, 0.2], 0.085, 0.027, 33);
+      // three that spilled at its foot
+      coal(g, [-0.2, 0.04, 0.2], [0.8, 0.05, 0.5], 0.1, 0.034, 31);
+      coal(g, [-0.02, 0.036, 0.3], [0.3, 0.0, -0.9], 0.07, 0.03, 32);
+      coal(g, [0.17, 0.034, 0.25], [0.9, 0.1, 0.2], 0.085, 0.027, 33);
     },
   },
 
@@ -1659,7 +1695,7 @@ export const MATERIALS: ItemSet = {
           const v = new THREE.Vector3(lerp(-0.2, 0.2, t), 0, 0).applyEuler(lean);
           const wv = new THREE.Vector3(0, 1, 0).applyEuler(lean);
           const tv = new THREE.Vector3(0, 0, 1).applyEuler(lean);
-          return { c: [v.x - 0.165, v.y + 0.17, v.z + 0.14], w: [wv.x, wv.y, wv.z], th: [tv.x, tv.y, tv.z] };
+          return { c: [v.x - 0.165, v.y + 0.19, v.z + 0.14], w: [wv.x, wv.y, wv.z], th: [tv.x, tv.y, tv.z] };
         },
         halfWidth: (t) => 0.024 - 0.005 * Math.sin(Math.PI * clamp((t - 0.1) / 0.8, 0, 1)) - (t > 0.86 ? 0.008 : 0),
         halfThick: () => 0.006,
@@ -1686,13 +1722,13 @@ export const MATERIALS: ItemSet = {
       const E = 3.6;
       const XC = 0.105;
       const RR = 0.0085;
-      const BITE = 0.024;
+      const BITE = 0.032;
       const CREAM = col(FLEECE);
       const SHADE = col(FLEECE_SHADE);
       const GREASE = col(LANOLIN);
       const GREY = col(ITEM_PAL.woolGrey);
       const groove = (x: number, z: number): number => Math.max(Math.exp(-Math.pow((Math.abs(x) - XC) / 0.022, 2)), Math.exp(-Math.pow(z / 0.022, 2)));
-      const locks = (x: number, y: number, z: number): number => noise3(x * 21, y * 21, z * 21, 4);
+      const locks = (x: number, y: number, z: number): number => noise3(x * 30, y * 30, z * 30, 4);
       const o = new THREE.Vector3();
       cubed(
         g,
@@ -1706,7 +1742,7 @@ export const MATERIALS: ItemSet = {
           o.set((Math.sign(x) * Math.pow(Math.abs(x / A), E - 1)) / A, (Math.sign(y) * Math.pow(Math.abs(y / B), E - 1)) / B, (Math.sign(z) * Math.pow(Math.abs(z / C), E - 1)) / C);
           o.multiplyScalar(1 / (o.length() || 1));
           const gr = groove(x, z);
-          const push = -BITE * gr + (1 - gr) * (0.016 * (locks(x, y, z) - 0.35) + 0.007 * (noise3(x * 52, y * 52, z * 52, 9) - 0.5));
+          const push = -BITE * gr + (1 - gr) * (0.03 * (locks(x, y, z) - 0.35) + 0.01 * (noise3(x * 52, y * 52, z * 52, 9) - 0.5));
           out.set(x + o.x * push, Math.max(y + o.y * push, -B * 0.9), z + o.z * push);
         },
         {
@@ -1718,12 +1754,15 @@ export const MATERIALS: ItemSet = {
           paint: (_q, p) => {
             const l = locks(p.x, p.y, p.z);
             const gr = groove(p.x, p.z);
-            const c = CREAM.clone().lerp(SHADE, clamp(0.9 - l * 1.6, 0, 0.75));
+            const c = CREAM.clone().lerp(col("#a8966f"), clamp(0.95 - l * 1.7, 0, 0.8));
+            // each lock darkens toward its weathered tip
+            c.lerp(col("#8c7a58"), 0.65 * smoothstep(0.62, 0.82, l));
+            // the underside is yellow with lanolin
+            c.lerp(GREASE, 0.85 * (1 - smoothstep(-B * 0.9, -B * 0.1, p.y)));
             // grease yellows the staple in slow patches; the weathered tips are grey; the ground side is soiled
             c.lerp(GREASE, 0.55 * smoothstep(0.42, 0.7, noise3(p.x * 6, p.y * 6, p.z * 6, 2)));
             c.lerp(GREY, 0.45 * smoothstep(0.55, 0.8, noise3(p.x * 34, p.y * 34, p.z * 34, 11)) * smoothstep(0.45, 0.75, l));
-            c.lerp(GREY, 0.5 * (1 - smoothstep(-B * 0.9, -B * 0.3, p.y)));
-            return c.lerp(SHADE, gr * 0.5);
+            return c.lerp(col("#8c7a58"), gr * 0.6);
           },
           crease: (_q, p) => -0.5 * groove(p.x, p.z) - 0.35 * smoothstep(0.42, 0.2, locks(p.x, p.y, p.z)),
           bevel: (_q, p) => 0.1 + 0.5 * smoothstep(0.55, 0.8, locks(p.x, p.y, p.z)),
@@ -1739,7 +1778,7 @@ export const MATERIALS: ItemSet = {
           const k = (r - BITE * 0.9 + RR * 0.6) / r;
           loop.push([sx * XC, Math.max(cy + Math.sin(a) * r * k, RR * 0.6), Math.cos(a) * r * k]);
         }
-        rope(g, loop, RR, { color: PAL.hemp, strands: 3, across: 2, closed: true, lay: 3, rowsPerTurn: 7, dirt: (_t, p) => 0.4 * (1 - smoothstep(0.02, 0.08, p.y)) });
+        rope(g, loop, RR, { color: toneHex(PAL.hemp, -0.08), strands: 3, across: 2, closed: true, lay: 3, rowsPerTurn: 7, dirt: (_t, p) => 0.4 * (1 - smoothstep(0.02, 0.08, p.y)) });
       }
       // one the long way, over the other two
       const long: V3[] = [];
@@ -1787,8 +1826,8 @@ export const MATERIALS: ItemSet = {
     view: { yaw: 0.6, pitch: 0.56 },
     build: (g) => {
       const TH = 0.011;
-      const GRAIN = col(PAL.leatherLight);
-      const GRAIN_D = col(PAL.leather);
+      const GRAIN = col(toneHex(PAL.leather, 0.02));
+      const GRAIN_D = col(PAL.leatherDark);
       const GRAIN_L = col(toneHex(PAL.rawhide, -0.02));
       // the outline of a hide: a barrel of a body, four legs, a neck (+X) and the root of the tail
       const edge = (phi: number): number => {
@@ -1796,7 +1835,7 @@ export const MATERIALS: ItemSet = {
         const s = Math.sin(phi);
         const body = Math.pow(Math.pow(Math.abs(c / 0.235), 2.6) + Math.pow(Math.abs(s / 0.165), 2.6), -1 / 2.6);
         const lobe = (at: number, wd: number): number => Math.exp(-Math.pow(angDiff(phi, at) / wd, 2));
-        return body + 0.07 * (lobe(0.66, 0.17) + lobe(-0.66, 0.17) + lobe(Math.PI - 0.6, 0.16) + lobe(Math.PI + 0.6, 0.16)) + 0.04 * lobe(0, 0.3) + 0.022 * lobe(Math.PI, 0.12) + 0.006 * Math.sin(phi * 9 + 1);
+        return body + 0.1 * (lobe(0.66, 0.17) + lobe(-0.66, 0.17) + lobe(Math.PI - 0.6, 0.16) + lobe(Math.PI + 0.6, 0.16)) + 0.04 * lobe(0, 0.3) + 0.022 * lobe(Math.PI, 0.12) + 0.006 * Math.sin(phi * 9 + 1) + 0.016 * (vnoise(phi * 5, 2.2, 4) - 0.5) - 0.025 * lobe(1.5, 0.07) - 0.022 * lobe(-2.2, 0.06);
       };
       const NU = 56;
       g.patch(
@@ -1872,15 +1911,15 @@ export const MATERIALS: ItemSet = {
           };
           const x0 = sx * o.len * 0.27;
           const ax = new THREE.Vector3(1, 0, 0).applyEuler(e);
-          g.ring(at(x0, 0, 0), [ax.x, ax.y, ax.z], o.rOut + 0.003, 0.0052, { color: g.tone(PAL.leatherDark, 0.04), materialType: MAT_LEATHER, plumMask: 0.25, sides: 6, segs: 22 });
-          knot(g, at(x0, o.rOut + 0.006, 0.012), 0.009, PAL.leatherDark, MAT_LEATHER, [
+          g.ring(at(x0, 0, 0), [ax.x, ax.y, ax.z], o.rOut + 0.003, 0.0095, { color: g.tone(PAL.leatherDark, 0.04), materialType: MAT_LEATHER, plumMask: 0.25, sides: 6, segs: 22 });
+          knot(g, at(x0, o.rOut + 0.008, 0.012), 0.015, PAL.leatherDark, MAT_LEATHER, [
             [at(x0 + 0.018, o.rOut + 0.012, 0.035), at(x0 + 0.026, o.rOut - 0.012, 0.06)],
             [at(x0 - 0.016, o.rOut + 0.014, 0.03), at(x0 - 0.03, o.rOut - 0.006, 0.052)],
           ]);
         }
       };
-      rollOf({ pos: [-0.01, TH + 0.078, -0.055], yaw: 0.03, len: 0.37, rIn: 0.02, rOut: 0.075, turns: 2.75, tone: SUEDE, seed: 2 });
-      rollOf({ pos: [0.02, TH + 0.058, 0.072], yaw: -0.09, len: 0.31, rIn: 0.016, rOut: 0.056, turns: 2.5, tone: toneHex(SUEDE, -0.05, -0.008), seed: 7 });
+      rollOf({ pos: [-0.01, TH + 0.078, -0.055], yaw: 0.03, len: 0.37, rIn: 0.02, rOut: 0.075, turns: 2.75, tone: toneHex(SUEDE, 0.1, 0, 0.02), seed: 2 });
+      rollOf({ pos: [0.02, TH + 0.058, 0.072], yaw: -0.09, len: 0.31, rIn: 0.016, rOut: 0.056, turns: 2.5, tone: toneHex(SUEDE, 0.05, -0.004, 0.02), seed: 7 });
     },
   },
 
@@ -1909,6 +1948,7 @@ export const MATERIALS: ItemSet = {
       // the working end, thrown over the coil and down to the quay
       const rEnd = R1 - 1.5 * STEP + STEP * 1.2 * 0.72;
       pts.push([0.075, Y2 + 0.004, rEnd + 0.012], [0.135, Y2 - 0.004, rEnd + 0.05], [0.17, RR * 1.9, rEnd + 0.105], [0.182, RR * 1.05, rEnd + 0.15], [0.18, RR, rEnd + 0.185]);
+      for (const p of pts) p[1] += 0.018; // lift the whole coil so the strands' lay never dips under the table
       const TAR = "#5d4a33";
       const ends = rope(g, pts, RR, {
         color: PAL.hemp,
@@ -1943,14 +1983,14 @@ export const MATERIALS: ItemSet = {
     build: (g) => {
       const Y = 0.021;
       const BX = -0.165;
-      const metal = (amount = 0.03): PartColorSpec => ({ color: g.tone(PAL.brass, amount), topColor: PAL.brassBright, bottomColor: PAL.brassDark, materialType: MAT_BRONZE, plumMask: 0.2, bevelBoost: 1.3 });
+      const metal = (amount = 0.03): PartColorSpec => ({ color: g.tone(PAL.bronzeDark, amount), topColor: PAL.bronze, bottomColor: "#4a3b28", materialType: MAT_BRONZE, plumMask: 0.2, bevelBoost: 1.8 });
       // the bow: a stout ring, a bead at its crown
       g.ring([BX, Y, 0], [0, 1, 0], 0.062, 0.0165, { ...metal(), sides: 8, segs: 28, bottomCreaseAO: 0.3 });
       orb(g, [BX - 0.08, Y, 0], [0.016, 0.015, 0.016], { ...metal(), nu: 8, nv: 6 });
       // neck and shank, turned in one: two collars, a reel between them, the pin drilled for the lock's post
-      const B = col(PAL.brass);
-      const BB = col(PAL.brassBright);
-      const BD = col(PAL.bronzeDark);
+      const B = col(PAL.bronzeDark);
+      const BB = col(PAL.bronze);
+      const BD = col("#4a3b28");
       turned(
         g,
         [
@@ -1967,7 +2007,7 @@ export const MATERIALS: ItemSet = {
           [0.0105, 0.298],
         ],
         {
-          color: PAL.brass,
+          color: PAL.bronzeDark,
           materialType: MAT_BRONZE,
           segs: 14,
           rows: 30,

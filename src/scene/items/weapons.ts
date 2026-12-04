@@ -11,6 +11,7 @@ import {
   clamp,
   col,
   GearSculptor,
+  mixHex,
   ITEM_REST_Y,
   lerp,
   MAT_BRONZE,
@@ -50,11 +51,28 @@ const C = {
   vine: "#7a5a40",
   vineDark: "#4c3626",
   vineLight: "#a07e5c",
-  /** cornel, the javelin wood: redder than ash */
-  cornel: "#a8744a",
+  /** cornel, the javelin wood: a dark red-brown, close and hard */
+  cornel: "#80523f",
+  cornelDark: "#4f3128",
+  cornelLight: "#a37661",
+  /** seasoned ash and oak as they come out under the grade: quiet greyed browns, never orange */
+  ashQ: "#9d835f",
+  ashQDark: "#765e43",
+  ashQLight: "#bda580",
+  oakQ: "#765a42",
+  oakQDark: "#4f3b2b",
+  oakQLight: "#98795a",
+  /** hide tanned and handled: dull umber rather than the palette's orange-leaning browns */
+  hideQ: "#6a4b36",
+  hideQLight: "#8a6a50",
+  hideQDark: "#41301f",
+  /** raw hide, pale and dry, dulled from the palette's */
+  rawQ: "#9a8368",
+  /** bronze that has lain in the ground: green in the crevices */
+  patina: "#6c7b5e",
   /** a grip of bone stained with madder */
-  stained: "#7c3a2f",
-  stainedLight: "#96503f",
+  stained: "#6e3a30",
+  stainedLight: "#86493b",
   stainedDark: "#562822",
   /** very pale seasoned ash */
   paleAsh: "#cdab7f",
@@ -79,22 +97,25 @@ class PoseBuilder extends BoneGeometryBuilder {
   private readonly turn = new THREE.Quaternion();
   private readonly move = new THREE.Vector3();
 
-  constructor(rot: V3, pos: V3) {
+  private readonly k: number;
+
+  constructor(rot: V3, pos: V3, k = 1) {
     super(ITEM_REST_Y);
+    this.k = k;
     this.turn.setFromEuler(new THREE.Euler(rot[0], rot[1], rot[2], "XYZ"));
     this.move.set(pos[0], pos[1], pos[2]);
   }
 
   override addGeometry(src: THREE.BufferGeometry, spec: PartColorSpec): void {
     // a rigid pose composes with a part's own move, turn and scale: only the first two change
-    const p = new THREE.Vector3(spec.pos?.[0] ?? 0, spec.pos?.[1] ?? 0, spec.pos?.[2] ?? 0).applyQuaternion(this.turn).add(this.move);
+    const p = new THREE.Vector3(spec.pos?.[0] ?? 0, spec.pos?.[1] ?? 0, spec.pos?.[2] ?? 0).multiplyScalar(this.k).applyQuaternion(this.turn).add(this.move);
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(spec.rot?.[0] ?? 0, spec.rot?.[1] ?? 0, spec.rot?.[2] ?? 0, "XYZ")).premultiply(this.turn);
     const e = new THREE.Euler().setFromQuaternion(q, "XYZ");
-    const m = new THREE.Matrix4().compose(p, q, new THREE.Vector3(spec.scale?.[0] ?? 1, spec.scale?.[1] ?? 1, spec.scale?.[2] ?? 1));
+    const m = new THREE.Matrix4().compose(p, q, new THREE.Vector3((spec.scale?.[0] ?? 1) * this.k, (spec.scale?.[1] ?? 1) * this.k, (spec.scale?.[2] ?? 1) * this.k));
     const pos = src.getAttribute("position");
     const v = new THREE.Vector3();
     for (let i = 0; i < pos.count; i++) this.box.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(m));
-    this.held.push({ geo: src, spec: { ...spec, pos: [p.x, p.y, p.z], rot: [e.x, e.y, e.z] } });
+    this.held.push({ geo: src, spec: { ...spec, pos: [p.x, p.y, p.z], rot: [e.x, e.y, e.z], scale: [(spec.scale?.[0] ?? 1) * this.k, (spec.scale?.[1] ?? 1) * this.k, (spec.scale?.[2] ?? 1) * this.k] } });
   }
 
   flush(target: BoneGeometryBuilder, offset: V3): void {
@@ -110,8 +131,8 @@ class PoseBuilder extends BoneGeometryBuilder {
  * Build a piece in its own upright space and add it leant (or turned any way). With `settle` (the
  * default) the whole is then set down: lowest point on the table, centred on the origin.
  */
-function posed(g: GearSculptor, build: (w: GearSculptor) => void, o: { rot?: V3; pos?: V3; settle?: boolean } = {}): void {
-  const pb = new PoseBuilder(o.rot ?? [0, 0, -LEAN], o.pos ?? [0, 0, 0]);
+function posed(g: GearSculptor, build: (w: GearSculptor) => void, o: { rot?: V3; pos?: V3; settle?: boolean; scale?: number } = {}): void {
+  const pb = new PoseBuilder(o.rot ?? [0, 0, -LEAN], o.pos ?? [0, 0, 0], o.scale ?? 1);
   build(new GearSculptor(pb, 1 + Math.floor(g.rnd() * 99991)));
   const b = pb.box;
   pb.flush(g.b, (o.settle ?? true) ? [-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2] : [0, 0, 0]);
@@ -253,8 +274,9 @@ interface HaftSpec {
 }
 
 /**
- * A hand-shaved shaft along +Y: never a ruled cylinder, its grain painted in long streaks down its length
- * (the material's own grain runs along an axis the lean has turned away from), pale where a hand rides.
+ * A hand-shaved shaft along +Y: never a ruled cylinder. Nine facets left by the drawknife, each its own
+ * tone, the grain in long streaks down its length, a few pale cut scars and dark knots, rubbed pale where
+ * a hand rides.
  */
 function haft(w: GearSculptor, y0: number, y1: number, r: number, o: HaftSpec): void {
   const n = Math.max(5, Math.round((y1 - y0) / 0.06));
@@ -265,24 +287,68 @@ function haft(w: GearSculptor, y0: number, y1: number, r: number, o: HaftSpec): 
   }
   prof.push([0, y1]);
   const B = col(o.color);
-  const D = col(o.dark ?? toneHex(o.color, -0.1));
-  const L = col(o.light ?? toneHex(o.color, 0.08));
+  const D = col(o.dark ?? toneHex(o.color, -0.12));
+  const L = col(o.light ?? toneHex(o.color, 0.1));
+  const FACETS = 9;
+  // two or three knots where a side shoot was shaved off, and a few scars the drawknife left
+  const knots: [number, number][] = [];
+  for (let k = 0; k < 3; k++) knots.push([vnoise(k * 3.7, o.seed, 2) * TAU, lerp(y0, y1, 0.15 + 0.7 * vnoise(k * 1.9, o.seed + 3, 4))]);
+  const knotAt = (th: number, y: number): number => {
+    let s = 0;
+    for (const [a, ky] of knots) {
+      const d = Math.atan2(Math.sin(th - a), Math.cos(th - a));
+      s += Math.exp(-(d * d) / 0.05 - Math.pow((y - ky) / 0.012, 2));
+    }
+    return s;
+  };
+  const rAtY = (y: number): number => lerp(r, o.r1 ?? r, clamp((y - y0) / Math.max(1e-4, y1 - y0), 0, 1));
   turned(w, prof, {
     color: o.color,
     materialType: MAT_WOOD_Z,
-    segs: o.segs ?? 12,
+    segs: o.segs ?? FACETS,
     rows: (n + 2) * 3,
     wobble: 0.018,
     plumMask: 0.12,
     brushStrength: 0.6,
+    relief: (_v, th) => 0.0011 * knotAt(th, lerp(y0, y1, _v)),
     paint: (_v, th, y) => {
+      // each facet of the shaft is its own stripe of grain: a tone of its own, drifting slowly along it
+      const nf = o.segs ?? FACETS;
+      const f = Math.round((th / TAU) * nf) % nf;
+      const ft = vnoise(f * 7.3 + 0.5, o.seed, 1) - 0.5;
       const c = B.clone();
-      c.lerp(D, smoothstep(0.35, 0.8, ringNoise(th, 1.7, y * 4, o.seed)) * 0.62);
-      c.lerp(L, smoothstep(0.5, 0.9, ringNoise(th, 3.6, y * 9, o.seed + 7)) * 0.55);
-      for (const [a, b] of o.polish ?? []) c.lerp(L, 0.45 * smoothstep(a - 0.02, a + 0.02, y) * (1 - smoothstep(b - 0.02, b + 0.02, y)));
+      c.lerp(D, clamp(0.4 + ft * 1.5 + (vnoise(f * 3.1, y * 11, o.seed + 2) - 0.5) * 0.9, 0, 1) * 0.8);
+      c.lerp(L, smoothstep(0.55, 0.9, ringNoise(th, 3.6, y * 9, o.seed + 7)) * 0.55 + clamp(-ft * 1.2, 0, 0.4));
+      // a scar: a short pale cut across the grain
+      c.lerp(L, 0.5 * smoothstep(0.86, 0.93, ringNoise(th, 6, y * 70, o.seed + 13)));
+      c.lerp(D, Math.min(1, knotAt(th, y)) * 0.8);
+      for (const [a, b] of o.polish ?? []) c.lerp(L, 0.5 * smoothstep(a - 0.02, a + 0.02, y) * (1 - smoothstep(b - 0.02, b + 0.02, y)));
       return c;
     },
-  });
+    });
+  // built, not painted: two checks the seasoning split along the grain, and a pair of shaved-off knots
+  // with their pale cut faces, all on the side toward the viewer where they can be seen
+  const span = y1 - y0;
+  for (let k = 0; k < 2; k++) {
+    const a = (vnoise(k * 5.3 + 1, o.seed, 8) - 0.5) * 1.5 + (k ? 0.5 : -0.4);
+    const yc = y0 + span * (0.22 + 0.5 * vnoise(k * 2.1 + 4, o.seed + 1, 3));
+    const len = Math.min(0.1, span * 0.2);
+    const pts: V3[] = [];
+    for (let i = 0; i <= 5; i++) {
+      const yy = yc + (i / 5 - 0.5) * len;
+      const aa = a + 0.05 * Math.sin(i * 1.7 + k + o.seed);
+      const rr = rAtY(yy) + 0.0003;
+      pts.push([Math.sin(aa) * rr, yy, Math.cos(aa) * rr]);
+    }
+    w.cord(pts, (t) => 0.0008 * Math.sin(Math.PI * clamp(t * 0.9 + 0.05, 0, 1)) + 0.0002, { color: toneHex(o.dark ?? o.color, -0.06), materialType: MAT_WOOD_Z, segs: 10, sides: 4, plumMask: 0.1 });
+  }
+  for (let k = 0; k < 2; k++) {
+    const a = (k ? 0.75 : -0.6) + (vnoise(k * 3.3, o.seed, 6) - 0.5) * 0.4;
+    const yk = y0 + span * (k ? 0.64 : 0.31);
+    const rr = rAtY(yk);
+    const kr = Math.max(0.0035, rr * 0.27);
+    w.blob([Math.sin(a) * rr, yk, Math.cos(a) * rr], [kr * 1.15, kr * 1.5, kr * 0.5], { color: o.dark ?? toneHex(o.color, -0.08), topColor: o.light ?? toneHex(o.color, 0.1), materialType: MAT_WOOD_Z, rot: [0, a, 0], segs: 7, plumMask: 0.1 });
+  }
 }
 
 /** A whipped binding round a shaft, turn by turn: hide, rawhide, cord or sinew. */
@@ -330,25 +396,35 @@ function tail(w: GearSculptor, from: V3, hang: V3, len: number, r: number, spec:
 const STEEL = col(PAL.steel);
 const STEEL_BRIGHT = col(PAL.steelBright);
 const IRON_DARK = col(PAL.ironDark);
-const BRONZE = col(PAL.bronze);
-const BRONZE_BRIGHT = col(PAL.bronzeBright);
-const BRONZE_DARK = col(PAL.bronzeDark);
+const BRONZE = col("#8b7549");
+const BRONZE_BRIGHT = col("#b39d68");
+const BRONZE_DARK = col("#5d4a31");
 
 /**
- * Forged steel: dark scale by the socket or guard, hammer facets left under the grinding on the flats,
- * ground bright toward the edges and the point.
+ * Forged steel as it comes off the grindstone: a cool mid grey on the flats with the hammer's facets and
+ * pits left in it, the bevels ground bright to a clean line at the edge, the end by the guard or socket
+ * dark with scale and tempered to a straw-brown that cools to blue, the point polished.
  */
 function steelPaint(seed: number, scaleTo = 0.12): (t: number, w: number) => THREE.Color {
+  const FLAT = col("#69737d");
+  const EDGE = col("#bcc4ca");
+  const STRAW = col("#8a7a62");
   return (t, w) => {
-    const c = STEEL.clone().lerp(STEEL_BRIGHT, smoothstep(0.35, 1, Math.abs(w)) * 0.62 + smoothstep(0.75, 1, t) * 0.25);
-    c.multiplyScalar(0.93 + 0.14 * vnoise(t * 12, w * 1.4 + 4, seed));
-    return c.lerp(IRON_DARK, (1 - smoothstep(0, scaleTo, t)) * 0.5);
+    const a = Math.abs(w);
+    // flats cool, bevels bright; the step between them is steep so the facet reads as a ground face
+    const c = FLAT.clone().lerp(EDGE, smoothstep(0.5, 0.98, a) * 0.95 + smoothstep(0.78, 1, t) * 0.12);
+    // hammer facets and pits, large and low on the flats
+    c.multiplyScalar(0.9 + 0.2 * vnoise(t * 14, w * 1.6 + 4, seed) + 0.06 * (vnoise(t * 3, w * 7 + 1, seed + 5) - 0.5));
+    c.lerp(IRON_DARK, smoothstep(0.84, 0.92, vnoise(t * 26, w * 4 + 9, seed + 7)) * 0.4 * (1 - a));
+    // the tempering colours: straw near the heavy end, then blue-grey, then bright
+    c.lerp(STRAW, (1 - smoothstep(0.02, scaleTo * 2.4, t)) * 0.45 * (1 - a * 0.6));
+    return c.lerp(IRON_DARK, (1 - smoothstep(0, scaleTo, t)) * 0.55);
   };
 }
 
 /** Iron fittings share one spec: forged grey, edges rubbed bright, dark underneath. */
 const IRON_FIT = { color: PAL.iron, topColor: PAL.ironBright, bottomColor: PAL.ironDark, materialType: MAT_METAL, bevelBoost: 1.3, plumMask: 0.1 } as const;
-const BRONZE_FIT = { color: PAL.bronze, topColor: PAL.bronzeBright, bottomColor: PAL.bronzeDark, materialType: MAT_BRONZE, bevelBoost: 1.3, plumMask: 0.1 } as const;
+const BRONZE_FIT = { color: "#8b7549", topColor: "#b39d68", bottomColor: "#5d4a31", materialType: MAT_BRONZE, bevelBoost: 1.3, plumMask: 0.1 } as const;
 const BRASS_FIT = { color: PAL.brass, topColor: PAL.brassBright, bottomColor: PAL.brassDark, materialType: MAT_BRONZE, bevelBoost: 1.4, plumMask: 0.1 } as const;
 
 /** A forged socket along +Y: a cone of iron drawn down onto the shaft, its mouth thickened, pinned through. */
@@ -508,7 +584,8 @@ function caltrop(g: GearSculptor, x: number, z: number, s: number, yaw: number, 
   const dirs: V3[] = [[0, 1, 0]];
   for (let i = 0; i < 3; i++) dirs.push([k * Math.cos(yaw + (i * TAU) / 3), -1 / 3, k * Math.sin(yaw + (i * TAU) / 3)]);
   const DARK = col(toneHex(PAL.ironDark, -0.04));
-  const MID = col(g.tone(PAL.iron, 0.04));
+  const MID = col(g.tone("#59616a", 0.05));
+  const RUST = col("#5f4636");
   dirs.forEach((d, i) => {
     const D = new THREE.Vector3(d[0], d[1], d[2]);
     const W = new THREE.Vector3(d[1], d[2], d[0]);
@@ -519,45 +596,56 @@ function caltrop(g: GearSculptor, x: number, z: number, s: number, yaw: number, 
     g.blade({
       color: PAL.iron,
       materialType: MAT_METAL,
-      segs: 9,
-      section: "diamond",
+      segs: 14,
+      section: "lozenge",
       plumMask: 0.1,
-      edgeBevel: 0.55,
+      edgeBevel: 0.9,
       brushStrength: 0.5,
       frame: (t) => {
         const a = t * twist;
         const ca = Math.cos(a);
         const sa = Math.sin(a);
-        const bend = 0.006 * Math.sin(t * Math.PI) * (vnoise(i * 1.7, seed * 2.3, 3) - 0.5);
+        const bend = 0.006 * Math.sin(t * Math.PI) * (vnoise(i * 1.7, seed * 2.3, 3) - 0.5) * (s / 0.15);
         return {
           c: [x + d[0] * s * t + W.x * bend, cy + d[1] * s * t + W.y * bend, z + d[2] * s * t + W.z * bend],
           w: [W.x * ca + TH.x * sa, W.y * ca + TH.y * sa, W.z * ca + TH.z * sa],
           th: [TH.x * ca - W.x * sa, TH.y * ca - W.y * sa, TH.z * ca - W.z * sa],
         };
       },
-      halfWidth: (t) => Math.max(0.0009, s * 0.125 * ppow(1 - t, 0.72) * (1 + 0.12 * (vnoise(t * 6, i + seed, 9) - 0.5))),
-      halfThick: (t) => Math.max(0.0009, s * 0.125 * ppow(1 - t, 0.72) * (1 + 0.12 * (vnoise(t * 6 + 3, i + seed, 4) - 0.5))),
-      bevelAlong: (t) => smoothstep(0.62, 1, t) * 0.8,
-      creaseAlong: (t) => -(1 - smoothstep(0, 0.22, t)) * 0.7,
-      paint: (t) => DARK.clone().lerp(MID, smoothstep(0.08, 0.45, t)).lerp(STEEL_BRIGHT, smoothstep(0.6, 1, t) * 0.75),
+      // each spike drawn square then ground to a point: a thick shank, hammer-flat steps, a long fine tip
+      halfWidth: (t) => Math.max(0.0009, s * 0.125 * ppow(1 - t, 0.78) * (1 + 0.1 * Math.sign(Math.sin(t * 17 + i))) * (1 + 0.1 * (vnoise(t * 6, i + seed, 9) - 0.5))),
+      halfThick: (t) => Math.max(0.0009, s * 0.115 * ppow(1 - t, 0.78) * (1 + 0.1 * Math.sign(Math.sin(t * 17 + i + 2))) * (1 + 0.1 * (vnoise(t * 6 + 3, i + seed, 4) - 0.5))),
+      bevelAlong: (t) => smoothstep(0.72, 1, t) * 0.9,
+      creaseAlong: (t) => -(1 - smoothstep(0, 0.2, t)) * 0.8,
+      paint: (t, w) => {
+        const flat = Math.floor(t * 8.5) % 2 ? 1 : 0;
+        const c = DARK.clone().lerp(MID, smoothstep(0.04, 0.3, t));
+        // hammer flats: every other step a shade lighter on the face, bright on the ridges
+        c.multiplyScalar(0.9 + 0.14 * flat + 0.16 * Math.abs(w));
+        // rust sits in the crotch where the spikes meet, with a crisp edge, and creeps a little out each spike
+        const reach = 0.2 + 0.1 * vnoise(i * 2.3, seed, 7);
+        c.lerp(RUST, (1 - smoothstep(reach - 0.012, reach, t)) * 0.78);
+        // the sharpened point: ground bright from a clean line
+        return c.lerp(STEEL_BRIGHT, smoothstep(0.76, 0.8, t) * (0.65 + 0.3 * Math.abs(w)));
+      },
     });
   });
   // the weld: a knot of iron where the two bent bars were hammered into one, scale and rust in its folds
-  g.blob([x, cy, z], [s * 0.17, s * 0.16, s * 0.17], { color: toneHex(PAL.ironDark, -0.02), topColor: PAL.iron, bottomColor: PAL.blackened, materialType: MAT_METAL, segs: 8, plumMask: 0.1, bottomCreaseAO: 0.6, creaseSunMask: -0.35 });
+  g.blob([x, cy, z], [s * 0.17, s * 0.16, s * 0.17], { color: "#5a4a42", topColor: PAL.iron, bottomColor: PAL.blackened, materialType: MAT_METAL, segs: 8, plumMask: 0.1, bottomCreaseAO: 0.6, creaseSunMask: -0.35 });
 }
 
 /** One bolt for the scorpio along +Y from its tail at y = 0: a four-sided iron head socketed on a stout ash shaft, three wooden vanes let into slots. */
 function scorpioBolt(w: GearSculptor, seed: number): void {
-  const wood = w.tone(PAL.ash, 0.04);
-  haft(w, 0, 0.375, 0.0175, { color: wood, seed, r1: 0.0195, segs: 12 });
+  const wood = w.tone(C.ashQ, 0.04);
+  haft(w, 0, 0.375, 0.0175, { color: wood, dark: C.ashQDark, light: C.ashQLight, seed, r1: 0.0195, segs: 12 });
   // tail: shaved to a waist where the string's claw takes it, bound with sinew so the slots cannot split it
   whipping(w, 0.008, 0.03, 0.0172, { color: PAL.linenShade, mat: MAT_HAIR, pitch: 0.007, proud: 0.0026 });
   whipping(w, 0.158, 0.182, 0.018, { color: PAL.linenShade, mat: MAT_HAIR, pitch: 0.007, proud: 0.0026 });
   // vanes of thin board, each its own tone, their grain along the bolt
   fletch(w, [0, 0.034, 0], [0, 1, 0], 0.0175, 0.124, 0.074, {
-    color: w.tone(PAL.oak, 0.05),
-    tip: PAL.oakDark,
-    quill: PAL.oakDark,
+    color: w.tone(C.oakQ, 0.05),
+    tip: C.oakQDark,
+    quill: C.oakQDark,
     mat: MAT_WOOD_Z,
     thick: 0.0032,
     shape: (t) => (t < 0.12 ? lerp(0.55, 1, t / 0.12) : t > 0.55 ? lerp(1, 0.08, ppow((t - 0.55) / 0.45, 1.3)) : 1),
@@ -825,11 +913,12 @@ export const ITEMS: ItemSet = {
   // The skirmisher's light javelin: a slim cornel shaft, a small point on a thin iron shank, and the
   // amentum, the knotted throwing thong that spins it off the fingers.
   verutum: {
-    view: ARM,
-    build: (g) =>
-      posed(g, (w) => {
+    view: { yaw: 0, pitch: 0.05 },
+    build: (g) => {
+      const HV = hangOf(0.36);
+      return posed(g, (w) => {
         const R = 0.0135;
-        haft(w, 0, 0.535, R, { color: C.cornel, seed: 11, r1: 0.0125, polish: [[0.2, 0.34]] });
+        haft(w, 0, 0.535, R, { color: C.cornel, dark: C.cornelDark, light: C.cornelLight, seed: 11, r1: 0.0125, polish: [[0.2, 0.34]] });
         butt(w, 0.0, 0.04, R * 0.98);
         // the head: a socket, a thin square shank, a small leaf with a rib
         socket(w, 0.505, 0.6, 0.0138, 0.0078);
@@ -854,26 +943,27 @@ export const ITEMS: ItemSet = {
           { color: PAL.steel, materialType: MAT_METAL, segs: 14, plumMask: 0.1, brushStrength: 0.5, paint: steelPaint(7, 0.16), creaseAlong: (t) => -(1 - smoothstep(0, 0.16, t)) * 0.5 }
         );
         // the amentum: hide whipped round the point of balance, its loop hanging for two fingers
-        whipping(w, 0.252, 0.296, R, { color: PAL.leatherDark, light: PAL.leather, pitch: 0.011, proud: 0.0046 });
+        whipping(w, 0.252, 0.296, R, { color: C.hideQDark, light: C.hideQ, pitch: 0.011, proud: 0.0046 });
         const top: V3 = [R * 0.9, 0.29, 0.006];
         const bot: V3 = [R * 0.9, 0.258, -0.004];
         limb(
           w,
           [
             top,
-            [top[0] + HANG[0] * 0.045 + 0.016, top[1] + HANG[1] * 0.045 + 0.02, 0.01],
-            [top[0] + HANG[0] * 0.105 + 0.012, top[1] + HANG[1] * 0.105 + 0.004, 0.006],
-            [bot[0] + HANG[0] * 0.1 - 0.012, bot[1] + HANG[1] * 0.1 - 0.016, 0.0],
-            [bot[0] + HANG[0] * 0.04 - 0.012, bot[1] + HANG[1] * 0.04 - 0.018, -0.004],
+            [top[0] + HV[0] * 0.045 + 0.016, top[1] + HV[1] * 0.045 + 0.02, 0.01],
+            [top[0] + HV[0] * 0.105 + 0.012, top[1] + HV[1] * 0.105 + 0.004, 0.006],
+            [bot[0] + HV[0] * 0.1 - 0.012, bot[1] + HV[1] * 0.1 - 0.016, 0.0],
+            [bot[0] + HV[0] * 0.04 - 0.012, bot[1] + HV[1] * 0.04 - 0.018, -0.004],
             bot,
           ],
           0.0052,
-          { color: PAL.leather, topColor: PAL.leatherLight, materialType: MAT_LEATHER, sides: 6, flat: 0.62, rows: 30, plumMask: 0.15, bevel: () => 0.55 }
+          { color: C.hideQ, topColor: C.hideQLight, materialType: MAT_LEATHER, sides: 6, flat: 0.62, rows: 30, plumMask: 0.15, bevel: () => 0.55 }
         );
         // the knot that sets the loop's length, and its two cut ends
-        w.blob([R + 0.004, 0.274, 0.008], [0.0085, 0.0095, 0.0075], { color: PAL.leatherDark, topColor: PAL.leather, materialType: MAT_LEATHER, segs: 7, plumMask: 0.15 });
-        tail(w, [R + 0.004, 0.268, 0.012], HANG, 0.04, 0.0034, { color: PAL.leatherDark, materialType: MAT_LEATHER }, -0.5);
-      }),
+        w.blob([R + 0.004, 0.274, 0.008], [0.0085, 0.0095, 0.0075], { color: C.hideQDark, topColor: C.hideQ, materialType: MAT_LEATHER, segs: 7, plumMask: 0.15 });
+        tail(w, [R + 0.004, 0.268, 0.012], HV, 0.04, 0.0034, { color: C.hideQDark, materialType: MAT_LEATHER }, -0.5);
+      }, { rot: [0, 0, -0.36], scale: 0.82 });
+    },
   },
 
   // The late legion's hand dart: a barbed iron head on a shank, a spindle of lead cast round the join of
@@ -885,7 +975,7 @@ export const ITEMS: ItemSet = {
         const LEAD = col(PAL.lead);
         const LEAD_PALE = col(C.leadPale);
         const LEAD_DARK = col(C.leadDark);
-        haft(w, 0, 0.36, 0.0118, { color: PAL.ash, seed: 19, r1: 0.0128, segs: 10, polish: [[0.19, 0.3]] });
+        haft(w, 0, 0.36, 0.0118, { color: C.ashQ, dark: C.ashQDark, light: C.ashQLight, seed: 19, r1: 0.0128, segs: 10, polish: [[0.19, 0.3]] });
         // the nock end, swollen so the fingers do not slip, and the sinew that binds the flights
         turned(
           w,
@@ -896,7 +986,7 @@ export const ITEMS: ItemSet = {
             [0.0125, 0.016],
             [0.0118, 0.02],
           ],
-          { color: PAL.oak, topColor: PAL.ash, materialType: MAT_WOOD_Z, segs: 10, rows: 8, wobble: 0.02, plumMask: 0.12 }
+          { color: C.oakQ, topColor: C.ashQ, materialType: MAT_WOOD_Z, segs: 10, rows: 8, wobble: 0.02, plumMask: 0.12 }
         );
         fletch(w, [0, 0.03, 0], [0, 1, 0], 0.012, 0.128, 0.07, {
           color: C.goose,
@@ -974,78 +1064,77 @@ export const ITEMS: ItemSet = {
       }),
   },
 
-  // The slinger's funda: a plaited wool cradle, a cord to each end (one finishing in the finger loop, the
-  // other in the release knot), laid in a ring round three almond bullets of cast lead.
+  // The slinger's funda: a plaited wool pouch in which a lead glans sits, a cord from each end of it (one
+  // finishing in the finger loop, the other in the release knot), and three more glandes heaped beside it.
   funda: {
-    view: { yaw: 0.0, pitch: 0.72 },
+    view: { yaw: 0.0, pitch: 0.68 },
     build: (g) => {
       const WOOL = col(PAL.wool);
       const WOOL_SHADE = col(PAL.linenDark);
       const RED = col(PAL.madder);
       const BLUE = col(PAL.woad);
-      // the cradle: a diamond of plaited wool, cupped, its two halves parted by a slit so a bullet seats in it
+      // the pouch: a long diamond of plaited wool, cupped deep so a bullet seats in it, its edges bound
       const cx = 0;
-      const cz = -0.085;
-      const half = 0.118;
-      const wide = (a: number): number => 0.007 + 0.05 * ppow(1 - Math.abs(a), 0.85);
+      const cz = -0.06;
+      const half = 0.145;
+      const wide = (a: number): number => 0.01 + 0.088 * ppow(1 - Math.abs(a), 0.78);
       const cradle = (a: number, b: number, out: THREE.Vector3): void => {
         const wd = wide(a);
-        out.set(cx + a * half, 0.0075 + 0.022 * b * b * (wd / 0.057) + 0.004 * Math.abs(a), cz + b * wd - 0.012 * a * a);
+        out.set(cx + a * half, 0.008 + 0.05 * b * b * ppow(wd / 0.098, 0.9) + 0.006 * Math.abs(a), cz + b * wd - 0.014 * a * a);
       };
       g.patch(
-        32,
-        12,
+        36,
+        14,
         (u, v, out) => cradle(u * 2 - 1, v * 2 - 1, out),
         {
           color: PAL.wool,
           materialType: MAT_TEXTILE,
-          thickness: 0.006,
+          thickness: 0.007,
           innerColor: PAL.linenDark,
+          flip: true,
           plumMask: 0.15,
-          // plaited in chevrons: bands of natural wool, madder and woad meeting along the middle
+          // plaited in bold chevrons: natural wool, madder and woad, a dark seat worn in the middle
           paint: (u, v) => {
             const a = u * 2 - 1;
             const b = v * 2 - 1;
-            const k = Math.floor((Math.abs(a) * 7 + Math.abs(b) * 2.2) % 4);
+            const k = Math.floor((Math.abs(a) * 7.5 + Math.abs(b) * 1.6 + 8) % 4);
             const c = k === 1 ? RED.clone() : k === 3 ? BLUE.clone() : WOOL.clone();
-            c.lerp(WOOL_SHADE, 0.35 * (1 - Math.abs(b)) * (1 - Math.abs(a)));
-            return Math.abs(b) > 0.84 ? c.lerp(WOOL_SHADE, 0.55) : c;
+            c.multiplyScalar(0.9 + 0.2 * vnoise(a * 9, b * 4, 3));
+            c.lerp(WOOL_SHADE, 0.5 * (1 - Math.abs(b)) * (1 - Math.abs(a) * 0.8));
+            return c;
           },
           crease: (_u, v) => -0.35 * (1 - Math.abs(v * 2 - 1)),
           bevel: (u, v) => 0.2 + 0.6 * smoothstep(0.7, 1, Math.abs(v * 2 - 1)) + 0.2 * smoothstep(0.8, 1, Math.abs(u * 2 - 1)),
         }
       );
-      // a bound welt round the cradle's rim
+      // a bound welt round the pouch's rim
       for (const sb of [-1, 1] as const) {
         const rim: V3[] = [];
         const p = new THREE.Vector3();
-        for (let i = 0; i <= 16; i++) {
-          cradle(lerp(-1, 1, i / 16), sb, p);
-          rim.push([p.x, p.y + 0.002, p.z]);
+        for (let i = 0; i <= 18; i++) {
+          cradle(lerp(-1, 1, i / 18), sb, p);
+          rim.push([p.x, p.y + 0.0025, p.z]);
         }
-        g.cord(rim, 0.0052, { color: g.tone(PAL.madderDark, 0.03), materialType: MAT_HAIR, segs: 40, sides: 5, plumMask: 0.2 });
+        g.cord(rim, 0.0058, { color: g.tone(PAL.madderDark, 0.03), materialType: MAT_HAIR, segs: 44, sides: 5, plumMask: 0.2 });
       }
-      // whipped necks where the cradle draws in to the cords
-      const R = 0.0082;
+      // the cords' roots: the pouch drawn in and whipped in woad
+      const R = 0.0118;
       const endL = new THREE.Vector3();
       const endR = new THREE.Vector3();
       cradle(-1, 0, endL);
       cradle(1, 0, endR);
-      for (const e of [endL, endR]) g.blob([e.x, e.y + 0.003, e.z], [0.014, 0.011, 0.012], { color: g.tone(PAL.woadDark, 0.03), topColor: PAL.woad, materialType: MAT_HAIR, segs: 8, plumMask: 0.2 });
-      // the two cords: laid out to the sides, round to the front, crossed, each ending at the far side
-      const cordY = R * 1.1;
-      const plies = [g.tone(PAL.wool, 0.03), g.tone(PAL.hempDark, 0.03)] as const;
+      for (const e of [endL, endR]) g.blob([e.x + (e.x < 0 ? 0.004 : -0.004), e.y + 0.004, e.z], [0.016, 0.0125, 0.013], { color: g.tone(PAL.woadDark, 0.03), topColor: PAL.woad, materialType: MAT_HAIR, segs: 8, plumMask: 0.2 });
+      // two plied cords laid out in loose curves, the pouch's weight pulling them straight at the roots
+      const cordY = R * 0.95;
+      const plies = [g.tone(PAL.wool, 0.03), g.tone(PAL.hempDark, 0.03), g.tone(PAL.wool, 0.03), g.tone(PAL.madderDark, 0.03)] as const;
       rope(
         g,
         [
-          [endL.x - 0.004, endL.y, endL.z],
-          [-0.2, cordY, -0.085],
-          [-0.255, cordY, -0.005],
-          [-0.225, cordY, 0.085],
-          [-0.13, cordY, 0.14],
-          [-0.02, cordY + 0.004, 0.15],
-          [0.085, cordY + 0.014, 0.125],
-          [0.17, cordY, 0.14],
+          [endL.x - 0.006, endL.y + 0.002, endL.z],
+          [-0.2, cordY + 0.004, cz - 0.004],
+          [-0.255, cordY, cz + 0.05],
+          [-0.25, cordY, cz + 0.115],
+          [-0.19, cordY, cz + 0.157],
         ],
         R,
         { colors: plies }
@@ -1053,85 +1142,84 @@ export const ITEMS: ItemSet = {
       rope(
         g,
         [
-          [endR.x + 0.004, endR.y, endR.z],
-          [0.2, cordY, -0.085],
-          [0.255, cordY, -0.005],
-          [0.225, cordY, 0.08],
-          [0.14, cordY, 0.128],
-          [0.085, cordY - 0.002, 0.13],
-          [-0.02, cordY, 0.165],
-          [-0.12, cordY, 0.19],
+          [endR.x + 0.006, endR.y + 0.002, endR.z],
+          [0.2, cordY + 0.004, cz - 0.008],
+          [0.25, cordY, cz + 0.045],
+          [0.225, cordY, cz + 0.105],
+          [0.165, cordY, cz + 0.135],
         ],
         R,
         { colors: plies }
       );
-      // the finger loop: the retention cord's end turned back on itself and whipped
+      // the finger loop: the left cord's end turned back on itself and whipped
       const loop: V3[] = [];
-      for (let i = 0; i <= 14; i++) {
-        const a = (i / 14) * TAU;
-        loop.push([-0.158 - Math.cos(a) * 0.038, cordY, 0.2 + Math.sin(a) * 0.028]);
+      for (let i = 0; i <= 16; i++) {
+        const a = (i / 16) * TAU;
+        loop.push([-0.15 - Math.cos(a) * 0.04, cordY, cz + 0.17 + Math.sin(a) * 0.027]);
       }
       rope(g, loop, R * 0.9, { colors: plies });
-      g.blob([-0.122, cordY + 0.001, 0.192], [0.014, 0.011, 0.012], { color: g.tone(PAL.madderDark, 0.03), topColor: PAL.madder, materialType: MAT_HAIR, segs: 8, plumMask: 0.2 });
-      // the release knot, and the cord's frayed end beyond it
-      g.blob([0.176, cordY + 0.004, 0.142], [0.017, 0.014, 0.016], { color: g.tone(PAL.wool, 0.03), bottomColor: PAL.hempDark, materialType: MAT_HAIR, segs: 9, plumMask: 0.2 });
-      for (let i = 0; i < 5; i++) {
-        const a = -0.5 + i * 0.25;
+      g.blob([-0.19, cordY + 0.002, cz + 0.157], [0.0155, 0.0125, 0.0135], { color: g.tone(PAL.madderDark, 0.03), topColor: PAL.madder, materialType: MAT_HAIR, segs: 8, plumMask: 0.2 });
+      // the release knot and the frayed end beyond it
+      g.blob([0.172, cordY + 0.004, cz + 0.137], [0.0185, 0.015, 0.0175], { color: g.tone(PAL.wool, 0.03), bottomColor: PAL.hempDark, materialType: MAT_HAIR, segs: 9, plumMask: 0.2 });
+      for (let i = 0; i < 6; i++) {
+        const a = -0.6 + i * 0.24;
         g.cord(
           [
-            [0.188, cordY + 0.002, 0.144],
-            [0.205 + Math.cos(a) * 0.012, 0.006, 0.146 + Math.sin(a) * 0.014],
-            [0.218 + Math.cos(a) * 0.022, 0.003, 0.148 + Math.sin(a) * 0.03],
+            [0.184, cordY + 0.002, cz + 0.14],
+            [0.15 + Math.cos(a) * 0.012, 0.007, cz + 0.165 + Math.sin(a) * 0.012],
+            [0.125 + Math.cos(a) * 0.02, 0.003, cz + 0.185 + Math.sin(a) * 0.03],
           ],
-          0.0026,
+          0.0028,
           { color: g.tone(PAL.wool, 0.05), materialType: MAT_HAIR, segs: 5, sides: 4, plumMask: 0.2 }
         );
       }
       // glandes: lead cast in a two-part mould, pointed at both ends, a thunderbolt raised on one face
-      const LEAD = col(PAL.lead);
-      const LEAD_PALE = col(C.leadPale);
-      const LEAD_DARK = col(C.leadDark);
-      const bullet = (x: number, y: number, z: number, yaw: number, roll: number, seed: number): void => {
+      const LEAD = col("#5f6469");
+      const LEAD_PALE = col("#9a9e9f");
+      const LEAD_DARK = col("#383c42");
+      const SL = 0.1;
+      const SR = 0.0275;
+      const bullet = (x: number, y: number, z: number, yaw: number, roll: number, seed: number, lie = 0): void => {
         const mark = (v: number, th: number): number => {
           const a = Math.atan2(Math.sin(th - roll), Math.cos(th - roll));
-          // a zigzag bolt along the upper face
-          const zig = 0.22 * Math.sign(Math.sin(v * Math.PI * 5));
-          return Math.exp(-Math.pow((a - zig) / 0.2, 2)) * smoothstep(0.18, 0.3, v) * (1 - smoothstep(0.7, 0.82, v));
+          const zig = 0.34 * Math.sign(Math.sin(v * Math.PI * 4));
+          return Math.exp(-Math.pow((a - zig) / 0.3, 2)) * smoothstep(0.2, 0.3, v) * (1 - smoothstep(0.7, 0.8, v));
         };
-        const seam = (th: number): number => Math.pow(Math.abs(Math.cos(th - roll)), 40);
+        const seam = (th: number): number => Math.pow(Math.abs(Math.cos(th - roll - 1.57)), 40);
         turned(
           g,
           [
-            [0, -0.05],
-            [0.009, -0.04],
-            [0.019, -0.021],
-            [0.0235, 0],
-            [0.019, 0.021],
-            [0.009, 0.04],
-            [0, 0.05],
+            [0, -SL * 0.5],
+            [SR * 0.38, -SL * 0.41],
+            [SR * 0.8, -SL * 0.22],
+            [SR, 0],
+            [SR * 0.8, SL * 0.22],
+            [SR * 0.38, SL * 0.41],
+            [0, SL * 0.5],
           ],
           {
             color: PAL.lead,
             materialType: MAT_METAL,
             segs: 20,
-            rows: 22,
-            wobble: 0.02,
-            oval: [1, 0.86],
+            rows: 24,
+            wobble: 0.01,
+            oval: [1, 0.9],
             pos: [x, y, z],
-            rot: aimY([Math.cos(yaw), 0, Math.sin(yaw)]),
+            rot: aimY([Math.cos(yaw), lie, Math.sin(yaw)]),
             plumMask: 0.12,
             brushStrength: 0.9,
-            relief: (v, th) => 0.0022 * mark(v, th) + 0.0014 * seam(th) * Math.sin(Math.PI * v),
+            relief: (v, th) => 0.0022 * mark(v, th) + 0.0018 * seam(th) * Math.sin(Math.PI * v),
             paint: (v, th) =>
               LEAD.clone()
-                .lerp(LEAD_PALE, smoothstep(0.4, 0.8, ringNoise(th, 2.1, v * 4, seed)) * 0.7 + mark(v, th) * 0.5)
-                .lerp(LEAD_DARK, smoothstep(0.62, 0.9, ringNoise(th, 3.3, v * 6, seed + 9)) * 0.55),
+                .lerp(LEAD_PALE, smoothstep(0.4, 0.8, ringNoise(th, 2.1, v * 4, seed)) * 0.55 + mark(v, th) * 0.75)
+                .lerp(LEAD_DARK, smoothstep(0.62, 0.9, ringNoise(th, 3.3, v * 6, seed + 9)) * 0.5 + seam(th) * 0.45),
           }
         );
       };
-      bullet(-0.075, 0.0205, 0.055, 0.35, 1.2, 3);
-      bullet(0.07, 0.0205, 0.045, -0.5, 1.5, 8);
-      bullet(0.004, 0.031, cz - 0.004, 0.06, 1.35, 14);
+      // the one in the pouch, the three heaped in front (two on the table touching, one nested on top of them)
+      bullet(0.0, 0.037, cz + 0.004, 0, 1.4, 3, 0.0);
+      bullet(-0.04, SR * 1.04, cz + 0.2, 0.18, 1.3, 8);
+      bullet(0.04, SR * 1.04, cz + 0.208 + SR * 0.15, -0.14, 1.5, 11);
     },
   },
 
@@ -1145,9 +1233,9 @@ export const ITEMS: ItemSet = {
       posed(
         g,
         (w) => {
-          const HIDE = col(PAL.leather);
-          const HIDE_LIGHT = col(PAL.leatherLight);
-          const HIDE_DARK = col(PAL.leatherDark);
+          const HIDE = col(C.hideQ);
+          const HIDE_LIGHT = col(C.hideQLight);
+          const HIDE_DARK = col(C.hideQDark);
           const seamAt = 0.75;
           const off = (th: number): number => Math.atan2(Math.sin(th - seamAt), Math.cos(th - seamAt));
           // the body: one hide rolled and sewn up the front, scuffed pale on its swell, dark with handling at the mouth
@@ -1162,7 +1250,7 @@ export const ITEMS: ItemSet = {
               [0.073, 0.43],
             ],
             {
-              color: PAL.leather,
+              color: C.hideQ,
               materialType: MAT_LEATHER,
               segs: 28,
               rows: 30,
@@ -1195,7 +1283,7 @@ export const ITEMS: ItemSet = {
               [0.06, 0.086],
               [0.0565, 0.09],
             ],
-            { color: PAL.leatherDark, topColor: PAL.leather, materialType: MAT_LEATHER, segs: 24, rows: 16, wobble: 0.02, plumMask: 0.25, crease: (v) => (v > 0.9 ? -0.4 : 0) }
+            { color: C.hideQDark, topColor: C.hideQ, materialType: MAT_LEATHER, segs: 24, rows: 16, wobble: 0.02, plumMask: 0.25, crease: (v) => (v > 0.9 ? -0.4 : 0) }
           );
           for (let i = 0; i < 14; i++) {
             const a = (i / 14) * TAU;
@@ -1215,7 +1303,7 @@ export const ITEMS: ItemSet = {
                 [r + 0.0052, y + 0.013],
                 [r + 0.001, y + 0.016],
               ],
-              { color: w.tone(PAL.leatherDark, 0.03), materialType: MAT_LEATHER, segs: 28, rows: 4, smooth: false, wobble: 0.015, plumMask: 0.25 }
+              { color: w.tone(C.hideQDark, 0.03), materialType: MAT_LEATHER, segs: 28, rows: 4, smooth: false, wobble: 0.015, plumMask: 0.25 }
             );
             for (let i = 0; i < 10; i++) {
               const a = (i / 10) * TAU + 0.3;
@@ -1224,7 +1312,7 @@ export const ITEMS: ItemSet = {
             w.ring([r + 0.019, y, 0.012], [0, 0, 1], 0.014, 0.0042, { ...BRASS_FIT, sides: 6, segs: 12 });
           }
           // the mouth: a rolled welt
-          w.ring([0, 0.43, 0], [0, 1, 0], 0.0725, 0.0062, { color: w.tone(PAL.leatherDark, 0.03), topColor: PAL.leather, materialType: MAT_LEATHER, plumMask: 0.25, sides: 6, segs: 26 });
+          w.ring([0, 0.43, 0], [0, 1, 0], 0.0725, 0.0062, { color: w.tone(C.hideQDark, 0.03), topColor: C.hideQ, materialType: MAT_LEATHER, plumMask: 0.25, sides: 6, segs: 26 });
           // the shoulder strap, hanging slack between its two rings
           const a0: V3 = [0.0875, 0.345, 0.012];
           const b0: V3 = [0.0795, 0.15, 0.012];
@@ -1240,7 +1328,7 @@ export const ITEMS: ItemSet = {
             [0, 0, 1],
             0.021,
             0.0052,
-            { color: PAL.leather, materialType: MAT_LEATHER, plumMask: 0.25, samples: 30, paint: (t) => HIDE.clone().lerp(HIDE_LIGHT, 0.5 * Math.sin(t * Math.PI)) }
+            { color: C.hideQ, materialType: MAT_LEATHER, plumMask: 0.25, samples: 30, paint: (t) => HIDE.clone().lerp(HIDE_LIGHT, 0.5 * Math.sin(t * Math.PI)) }
           );
           // its buckle
           w.buckle([a0[0] + hang[0] * 0.115 + 0.01, a0[1] + hang[1] * 0.115 - 0.006, 0.026], [0, 0, 1], [hang[0], hang[1], 0], 0.03, { ...BRASS_FIT });
@@ -1263,187 +1351,129 @@ export const ITEMS: ItemSet = {
     },
   },
 
-  // The boxer's caestus as it sits on the fist: a padded ox-hide mitt, the heavy knuckle strap with its
-  // bronze plate and studs, thongs crossed down the wrist over a fleece-lined cuff.
+  // The boxer's caestus: a sleeve of ox-hide bound round with strap after strap from wrist to knuckles,
+  // a fleece lining turned out at the cuff, and over the knuckles a heavy band set with iron spikes.
   caestus: {
-    view: { yaw: 0.42, pitch: 0.2 },
-    build: (g) => {
-      const HIDE = col(PAL.leatherLight);
-      const HIDE_PALE = col(PAL.rawhide);
-      const HIDE_DARK = col(PAL.leather);
-      const cy = 0.322;
-      const rx = 0.094;
-      const ry = 0.09;
-      const rz = 0.073;
-      const wrap = (th: number): number => Math.atan2(Math.sin(th), Math.cos(th));
-      // a fist is a rounded block: square across the knuckles, parted into four fingers on its front
-      const box = (th: number): number => Math.pow(Math.pow(Math.abs(Math.cos(th)), 3.2) + Math.pow(Math.abs(Math.sin(th)), 3.2), -1 / 3.2) - 1;
-      const fingers = (th: number, v: number): number => {
-        const a = wrap(th);
-        let gsum = 0;
-        for (const k of [-0.56, 0, 0.56]) gsum += Math.exp(-Math.pow((a - k) / 0.075, 2));
-        return gsum * smoothstep(0.4, 0.56, v) * (1 - smoothstep(0.9, 0.99, v)) * (Math.abs(a) < 1.3 ? 1 : 0);
-      };
-      const fist = (th: number, v: number, off: number, grooves: boolean, out: THREE.Vector3): void => {
-        const ps = v * Math.PI;
-        const k = 1 + box(th) * 0.9 + (Math.pow(Math.pow(Math.abs(Math.cos(ps)), 3) + Math.pow(Math.abs(Math.sin(ps)), 3), -1 / 3) - 1) * 0.7 - (grooves ? 0.07 * fingers(th, v) : 0);
-        const rr = Math.sin(ps) * k;
-        out.set(Math.sin(th) * (rx * rr + off), cy + Math.max(-ry * 0.82, -Math.cos(ps) * ry * k), 0.008 + Math.cos(th) * (rz * rr + off));
-      };
-      g.patch(
-        36,
-        20,
-        (u, v, out) => fist(u * TAU, v, 0, true, out),
-        {
-          color: PAL.leatherLight,
-          materialType: MAT_LEATHER,
-          closeU: true,
-          plumMask: 0.25,
-          // scuffed pale across the knuckles, dark in the partings and where the strap rides
-          paint: (u, v, p) =>
-            HIDE.clone()
-              .lerp(HIDE_PALE, smoothstep(0.72, 0.92, v) * 0.55 + smoothstep(0.5, 0.85, vnoise(p.x * 26, p.y * 26 + p.z * 9, 3)) * 0.35)
-              .lerp(HIDE_DARK, fingers(u * TAU, v) * 0.75 + smoothstep(0.55, 0.9, vnoise(p.x * 12 + 4, p.y * 12, 8)) * 0.4),
-          crease: (u, v) => -0.6 * fingers(u * TAU, v),
-          bevel: (_u, v) => 0.15 + 0.5 * smoothstep(0.74, 0.92, v),
-        }
-      );
-      // the thumb, closed across the fingers
-      limb(
+    view: { yaw: 0.3, pitch: 0.34 },
+    build: (g) =>
+      posed(
         g,
-        [
-          [0.088, 0.262, 0.022],
-          [0.078, 0.268, 0.062],
-          [0.04, 0.274, 0.086],
-          [-0.012, 0.279, 0.09],
-          [-0.036, 0.281, 0.085],
-        ],
-        (t) => lerp(0.026, 0.0175, t) * (t > 0.86 ? lerp(1, 0.72, (t - 0.86) / 0.14) : 1),
-        {
-          color: PAL.leatherLight,
-          materialType: MAT_LEATHER,
-          sides: 10,
-          rows: 16,
-          face: [0, 1, 0],
-          plumMask: 0.25,
-          paint: (t, th) => HIDE.clone().lerp(HIDE_PALE, 0.5 * Math.max(0, Math.cos(th))).lerp(HIDE_DARK, 0.3 * smoothstep(0.4, 0.9, ringNoise(th, 2, t * 4, 6))),
-          bevel: (t) => 0.2 + 0.4 * smoothstep(0.7, 1, t),
-        }
-      );
-      // the knuckle strap: thick hide doubled round the four fingers
-      const v0 = 0.535;
-      const v1 = 0.735;
-      g.patch(
-        36,
-        6,
-        (u, v, out) => fist(u * TAU, lerp(v0, v1, v), 0.004 + 0.011 * Math.pow(Math.sin(Math.PI * v), 0.45), false, out),
-        {
-          color: PAL.leatherDark,
-          materialType: MAT_LEATHER,
-          closeU: true,
-          plumMask: 0.25,
-          paint: (u, v) => col(PAL.leatherDark).lerp(col(PAL.leather), 0.5 * Math.sin(Math.PI * v) * (0.5 + 0.5 * ringNoise(u * TAU, 3, v * 3, 5))),
-          bevel: (_u, v) => 0.25 + 0.6 * Math.pow(Math.abs(v * 2 - 1), 3),
-        }
-      );
-      // its stitching, top and bottom
-      const sp = new THREE.Vector3();
-      for (let i = 0; i < 30; i++) {
-        const th = (i / 30) * TAU;
-        for (const vv of [0.12, 0.88]) {
-          fist(th, lerp(v0, v1, vv), 0.0155, false, sp);
-          g.slab(0.009, 0.0036, 0.0036, { color: PAL.linen, materialType: MAT_HAIR, pos: [sp.x, sp.y, sp.z], rot: [0, th, 0], plumMask: 0.1 });
-        }
-      }
-      // the bronze plate over the knuckles, hammered to the fist, and its four studs
-      g.patch(
-        14,
-        4,
-        (u, v, out) => fist(lerp(-0.92, 0.92, u), lerp(v0 + 0.035, v1 - 0.035, v), 0.019, false, out),
-        { ...BRASS_FIT, thickness: 0.004, innerColor: PAL.brassDark, creaseSunMask: 0, edgeBevel: 1 }
-      );
-      for (const a of [-0.69, -0.23, 0.23, 0.69]) {
-        fist(a, (v0 + v1) / 2, 0.019, false, sp);
-        g.lathe(
-          [
-            [0.0125, 0],
-            [0.0105, 0.006],
-            [0.0065, 0.013],
-            [0, 0.021],
-          ],
-          6,
-          { ...BRONZE_FIT, color: g.tone(PAL.bronze, 0.04), pos: [sp.x, sp.y, sp.z], rot: aimY([Math.sin(a) * 0.9, 0.12, Math.cos(a)]), bevelBoost: 1.6 }
-        );
-      }
-      for (const a of [-0.86, 0.86]) {
-        for (const vv of [0.2, 0.8]) {
-          fist(a, lerp(v0 + 0.035, v1 - 0.035, vv), 0.0195, false, sp);
-          g.rivet([sp.x, sp.y, sp.z], [Math.sin(a), 0, Math.cos(a)], 0.004, { ...BRASS_FIT, color: PAL.brassBright });
-        }
-      }
-      // wrist and cuff: the mitt's sleeve, oval like a forearm
-      const cuffR = (y: number): number => lerp(0.072, 0.056, smoothstep(0.02, 0.22, y));
-      turned(
-        g,
-        [
-          [0.07, 0.016],
-          [0.0725, 0.04],
-          [0.069, 0.1],
-          [0.061, 0.17],
-          [0.056, 0.215],
-          [0.058, 0.245],
-        ],
-        {
-          color: PAL.leatherLight,
-          materialType: MAT_LEATHER,
-          segs: 28,
-          rows: 22,
-          wobble: 0.02,
-          oval: [1, 0.84],
-          plumMask: 0.25,
-          paint: (_v, th, y) => HIDE.clone().lerp(HIDE_PALE, smoothstep(0.45, 0.85, ringNoise(th, 2.3, y * 9, 4)) * 0.5).lerp(HIDE_DARK, smoothstep(0.5, 0.9, ringNoise(th, 1.5, y * 6, 13)) * 0.45),
-        }
-      );
-      // the fleece lining turned out at the cuff's edge: locks of wool, each its own tone
-      for (let i = 0; i < 22; i++) {
-        const a = (i / 22) * TAU + g.rnd() * 0.12;
-        const r = 0.0735 + g.rnd() * 0.004;
-        g.blob([Math.sin(a) * r, 0.018 + g.rnd() * 0.007, Math.cos(a) * r * 0.84], [0.0145 + g.rnd() * 0.004, 0.0165 + g.rnd() * 0.004, 0.013], { color: g.tone(PAL.wool, 0.06), topColor: PAL.boneBright, bottomColor: PAL.linenDark, materialType: MAT_HAIR, segs: 6, plumMask: 0.2 });
-      }
-      // the thongs: two long straps crossed down the wrist and round the cuff
-      for (const hand of [-1, 1] as const) {
-        const pts: V3[] = [];
-        const n = 44;
-        for (let i = 0; i <= n; i++) {
-          const t = i / n;
-          const y = lerp(0.238, 0.052, t);
-          const a = hand * (0.5 + t * TAU * 1.5);
-          const r = cuffR(y) + 0.0015;
-          pts.push([Math.sin(a) * r, y, Math.cos(a) * r * 0.84]);
-        }
-        g.ribbon(pts, (_t, p) => [p.x, 0, p.z / 0.7], 0.0165, 0.0042, { color: g.tone(PAL.leatherDark, 0.04), materialType: MAT_LEATHER, plumMask: 0.25, samples: n, polyline: true });
-      }
-      // bound off round the wrist, knotted in front, the two ends hanging
-      whipping(g, 0.218, 0.25, 0.0575, { color: PAL.leatherDark, light: PAL.leather, pitch: 0.011, proud: 0.005, scale: [1, 1, 0.84] });
-      g.blob([0.012, 0.23, 0.0555], [0.014, 0.012, 0.011], { color: PAL.leatherDark, topColor: PAL.leather, materialType: MAT_LEATHER, segs: 8, plumMask: 0.25 });
-      for (const sx of [-1, 1] as const) {
-        g.ribbon(
-          [
-            [0.012 + sx * 0.006, 0.228, 0.058],
-            [0.014 + sx * 0.02, 0.19, 0.067],
-            [0.018 + sx * 0.03, 0.14 + sx * 0.012, 0.073],
-          ],
-          [0, 0.2, 1],
-          0.011,
-          0.0036,
-          { color: g.tone(PAL.leatherDark, 0.04), materialType: MAT_LEATHER, plumMask: 0.25, samples: 10 }
-        );
-      }
-    },
+        (w) => {
+          const HIDE_DARK = col(C.hideQDark);
+          const rAt = (y: number): number => lerp(0.06, 0.074, smoothstep(0, 0.3, y));
+          // the sleeve beneath: a hollow of hide, dark inside
+          turned(
+            w,
+            [
+              [rAt(0), 0],
+              [rAt(0.08), 0.08],
+              [rAt(0.17), 0.17],
+              [rAt(0.26), 0.26],
+              [rAt(0.34), 0.34],
+            ],
+            { color: C.hideQ, materialType: MAT_LEATHER, segs: 24, rows: 18, wobble: 0.02, thickness: 0.007, innerColor: C.hideQDark, plumMask: 0.25 }
+          );
+          // the wraps: one broad strap wound up from the wrist, each turn laid just short of the last, in
+          // bands of raw and dark hide as they were cut from different skins
+          const wrap = (y0: number, y1: number, turns: number, phase: number, width: number, thick: number, lift: number, hand: number, tones: readonly string[]): void => {
+            const n = Math.round(turns * 18);
+            const pts: V3[] = [];
+            for (let i = 0; i <= n; i++) {
+              const t = i / n;
+              const y = lerp(y0, y1, t);
+              const a = phase + hand * t * turns * TAU;
+              const r = rAt(y) + lift;
+              pts.push([Math.sin(a) * r, y, Math.cos(a) * r]);
+            }
+            const tc = tones.map((h) => col(h));
+            w.ribbon(pts, (_t, p) => [p.x, 0, p.z], width, thick, {
+              color: tones[0],
+              materialType: MAT_LEATHER,
+              plumMask: 0.25,
+              samples: n,
+              polyline: true,
+              crown: 0.5,
+              paint: (t) => {
+                const k = Math.floor(t * turns * 0.9 + 0.5) % tc.length;
+                return tc[k].clone().multiplyScalar(0.92 + 0.16 * vnoise(t * 30, 3, 6)).lerp(HIDE_DARK, 0.18 * smoothstep(0.55, 0.9, vnoise(t * 17, 8, 2)));
+              },
+            });
+          };
+          wrap(0.02, 0.26, 7.2, 0.4, 0.034, 0.0085, 0.0035, 1, [C.rawQ, C.hideQLight, C.hideQ, C.rawQ, C.hideQ]);
+          // a second, narrower lashing crossed over the first the other way
+          wrap(0.04, 0.25, 2.6, 2.2, 0.016, 0.0065, 0.0145, -1, [C.hideQDark, C.hideQDark]);
+          // its stitches: waxed linen through the lashing's edge
+          for (let i = 0; i < 22; i++) {
+            const t = i / 21;
+            const a = 2.2 - t * 2.6 * TAU;
+            const y = lerp(0.04, 0.25, t);
+            const r = rAt(y) + 0.0185;
+            w.slab(0.0072, 0.0026, 0.0026, { color: PAL.linen, materialType: MAT_HAIR, pos: [Math.sin(a) * r, y, Math.cos(a) * r], rot: [0, a, 0.4], plumMask: 0.1 });
+          }
+          // the cuff: fleece lining turned out, each lock its own tone
+          for (let i = 0; i < 24; i++) {
+            const a = (i / 24) * TAU + g.rnd() * 0.1;
+            const r = rAt(0) + 0.0028 + g.rnd() * 0.003;
+            w.blob([Math.sin(a) * r, 0.012 + g.rnd() * 0.006, Math.cos(a) * r], [0.0125 + g.rnd() * 0.004, 0.0165 + g.rnd() * 0.004, 0.0125], { color: w.tone(PAL.wool, 0.06), topColor: PAL.boneBright, bottomColor: PAL.linenDark, materialType: MAT_HAIR, segs: 6, plumMask: 0.2 });
+          }
+          // the knuckle band: a thick roll of hide, an iron strip over it riveted at both edges, and the spikes
+          const rb = rAt(0.31);
+          band(w, 0.305, 0.042, rb, 0.012, { color: C.hideQDark, topColor: C.hideQLight, materialType: MAT_LEATHER, plumMask: 0.25, bevelBoost: 1.2 });
+          band(w, 0.305, 0.023, rb + 0.012, 0.0085, { ...IRON_FIT, color: w.tone(PAL.iron, 0.03) });
+          for (let i = 0; i < 26; i++) {
+            const a = (i / 26) * TAU;
+            for (const yy of [0.272, 0.338]) {
+              const r = rb + 0.0122;
+              w.slab(0.0095, 0.0032, 0.0032, { color: PAL.linen, materialType: MAT_HAIR, pos: [Math.sin(a) * r, yy, Math.cos(a) * r], rot: [0, a, 0], plumMask: 0.1 });
+            }
+          }
+          // four iron spikes, fanned from the front to the top (post-lay), each on its own boss
+          [0, 0.4, 0.8, 1.2].forEach((phi) => {
+            const d: V3 = [-Math.sin(phi), 0.04, Math.cos(phi)];
+            const r0 = rb + 0.019;
+            const base: V3 = [d[0] * r0, 0.305, d[2] * r0];
+            w.lathe(
+              [
+                [0.0235, 0],
+                [0.021, 0.008],
+                [0.0135, 0.016],
+                [0.0115, 0.024],
+                [0.0055, 0.07],
+                [0, 0.088],
+              ],
+              4,
+              { color: w.tone(PAL.iron, 0.04), topColor: PAL.steelBright, bottomColor: PAL.ironDark, materialType: MAT_METAL, pos: base, rot: aimY(d), bevelBoost: 1.7, plumMask: 0.1, bottomCreaseAO: 0.5 }
+            );
+          });
+          // rivets along the iron strip between the spikes
+          for (const phi of [0.2, 0.6, 1.0, 1.4, -0.2]) {
+            for (const yy of [0.288, 0.322]) {
+              const d: V3 = [-Math.sin(phi), 0, Math.cos(phi)];
+              w.rivet([d[0] * (rb + 0.0205), yy, d[2] * (rb + 0.0205)], d, 0.0048, { ...IRON_FIT, color: PAL.ironBright });
+            }
+          }
+          // the two thong ends, twisted rolls of hide lying out on the table from under the wraps, each ending in a knot
+          const tx = rAt(0.31) + 0.012 + 0.0085 - 0.0088;
+          for (const hand of [-1, 1] as const) {
+            const pts: V3[] = [
+              [rAt(0) + 0.002, 0.03, hand * 0.014],
+              [tx - 0.01, -0.02, hand * 0.04],
+              [tx, -0.07, hand * 0.075],
+              [tx, -0.115, hand * 0.05 + hand * 0.012],
+              [tx, -0.15, hand * 0.07],
+            ];
+            rope(w, pts, 0.0082, { colors: [C.hideQDark, C.rawQ], mat: MAT_LEATHER, pitch: 0.011, up: [1, 0, 0] });
+            w.blob([tx, -0.158, hand * 0.072], [0.0105, 0.0105, 0.0105], { color: C.hideQDark, topColor: C.hideQLight, materialType: MAT_LEATHER, segs: 7, plumMask: 0.2 });
+            for (const k of [-1, 1] as const) w.cord([[tx, -0.165, hand * 0.072], [tx, -0.18, hand * 0.072 + k * 0.008], [tx, -0.196, hand * 0.072 + k * 0.014]], 0.0034, { color: C.rawQ, materialType: MAT_LEATHER, segs: 5, sides: 4, plumMask: 0.2 });
+          }
+        },
+        { rot: [0, 0, -Math.PI / 2] }
+      ),
   },
 
-  // The centurion's vine staff: a knotted, crooked rod of old vine wood, its pruned shoots left as stubs,
-  // capped in brass at both ends, the grip bound in hide with a wrist loop.
+  // The centurion's vine staff: a gnarled stock of old vine wood, swollen at every node, twisting a little
+  // as it grows and bowed by the years; bark hangs off it in strips toward the head, the pruned shoots left
+  // as stubs; a polished dark grip with a wrist loop, a brass ferrule and a brass cap.
   vitis_centurionis: {
     view: ARM,
     build: (g) =>
@@ -1454,35 +1484,59 @@ export const ITEMS: ItemSet = {
         const top = 0.76;
         const nodes = [0.3, 0.4, 0.5, 0.61, 0.72, 0.83, 0.93];
         const crook = (t: number): number => smoothstep(0.22, 0.34, t);
+        // the bow: straight through the grip, then a long lean to one side and back
+        const bow = (t: number): number => 0.045 * Math.sin(Math.PI * clamp((t - 0.26) / 0.74, 0, 1));
         const path = (t: number, out: THREE.Vector3): THREE.Vector3 => {
           const k = crook(t);
-          return out.set(k * (0.012 * Math.sin(t * 15.5 + 0.4) + 0.006 * Math.sin(t * 37 + 1.7)), t * top, k * 0.006 * Math.sin(t * 21 + 2.1));
+          return out.set(bow(t) + k * (0.011 * Math.sin(t * 15.5 + 0.4) + 0.005 * Math.sin(t * 37 + 1.7)), t * top, k * 0.006 * Math.sin(t * 21 + 2.1));
         };
         const knot = (t: number): number => {
           let s = 0;
-          for (const n of nodes) s += Math.exp(-Math.pow((t - n) / 0.013, 2));
+          for (const n of nodes) s += Math.exp(-Math.pow((t - n) / 0.017, 2));
           return s;
         };
-        const radius = (t: number): number => lerp(0.0162, 0.0205, t) + 0.0058 * knot(t);
-        // the rod: bark gone, the stringy wood twisting as a vine does, darker in its furrows and round each knot
-        tube(w, 96, (t, out) => path(t, out), radius, {
+        const radius = (t: number): number => lerp(0.0162, 0.0205, t) + 0.0105 * knot(t);
+        // two furrows spiral up the stock as the vine's own twist
+        const TW = 2;
+        const spin = (t: number, th: number): number => 0.5 - 0.5 * Math.sin(th * TW + t * 38);
+        tube(w, 120, (t, out) => path(t, out), radius, {
           color: C.vine,
           materialType: MAT_WOOD_Z,
-          sides: 12,
+          sides: 14,
           plumMask: 0.12,
           brushStrength: 0.6,
-          relief: (t, th) => 0.0016 * Math.sin(th * 3 + t * 46) * crook(t) + 0.0012 * (ringNoise(th, 2.4, t * 30, 3) - 0.5),
+          relief: (t, th) => -0.0036 * spin(t, th) * crook(t) + 0.0012 * (ringNoise(th, 2.4, t * 30, 3) - 0.5),
           paint: (t, th) => {
-            const furrow = 0.5 - 0.5 * Math.sin(th * 3 + t * 46);
+            const furrow = spin(t, th);
             return VINE.clone()
-              .lerp(VINE_DARK, furrow * 0.55 * crook(t) + knot(t) * 0.35 + smoothstep(0.5, 0.85, ringNoise(th, 1.5, t * 6, 7)) * 0.35)
-              .lerp(VINE_LIGHT, (1 - furrow) * 0.45 + smoothstep(0.55, 0.9, ringNoise(th, 3.1, t * 12, 12)) * 0.3);
+              .lerp(VINE_DARK, furrow * 0.7 * crook(t) + knot(t) * 0.45 + smoothstep(0.5, 0.85, ringNoise(th, 1.5, t * 6, 7)) * 0.3)
+              .lerp(VINE_LIGHT, (1 - furrow) * 0.5 * crook(t) + smoothstep(0.55, 0.9, ringNoise(th, 3.1, t * 12, 12)) * 0.25 + knot(t) * 0.15 * (1 - furrow));
           },
-          crease: (t, th) => -0.4 * knot(t) * (0.5 - 0.5 * Math.sin(th * 3 + t * 46)),
+          crease: (t, th) => -0.5 * knot(t) * spin(t, th) - 0.25 * spin(t, th) * crook(t),
           bevel: (t) => 0.2 + 0.55 * knot(t),
         });
-        // pruned shoots: a stub at every other knot, its cut face pale
+        // bark peeling off in strips from the third node to the head: each a curl of dark outer bark, lifting free at its far end
         const p = new THREE.Vector3();
+        const strips: readonly [number, number, number, number][] = [
+          [0.42, 0.66, 0.3, 0.0],
+          [0.5, 0.78, 2.4, 0.6],
+          [0.56, 0.84, 4.3, 1.2],
+          [0.64, 0.92, 5.4, 0.2],
+          [0.7, 0.97, 1.5, 1.0],
+        ];
+        strips.forEach(([t0, t1, a, curl], si) => {
+          const pts: V3[] = [];
+          for (let i = 0; i <= 9; i++) {
+            const t = lerp(t0, t1, i / 9);
+            path(t, p);
+            const lift = 0.0012 + 0.0095 * Math.pow(i / 9, 2.2) * (0.6 + curl * 0.5);
+            const r = radius(t) + lift;
+            const aa = a + 0.18 * Math.sin(i * 0.9 + si) + (i / 9) * 0.35 * curl;
+            pts.push([p.x + Math.sin(aa) * r, p.y, p.z + Math.cos(aa) * r]);
+          }
+          w.ribbon(pts, (_t, q) => [q.x - bow(q.y / top), 0, q.z], 0.0105, 0.0026, { color: w.tone("#4a3a2d", 0.04), topColor: "#6a5646", materialType: MAT_WOOD_Z, plumMask: 0.12, samples: 18, crown: 0.4 });
+        });
+        // pruned shoots: a stub at every other knot, its cut face pale
         nodes.forEach((n, i) => {
           if (i % 2 === 1 && i !== 5) return;
           path(n + 0.004, p);
@@ -1490,7 +1544,7 @@ export const ITEMS: ItemSet = {
           const dir: V3 = [side * 0.82, 0.5, i % 3 === 0 ? 0.28 : -0.2];
           const r = radius(n) * 0.9;
           const a: V3 = [p.x + dir[0] * r * 0.7, p.y + dir[1] * r * 0.7, p.z + dir[2] * r * 0.7];
-          const b: V3 = [a[0] + dir[0] * 0.024, a[1] + dir[1] * 0.024, a[2] + dir[2] * 0.024];
+          const b: V3 = [a[0] + dir[0] * 0.026, a[1] + dir[1] * 0.026, a[2] + dir[2] * 0.026];
           w.rod(a, b, 0.0098, 0.0078, { color: w.tone(C.vineDark, 0.04), topColor: C.vine, materialType: MAT_WOOD_Z, plumMask: 0.12, sides: 7 });
           w.lathe(
             [
@@ -1531,21 +1585,35 @@ export const ITEMS: ItemSet = {
           12,
           { ...BRASS_FIT, pos: [p.x, p.y, p.z] }
         );
-        // the grip: hide whipped on, and a wrist loop from a brass staple
-        whipping(w, 0.062, 0.2, 0.0174, { color: PAL.leatherDark, light: PAL.leather, pitch: 0.0125, proud: 0.0044 });
+        // the grip: a sleeve of dark wood handled to a polish, swelling in the middle, a bright rubbed crown, brass bands at both ends
+        w.lathe(
+          [
+            [0.0176, 0.05],
+            [0.0208, 0.056],
+            [0.0222, 0.09],
+            [0.0236, 0.13],
+            [0.0222, 0.17],
+            [0.0208, 0.2],
+            [0.0176, 0.206],
+          ],
+          12,
+          { color: "#33241b", topColor: "#7a5a43", bottomColor: "#241810", materialType: MAT_WOOD_Z, bevelBoost: 1.5, plumMask: 0.12 }
+        );
+        band(w, 0.052, 0.005, 0.0195, 0.0035, BRASS_FIT);
+        band(w, 0.204, 0.005, 0.0195, 0.0035, BRASS_FIT);
         const hang = HANG;
         limb(
           w,
           [
-            [0.016, 0.056, 0.006],
-            [0.016 + hang[0] * 0.05 + 0.02, 0.056 + hang[1] * 0.05 + 0.024, 0.008],
-            [0.016 + hang[0] * 0.115 + 0.014, 0.05 + hang[1] * 0.115 + 0.006, 0.004],
-            [0.016 + hang[0] * 0.11 - 0.012, 0.044 + hang[1] * 0.11 - 0.016, 0.0],
-            [0.016 + hang[0] * 0.045 - 0.008, 0.046 + hang[1] * 0.045 - 0.014, -0.004],
-            [0.016, 0.048, -0.004],
+            [0.02, 0.058, 0.006],
+            [0.02 + hang[0] * 0.05 + 0.02, 0.058 + hang[1] * 0.05 + 0.024, 0.008],
+            [0.02 + hang[0] * 0.115 + 0.014, 0.052 + hang[1] * 0.115 + 0.006, 0.004],
+            [0.02 + hang[0] * 0.11 - 0.012, 0.046 + hang[1] * 0.11 - 0.016, 0.0],
+            [0.02 + hang[0] * 0.045 - 0.008, 0.048 + hang[1] * 0.045 - 0.014, -0.004],
+            [0.02, 0.05, -0.004],
           ],
           0.0048,
-          { color: PAL.leather, topColor: PAL.leatherLight, materialType: MAT_LEATHER, sides: 6, flat: 0.62, rows: 28, plumMask: 0.15, bevel: () => 0.5 }
+          { color: C.hideQ, topColor: C.hideQLight, materialType: MAT_LEATHER, sides: 6, flat: 0.62, rows: 28, plumMask: 0.15, bevel: () => 0.5 }
         );
       }),
   },
@@ -1556,9 +1624,9 @@ export const ITEMS: ItemSet = {
     view: ARM,
     build: (g) =>
       posed(g, (w) => {
-        const OAK = col(PAL.oak);
-        const OAK_DARK = col(PAL.oakDark);
-        const OAK_LIGHT = col(PAL.ash);
+        const OAK = col(C.oakQ);
+        const OAK_DARK = col(C.oakQDark);
+        const OAK_LIGHT = col(C.ashQ);
         const prof: [number, number][] = [
           [0, 0],
           [0.02, 0.003],
@@ -1598,7 +1666,7 @@ export const ITEMS: ItemSet = {
           return s;
         };
         turned(w, prof, {
-          color: PAL.oak,
+          color: C.oakQ,
           materialType: MAT_WOOD_Z,
           segs: 22,
           rows: 62,
@@ -1611,8 +1679,8 @@ export const ITEMS: ItemSet = {
           },
           paint: (_v, th, y) =>
             OAK.clone()
-              .lerp(OAK_DARK, smoothstep(0.35, 0.8, ringNoise(th, 2.2, y * 3.5, 5)) * 0.65 + knot(th, y) * 0.5)
-              .lerp(OAK_LIGHT, smoothstep(0.52, 0.9, ringNoise(th, 4.4, y * 8, 14)) * 0.5 + smoothstep(0.66, 0.7, y) * 0.3),
+              .lerp(OAK_DARK, smoothstep(0.35, 0.75, ringNoise(th, 3.2, y * 6, 5)) * 0.75 + knot(th, y) * 0.55)
+              .lerp(OAK_LIGHT, smoothstep(0.52, 0.85, ringNoise(th, 5.4, y * 12, 14)) * 0.55 + smoothstep(0.66, 0.7, y) * 0.3),
           crease: (_v, th, y) => -0.35 * knot(th, y),
         });
         // the bands: iron hoops shrunk on hot, each with its lapped and riveted join
@@ -1662,7 +1730,7 @@ export const ITEMS: ItemSet = {
           { color: PAL.iron, topColor: PAL.steelBright, bottomColor: PAL.ironDark, materialType: MAT_METAL, pos: [0, 0.688, 0], rot: [0, 0.6, 0], bevelBoost: 1.6, plumMask: 0.1 }
         );
         // the handle: hide whipped round it, a thong through the pommel for the wrist
-        whipping(w, 0.064, 0.2, 0.0212, { color: PAL.leather, light: PAL.leatherLight, dark: PAL.leatherDark, pitch: 0.0135, proud: 0.0046 });
+        whipping(w, 0.064, 0.2, 0.0212, { color: C.hideQ, light: C.hideQLight, dark: C.hideQDark, pitch: 0.0135, proud: 0.0046 });
         limb(
           w,
           [
@@ -1686,13 +1754,13 @@ export const ITEMS: ItemSet = {
     view: ARM,
     build: (g) =>
       posed(g, (w) => {
-        haft(w, 0, 0.44, 0.0205, { color: PAL.oak, dark: PAL.oakDark, light: PAL.ash, seed: 23, r1: 0.019, segs: 12 });
+        haft(w, 0, 0.44, 0.0205, { color: C.oakQ, dark: C.oakQDark, light: C.oakQLight, seed: 23, r1: 0.019, segs: 12 });
         // butt: an iron shoe
         butt(w, 0.0, 0.03, 0.0205);
         // two grips, a hand's breadth apart
-        whipping(w, 0.04, 0.14, 0.0208, { color: PAL.leatherDark, light: PAL.leather, pitch: 0.0125, proud: 0.0044 });
-        whipping(w, 0.22, 0.31, 0.0202, { color: PAL.leatherDark, light: PAL.leather, pitch: 0.0125, proud: 0.0044 });
-        tail(w, [0.02, 0.04, 0.006], HANG, 0.05, 0.0034, { color: PAL.leatherDark, materialType: MAT_LEATHER }, 0.3);
+        whipping(w, 0.04, 0.14, 0.0208, { color: C.hideQDark, light: C.hideQ, pitch: 0.0125, proud: 0.0044 });
+        whipping(w, 0.22, 0.31, 0.0202, { color: C.hideQDark, light: C.hideQ, pitch: 0.0125, proud: 0.0044 });
+        tail(w, [0.02, 0.04, 0.006], HANG, 0.05, 0.0034, { color: C.hideQDark, materialType: MAT_LEATHER }, 0.3);
         // the langets: the tang's two cheeks run down the haft, riveted through
         for (const sz of [-1, 1] as const) {
           w.box(0.017, 0.105, 0.0045, 0.0015, { ...IRON_FIT, pos: [0, 0.392, sz * 0.0195] });
@@ -1746,7 +1814,7 @@ export const ITEMS: ItemSet = {
     build: (g) =>
       posed(g, (w) => {
         const R = 0.0168;
-        haft(w, 0, 0.545, R, { color: PAL.ash, seed: 31, r1: 0.0158, polish: [[0.12, 0.3]] });
+        haft(w, 0, 0.545, R, { color: C.ashQ, dark: C.ashQDark, light: C.ashQLight, seed: 31, r1: 0.0158, polish: [[0.12, 0.3]] });
         butt(w, 0.0, 0.045, R);
         socket(w, 0.505, 0.625, 0.0172, 0.0105);
         // a moulding where socket meets blade
@@ -1797,18 +1865,19 @@ export const ITEMS: ItemSet = {
           w.blob([R * 0.8, y, R * 0.75], [0.006, 0.006, 0.005], { color: PAL.saffron, materialType: MAT_HAIR, segs: 6, plumMask: 0.1 });
         }
         // rawhide binding under the socket
-        whipping(w, 0.4705, 0.503, R * 0.985, { color: PAL.rawhide, dark: PAL.leather, pitch: 0.008, proud: 0.003 });
+        whipping(w, 0.4705, 0.503, R * 0.985, { color: PAL.rawhide, dark: C.hideQ, pitch: 0.008, proud: 0.003 });
       }),
   },
 
   // The heavy horseman's contus: a long narrow head made to punch through mail, a dark shaft ringed with
   // bronze, two rawhide grips for the two hands that level it, a bronze knob to balance it.
   contus: {
-    view: ARM,
-    build: (g) =>
-      posed(g, (w) => {
+    view: { yaw: -0.1, pitch: 0.16 },
+    build: (g) => {
+      const HC = hangOf(1.2);
+      return posed(g, (w) => {
         const R = 0.02;
-        haft(w, 0, 0.5, R, { color: PAL.walnut, dark: toneHex(PAL.walnut, -0.06), light: PAL.oak, seed: 41, r1: 0.0188 });
+        haft(w, 0, 0.5, R, { color: C.oakQDark, dark: toneHex(C.oakQDark, -0.07), light: C.oakQ, seed: 41, r1: 0.0188 });
         // counterweight: a bronze knob with a short spike
         w.lathe(
           [
@@ -1826,9 +1895,9 @@ export const ITEMS: ItemSet = {
           { ...BRONZE_FIT, bottomCreaseAO: 0.2 }
         );
         // the two grips
-        whipping(w, 0.052, 0.152, R * 0.995, { color: PAL.rawhide, light: PAL.bone, dark: PAL.leatherLight, pitch: 0.0125, proud: 0.0046 });
-        whipping(w, 0.24, 0.34, R * 0.97, { color: PAL.rawhide, light: PAL.bone, dark: PAL.leatherLight, pitch: 0.0125, proud: 0.0046 });
-        tail(w, [R, 0.24, 0.008], HANG, 0.045, 0.0034, { color: PAL.rawhide, materialType: MAT_LEATHER }, 0.35);
+        whipping(w, 0.052, 0.152, R * 0.995, { color: PAL.rawhide, light: PAL.bone, dark: C.hideQLight, pitch: 0.0125, proud: 0.0046 });
+        whipping(w, 0.24, 0.34, R * 0.97, { color: PAL.rawhide, light: PAL.bone, dark: C.hideQLight, pitch: 0.0125, proud: 0.0046 });
+        tail(w, [R, 0.24, 0.008], HC, 0.045, 0.0034, { color: PAL.rawhide, materialType: MAT_LEATHER }, 0.35);
         // bronze rings: a pair between the hands, a pair below the socket
         for (const y of [0.186, 0.207, 0.385, 0.412]) band(w, y, 0.0062, R * 0.97, 0.0052, { ...BRONZE_FIT, color: w.tone(PAL.bronze, 0.04) });
         // the socket: long, with a bronze ring at its mouth
@@ -1845,7 +1914,8 @@ export const ITEMS: ItemSet = {
           "diamond",
           { color: PAL.steel, materialType: MAT_METAL, segs: 22, plumMask: 0.1, brushStrength: 0.5, edgeBevel: 0.9, paint: steelPaint(17, 0.1), creaseAlong: (t) => -(1 - smoothstep(0, 0.1, t)) * 0.5, bevelAlong: (t) => smoothstep(0.7, 1, t) * 0.4 }
         );
-      }),
+      }, { rot: [0, 0, -1.2], scale: 0.76 });
+    },
   },
 
   // Two bolts for the scorpio, crossed and tied: short, heavy, a square pyramid of iron on each, three
@@ -1874,9 +1944,9 @@ export const ITEMS: ItemSet = {
   caltrop_tribulus: {
     view: { yaw: 0.3, pitch: 0.42 },
     build: (g) => {
-      caltrop(g, -0.125, -0.07, 0.15, 0.5, 3);
-      caltrop(g, 0.135, -0.05, 0.14, 2.9, 8);
-      caltrop(g, 0.01, 0.125, 0.132, 1.75, 13);
+      caltrop(g, -0.12, -0.14, 0.15, 2.9, 8);
+      caltrop(g, 0.17, -0.12, 0.14, 1.75, 13);
+      caltrop(g, -0.01, 0.06, 0.27, 0.5, 3);
     },
   },
 
@@ -1887,15 +1957,26 @@ export const ITEMS: ItemSet = {
     build: (g) =>
       posed(g, (w) => {
         const R = 0.019;
-        haft(w, 0, 0.575, R, { color: C.paleAsh, dark: PAL.ash, light: toneHex(C.paleAsh, 0.07), seed: 53, r1: 0.0178, polish: [[0.14, 0.32]] });
+        haft(w, 0, 0.575, R, { color: "#957b58", dark: "#6e5840", light: "#b09770", seed: 53, r1: 0.0178, polish: [[0.14, 0.32]] });
         // the foot: no metal, only a rawhide whipping to keep it from splitting
-        whipping(w, 0.014, 0.058, R, { color: PAL.rawhide, dark: PAL.leather, pitch: 0.011, proud: 0.004 });
+        whipping(w, 0.014, 0.058, R, { color: PAL.rawhide, dark: C.hideQ, pitch: 0.011, proud: 0.004 });
         // the socket: cast in one with the blade, two raised mouldings, a bronze peg through it
-        const cast = (seed: number) => (t: number, ww: number): THREE.Color =>
-          BRONZE.clone()
-            .lerp(BRONZE_BRIGHT, smoothstep(0.35, 1, Math.abs(ww)) * 0.7 + smoothstep(0.7, 1, t) * 0.2 + (Math.abs(ww) < 0.15 ? 0.35 : 0))
-            .multiplyScalar(0.92 + 0.16 * vnoise(t * 10, ww * 1.5 + 2, seed))
-            .lerp(BRONZE_DARK, (1 - smoothstep(0, 0.16, t)) * 0.5);
+        const BRZ_UMBER = mixHex(PAL.bronze, PAL.bronzeDark, 0.7);
+        const BRZ_OCHRE = mixHex(PAL.bronze, PAL.bronzeBright, 0.12);
+        const BRZ_SHADE = toneHex(PAL.bronzeDark, -0.1);
+        const VERDIGRIS = "#8aa998";
+        const PATINA = col(VERDIGRIS);
+        const CAST = col(BRZ_UMBER);
+        const OCHRE = col(BRZ_OCHRE);
+        const cast = (seed: number) => (t: number, ww: number): THREE.Color => {
+          const c = CAST.clone().multiplyScalar(0.5 + 0.1 * vnoise(t * 10, ww * 1.5 + 2, seed));
+          // rubbed to ochre along the rib and the two edges, where hands and weather have worn the skin
+          c.lerp(OCHRE, smoothstep(0.7, 0.95, Math.abs(ww)) * 0.6 + (Math.abs(ww) < 0.1 ? 0.5 : 0) + smoothstep(0.82, 1, t) * 0.2);
+          c.multiplyScalar(0.85);
+          // crisp sage patina in the hollows beside the rib near the socket
+          c.lerp(PATINA, (1 - smoothstep(0.2, 0.215, t)) * smoothstep(0.2, 0.22, Math.abs(ww)) * (1 - smoothstep(0.5, 0.52, Math.abs(ww))) * 0.85);
+          return c.lerp(col(BRZ_SHADE), (1 - smoothstep(0, 0.1, t)) * 0.4);
+        };
         w.lathe(
           [
             [0.0196, 0.535],
@@ -1910,8 +1991,10 @@ export const ITEMS: ItemSet = {
             [0.0135, 0.655],
           ],
           12,
-          { ...BRONZE_FIT, bottomCreaseAO: 0.4 }
+          { color: BRZ_UMBER, topColor: BRZ_OCHRE, bottomColor: BRZ_SHADE, materialType: MAT_BRONZE, bevelBoost: 1.4, plumMask: 0.1, bottomCreaseAO: 0.4 }
         );
+        // sage patina in the grooves between the mouldings and at the mouth, with crisp edges
+        for (const [y, h] of [[0.5655, 0.0095], [0.5365, 0.0022], [0.5915, 0.0028]] as const) band(w, y, h, 0.0212, 0.0007, { color: VERDIGRIS, topColor: "#a8c0b0", materialType: MAT_BRONZE, plumMask: 0.1 });
         for (const sz of [-1, 1] as const) w.rivet([0, 0.566, sz * 0.0205], [0, 0, sz], 0.0052, { ...BRONZE_FIT, color: PAL.bronzeBright });
         // the blade: a broad leaf, the socket carried up it as a round rib to the point
         upBlade(
@@ -1921,14 +2004,14 @@ export const ITEMS: ItemSet = {
           (t) => Math.max(0.001, 0.0085 + 0.047 * Math.sin(Math.PI * ppow(clamp(t * 0.93 + 0.07, 0, 1), 0.64)) * (t < 0.97 ? 1 : (1 - t) / 0.03)),
           (t) => lerp(0.0142, 0.0048, t),
           "midrib",
-          { color: PAL.bronze, materialType: MAT_BRONZE, segs: 22, plumMask: 0.1, brushStrength: 0.6, paint: cast(6), creaseAlong: (t) => -(1 - smoothstep(0, 0.14, t)) * 0.5 }
+          { color: BRZ_UMBER, materialType: MAT_BRONZE, segs: 22, plumMask: 0.1, brushStrength: 0.6, edgeBevel: 0.45, paint: cast(6), creaseAlong: (t) => -(1 - smoothstep(0, 0.14, t)) * 0.5 }
         );
         // the lashing: rawhide put on wet, whipped below, crossed up the shaft, whipped again under the socket
-        whipping(w, 0.4, 0.43, R * 0.96, { color: PAL.rawhide, light: PAL.bone, dark: PAL.leather, pitch: 0.0095, proud: 0.0042 });
+        whipping(w, 0.4, 0.43, R * 0.96, { color: PAL.rawhide, light: PAL.bone, dark: C.hideQ, pitch: 0.0095, proud: 0.0042 });
         for (const hand of [-1, 1] as const) spiral(w, 0.428, 0.512, R * 0.955, hand * 1.5, hand * 0.4, 0.0105, 0.0034, { color: w.tone(PAL.rawhide, 0.04), materialType: MAT_LEATHER, plumMask: 0.12 });
-        whipping(w, 0.508, 0.537, R * 0.95, { color: PAL.rawhide, light: PAL.bone, dark: PAL.leather, pitch: 0.0095, proud: 0.0046 });
+        whipping(w, 0.508, 0.537, R * 0.95, { color: PAL.rawhide, light: PAL.bone, dark: C.hideQ, pitch: 0.0095, proud: 0.0046 });
         // the knot, and two ends left long
-        w.blob([R * 0.7, 0.412, R * 0.8], [0.008, 0.0085, 0.007], { color: PAL.rawhide, bottomColor: PAL.leather, materialType: MAT_LEATHER, segs: 7, plumMask: 0.15 });
+        w.blob([R * 0.7, 0.412, R * 0.8], [0.008, 0.0085, 0.007], { color: PAL.rawhide, bottomColor: C.hideQ, materialType: MAT_LEATHER, segs: 7, plumMask: 0.15 });
         tail(w, [R * 0.8, 0.41, R * 0.8], HANG, 0.085, 0.0038, { color: PAL.rawhide, materialType: MAT_LEATHER }, 0.3);
         tail(w, [R * 0.8, 0.414, R * 0.7], HANG, 0.06, 0.0038, { color: toneHex(PAL.rawhide, -0.05), materialType: MAT_LEATHER }, -0.25);
       }),

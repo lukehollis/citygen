@@ -44,6 +44,8 @@ The wardrobe was first shipped as placeholders because the work stopped after on
 | `src/scene/wardrobeStage.ts`, `src/components/RomanWardrobeStudioApp.tsx` (`/items/wardrobe`) | the studio: the real meshes alone, worn and in sheets; `window.__wardrobe` drives it |
 | `src/components/rome-hud/gearIconSheet.ts`, `ItemIcon.tsx`, `scripts/bake_roman_gear_icons.ts` | gear icons baked from the meshes |
 | `src/components/rome-hud/WardrobeFigure.tsx`, the wear section of `CombatPanels.tsx`, `.rh-wear*` in `rome-hud.css` | the equipment panel's living figure and slots |
+| `src/scene/items/<category>.ts`, `itemKit.ts` (`turned`, `orb`, `coin`, `leaf`, `wicker`, `claySkin`) | every catalog item that is not worn, modelled once; its icon is baked from that mesh (see `references/item_modelling_guide.md`) |
+| `scripts/bake_roman_item_icons.ts`, `scripts/pack_icons.py`, `public/worlds/cities/item-icons/roman-items-atlas.webp` | the item atlas: rendered from the meshes, cut to what is drawn and scaled to the same share of the cell (0.88) |
 
 ## Contracts
 
@@ -96,19 +98,36 @@ bun scripts/verify_combat_system.ts
 bun .agents/skills/tiny-glade-living-city-society/scripts/living_city_quality_gate.ts
 bun scripts/verify_rome_simulation.ts
 
-# 4. Review sheets (a server must be running; use localhost, never 127.0.0.1), one folder a round
-bun .agents/skills/tiny-glade-wearable-gear/scripts/capture_wardrobe_sheets.ts --out scratch/wardrobe-review/<date>-r<round>
+# 4. Review sheets (a server must be running; use localhost, never 127.0.0.1; bypass HTTP_PROXY for local CDP), one folder a round
+NO_PROXY="127.0.0.1,localhost" no_proxy="127.0.0.1,localhost" \
+  bun .agents/skills/tiny-glade-wearable-gear/scripts/capture_wardrobe_sheets.ts --out scratch/wardrobe-review/<date>-r<round>
 
 # 5. Icons: bake after any geometry change, and check they are current
-bun scripts/bake_roman_gear_icons.ts
+NO_PROXY="127.0.0.1,localhost" no_proxy="127.0.0.1,localhost" bun scripts/bake_roman_gear_icons.ts
 bun scripts/bake_roman_gear_icons.ts --check
+
+# 6. Inventory items (not worn): per category while modelling, then the whole atlas
+bun .agents/skills/tiny-glade-wearable-gear/scripts/item_icon_gate.ts --category <name> --report
+bun .agents/skills/tiny-glade-wearable-gear/scripts/capture_item_sheets.ts --out scratch/item-review/<date>-<name>-r<round> --category <name>
+bun scripts/bake_roman_item_icons.ts && bun scripts/bake_roman_item_icons.ts --check
+uv run --with pillow --with numpy python .agents/skills/tiny-glade-wearable-gear/scripts/icon_pixel_audit.py
+bun scripts/verify_roman_item_catalog.ts
 ```
 
 Other sessions edit this checkout at the same time. `tsc` on the whole tree can fail on their half-finished files: read the error paths and answer for your own. Patch shared files (`romanCharacterRig.ts`, `rome-hud.css`, `CombatPanels.tsx`) with exact-match replacements that abort if the file changed under you.
 
+## Inventory items (not worn): the same bar, the same loop
+
+Every catalog item that is not worn (food, vessels, tools, attire, coins, scrolls, remedies, ritual things, cargo, the catalog's arms) is a mesh in `src/scene/items/<category>.ts`, and its icon is baked from it. Read `references/item_modelling_guide.md` before touching one: it has the eight properties, the conventions the gate enforces, the kit and its traps, and the loop. The December 2026 rebuild (`references/item_review_2026-12-03.md`) took 240 flat primitives to modelled pieces in 6 to 16 rounds a category; what it taught:
+- **Agents stop early.** A category that "passed the gate" on its first draft scored 6 to 9 of 16 on its sheets. Insist on three rounds after the first complete draft, judged from the opened PNGs (300 px, the turn, the 56 px slot) and a close-up of the weakest item; the owner judges the icons at slot size in the game.
+- **One bold feature names it at 56 px** (the wedges of a panis quadratus, the hooked blade of a falx, the purple border of a praetexta); construction and wear are the second layer at 300 px.
+- **Hard things need hard edges.** A broken metal lump made by bumping a sphere reads as a soft dumpling, whatever the paint; build fractures as real flat-faced hulls (`ConvexGeometry`, subdivided, with `aTint`/`aBevelMask`/`aCrease`) and use `MAT_METAL` for bare metal (the bronze surface adds its own green in creases).
+- **When paint does not show, check the material first.** An item that renders one pale tone whatever its vertex paint is usually on the wrong material type or has its paint overridden, not under-painted.
+- **Then the whole picture:** `bun scripts/bake_roman_item_icons.ts` (+ `--check`), `icon_pixel_audit.py` on the baked atlas, `verify_roman_item_catalog.ts`, old/new side by side (`scratch/item-review/tools/compare_atlas.py`), and the bar, satchel and catalog in the running game.
+
 ## The review (what the gates cannot do)
 
-For every sheet, score each piece on the eight properties (0 absent, 1 partly, 2 there) and write one line for every 0 or 1 saying what is missing and where. Classify P0 (broken: floating, cutting through, missing faces, wrong hand), P1 (off-style: any anti-pattern, a property at 0), P2 (polish: a property at 1). Fix P0 and P1; list P2. Then look at the figure in the game on foot, from the front and the back, and open the panel. Write it to `references/wardrobe_review_<date>.md`: rounds, defects with their sheet, fixes, before and after numbers from the gate's report, and what stays open.
+For every sheet, score each piece on the eight properties (0 absent, 1 partly, 2 there) and write one line for every 0 or 1 saying what is missing and where. Classify P0 (broken: floating, cutting through, missing faces, wrong hand), P1 (off-style: any anti-pattern, a property at 0), P2 (polish: a property at 1). Fix P0 and P1; list P2. Then check it live in the real city under the full `UnrealBloomPass` post-pipeline — equip worn pieces (including `galea_montefortino` + `subarmalis`) on foot from the front and back, open the equipment panel, and enter a Colosseum duel to verify zero NaN/bloom blackouts (`verify_combat_system.ts` + non-black sunlit frames). Write the review to `references/wardrobe_review_<date>.md`: rounds, defects with their sheet, fixes, before and after numbers from the gate's report, and what stays open.
 
 ## Adding a piece or a culture's kit
 

@@ -274,20 +274,19 @@ export class WalkController {
     this.grounded = true;
   }
 
+  /**
+   * There is no first-person view any more: the player always sees their walker from behind, so a
+   * child always knows who they are and where they stand. Asking for first person lands on foot.
+   */
   setFirstPerson(on: boolean) {
-    if (on) {
-      this.distance = 0;
-      this.pitch = Math.max(this.pitch, -0.04);
-      this.actor.root.visible = false;
-    } else {
-      this.distance = FOLLOW_DEFAULT;
-      this.pitch = Math.min(this.pitch, -0.22);
-      if (this.enabled) this.actor.root.visible = true;
-    }
+    void on;
+    this.distance = Math.max(FOLLOW_NEAR, this.distance < FOLLOW_NEAR ? FOLLOW_DEFAULT : this.distance);
+    this.pitch = Math.min(this.pitch, -0.22);
+    if (this.enabled) this.actor.root.visible = true;
   }
 
   toggleFirstPerson() {
-    this.setFirstPerson(!this.firstPerson);
+    this.setFirstPerson(false);
   }
 
   update(dt: number, time: number) {

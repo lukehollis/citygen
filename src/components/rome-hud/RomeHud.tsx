@@ -96,22 +96,22 @@ import "./rome-hud.css";
 const PANEL_TITLES: Record<HudPanelId, string> = {
   menu: "Menu",
   status: "State of the city",
-  economy: "Economy",
-  resources: "Resources",
+  economy: "Trade and goods",
+  resources: "Food, water and supplies",
   map: "Map",
   people: "People",
   quests: "Errands",
   inventory: "Armory & Satchel",
   arena: "Colosseum & Arena",
-  events: "Historical Events",
+  events: "Famous days",
   tour: "Guided tour",
   settings: "Display and clock",
 };
 
-const DOCK: { id: HudPanelId; label: string; icon: IconName; key: string }[] = [
+const DOCK: { id: HudPanelId; label: string; icon: IconName; key: string; inCity?: boolean }[] = [
   { id: "status", label: "City", icon: "laurel", key: "1" },
-  { id: "economy", label: "Economy", icon: "scales", key: "2" },
-  { id: "resources", label: "Resources", icon: "amphora", key: "3" },
+  { id: "economy", label: "Trade", icon: "scales", key: "2", inCity: true },
+  { id: "resources", label: "Supplies", icon: "amphora", key: "3", inCity: true },
   { id: "map", label: "Map", icon: "map", key: "4" },
   { id: "people", label: "People", icon: "people", key: "5" },
   { id: "quests", label: "Errands", icon: "scroll", key: "Q" },
@@ -119,31 +119,16 @@ const DOCK: { id: HudPanelId; label: string; icon: IconName; key: string }[] = [
   { id: "arena", label: "Arena", icon: "colosseum", key: "K" },
 ];
 
-/** What the sidebar handle is called for the panel it will open. */
-/** The view switch: one zoom from the whole city down to your own eyes, as three named stops. */
+/** The view switch: two ways to see Rome, flying over it or walking it (there is no first-person view). */
 const VIEWS: { id: HudView; label: string; icon: IconName; title: string }[] = [
-  { id: "above", label: "Above", icon: "eagle", title: "Rise back above the city, to the view you came down from (Tab)" },
+  { id: "above", label: "From above", icon: "eagle", title: "Fly over the city (Tab)" },
   {
     id: "foot",
     label: "On foot",
     icon: "walk",
-    title: "Walk the streets, the camera behind you. Click a spot and choose Explore here, or double-click it, to land there instead.",
+    title: "Walk the streets (Tab). Or double-click any street to land right there.",
   },
-  { id: "eyes", label: "First person", icon: "eye", title: "Walk the streets through your own eyes (V)" },
 ];
-
-const HANDLE_LABELS: Partial<Record<HudPanelId, string>> = {
-  status: "City",
-  economy: "Economy",
-  resources: "Resources",
-  map: "Map",
-  people: "People",
-  quests: "Errands",
-  inventory: "Armory",
-  arena: "Arena",
-  events: "Events",
-  tour: "Guide",
-};
 
 /** The wheel on foot: eight wedges, clockwise from the top. */
 const WHEEL: { id: HudPanelId | "time" | "fly"; label: string; note: string; icon: IconName }[] = [
@@ -652,15 +637,8 @@ function RomeHud(props: RomeHudProps) {
     return () => api.setViewNoticeHandler(null);
   }, [api, say]);
 
-  const [eyes, setEyes] = useState(false);
-  useEffect(() => {
-    if (viewMode !== "walk") return;
-    const read = () => setEyes(api.getWalk()?.firstPerson ?? false);
-    read();
-    const timer = window.setInterval(read, 160);
-    return () => window.clearInterval(timer);
-  }, [api, viewMode]);
-  const view: HudView = viewMode === "aerial" ? "above" : eyes ? "eyes" : "foot";
+  // two views only: flying above the city or walking it
+  const view: HudView = viewMode === "aerial" ? "above" : "foot";
 
   const announce = useCallback((place: { name: string; note: string }) => {
     setFound(place);
@@ -1451,6 +1429,8 @@ function RomeHud(props: RomeHudProps) {
           food: cit?.typicalFood,
           gens: cit?.gensName,
           carrying: info.carrying,
+          mood: info.innerLife?.mood,
+          thought: info.innerLife?.thought,
         },
         Math.round(ctrl.year),
         metBefore
@@ -1636,9 +1616,9 @@ function RomeHud(props: RomeHudProps) {
       }
       const k = e.key.toLowerCase();
       if (viewMode === "walk") {
-        // on foot the number keys pick a satchel slot, Q holds the wheel open, F holds sight, and V toggles eyes
+        // on foot the number keys pick a satchel slot, Q holds the wheel open, F holds sight, V goes back up
         if (k === "v") {
-          api.setView(api.getWalk()?.firstPerson ? "foot" : "eyes");
+          onViewMode("aerial");
           return;
         }
         if (k === "q") {
@@ -1676,7 +1656,7 @@ function RomeHud(props: RomeHudProps) {
           return;
         }
         if (k === "v") {
-          api.setView("eyes");
+          api.setView("foot");
           return;
         }
       }
@@ -1736,15 +1716,17 @@ function RomeHud(props: RomeHudProps) {
   ]);
 
   // --- pieces -----------------------------------------------------------------------------------------
+  // the city at a glance: three numbers anyone can read, plus your own coins. Goods, water and works live in the
+  // City panel, one click away; a row of eight unlabeled figures was a spreadsheet, not a glance.
   const chips: { id: string; icon: IconName; value: string; label: string; title: string; panel: HudPanelId }[] =
-    status && economy && resources
+    status
       ? [
           {
             id: "pop",
             icon: "people",
             value: formatCount(roundPopulation(status.population)),
             label: "People",
-            title: `About ${roundPopulation(status.population).toLocaleString()} people (the plan's estimate for ${status.yearLabel})`,
+            title: `About ${roundPopulation(status.population).toLocaleString()} people live in Rome in ${status.yearLabel}`,
             panel: "status",
           },
           {
@@ -1752,7 +1734,7 @@ function RomeHud(props: RomeHudProps) {
             icon: "house",
             value: formatCount(status.buildings),
             label: "Buildings",
-            title: `${status.buildings.toLocaleString()} houses and shops standing`,
+            title: `${status.buildings.toLocaleString()} houses, shops and halls standing`,
             panel: "status",
           },
           {
@@ -1761,48 +1743,6 @@ function RomeHud(props: RomeHudProps) {
             value: String(status.landmarks),
             label: status.landmarks === 1 ? "Monument" : "Monuments",
             title: `${status.landmarks} ${status.landmarks === 1 ? "monument" : "monuments"} standing, ${status.ruins} in ruin, ${status.rising} under construction`,
-            panel: "status",
-          },
-          {
-            id: "grain",
-            icon: "grain",
-            value: String(
-              (economy.goods.find((g) => g.id === "grain")?.places ?? 0) +
-                (economy.goods.find((g) => g.id === "flour")?.places ?? 0)
-            ),
-            label: "Grain",
-            title: "Bakeries and shops supplied with grain and flour this year",
-            panel: "resources",
-          },
-          (() => {
-            const aq = resources.infrastructure.find((r) => r.id === "aqueduct")?.count ?? 0;
-            const fn = resources.infrastructure.find((r) => r.id === "fountain")?.count ?? 0;
-            return {
-              id: "water",
-              icon: "water" as IconName,
-              value: String(aq > 0 ? aq : fn),
-              label: aq > 0 ? (aq === 1 ? "Aqueduct" : "Aqueducts") : (fn === 1 ? "Fountain" : "Fountains"),
-              title:
-                aq > 0
-                  ? `${aq} ${aq === 1 ? "aqueduct" : "aqueducts"} running into the city`
-                  : `${fn} public fountains and springs supplying the city`,
-              panel: "resources" as HudPanelId,
-            };
-          })(),
-          {
-            id: "wine",
-            icon: "wine",
-            value: String(economy.goods.find((g) => g.id === "wine")?.places ?? 0),
-            label: "Wine",
-            title: "Taverns and shops supplied with wine this year",
-            panel: "economy",
-          },
-          {
-            id: "works",
-            icon: "stone",
-            value: String(status.rising),
-            label: "Works",
-            title: "Monuments under construction",
             panel: "status",
           },
         ]
@@ -1848,7 +1788,6 @@ function RomeHud(props: RomeHudProps) {
             finishOnboarding();
             api.startHistoricalEvent(eventId, mode);
           }}
-          onStopEvent={() => api.stopHistoricalEvent()}
           onClose={() => setPanel(null)}
         />
       );
@@ -1957,15 +1896,30 @@ function RomeHud(props: RomeHudProps) {
     if (!status || !economy || !resources) {
       return <p className="rh-muted">The city is still being built…</p>;
     }
+    // City is one panel; trade and supplies sit one step inside it (never a row of tabs, never three medals)
     if (panel === "status") {
       return (
-        <StatusPanel
-          status={status}
-          api={api}
-          onYear={props.onYear}
-          minYear={props.minYear}
-          maxYear={props.maxYear}
-        />
+        <>
+          <StatusPanel
+            status={status}
+            api={api}
+            onYear={props.onYear}
+            minYear={props.minYear}
+            maxYear={props.maxYear}
+          />
+          <nav className="rh-panel-more" aria-label="More about the city">
+            <button type="button" onClick={() => setPanel("economy")}>
+              <Icon name="scales" size={15} />
+              Trade and goods
+              <Icon name="chevron" size={13} />
+            </button>
+            <button type="button" onClick={() => setPanel("resources")}>
+              <Icon name="amphora" size={15} />
+              Food, water and supplies
+              <Icon name="chevron" size={13} />
+            </button>
+          </nav>
+        </>
       );
     }
     if (panel === "economy") {
@@ -2021,34 +1975,40 @@ function RomeHud(props: RomeHudProps) {
   // from above, whatever is selected has its own card on the right: this corner names the age
   const placeNote =
     viewMode === "walk" ? eraName : auc ? `A·V·C ${toRoman(auc)}` : "ante urbem conditam";
-  const handleId = handlePanel[viewMode];
-  const hints: [string, string][] =
+  // The keys: one or two that matter right now, the rest behind a small "?" (hover or focus opens it)
+  const hints: { now: [string, string][]; more: [string, string][] } =
     viewMode === "walk" && encounter
-      ? [
-          ["1–" + encounter.replies.length, "Choose"],
-          ["E", "Say"],
-          ["Esc", "Leave"],
-        ]
+      ? {
+          now: [
+            ["1–" + encounter.replies.length, "Choose"],
+            ["Esc", "Leave"],
+          ],
+          more: [],
+        }
       : viewMode === "walk"
-      ? [
-          ...(prompt
-            ? ([["E", prompt.kind === "cache" ? "Take" : "Talk"]] as [string, string][])
-            : []),
-          ["Click/X", "Attack"],
-          ["RClick/B", "Block"],
-          ["R", "Dodge"],
-          ["I", "Armor"],
-          ["K", "Arena"],
-          ["Tab", "Back above"],
-        ]
-      : [
-          ["C", "Events"],
-          ["G", "Guide"],
-          ["T", "Time"],
-          ["V", "First person"],
-          ["Click", "Pick a spot"],
-          ["Double-click", "Explore on foot"],
-        ];
+      ? {
+          // the person or chest in front of you carries its own E prompt: never say it twice
+          now: prompt ? [] : [["W A S D", "Walk"]],
+          more: [
+            ...(prompt ? ([["W A S D", "Walk"]] as [string, string][]) : []),
+            ["Click", "Attack"],
+            ["Right-click", "Block"],
+            ["R", "Dodge"],
+            ["I", "Your gear"],
+            ["Tab", "Fly up"],
+          ],
+        }
+      : {
+          now: [["Double-click", "Walk here"]],
+          more: [
+            ["Drag", "Move"],
+            ["Scroll", "Zoom"],
+            ["C", "Famous days"],
+            ["T", "Time travel"],
+            ["G", "Guide"],
+            ["Tab", "On foot"],
+          ],
+        };
 
   return (
     <div
@@ -2057,6 +2017,7 @@ function RomeHud(props: RomeHudProps) {
       data-panel={panel ?? undefined}
       data-side={panel ? "open" : "closed"}
       data-talk={talkOpen ? "" : undefined}
+      data-meet={encounter ? "on" : undefined}
       data-sight={sight ? "on" : undefined}
       data-wheel={wheel ? "on" : undefined}
     >
@@ -2165,12 +2126,12 @@ function RomeHud(props: RomeHudProps) {
             <button
               type="button"
               className="rh-chip"
-              title={`Your purse: ${purse} ${coin}`}
+              title={`Your coins: ${purse} ${coin}`}
               onClick={() => setPanel("inventory")}
             >
               <Icon name="coins" size={16} />
               <b>{purse}</b>
-              <span>{coin}</span>
+              <span>Coins</span>
             </button>
           </li>
         </ul>
@@ -2181,14 +2142,11 @@ function RomeHud(props: RomeHudProps) {
           view={view}
           coinLabel={coin}
           hiddenForOverlay={Boolean(
-            (viewMode === "walk" && (sight || combatSnap?.match?.active)) ||
+            (viewMode === "walk" && (sight || encounter || combatSnap?.match?.active)) ||
               onboardingStep === "welcome" ||
               onboardingStep === "launch"
           )}
-          onSwitchView={(mode) => {
-            setEyes(mode === "eyes");
-            api.setEventView(mode);
-          }}
+          onSwitchView={(mode) => api.setEventView(mode === "eyes" ? "foot" : mode)}
           onTogglePlay={() => api.setEventPlaying(!activeEvent.playing)}
           onJumpAct={(actIdx) => api.jumpEventAct(actIdx)}
           onRestart={() => api.restartEvent()}
@@ -2217,6 +2175,7 @@ function RomeHud(props: RomeHudProps) {
         eventSpeechBubbles &&
         eventSpeechBubbles.length > 0 &&
         !talkOpen &&
+        !encounter &&
         !sight &&
         !combatSnap?.match?.active &&
         onboardingStep === null && (
@@ -2320,21 +2279,15 @@ function RomeHud(props: RomeHudProps) {
         </div>
       </div>
 
-      {/* The sidebar: one surface on the left, opened from the handle, the dock, the wheel or a key */}
-      {!panel && !talkOpen && (
-        <button
-          type="button"
-          className="rh-handle"
-          onClick={() => setPanel(handleId)}
-          title={`Open ${PANEL_TITLES[handleId]} (J)`}
-        >
-          <Icon name="tablet" size={18} />
-          <i>{HANDLE_LABELS[handleId] ?? PANEL_TITLES[handleId]}</i>
-        </button>
-      )}
+      {/* The sidebar: one surface on the left, opened from the dock, the wheel or a key */}
       {panel && (
         <section className="rh-panel" role="dialog" aria-label={PANEL_TITLES[panel]} data-panel-id={panel}>
           <header className="rh-panel-head">
+            {(panel === "economy" || panel === "resources") && (
+              <button type="button" className="rh-panel-back" onClick={() => setPanel("status")} aria-label="Back to City">
+                <Icon name="back" size={15} />
+              </button>
+            )}
             <h2 className="rh-title">{PANEL_TITLES[panel]}</h2>
             <button
               type="button"
@@ -2345,7 +2298,9 @@ function RomeHud(props: RomeHudProps) {
               <Icon name="close" size={16} />
             </button>
           </header>
-          <div className="rh-panel-body">{panelBody()}</div>
+          <div className="rh-panel-body" key={panel}>
+            {panelBody()}
+          </div>
         </section>
       )}
 
@@ -2378,7 +2333,7 @@ function RomeHud(props: RomeHudProps) {
         <div className="rh-views" role="radiogroup" aria-label="View">
           {VIEWS.map((v) => {
             const on = view === v.id;
-            const key = on ? null : v.id === "above" || (view === "above" && v.id === "foot") ? "Tab" : "V";
+            const key = on ? null : "Tab";
             return (
               <button
                 key={v.id}
@@ -2490,7 +2445,7 @@ function RomeHud(props: RomeHudProps) {
           data-guide-spot={activeSpotTarget === "dock" ? "on" : undefined}
           aria-label="World panels and views"
         >
-          {DOCK.map((d) => (
+          {DOCK.filter((d) => !d.inCity).map((d) => (
             <React.Fragment key={d.id}>
               {d.id === "quests" && <span className="rh-dock-sep" aria-hidden="true" />}
               <button
@@ -2513,14 +2468,14 @@ function RomeHud(props: RomeHudProps) {
             type="button"
             className={`rh-medal${activeEvent ? " is-event-live" : ""}`}
             aria-pressed={panel === "events"}
-            aria-label="Historical Events"
+            aria-label="Famous days"
             onClick={() => togglePanel("events")}
           >
             <span>
               <Icon name="flame" size={21} />
             </span>
             <i>
-              Events <kbd>C</kbd>
+              Famous days <kbd>C</kbd>
             </i>
           </button>
           <span className="rh-dock-sep" aria-hidden="true" />
@@ -2571,9 +2526,9 @@ function RomeHud(props: RomeHudProps) {
             setPanel("events");
           }}
           onSwitchView={(mode) => {
-            setEyes(mode === "eyes");
-            if (activeEvent) api.setEventView(mode);
-            else api.setView(mode);
+            const m = mode === "eyes" ? "foot" : mode;
+            if (activeEvent) api.setEventView(m);
+            else api.setView(m);
           }}
           onOpenTimeMachine={onOpenTimeMachine}
           onGuideTalk={() => {
@@ -2583,20 +2538,34 @@ function RomeHud(props: RomeHudProps) {
         />
       )}
 
-      {/* Bottom right: the keys that matter now */}
-      <div className="rh-br rh-keys rh-lit" aria-hidden="true">
-        {hints.map(([key, label]) => (
+      {/* Bottom right: the key that matters now, the rest behind "?" */}
+      <div className="rh-br rh-keys rh-lit">
+        {hints.more.length > 0 && (
+          <div className="rh-keys-more" role="note" aria-label="More keys">
+            {hints.more.map(([key, label]) => (
+              <span key={key}>
+                {label} <kbd>{key}</kbd>
+              </span>
+            ))}
+          </div>
+        )}
+        {hints.now.map(([key, label]) => (
           <span key={key}>
             {label} <kbd>{key}</kbd>
           </span>
         ))}
+        {hints.more.length > 0 && (
+          <button type="button" className="rh-keys-q" aria-label="Show all keys" title="All keys">
+            ?
+          </button>
+        )}
       </div>
 
       {viewMode === "walk" && (
         <>
           {/* Beside the person: who they are, then what they say and what you can answer */}
           <div className="rh-talk" ref={talkAnchorRef}>
-            {prompt && !encounter && !(combatSnap?.match?.active && combatSnap.match.kind !== "street") && (
+            {prompt && !encounter && !talkOpen && !(combatSnap?.match?.active && combatSnap.match.kind !== "street") && (
               <div className="rh-nameplate rh-lit" role="status">
                 <b>{prompt.name}</b>
                 <small>

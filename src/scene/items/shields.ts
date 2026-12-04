@@ -33,6 +33,7 @@ import {
 } from "./itemKit";
 
 const TAU = Math.PI * 2;
+const HORN = mixHex("#ac9658", "#9b8052", 0.55);
 const SHIELD_VIEW = { yaw: -0.5, pitch: 0.12 } as const;
 
 // --- painting helpers (metres on the developed face: x across, y up from the board's middle) ---------
@@ -68,6 +69,27 @@ function squircle(xs: number, ys: number, n: number): [number, number] {
   const k = rInf / rN;
   return [xs * k, ys * k];
 }
+
+
+/** The shield-painter's old gold: a gilt or brass that has lost its first brightness (never a yellow sheet). */
+const OLD_GOLD = "#a08b5a";
+const OLD_GOLD_B = "#bfa977";
+const OLD_GOLD_D = "#6e5d38";
+
+/**
+ * A painted face as it is after a campaign: the colour sun-faded, chipped to the bare board along the rim in
+ * a crisp uneven line (where blows and the ground met it), and dark with grime and hand-oil round the boss.
+ */
+function aged(c: THREE.Color, xm: number, ym: number, dE: number, o: { wood: THREE.Color; boss?: number; seed?: number; fade?: number; chip?: number }): THREE.Color {
+  const s = o.seed ?? 3;
+  const l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
+  c.lerp(_grey.setRGB(l, l, l), o.fade ?? 0.1);
+  const reach = 0.003 + (o.chip ?? 0.024) * Math.pow(vnoise(xm * 26 + s, ym * 26, s + 4), 1.4) * (0.35 + 0.65 * vnoise(xm * 5, ym * 5, s));
+  c.lerp(o.wood, (1 - smoothstep(reach - 0.0012, reach, dE)) * 0.92);
+  if (o.boss) c.multiplyScalar(1 - 0.34 * (1 - smoothstep(o.boss, o.boss * 1.9, Math.hypot(xm, ym))) * (0.7 + 0.3 * vnoise(xm * 14, ym * 14, s + 2)));
+  return c;
+}
+const _grey = new THREE.Color();
 
 // --- boards -------------------------------------------------------------------------------------------
 
@@ -439,6 +461,7 @@ export const ITEMS: ItemSet = {
       const RED = col(PAL.madder);
       const RED_D = col(PAL.madderDark);
       const DUST = col("#7a6649");
+      const WOODC = col(PAL.ash);
       // four madder wings swept from the boss: the old sign of Jupiter's bolt, brushed in flat colour
       const wings = (xm: number, ym: number): number => {
         const ax = Math.abs(xm);
@@ -466,7 +489,8 @@ export const ITEMS: ItemSet = {
           c.lerp(RED, cover(Math.abs(dE - 0.04 + wav) - 0.009, 0.004) * 0.95);
           c.lerp(RED.clone().lerp(RED_D, vnoise(xm * 30, ym * 30, 7) * 0.5), wings(xm, ym));
           // grey with the dust of the march toward the foot
-          return c.lerp(DUST, smoothstep(-0.14, -0.285, ym) * 0.5 * (0.55 + 0.45 * vnoise(xm * 20, ym * 20, 6)));
+          c.lerp(DUST, smoothstep(-0.14, -0.285, ym) * 0.5 * (0.55 + 0.45 * vnoise(xm * 20, ym * 20, 6)));
+          return aged(c, xm, ym, dE, { wood: WOODC, boss: 0.07, seed: 5, fade: 0.14 });
         },
         wear: (xm, ym, dE) => {
           const rim = (1 - smoothstep(0, 0.045, dE)) * 0.6;
@@ -566,9 +590,10 @@ export const ITEMS: ItemSet = {
         return q < 1 ? D * (0.22 * q * q + 0.78 * Math.pow(q, 5)) : D + (r - rb) * 0.06;
       };
       const b = roundBoard(dishedSurf(sag, R + 0.006, 0.05), R, 0.012);
-      const BRZ = col(PAL.bronze);
-      const BRZ_B = col(PAL.bronzeBright);
+      const BRZ = col(mixHex(PAL.bronze, PAL.bronzeDark, 0.3));
+      const BRZ_B = col(mixHex(PAL.bronzeBright, PAL.bronze, 0.4));
       const BRZ_D = col(PAL.bronzeDark);
+      const VERD = col("#6d8672");
       const RED = col(PAL.madderDark);
       const RED_L = col(PAL.madder);
       // three blades turning about the middle
@@ -582,8 +607,8 @@ export const ITEMS: ItemSet = {
         return Math.max(cover(r - 0.05), cover((f - lerp(0.6, 0.03, Math.pow(k, 0.85))) * Math.max(r, 0.03), 0.005) * (1 - smoothstep(0.185, 0.198, r)));
       };
       boardFace(g, b, {
-        nu: 84,
-        nv: 28,
+        nu: 96,
+        nv: 44,
         color: PAL.bronze,
         mat: MAT_BRONZE,
         paint: (xm, ym) => {
@@ -598,8 +623,11 @@ export const ITEMS: ItemSet = {
             const tw = ((th / TAU) * 28 + r * 22 + 100) % 1;
             c.lerp(tw < 0.5 ? BRZ_B : BRZ_D, 0.5);
           }
+          // verdigris gathered in the angle of the rim and the cordons, in patches with an edge
+          const vd = smoothstep(0.58, 0.64, vnoise(xm * 17 + 4, ym * 17, 21)) * (smoothstep(0.17, 0.24, r) * 0.9 + 0.1);
+          c.lerp(VERD, vd * 0.7);
           const w = whirl(xm, ym);
-          return c.lerp(RED.clone().lerp(RED_L, vnoise(xm * 24, ym * 24, 5) * 0.55), w * 0.94);
+          return c.lerp(RED.clone().lerp(RED_L, vnoise(xm * 24, ym * 24, 5) * 0.55), w * 0.94 * (1 - vd * 0.35));
         },
         wear: (xm, ym) => {
           const r = Math.hypot(xm, ym);
@@ -675,10 +703,11 @@ export const ITEMS: ItemSet = {
       const GREEN = col("#5d6a48");
       const GREEN_D = col("#3e4932");
       const GREEN_L = col("#78845c");
-      const OCHRE = col(PAL.weld);
+      const OCHRE = col(mixHex(PAL.weld, PAL.leather, 0.28));
       const RED = col(PAL.madder);
       const RED_D = col(PAL.madderDark);
       const CREAM = col(PAL.boneBright);
+      const WOODC = col(PAL.ash);
       const loz = (xm: number, ym: number): number => (Math.abs(xm) / 0.112 + Math.abs(ym) / 0.14 - 1) * 0.087;
       boardFace(g, b, {
         nu: 40,
@@ -697,7 +726,8 @@ export const ITEMS: ItemSet = {
           const ax = Math.abs(xm);
           const ay = Math.abs(ym);
           const dart = Math.min(sdSeg(ax, ay, 0.128, 0, 0.158, 0).d - lerp(0.011, 0.002, sdSeg(ax, ay, 0.128, 0, 0.158, 0).t), sdSeg(ax, ay, 0, 0.156, 0, 0.184).d - lerp(0.011, 0.002, sdSeg(ax, ay, 0, 0.156, 0, 0.184).t));
-          return c.lerp(CREAM, cover(dart, 0.0035) * 0.9);
+          c.lerp(CREAM, cover(dart, 0.0035) * 0.9);
+          return aged(c, xm, ym, dE, { wood: WOODC, boss: 0.05, seed: 17, fade: 0.14, chip: 0.02 });
         },
         wear: (xm, ym, dE) => {
           const rim = (1 - smoothstep(0, 0.04, dE)) * 0.55;
@@ -849,10 +879,11 @@ export const ITEMS: ItemSet = {
       const CRIM = col(mixHex(PAL.madder, PAL.tyrian, 0.3));
       const CRIM_D = col(mixHex(PAL.madderDark, PAL.tyrianDark, 0.3));
       const CRIM_L = col(PAL.madderBright);
-      const GOLD = col(PAL.gilt);
-      const GOLD_D = col(toneHex(PAL.saffron, -0.1));
-      const GOLD_B = col(PAL.giltBright);
+      const GOLD = col(OLD_GOLD);
+      const GOLD_D = col(OLD_GOLD_D);
+      const GOLD_B = col(OLD_GOLD_B);
       const CREAM = col(PAL.boneBright);
+      const WOODC = col(PAL.ash);
       const WOAD = col(PAL.woadDark);
       const sun = (xm: number, ym: number): number => {
         const r = Math.hypot(xm, ym);
@@ -866,7 +897,7 @@ export const ITEMS: ItemSet = {
         nu: 96,
         nv: 28,
         color: PAL.madder,
-        paint: (xm, ym) => {
+        paint: (xm, ym, dE) => {
           const r = Math.hypot(xm, ym);
           const th = Math.atan2(ym, xm);
           const c = CRIM.clone()
@@ -881,7 +912,7 @@ export const ITEMS: ItemSet = {
           c.lerp(CREAM, cover(Math.abs(r - 0.206 + wav) - 0.0042, 0.003) * 0.9);
           const tooth = Math.abs((((th / TAU) * 24 + 100) % 1) - 0.5) * 2;
           c.lerp(GOLD.clone().lerp(GOLD_D, vnoise(xm * 30, ym * 30, 11) * 0.5), cover(0.226 + tooth * 0.016 - r, 0.003));
-          return c;
+          return aged(c, xm, ym, dE, { wood: WOODC, boss: 0.075, seed: 8, fade: 0.16 });
         },
         wear: (xm, ym) => {
           const r = Math.hypot(xm, ym);
@@ -1058,9 +1089,10 @@ export const ITEMS: ItemSet = {
       const CRIM = col("#84282a");
       const CRIM_D = col("#571a1c");
       const CRIM_L = col(PAL.madderBright);
-      const GOLD = col(PAL.saffron);
-      const GOLD_D = col(toneHex(PAL.saffron, -0.13));
-      const GOLD_B = col(PAL.weld);
+      const GOLD = col(OLD_GOLD);
+      const GOLD_D = col(OLD_GOLD_D);
+      const GOLD_B = col(OLD_GOLD_B);
+      const WOODC = col(PAL.ash);
       const GESSO = col(PAL.bone);
       const crossY = 0.105;
       const cross = (xm: number, ym: number): number => Math.max(cover(Math.abs(xm) - 0.027, 0.0035), cover(Math.abs(ym - crossY) - 0.027, 0.0035));
@@ -1079,7 +1111,8 @@ export const ITEMS: ItemSet = {
           // a narrow gold line inside the rim
           c.lerp(GOLD, cover(Math.abs(dE - 0.022) - 0.0045, 0.003) * 0.85 * smoothstep(-0.27, -0.2, ym));
           // chips to the gesso where blows landed
-          return c.lerp(GESSO, smoothstep(0.83, 0.9, vnoise(xm * 21 + 3, ym * 17, 31)) * 0.75 * (1 - smoothstep(0.02, 0.09, dE) * 0.6));
+          c.lerp(GESSO, smoothstep(0.83, 0.9, vnoise(xm * 21 + 3, ym * 17, 31)) * 0.75 * (1 - smoothstep(0.02, 0.09, dE) * 0.6));
+          return aged(c, xm, ym, dE, { wood: WOODC, seed: 12, fade: 0.14, chip: 0.02 });
         },
         wear: (xm, ym, dE) => {
           const rim = (1 - smoothstep(0, 0.04, dE)) * 0.6;
@@ -1169,9 +1202,9 @@ export const ITEMS: ItemSet = {
   aquila_standard: {
     view: { yaw: 0.32, pitch: 0.1 },
     build: (g) => {
-      const GILT = col(PAL.gilt);
-      const GILT_B = col(PAL.giltBright);
-      const GILT_D = col(PAL.brassDark);
+      const GILT = col(OLD_GOLD);
+      const GILT_B = col(OLD_GOLD_B);
+      const GILT_D = col(OLD_GOLD_D);
       const gold = { materialType: MAT_BRONZE, plumMask: 0.12 } as const;
       // the staff, and the iron shoe where this length of it ends
       g.lathe(shaftProfile(0, 0.252, 0.0145, 3, 8), 8, { color: PAL.oak, topColor: PAL.ash, bottomColor: PAL.oakDark, materialType: MAT_ORGANIC, plumMask: 0.2 });
@@ -1196,11 +1229,11 @@ export const ITEMS: ItemSet = {
           const tan: V3 = [-Math.sin(a) * side, Math.cos(a) * side, 0];
           const out: V3 = [Math.cos(a), Math.sin(a), 0];
           for (const lean of [-0.55, 0.75]) {
-            leaf(g, root, [tan[0] + out[0] * lean, tan[1] + out[1] * lean, 0.12], [0, 0, 1], 0.036, 0.017, g.tone(PAL.gilt, 0.05), { tip: PAL.giltBright, mat: MAT_BRONZE, curl: 0.1, thick: 0.004 });
+            leaf(g, root, [tan[0] + out[0] * lean, tan[1] + out[1] * lean, 0.12], [0, 0, 1], 0.036, 0.017, g.tone(OLD_GOLD, 0.05), { tip: OLD_GOLD_B, mat: MAT_BRONZE, curl: 0.1, thick: 0.004 });
           }
         }
       }
-      g.blob([0, wy - 0.052, 0.02], [0.011, 0.008, 0.008], { color: PAL.gilt, topColor: PAL.giltBright, ...gold, segs: 8 });
+      g.blob([0, wy - 0.052, 0.02], [0.011, 0.008, 0.008], { color: OLD_GOLD, topColor: OLD_GOLD_B, ...gold, segs: 8 });
       // the perch: a turned capital on the staff head
       g.lathe(
         [
@@ -1215,11 +1248,11 @@ export const ITEMS: ItemSet = {
           [0, 0.279],
         ],
         12,
-        { color: PAL.gilt, topColor: PAL.giltBright, bottomColor: PAL.brassDark, ...gold, bevelBoost: 1.3, bottomCreaseAO: 0.4 }
+        { color: OLD_GOLD, topColor: OLD_GOLD_B, bottomColor: OLD_GOLD_D, ...gold, bevelBoost: 1.3, bottomCreaseAO: 0.4 }
       );
       // the thunderbolt: a grip, a twisted bundle tapering either way, a barbed dart above and below each end
       const by = 0.293;
-      g.blob([0, by, 0], [0.017, 0.0155, 0.0155], { color: PAL.gilt, topColor: PAL.giltBright, ...gold, segs: 10 });
+      g.blob([0, by, 0], [0.017, 0.0155, 0.0155], { color: OLD_GOLD, topColor: OLD_GOLD_B, ...gold, segs: 10 });
       for (const sx of [-1, 1] as const) {
         turned(
           g,
@@ -1231,7 +1264,7 @@ export const ITEMS: ItemSet = {
             [0, 0.116],
           ],
           {
-            color: g.tone(PAL.gilt, 0.03),
+            color: g.tone(OLD_GOLD, 0.03),
             ...gold,
             segs: 12,
             rows: 14,
@@ -1243,15 +1276,15 @@ export const ITEMS: ItemSet = {
             crease: (v, th) => -0.5 * clamp(-Math.sin(th * 4 + v * 9), 0, 1),
           }
         );
-        g.ring([sx * 0.012, by, 0], [1, 0, 0], 0.0145, 0.0036, { color: PAL.giltBright, ...gold, sides: 5, segs: 10 });
+        g.ring([sx * 0.012, by, 0], [1, 0, 0], 0.0145, 0.0036, { color: OLD_GOLD_B, ...gold, sides: 5, segs: 10 });
         for (const sy of [-1, 1] as const) {
-          leaf(g, [sx * 0.03, by + sy * 0.006, 0.004], [sx * 0.86, sy * 0.5, 0.05], [0, 0, 1], 0.066, 0.015, g.tone(PAL.gilt, 0.04), { tip: PAL.giltBright, mat: MAT_BRONZE, curl: 0, thick: 0.005 });
+          leaf(g, [sx * 0.03, by + sy * 0.006, 0.004], [sx * 0.86, sy * 0.5, 0.05], [0, 0, 1], 0.066, 0.015, g.tone(OLD_GOLD, 0.04), { tip: OLD_GOLD_B, mat: MAT_BRONZE, curl: 0, thick: 0.005 });
         }
       }
       // the bird. Body: a deep breast laid over with rows of feathers
       const bodyC: V3 = [0, 0.378, -0.004];
       orb(g, bodyC, [0.05, 0.07, 0.05], {
-        color: PAL.gilt,
+        color: OLD_GOLD,
         ...gold,
         nu: 30,
         nv: 18,
@@ -1280,10 +1313,10 @@ export const ITEMS: ItemSet = {
             [sx * 0.022, by + 0.014, 0.004],
           ],
           (t) => lerp(0.017, 0.008, t),
-          { color: g.tone(PAL.gilt, 0.03), topColor: PAL.giltBright, ...gold, segs: 5, sides: 7 }
+          { color: g.tone(OLD_GOLD, 0.03), topColor: OLD_GOLD_B, ...gold, segs: 5, sides: 7 }
         );
         for (const dx of [-0.007, 0, 0.007]) {
-          g.ring([sx * 0.022 + dx, by, 0.001], [1, 0, 0], 0.0172, 0.0034, { color: PAL.giltBright, ...gold, sides: 4, segs: 9 });
+          g.ring([sx * 0.022 + dx, by, 0.001], [1, 0, 0], 0.0172, 0.0034, { color: OLD_GOLD_B, ...gold, sides: 4, segs: 9 });
         }
       }
       // neck and head: the head turned to its own right, the heavy brow, the hooked beak
@@ -1294,22 +1327,22 @@ export const ITEMS: ItemSet = {
           [0.012, 0.464, 0.01],
         ],
         (t) => lerp(0.034, 0.025, t),
-        { color: PAL.gilt, topColor: PAL.giltBright, bottomColor: PAL.brassDark, ...gold, segs: 5, sides: 9 }
+        { color: OLD_GOLD, topColor: OLD_GOLD_B, bottomColor: OLD_GOLD_D, ...gold, segs: 5, sides: 9 }
       );
       for (let k = 0; k < 9; k++) {
         const a = (k / 9) * TAU;
-        leaf(g, [Math.cos(a) * 0.026, 0.45, 0.004 + Math.sin(a) * 0.026], [Math.cos(a) * 0.5, -1, Math.sin(a) * 0.5], [Math.cos(a), 0.3, Math.sin(a)], 0.034, 0.018, g.tone(PAL.gilt, 0.05), { tip: PAL.giltBright, mat: MAT_BRONZE, curl: -0.1, thick: 0.004 });
+        leaf(g, [Math.cos(a) * 0.026, 0.45, 0.004 + Math.sin(a) * 0.026], [Math.cos(a) * 0.5, -1, Math.sin(a) * 0.5], [Math.cos(a), 0.3, Math.sin(a)], 0.034, 0.018, g.tone(OLD_GOLD, 0.05), { tip: OLD_GOLD_B, mat: MAT_BRONZE, curl: -0.1, thick: 0.004 });
       }
       const headC: V3 = [0.018, 0.474, 0.012];
       orb(g, headC, [0.031, 0.026, 0.026], {
-        color: PAL.gilt,
+        color: OLD_GOLD,
         ...gold,
         nu: 14,
         nv: 9,
         paint: (_th, ph) => GILT.clone().lerp(GILT_B, smoothstep(0.5, 1, ph) * 0.6).lerp(GILT_D, (1 - smoothstep(0, 0.4, ph)) * 0.4),
       });
       g.blade({
-        color: PAL.giltBright,
+        color: OLD_GOLD_B,
         ...gold,
         segs: 7,
         section: "diamond",
@@ -1331,18 +1364,18 @@ export const ITEMS: ItemSet = {
             [headC[0] + 0.025, headC[1] + 0.006, headC[2] + sz * 0.017],
           ],
           0.0038,
-          { color: PAL.giltBright, ...gold, segs: 5, sides: 4 }
+          { color: OLD_GOLD_B, ...gold, segs: 5, sides: 4 }
         );
       }
       // wings raised: the arm, then three rows of feathers fanned from it, the long ones standing
       for (const s of [-1, 1] as const) {
         const S: V3 = [s * 0.036, 0.425, -0.016];
         const Wr: V3 = [s * 0.098, 0.488, -0.026];
-        g.cord([S, [s * 0.07, 0.468, -0.02], Wr, [s * 0.108, 0.52, -0.03]], (t) => lerp(0.017, 0.007, t), { color: g.tone(PAL.gilt, 0.03), topColor: PAL.giltBright, bottomColor: PAL.brassDark, ...gold, segs: 9, sides: 7 });
+        g.cord([S, [s * 0.07, 0.468, -0.02], Wr, [s * 0.108, 0.52, -0.03]], (t) => lerp(0.017, 0.007, t), { color: g.tone(OLD_GOLD, 0.03), topColor: OLD_GOLD_B, bottomColor: OLD_GOLD_D, ...gold, segs: 9, sides: 7 });
         const rows: readonly { n: number; a0: number; a1: number; l0: number; l1: number; w: number; z: number; tone: string }[] = [
-          { n: 9, a0: -1.0, a1: 1.5, l0: 0.07, l1: 0.118, w: 0.03, z: -0.012, tone: PAL.gilt },
-          { n: 7, a0: -0.75, a1: 1.3, l0: 0.046, l1: 0.066, w: 0.026, z: -0.002, tone: mixHex(PAL.gilt, PAL.giltBright, 0.35) },
-          { n: 6, a0: -0.5, a1: 1.15, l0: 0.028, l1: 0.036, w: 0.021, z: 0.006, tone: PAL.giltBright },
+          { n: 9, a0: -1.0, a1: 1.5, l0: 0.07, l1: 0.118, w: 0.03, z: -0.012, tone: OLD_GOLD },
+          { n: 7, a0: -0.75, a1: 1.3, l0: 0.046, l1: 0.066, w: 0.026, z: -0.002, tone: mixHex(OLD_GOLD, OLD_GOLD_B, 0.35) },
+          { n: 6, a0: -0.5, a1: 1.15, l0: 0.028, l1: 0.036, w: 0.021, z: 0.006, tone: OLD_GOLD_B },
         ];
         for (const r of rows) {
           for (let i = 0; i < r.n; i++) {
@@ -1350,14 +1383,14 @@ export const ITEMS: ItemSet = {
             const k = Math.min(1, f * 1.25);
             const root: V3 = [lerp(S[0], Wr[0], k) + s * 0.004, lerp(S[1], Wr[1], k) + (f > 0.8 ? (f - 0.8) * 0.11 : 0), lerp(S[2], Wr[2], k) + r.z];
             const a = lerp(r.a0, r.a1, Math.pow(f, 0.85));
-            leaf(g, root, [s * Math.cos(a), Math.sin(a), -0.08], [0, 0, 1], lerp(r.l0, r.l1, f), r.w, g.tone(r.tone, 0.045), { tip: PAL.giltBright, mat: MAT_BRONZE, curl: 0.05, thick: 0.0048 });
+            leaf(g, root, [s * Math.cos(a), Math.sin(a), -0.08], [0, 0, 1], lerp(r.l0, r.l1, f), r.w, g.tone(r.tone, 0.045), { tip: OLD_GOLD_B, mat: MAT_BRONZE, curl: 0.05, thick: 0.0048 });
           }
         }
       }
       // the tail, fanned down behind the bolt
       for (let i = 0; i < 5; i++) {
         const f = i / 4 - 0.5;
-        leaf(g, [f * 0.03, 0.332, -0.036], [f * 0.75, -1, -0.32], [0, 0.3, 1], 0.078, 0.027, g.tone(PAL.gilt, 0.045), { tip: PAL.brassDark, mat: MAT_BRONZE, curl: 0.06, thick: 0.005 });
+        leaf(g, [f * 0.03, 0.332, -0.036], [f * 0.75, -1, -0.32], [0, 0.3, 1], 0.078, 0.027, g.tone(OLD_GOLD, 0.045), { tip: OLD_GOLD_D, mat: MAT_BRONZE, curl: 0.06, thick: 0.005 });
       }
     },
   },
@@ -1411,7 +1444,7 @@ export const ITEMS: ItemSet = {
             [0, 0.033],
           ],
           8,
-          { color: PAL.gilt, topColor: PAL.giltBright, bottomColor: PAL.brassDark, materialType: MAT_BRONZE, pos: [sx * 0.166, barY, barZ], rot: aimY([sx, 0, 0]), plumMask: 0.12, bevelBoost: 1.3 }
+          { color: OLD_GOLD, topColor: OLD_GOLD_B, bottomColor: OLD_GOLD_D, materialType: MAT_BRONZE, pos: [sx * 0.166, barY, barZ], rot: aimY([sx, 0, 0]), plumMask: 0.12, bevelBoost: 1.3 }
         );
         g.cord(
           [
@@ -1433,9 +1466,9 @@ export const ITEMS: ItemSet = {
       const MADDER = col(PAL.madder);
       const MADDER_D = col(PAL.madderDark);
       const MADDER_B = col(PAL.madderBright);
-      const GOLD = col(PAL.gilt);
-      const GOLD_D = col(toneHex(PAL.saffron, -0.12));
-      const GOLD_B = col(PAL.giltBright);
+      const GOLD = col(OLD_GOLD);
+      const GOLD_D = col(OLD_GOLD_D);
+      const GOLD_B = col(OLD_GOLD_B);
       const fold = (u: number, v: number): number => (0.012 * Math.sin(u * Math.PI * 3.2 + 0.5) + 0.006 * Math.sin(u * Math.PI * 7 + 2)) * Math.pow(1 - v, 0.8) + 0.012 * Math.sin(Math.PI * u) * (1 - v);
       const cy = (top + bot) / 2 - 0.004;
       g.patch(
@@ -1499,7 +1532,7 @@ export const ITEMS: ItemSet = {
             [x + (g.rnd() - 0.5) * 0.008, y - len, z + (g.rnd() - 0.5) * 0.006],
           ],
           (t) => lerp(0.0046, 0.0034, t),
-          { color: g.tone(PAL.saffron, 0.06), topColor: PAL.giltBright, bottomColor: toneHex(PAL.saffron, -0.12), materialType: MAT_HAIR, segs: 3, sides: 4, plumMask: 0.15 }
+          { color: g.tone(OLD_GOLD, 0.06), topColor: OLD_GOLD_B, bottomColor: OLD_GOLD_D, materialType: MAT_HAIR, segs: 3, sides: 4, plumMask: 0.15 }
         );
       }
       // a strap from each end of the bar, a bronze ivy leaf to weight it
@@ -1537,7 +1570,7 @@ export const ITEMS: ItemSet = {
       ctrl.push(new THREE.Vector3(C[0] + 0.062, C[1] + R + 0.006, 0.022), new THREE.Vector3(C[0] + 0.12, C[1] + R + 0.016, 0.04));
       const curve = new THREE.CatmullRomCurve3(ctrl, false, "centripetal");
       const radius = (s: number): number => lerp(0.0078, 0.0215, Math.pow(s, 1.25));
-      const BRASS = [PAL.brass, toneHex(PAL.brass, 0.03, 0.005), toneHex(PAL.brass, -0.035, -0.006), mixHex(PAL.brass, PAL.bronze, 0.4), toneHex(PAL.brass, 0.015), mixHex(PAL.brass, PAL.bronze, 0.25)];
+      const BRASS = [HORN, toneHex(HORN, 0.03, 0.005), toneHex(HORN, -0.035, -0.006), mixHex(HORN, PAL.bronze, 0.4), toneHex(HORN, 0.015), mixHex(HORN, PAL.bronze, 0.25)];
       const joints = [0, 0.085, 0.27, 0.45, 0.63, 0.81, 1];
       const P = new THREE.Vector3();
       const T = new THREE.Vector3();
@@ -1550,7 +1583,7 @@ export const ITEMS: ItemSet = {
           curve.getPointAt(lerp(s0, s1, i / n), P);
           pts.push([P.x, P.y, P.z]);
         }
-        g.cord(pts, (t) => radius(lerp(s0, s1, t)), { color: BRASS[k], topColor: PAL.brassBright, bottomColor: PAL.brassDark, materialType: MAT_BRONZE, segs: n * 2, sides: 9, plumMask: 0.15, bevelBoost: 1.1 });
+        g.cord(pts, (t) => radius(lerp(s0, s1, t)), { color: BRASS[k], topColor: PAL.bronzeBright, bottomColor: PAL.bronzeDark, materialType: MAT_BRONZE, segs: n * 2, sides: 9, plumMask: 0.15, bevelBoost: 1.1 });
         // a ferrule over each joint, a moulding either side of it
         if (k > 0) {
           curve.getPointAt(s0, P);
@@ -1574,9 +1607,9 @@ export const ITEMS: ItemSet = {
       // the bell: flared, its lip rolled over a wire, a band chased round the throat
       curve.getPointAt(1, P);
       curve.getTangentAt(1, T);
-      const BR = col(PAL.brass);
-      const BR_B = col(PAL.brassBright);
-      const BR_D = col(PAL.brassDark);
+      const BR = col(HORN);
+      const BR_B = col(PAL.bronzeBright);
+      const BR_D = col(PAL.bronzeDark);
       turned(
         g,
         [
@@ -1588,13 +1621,13 @@ export const ITEMS: ItemSet = {
           [0.09, 0.103],
         ],
         {
-          color: PAL.brass,
+          color: HORN,
           materialType: MAT_BRONZE,
           segs: 24,
           rows: 20,
           wobble: 0,
           thickness: 0.004,
-          innerColor: toneHex(PAL.brassDark, -0.04),
+          innerColor: toneHex(PAL.bronzeDark, -0.04),
           pos: [P.x, P.y, P.z],
           rot: aimY([T.x, T.y, T.z]),
           plumMask: 0.15,
@@ -1602,7 +1635,7 @@ export const ITEMS: ItemSet = {
           crease: (v) => -0.5 * (1 - smoothstep(0, 0.05, Math.abs(v - 0.3))),
         }
       );
-      g.ring([P.x + T.x * 0.103, P.y + T.y * 0.103, P.z + T.z * 0.103], [T.x, T.y, T.z], 0.09, 0.0048, { color: PAL.brassBright, topColor: PAL.giltBright, materialType: MAT_BRONZE, plumMask: 0.12, sides: 6, segs: 24, bevelBoost: 1.3 });
+      g.ring([P.x + T.x * 0.103, P.y + T.y * 0.103, P.z + T.z * 0.103], [T.x, T.y, T.z], 0.09, 0.0048, { color: PAL.bronzeBright, topColor: PAL.bronzeBright, materialType: MAT_BRONZE, plumMask: 0.12, sides: 6, segs: 24, bevelBoost: 1.3 });
       for (const h of [0.022, 0.034]) g.ring([P.x + T.x * h, P.y + T.y * h, P.z + T.z * h], [T.x, T.y, T.z], 0.0245 + (h - 0.022) * 0.22, 0.003, { color: PAL.bronze, topColor: PAL.bronzeBright, materialType: MAT_BRONZE, plumMask: 0.12, sides: 5, segs: 14 });
       // the mouthpiece: a cup cast in bronze, pushed onto the lead pipe
       curve.getPointAt(0, P);

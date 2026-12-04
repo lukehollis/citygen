@@ -7,7 +7,7 @@ const ROME_PAGE_DESCRIPTION =
   "Interactive 3D historical reconstruction of Ancient, Imperial, and Medieval Rome from 700 BC to AD 1420. Walk the streets, explore buildings and monuments, and speak with the people who lived there.";
 const ROME_OG_IMAGE = withBasePath("/capsules/rome-og-1200x630.jpg");
 const ROME_OG_ALT =
-  "ROMA · S·P·Q·R — Roblox-inspired 3D Imperial Roman Legionary striding through the Forum Romanum before the Temple of Vesta and Colosseum on Mused.";
+  "ROMA · S·P·Q·R — Imperial Roman legionary striding through the sunlit Forum Romanum before the Temple of Vesta and intact Colosseum on Mused.";
 
 export const metadata: Metadata = {
   title: ROME_PAGE_TITLE,

@@ -34,6 +34,17 @@
         "3047"
       ],
       "port": 3047
+    },
+    {
+      "name": "citygen-ui-3049",
+      "runtimeExecutable": "node_modules/.bin/next",
+      "runtimeArgs": [
+        "dev",
+        "scratch/shadow-dev-ui",
+        "-p",
+        "3049"
+      ],
+      "port": 3049
     }
   ]
 }

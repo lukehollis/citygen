@@ -37,6 +37,22 @@ import {
   type CityEconomySummary,
   type ShopEconomySnapshot,
 } from './livingWorld'
+import {
+  UrbanAffordanceIndex,
+  behHashU32,
+  behHashUnit,
+  computeCitizenTemperament,
+  describeMicroBehavior,
+  evaluateInnerDrives,
+  lerpAngle,
+  postureForBehavior,
+  smoothstep01,
+  unrollStochasticEpisodes,
+  type CitizenTemperament,
+  type InnerLifeSnapshot,
+  type NpcMicroBehavior,
+  type NpcPosture,
+} from './npcBehavior'
 import { CONDITION_CODE, type RealityYearState } from './realityTypes'
 import { cityUniforms } from './materials'
 
@@ -111,9 +127,24 @@ interface Agent {
   /** Softly held world spot when another visitor is actively talking to this NPC */
   engagedHold?: { x: number; y: number; z: number; heading: number }
   /** Active physical 3D social cluster mode for this evaluation tick */
-  socialCluster?: 'salutatio' | 'escort' | 'conversation'
+  socialCluster?: 'salutatio' | 'escort' | 'conversation' | 'circle'
   /** Evaluation stamp to ensure patrons evaluate once per hour before any escorting retainers */
   evalStamp: number
+  /** Innate temperament & personality traits governing stochastic micro-behaviors */
+  temperament: CitizenTemperament
+  /** True for nocturnal watchmen & Lex Iulia night freight workers (inverted circadian cycle) */
+  nightWork: boolean
+  /** Current situated micro-behavior & visual posture */
+  behavior: NpcMicroBehavior
+  posture: NpcPosture
+  /** Current physical ground speed in m/s (drives non-skating walk clip speed) */
+  moveSpeed: number
+  /** Live inner drives, mood & era-authentic inner thought */
+  innerLife: InnerLifeSnapshot
+  /** Real 3D prop kind or room currently engaged with, if any */
+  anchorKind?: string
+  /** Active social group size (2 for pairs, 3..5 for social circles) */
+  circleSize?: number
 }
 
 /** the economy the crowd lives in: the supply flows, the city's places, and how people are named */
@@ -310,7 +341,7 @@ const LONG = new Set(['toga', 'robe', 'dress', 'long_tunic'])
 const OPEN_PLACES = new Set(['forum', 'plaza', 'agora', 'market', 'harbor'])
 const SKIRTED = new Set(['tunic', 'kilt', 'armor', 'coat'])
 
-const CARRIED_PROP_KINDS: readonly Exclude<CarriedPropKind, 'none'>[] = ['basket', 'amphora', 'scroll', 'sack', 'lantern']
+const CARRIED_PROP_KINDS: readonly Exclude<CarriedPropKind, 'none'>[] = ['basket', 'amphora', 'scroll', 'sack', 'lantern', 'bread', 'cup']
 
 function buildCarriedPropGeometries(): Record<Exclude<CarriedPropKind, 'none'>, BufferGeometry> {
   const box = (w: number, h: number, d: number, x: number, y: number, z: number) =>
@@ -367,6 +398,17 @@ function buildCarriedPropGeometries(): Record<Exclude<CarriedPropKind, 'none'>, 
       paint(cyl(0.095, 0.075, 0.035, 0.30, 0.945, 0.34, 7), '#4b3f34'),
       paint(cyl(0.078, 0.074, 0.16, 0.30, 1.04, 0.34, 7), '#ffe085'),
     ]),
+    bread: mergeParts([
+      // Golden scored Roman hearth loaf (panis quadratus) cradled in the right hand
+      paint(new IcosahedronGeometry(0.11, 0).scale(1.15, 0.62, 1.15).translate(0.24, 1.08, 0.25), '#c98d44'),
+      paint(new IcosahedronGeometry(0.085, 0).scale(1.05, 0.50, 1.05).translate(0.24, 1.12, 0.25), '#d9a45b'),
+    ]),
+    cup: mergeParts([
+      // Terracotta Roman wine beaker (calix) with flared lip & warm wine meniscus
+      paint(cyl(0.064, 0.044, 0.13, 0.23, 1.12, 0.26, 7), '#b96543'),
+      paint(cyl(0.056, 0.056, 0.018, 0.23, 1.175, 0.26, 7), '#6e232c'),
+      paint(box(0.022, 0.075, 0.022, 0.295, 1.12, 0.26), '#a85939'),
+    ]),
   }
 }
 
@@ -415,6 +457,8 @@ export class Crowd {
   private interiorFloor: number | null = null
   private city: GeneratedCity
   private walkSurface: WalkSurfaceIndex
+  /** O(1) spatial urban furniture index (benches, thermopolia, fountains, stalls, notices, shrines) */
+  private affordances: UrbanAffordanceIndex
   /** shops standing in the year: lot, nearest street node, what it sells & needs */
   private shops: { lot: number; node: number; x: number; z: number; tradeId: string; tradeLabel: string; sells: string[]; needs: string[]; label: string; labelShown: string }[] = []
   private shopByLot = new Map<number, { lot: number; node: number; x: number; z: number; tradeId: string; tradeLabel: string; sells: string[]; needs: string[]; label: string; labelShown: string }>()
@@ -438,6 +482,7 @@ export class Crowd {
       wetAt: city.wetAt,
       lots: city.lots,
     })
+    this.affordances = new UrbanAffordanceIndex(city.props)
     const yr = Math.round(year)
     this.graph = new Graph(city.nav.nodes, city.nav.edges, city.nav.edgeLife)
     this.year = yr
@@ -515,6 +560,13 @@ export class Crowd {
       const variant = rng.int(0, 3)
       const animPhase = rng() * 10
       const rank = rng()
+      const initTemp = computeCitizenTemperament({
+        seed,
+        role,
+        body,
+        lifeStage: body === 'child' ? 'child' : 'adult',
+        patrol: !!look.patrol,
+      })
       this.agents.push({
         role,
         body,
@@ -555,6 +607,22 @@ export class Crowd {
         routeExact: false,
         positioned: false,
         evalStamp: 0,
+        temperament: initTemp,
+        nightWork: false,
+        behavior: 'strolling',
+        posture: 'idle',
+        moveSpeed: 0,
+        innerLife: {
+          temperament: initTemp.archetype,
+          mood: 'content',
+          behavior: 'strolling',
+          posture: 'idle',
+          thought: 'Stepping out into the neighborhood.',
+          energy: 0.72,
+          hunger: 0.35,
+          social: 0.55,
+          curiosity: 0.52,
+        },
       })
     }
 
@@ -596,6 +664,8 @@ export class Crowd {
       amphora: new MeshLambertMaterial({ vertexColors: true, flatShading: true }),
       scroll: new MeshLambertMaterial({ vertexColors: true, flatShading: true }),
       sack: new MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+      bread: new MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+      cup: new MeshLambertMaterial({ vertexColors: true, flatShading: true }),
       lantern: (() => {
         const lm = new MeshLambertMaterial({
           vertexColors: true,
@@ -911,6 +981,8 @@ export class Crowd {
 
   private drawCharacters(cam: Vector3, camera?: Camera) {
     const up = new Vector3(0, 1, 0)
+    const xAxis = new Vector3(1, 0, 0)
+    const qTilt = new Quaternion()
     const pos = new Vector3(), scl = new Vector3()
     const r2 = UPDATE_RADIUS * UPDATE_RADIUS
     if (camera) {
@@ -929,15 +1001,62 @@ export class Crowd {
       this.bounds.center.set(a.x, footY + 0.9 * a.scale, a.z)
       if (camera && !this.frustum.intersectsSphere(this.bounds)) continue
       visibleForProps.push(agentIndex)
-      const anim: AnimName = a.walking ? 'Walk' : a.talking ? 'Talk' : 'Idle'
+
+      // Map rich posture onto all 5 baked GLB clips (Walk, Idle, Sit, Cheer, Talk) + ergonomic transforms
+      let anim: AnimName = 'Idle'
+      let fps = 26
+      let yOff = 0
+      let pitchX = 0
+      if (a.walking || a.posture === 'walk') {
+        anim = 'Walk'
+        const speedRatio = Math.max(0.65, Math.min(1.38, (a.moveSpeed > 0.05 ? a.moveSpeed : WALK_SPEED) / WALK_SPEED))
+        fps = 30 * speedRatio * (a.scale < 0.9 ? 1.22 : 1)
+      } else if (a.posture === 'sleep') {
+        if (a.inside) {
+          // Reclined horizontally on bed/pallet/hearth mat inside cutaway rooms
+          anim = 'Idle'
+          fps = 6
+          yOff = 0.30 * a.scale
+          pitchX = -Math.PI * 0.5
+        } else {
+          // Drowsy midday shade doze seated on a stone bench/exedra
+          anim = 'Sit'
+          fps = 8
+          yOff = -0.06 * a.scale
+          pitchX = 0.14
+        }
+      } else if (a.posture === 'sit') {
+        anim = 'Sit'
+        fps = a.talking ? 26 : 18
+        yOff = -0.05 * a.scale
+      } else if (a.posture === 'cheer') {
+        anim = 'Cheer'
+        fps = 28
+      } else if (a.posture === 'eat') {
+        anim = a.talking ? 'Talk' : 'Idle'
+        fps = 20
+      } else if (a.talking || a.posture === 'talk') {
+        anim = 'Talk'
+        fps = 27 + (a.seed % 6)
+      } else if (a.posture === 'work') {
+        anim = a.behavior === 'browsing_stall' || a.behavior === 'tending_work' ? 'Talk' : 'Idle'
+        fps = 22
+      } else {
+        anim = 'Idle'
+        fps = 22 + (a.seed % 7)
+      }
+
       const c = this.chars[a.char]
       const clip = c.clips[anim] ?? c.clips['Idle'] ?? Object.values(c.clips)[0]
-      const fps = anim === 'Walk' ? 30 * (a.scale < 0.9 ? 1.25 : 1) : 30
       const i = n[a.char]++
       anims[a.char].setXYZW(i, clip.row, clip.frames, a.animPhase, fps)
       uvs[a.char].setXY(i, (a.variant % 2) * 0.5, Math.floor(a.variant / 2) * 0.5)
       this.q.setFromAxisAngle(up, a.heading)
-      pos.set(a.x, footY, a.z)
+      if (pitchX !== 0) {
+        qTilt.setFromAxisAngle(xAxis, pitchX)
+        this.q.multiply(qTilt)
+      }
+      pos.set(a.x, footY + yOff, a.z)
       scl.setScalar(a.scale)
       this.m.compose(pos, this.q, scl)
       this.charMeshes[a.char].setMatrixAt(i, this.m)
@@ -964,6 +1083,8 @@ export class Crowd {
       scroll: 0,
       sack: 0,
       lantern: 0,
+      bread: 0,
+      cup: 0,
     }
     if (lw) {
       const up = new Vector3(0, 1, 0)
@@ -972,14 +1093,15 @@ export class Crowd {
       for (let idx = 0; idx < visibleIndices.length; idx++) {
         const agentIndex = visibleIndices[idx]
         const a = this.agents[agentIndex]
-        const prop = lw.carriedPropAt(agentIndex, this.lastHour, a.carrying, a.walking)
+        const prop = lw.carriedPropAt(agentIndex, this.lastHour, a.carrying, a.walking, a.behavior)
         if (prop === 'none') continue
-        // Children never hoist heavy adult amphorae/grain sacks or lit oil lanterns
-        if (a.body === 'child' && (prop === 'sack' || prop === 'amphora' || prop === 'lantern')) continue
+        // Children never hoist heavy adult amphorae/grain sacks or lit oil lanterns or wine cups
+        if (a.body === 'child' && (prop === 'sack' || prop === 'amphora' || prop === 'lantern' || prop === 'cup')) continue
         const mesh = this.carriedPropMeshes.get(prop)
         if (!mesh) continue
         const slot = counts[prop]++
         const bob = a.walking ? Math.abs(Math.sin(a.phase)) * 0.045 : 0
+        const sitDrop = a.posture === 'sit' ? -0.26 * a.scale : 0
         const bodyScale = a.body === 'child' ? 0.64 : 1.0
         const s = a.scale * bodyScale
         const footY = this.renderFootY(a)
@@ -990,7 +1112,7 @@ export class Crowd {
         const sinH = Math.sin(a.heading)
         const sx = leftShift !== 0 ? cosH * leftShift : 0
         const sz = leftShift !== 0 ? -sinH * leftShift : 0
-        pos.set(a.x + sx, footY + bob, a.z + sz)
+        pos.set(a.x + sx, footY + bob + sitDrop, a.z + sz)
         scl.setScalar(s)
         this.m.compose(pos, this.q, scl)
         mesh.setMatrixAt(slot, this.m)
@@ -1000,7 +1122,7 @@ export class Crowd {
           const lz = 0.34 * s
           const o = this.activeLanternCount * 5
           this.activeLanterns[o] = a.x + lx * cosH + lz * sinH
-          this.activeLanterns[o + 1] = footY + bob + 1.04 * s
+          this.activeLanterns[o + 1] = footY + bob + sitDrop + 1.04 * s
           this.activeLanterns[o + 2] = a.z - lx * sinH + lz * cosH
           this.activeLanterns[o + 3] = footY
           this.activeLanterns[o + 4] = s
@@ -1367,6 +1489,15 @@ export class Crowd {
       const sex: 'm' | 'f' = cit?.sex ?? (a.body === 'female' ? 'f' : 'm')
       const status = cit?.status ?? (a.role === 'senator' ? 'elite' : a.role === 'slave' ? 'enslaved' : a.role === 'priest' || a.role === 'monk' ? 'clergy' : a.role === 'citizen' ? 'citizen' : 'commoner')
       const lifeStage = cit?.lifeStage ?? (a.body === 'child' ? 'child' : lifeStageForAge(30))
+      a.nightWork = nightWork
+      a.temperament = computeCitizenTemperament({
+        seed: a.seed,
+        role: a.role,
+        body: a.body,
+        lifeStage,
+        status,
+        patrol: a.patrol,
+      })
 
       a.schedule = buildDailyPlan({
         seed: seedOf(a.seed, 'individual-day', this.city.era.id, cit?.generation ?? 1),
@@ -1402,9 +1533,80 @@ export class Crowd {
   }
 
   private agentWalkSpeed(a: Agent): number {
-    const lifeBoost = a.body === 'child' ? 1.08 : a.citizen?.lifeStage === 'elder' ? 0.84 : 1.0
-    const jitter = 0.92 + hashUnit(a.seed, 301) * 0.22
-    return WALK_SPEED * lifeBoost * jitter
+    const lifeBoost = a.body === 'child' ? 1.06 : a.citizen?.lifeStage === 'elder' ? 0.84 : 1.0
+    const tempPace = a.temperament?.paceFactor ?? 1.0
+    return WALK_SPEED * lifeBoost * tempPace
+  }
+
+  /** Populate `a.behavior`, `a.posture`, and `a.innerLife` from real homeostatic drives & context. */
+  private syncInnerLife(
+    a: Agent,
+    behavior: NpcMicroBehavior,
+    stopActivity: PlannedActivity,
+    hour: number,
+    opts?: {
+      posture?: NpcPosture
+      placeLabel?: string
+      placeLabelShown?: string
+      roomShown?: string
+      partnerName?: string
+      anchorKind?: string
+      circleSize?: number
+      inSocialCluster?: boolean
+      isCrisis?: boolean
+      customThought?: string
+      updateActivity?: boolean
+      seedSalt?: number
+    },
+  ) {
+    const drives = evaluateInnerDrives({
+      seed: a.seed,
+      year: this.year,
+      calendarDayIndex: this.calendarDayIndex,
+      hour,
+      temperament: a.temperament,
+      calendar: this.calendar,
+      stopActivity,
+      isNightWork: a.nightWork,
+      behavior,
+      inSocialCluster: Boolean(opts?.inSocialCluster || a.socialCluster),
+      isCrisis: Boolean(opts?.isCrisis),
+    })
+    const posture = opts?.posture ?? postureForBehavior(behavior, false)
+    const desc = describeMicroBehavior({
+      behavior,
+      year: this.year,
+      placeLabel: opts?.placeLabel ?? 'Rome',
+      placeLabelShown: opts?.placeLabelShown ?? opts?.placeLabel ?? 'Rome',
+      roomShown: opts?.roomShown,
+      occupation: a.citizen?.occupation ?? a.work?.occupation ?? a.role,
+      partnerName: opts?.partnerName,
+      circleSize: opts?.circleSize,
+      anchorKind: opts?.anchorKind,
+      mood: drives.mood,
+      calendar: this.calendar,
+      seed: a.seed ^ Math.imul(this.calendarDayIndex + 11, 0x45d9f3b) ^ (opts?.seedSalt ?? 0),
+    })
+    a.behavior = behavior
+    a.posture = posture
+    a.anchorKind = opts?.anchorKind
+    a.circleSize = opts?.circleSize
+    a.innerLife = {
+      temperament: a.temperament.archetype,
+      mood: drives.mood,
+      behavior,
+      posture,
+      thought: opts?.customThought ?? desc.thought,
+      energy: drives.energy,
+      hunger: drives.hunger,
+      social: drives.social,
+      curiosity: drives.curiosity,
+      anchorKind: opts?.anchorKind,
+      circleSize: opts?.circleSize,
+    }
+    if (opts?.updateActivity) {
+      this.doing(a, { en: desc.en, shown: desc.shown })
+    }
   }
 
   /**
@@ -1432,11 +1634,17 @@ export class Crowd {
       a.heading = a.engagedHold.heading
       a.walking = false
       a.talking = true
+      a.moveSpeed = 0
       a.hidden = false
       a.inside = undefined
       a.routeExact = true
       a.socialCluster = undefined
       a.evalStamp = this.evalStamp
+      this.syncInnerLife(a, 'chatting_pair', 'civic', hour, {
+        posture: 'talk',
+        partnerName: 'a visitor',
+        customThought: 'Pausing my day to speak with a curious traveler.',
+      })
       this.doing(a, phrase(mark('speaking with a visitor in Rome')))
       return
     }
@@ -1447,7 +1655,13 @@ export class Crowd {
       a.engagedHold = { x: a.x, y: a.y, z: a.z, heading: a.heading }
       a.walking = false
       a.talking = true
+      a.moveSpeed = 0
       a.socialCluster = undefined
+      this.syncInnerLife(a, 'chatting_pair', 'civic', hour, {
+        posture: 'talk',
+        partnerName: 'a visitor',
+        customThought: 'Pausing my day to speak with a curious traveler.',
+      })
       this.doing(a, phrase(mark('speaking with a visitor in Rome')))
     }
   }
@@ -1512,8 +1726,10 @@ export class Crowd {
           a.z = p.z
           a.heading = hashUnit(a.seed, 210) * Math.PI * 2
           a.walking = false
+          a.moveSpeed = 0
           a.carrying = null
           a.leg = 0
+          this.syncInnerLife(a, 'tending_work', 'freight', h, { posture: 'work', placeLabel: f.from.name, placeLabelShown: f.from.nameShown })
           this.doing(a, phrase(mark('loading {goods} at {place}'), { goods: good, place: f.from.name }, { goods: t(good), place: f.from.nameShown }))
           return
         }
@@ -1524,6 +1740,7 @@ export class Crowd {
             const p = this.sampleRouteSmooth(route, dist, a.offset, false)
             a.x = p.x; a.y = p.y; a.z = p.z; a.heading = p.heading; a.node = p.node
             a.walking = true
+            a.moveSpeed = vCarrier
           } else {
             // Never crow-flies lerp straight through walls/props when no route exists or off-camera cache is cold
             const holdNode = progress < 0.5 ? srcNode : destNode
@@ -1531,10 +1748,16 @@ export class Crowd {
             a.x = p.x; a.y = p.y; a.z = p.z; a.node = holdNode
             a.heading = hashUnit(a.seed, 212) * Math.PI * 2
             a.walking = false
+            a.moveSpeed = 0
           }
           a.carrying = f.good
           a.leg = 1
           a.phase = secInShift * 7.5 + a.animPhase
+          this.syncInnerLife(a, a.walking ? 'hauling' : 'tending_work', 'freight', h, {
+            posture: a.walking ? 'walk' : 'work',
+            placeLabel: toLabel,
+            placeLabelShown: toLabelShown,
+          })
           this.doing(a, phrase(mark('carrying {goods} from {from} to {to}'),
             { goods: good, from: f.from.name, to: toLabel },
             { goods: t(good), from: f.from.nameShown, to: toLabelShown }))
@@ -1548,8 +1771,10 @@ export class Crowd {
           a.z = p.z
           a.heading = hashUnit(a.seed, 211) * Math.PI * 2
           a.walking = false
+          a.moveSpeed = 0
           a.carrying = f.good
           a.leg = 1
+          this.syncInnerLife(a, 'tending_work', 'freight', h, { posture: 'work', placeLabel: toLabel, placeLabelShown: toLabelShown })
           this.doing(a, phrase(mark('unloading {goods} at {to}'), { goods: good, to: toLabel }, { goods: t(good), to: toLabelShown }))
           return
         }
@@ -1559,16 +1784,23 @@ export class Crowd {
           const p = this.sampleRouteSmooth(route, dist, a.offset, true)
           a.x = p.x; a.y = p.y; a.z = p.z; a.heading = p.heading; a.node = p.node
           a.walking = true
+          a.moveSpeed = vCarrier
         } else {
           const holdNode = progress < 0.5 ? destNode : srcNode
           const p = this.resolveWalkableOffset(nodes[holdNode * 3], nodes[holdNode * 3 + 2], 1, 0, a.offset * 0.5)
           a.x = p.x; a.y = p.y; a.z = p.z; a.node = holdNode
           a.heading = hashUnit(a.seed, 213) * Math.PI * 2
           a.walking = false
+          a.moveSpeed = 0
         }
         a.carrying = null
         a.leg = 0
         a.phase = secInShift * 7.5 + a.animPhase
+        this.syncInnerLife(a, a.walking ? 'hauling' : 'tending_work', 'freight', h, {
+          posture: a.walking ? 'walk' : 'work',
+          placeLabel: f.from.name,
+          placeLabelShown: f.from.nameShown,
+        })
         this.doing(a, phrase(mark('going to {place} for another load of {goods}'),
           { place: f.from.name, goods: good },
           { place: f.from.nameShown, goods: t(good) }))
@@ -1642,12 +1874,18 @@ export class Crowd {
           a.hidden = false
           a.walking = false
           a.talking = true
+          a.moveSpeed = 0
           a.carrying = null
           a.node = sal.patronHomeNode
           a.routeExact = true
           a.socialCluster = 'salutatio'
           const scheduledNow = dayPlanStopAt(a.schedule, h)
           a.stopIndex = scheduledNow ? a.schedule.indexOf(scheduledNow) : -1
+          this.syncInnerLife(a, 'salutatio_queue', scheduledNow?.activity ?? 'civic', h, {
+            posture: 'talk',
+            partnerName: sal.patronName,
+            inSocialCluster: true,
+          })
           this.doing(a, phrase(mark('waiting at morning salutatio for {patron}'), { patron: sal.patronName }))
           return
         }
@@ -1702,6 +1940,7 @@ export class Crowd {
             }
             a.walking = true
             a.talking = false
+            a.moveSpeed = patron.moveSpeed > 0.1 ? patron.moveSpeed : vBase
             a.inside = undefined
             a.hidden = false
             a.carrying = null
@@ -1711,6 +1950,11 @@ export class Crowd {
             a.socialCluster = 'escort'
             const scheduledNow = dayPlanStopAt(a.schedule, h)
             a.stopIndex = scheduledNow ? a.schedule.indexOf(scheduledNow) : -1
+            this.syncInnerLife(a, 'escorting', scheduledNow?.activity ?? 'civic', h, {
+              posture: 'walk',
+              partnerName: esc.patronName,
+              inSocialCluster: true,
+            })
             this.doing(a, phrase(mark('escorting {patron}'), { patron: esc.patronName }))
             return
           }
@@ -1802,13 +2046,200 @@ export class Crowd {
             a.hidden = false
             a.walking = false
             a.talking = true
+            a.moveSpeed = 0
             a.carrying = null
             a.node = cl.anchorNode
             a.routeExact = true
             a.socialCluster = 'conversation'
             const scheduledNow = dayPlanStopAt(a.schedule, h)
             a.stopIndex = scheduledNow ? a.schedule.indexOf(scheduledNow) : -1
+            const pairBeh: NpcMicroBehavior = cl.relation === 'regular' ? 'haggling' : 'chatting_pair'
+            this.syncInnerLife(a, pairBeh, scheduledNow?.activity ?? 'civic', h, {
+              posture: 'talk',
+              placeLabel: cl.place,
+              placeLabelShown: cl.place,
+              partnerName: cl.partnerName,
+              circleSize: 2,
+              inSocialCluster: true,
+            })
             this.doing(a, phrase(mark('talking with {partner} at {place}'), { partner: cl.partnerName, place: cl.place }))
+            return
+          }
+        }
+      }
+
+      // 2D. Multi-Person 3–5 Citizen Outdoor Social Circles (gossip rings, Forum orators + cheering
+      //     listeners, tavern drinking tables, and children's knucklebones games)
+      const circ = lw.activeSocialCircle(agentIndex, h)
+      if (circ && !esc && circ.anchorNode >= 0 && circ.anchorNode < this.graph.size) {
+        let allValid = true
+        for (let m = 0; m < circ.memberIndices.length; m++) {
+          const mIdx = circ.memberIndices[m]
+          const mem = this.agents[mIdx]
+          if (!mem || mem.absent || this.engagedAgents.has(mIdx)) {
+            allValid = false
+            break
+          }
+          const mSal = lw.salutatioPlan(mIdx)
+          if (mSal && h >= mSal.fromHour && h < mSal.toHour) {
+            allValid = false
+            break
+          }
+          if (lw.escortPlan(mIdx)) {
+            allValid = false
+            break
+          }
+          if (rStateEarly && mem.lot >= 0 && mem.lot < rStateEarly.lotBuffers.count) {
+            const mc = rStateEarly.lotBuffers.condition[mem.lot]
+            if (mc === CONDITION_CODE.burning || mc === CONDITION_CODE.invaded || mc === CONDITION_CODE.quarantined || mc === CONDITION_CODE.ruined) {
+              allValid = false
+              break
+            }
+          }
+        }
+        if (allValid) {
+          const nMembers = circ.memberIndices.length
+          const ax = nodes[circ.anchorNode * 3]
+          const az = nodes[circ.anchorNode * 3 + 2]
+          const anchorSample = this.walkSurface.sample(ax, az, this.year)
+          const ringAngle = behHashUnit(circ.ringSeed, 1981) * Math.PI * 2
+          const baseRad = 2.8 + behHashUnit(circ.ringSeed, 1983) * 4.4
+          const ringR = circ.kind === 'orator' ? 1.55 : nMembers >= 5 ? 1.38 : nMembers === 4 ? 1.24 : 1.08
+
+          const slotCoords = (tryCx: number, tryCz: number, baseSpin: number, slot: number): [number, number] => {
+            if (circ.kind === 'orator') {
+              if (slot === 0) {
+                return [tryCx - Math.cos(baseSpin) * 0.85, tryCz - Math.sin(baseSpin) * 0.85]
+              }
+              const listeners = Math.max(1, nMembers - 1)
+              const frac = listeners === 1 ? 0 : ((slot - 1) / (listeners - 1) - 0.5) * 1.95
+              const ang = baseSpin + frac
+              return [tryCx + Math.cos(ang) * ringR, tryCz + Math.sin(ang) * ringR]
+            }
+            const ang = baseSpin + (slot / nMembers) * Math.PI * 2
+            return [tryCx + Math.cos(ang) * ringR, tryCz + Math.sin(ang) * ringR]
+          }
+
+          let foundRing = false
+          let ringCx = ax
+          let ringCz = az
+          let chosenSpin = ringAngle
+          let myX = ax
+          let myY = anchorSample.y
+          let myZ = az
+          let speakerX = ax
+          let speakerZ = az
+
+          for (const [angStep, radScale] of [
+            [0, 1.0],
+            [Math.PI, 1.0],
+            [Math.PI * 0.5, 0.85],
+            [-Math.PI * 0.5, 0.85],
+            [0.7, 1.55],
+            [2.4, 1.55],
+            [4.2, 1.55],
+            [0, 0.25],
+          ] as const) {
+            const tryCx = ax + Math.cos(ringAngle + angStep) * baseRad * radScale
+            const tryCz = az + Math.sin(ringAngle + angStep) * baseRad * radScale
+            const spin = ringAngle + angStep * 0.5
+            let allClear = true
+            let slotY = anchorSample.y
+            let spX = tryCx
+            let spZ = tryCz
+            for (let s = 0; s < nMembers; s++) {
+              const [sx, sz] = slotCoords(tryCx, tryCz, spin, s)
+              const res = this.walkSurface.isClearPoint(sx, sz, this.year, 0.34, 0.75)
+              if (!res || Math.abs(res.y - anchorSample.y) > 0.95) {
+                allClear = false
+                break
+              }
+              if (s === 0) { spX = sx; spZ = sz }
+              if (s === circ.slotIndex) {
+                myX = sx; myZ = sz; slotY = res.y
+              }
+            }
+            if (allClear) {
+              ringCx = tryCx
+              ringCz = tryCz
+              chosenSpin = spin
+              myY = slotY
+              speakerX = spX
+              speakerZ = spZ
+              foundRing = true
+              break
+            }
+          }
+
+          if (foundRing) {
+            const clockSec = h * secPerHour
+            const turnSlot = Math.floor(clockSec / 7.2 + (circ.ringSeed % 7)) % nMembers
+            const reactBeat = Math.floor(clockSec / 5.5 + circ.slotIndex * 3 + (circ.ringSeed % 5)) % 5
+            let beh: NpcMicroBehavior = 'social_circle'
+            let posture: NpcPosture = 'idle'
+            let talking = false
+
+            if (circ.kind === 'orator') {
+              if (circ.slotIndex === 0) {
+                beh = 'social_circle'
+                posture = 'talk'
+                talking = true
+                a.heading = Math.atan2(ringCx - myX, ringCz - myZ)
+              } else {
+                const applaud = reactBeat === 0
+                beh = applaud ? 'cheering' : 'listening_orator'
+                posture = applaud ? 'cheer' : 'idle'
+                talking = false
+                a.heading = Math.atan2(speakerX - myX, speakerZ - myZ) + Math.sin(clockSec * 0.45 + circ.slotIndex) * 0.14
+              }
+            } else if (circ.kind === 'games') {
+              const cheerTurn = turnSlot === circ.slotIndex
+              beh = cheerTurn ? 'cheering' : 'playing_games'
+              posture = cheerTurn ? 'cheer' : (circ.slotIndex % 2 === 0 ? 'sit' : 'talk')
+              talking = posture === 'talk'
+              a.heading = Math.atan2(ringCx - myX, ringCz - myZ)
+            } else if (circ.kind === 'tavern') {
+              const isSpeaker = turnSlot === circ.slotIndex
+              beh = isSpeaker ? 'social_circle' : 'drinking_tavern'
+              posture = isSpeaker ? 'talk' : (reactBeat === 0 ? 'cheer' : 'eat')
+              talking = isSpeaker
+              a.heading = Math.atan2(ringCx - myX, ringCz - myZ)
+            } else {
+              // Gossip ring: natural turn-taking (1 speaker in Talk, others listen/nod/occasionally laugh)
+              const isSpeaker = turnSlot === circ.slotIndex
+              beh = 'social_circle'
+              posture = isSpeaker ? 'talk' : (reactBeat === 0 && circ.slotIndex === (turnSlot + 1) % nMembers ? 'cheer' : 'idle')
+              talking = isSpeaker
+              // Listeners glance gently toward the active speaker!
+              const [actX, actZ] = slotCoords(ringCx, ringCz, chosenSpin, turnSlot)
+              const lookX = isSpeaker ? ringCx : actX * 0.65 + ringCx * 0.35
+              const lookZ = isSpeaker ? ringCz : actZ * 0.65 + ringCz * 0.35
+              a.heading = Math.atan2(lookX - myX, lookZ - myZ)
+            }
+
+            a.x = myX
+            a.y = myY
+            a.z = myZ
+            a.inside = undefined
+            a.hidden = false
+            a.walking = false
+            a.talking = talking
+            a.moveSpeed = 0
+            a.carrying = null
+            a.node = circ.anchorNode
+            a.routeExact = true
+            a.socialCluster = 'circle'
+            const scheduledNow = dayPlanStopAt(a.schedule, h)
+            a.stopIndex = scheduledNow ? a.schedule.indexOf(scheduledNow) : -1
+            this.syncInnerLife(a, beh, scheduledNow?.activity ?? 'leisure', h, {
+              posture,
+              placeLabel: circ.place,
+              placeLabelShown: circ.place,
+              circleSize: nMembers,
+              inSocialCluster: true,
+              updateActivity: true,
+              seedSalt: circ.circleId,
+            })
             return
           }
         }
@@ -1821,12 +2252,14 @@ export class Crowd {
       a.hidden = false
       a.walking = false
       a.talking = false
+      a.moveSpeed = 0
       a.node = a.home
       const p = this.resolveWalkableOffset(nodes[a.home * 3], nodes[a.home * 3 + 2], 1, 0, a.offset)
       a.x = p.x
       a.y = p.y
       a.z = p.z
       a.routeExact = true
+      this.syncInnerLife(a, 'dallying', 'home', h, { posture: 'idle' })
       return
     }
 
@@ -1842,12 +2275,13 @@ export class Crowd {
     const spanSec = spanH * secPerHour
     const elapsedSec = elapsedH * secPerHour
 
-    const vBrisk = Math.min(2.25, vBase * 1.38)
+    const vBrisk = Math.min(2.25, vBase * 1.35)
     const maxArriveSec = Math.min(spanSec * 0.48, 62)
+    const daySalt = Math.imul(this.calendarDayIndex + 13, 0x27d4eb2d)
 
-    // Phase A: Arrival commute along the exact A* street route from prevStop.node -> stop.node.
-    // `arriveSec` depends ONLY on pure endpoint geometry (never on whether A* is cached yet), so
-    // Phase A -> Phase B timing and `dwellSec` are mathematically identical across warm and cold sessions.
+    // Phase A: Arrival commute along the exact A* street route from prevStop.node -> stop.node,
+    // with occasional stochastic mid-route dallying (pausing to glance at a stall/monument/passerby)
+    // while keeping `arriveSec` strictly endpoint-geometry-based so warm/cold sessions stay in 0-drift lockstep.
     let arriveSec = 0
     if (prevStop.node !== stop.node) {
       const straightIn = Math.hypot(
@@ -1861,16 +2295,58 @@ export class Crowd {
           const lenIn = route.totalLen
           a.inside = undefined
           a.hidden = false
-          a.walking = true
           a.talking = false
           a.routeExact = solved
-          const frac = arriveSec > 0.01 ? elapsedSec / arriveSec : 1
-          const approachLen = Math.min(lenIn, vBrisk * arriveSec)
+
+          // Relaxed daytime errands occasionally pause mid-route to dally, look around, or catch breath
+          const canDally =
+            arriveSec >= 22 &&
+            stop.activity !== 'patrol' &&
+            stop.activity !== 'freight' &&
+            !this.realityState &&
+            behHashUnit(a.seed ^ daySalt, 2101 + sIdx * 17) < (0.16 + a.temperament.curiosity * 0.24)
+          const dallyDur = canDally ? 4.5 + behHashUnit(a.seed ^ daySalt, 2102 + sIdx * 17) * 4.5 : 0
+          const dallyStart = canDally
+            ? (0.32 + behHashUnit(a.seed ^ daySalt, 2103 + sIdx * 17) * 0.34) * (arriveSec - dallyDur)
+            : arriveSec + 10
+          const dallyEnd = dallyStart + dallyDur
+          const activeWalkSec = Math.max(4, arriveSec - dallyDur)
+          const approachLen = Math.min(lenIn, vBrisk * activeWalkSec)
           const startDist = Math.max(0, lenIn - approachLen)
+
+          if (canDally && elapsedSec >= dallyStart && elapsedSec < dallyEnd) {
+            const dallyU = (elapsedSec - dallyStart) / Math.max(0.1, dallyDur)
+            const distAlong = startDist + (dallyStart / activeWalkSec) * approachLen
+            const p = this.sampleRouteSmooth(route, distAlong, a.offset, false)
+            a.x = p.x; a.y = p.y; a.z = p.z; a.node = p.node
+            // Smooth curious look-around while pausing along the street
+            const gazeSide = behHashU32(a.seed, 2105 + sIdx) % 2 === 0 ? 1 : -1
+            a.heading = p.heading + Math.sin(dallyU * Math.PI) * 0.58 * gazeSide
+            a.walking = false
+            a.moveSpeed = 0
+            this.syncInnerLife(a, 'dallying', stop.activity, h, {
+              posture: 'idle',
+              placeLabel: stop.label,
+              placeLabelShown: stop.labelShown,
+              updateActivity: true,
+              seedSalt: 2100 + sIdx,
+            })
+            return
+          }
+
+          const effWalkElapsed = canDally && elapsedSec >= dallyEnd ? elapsedSec - dallyDur : elapsedSec
+          const frac = activeWalkSec > 0.01 ? Math.min(1, effWalkElapsed / activeWalkSec) : 1
           const distAlong = startDist + frac * approachLen
           const p = this.sampleRouteSmooth(route, distAlong, a.offset, false)
           a.x = p.x; a.y = p.y; a.z = p.z; a.heading = p.heading; a.node = p.node
-          a.phase = elapsedSec * 7.5 + a.animPhase
+          a.walking = true
+          a.moveSpeed = approachLen / Math.max(0.5, activeWalkSec)
+          a.phase = elapsedSec * 7.2 + a.animPhase
+          this.syncInnerLife(a, stop.activity === 'patrol' ? 'patrolling' : 'commuting', stop.activity, h, {
+            posture: 'walk',
+            placeLabel: stop.label,
+            placeLabelShown: stop.labelShown,
+          })
           this.describeTransit(a, stop, h)
           return
         }
@@ -1883,9 +2359,15 @@ export class Crowd {
           a.hidden = false
           a.walking = false
           a.talking = false
+          a.moveSpeed = 0
           a.routeExact = false
           a.x = p.x; a.y = p.y; a.z = p.z; a.node = holdNode
           a.heading = hashUnit(a.seed, 311 + sIdx) * Math.PI * 2
+          this.syncInnerLife(a, 'dallying', stop.activity, h, {
+            posture: 'idle',
+            placeLabel: stop.label,
+            placeLabelShown: stop.labelShown,
+          })
           this.describeTransit(a, stop, h)
           return
         }
@@ -1894,9 +2376,11 @@ export class Crowd {
       }
     }
 
-    // Phase B: Dwelling at `stop` — deterministically split between labeled interior room
-    // and lively outdoor piazza/street strolling near `stop.node`.
-    const isSleep = stop.activity === 'home' && (h < 5.2 || h >= 21.8)
+    // Phase B: Dwelling at `stop` — deterministically split between real labeled interior room
+    // and stochastic, affordance-anchored outdoor life near `stop.node`.
+    const isSleep =
+      stop.activity === 'home' &&
+      (a.nightWork ? (h >= 5.5 && h <= 13.5) : (h < 5.4 || h >= 21.6))
     let outdoorProb = isSleep ? 0.04 : (OUTDOOR_SHARE_BY_ACTIVITY[stop.activity] ?? 0.35)
     const rState = this.realityState
     let lotCond = CONDITION_CODE.intact
@@ -1917,25 +2401,55 @@ export class Crowd {
         outdoorProb = Math.max(0.03, Math.min(0.92, outdoorProb * rState.crowdMod.outdoorMobilityMult))
       }
     }
-    // Re-roll indoor vs outdoor roughly once per ~75 real seconds of dwell so people stay steady
     const dwellSec = Math.max(0, elapsedSec - arriveSec)
-    const dwellBlock = Math.floor(dwellSec / 75)
-    const isOutdoors = hashUnit(a.seed, 400 + sIdx * 31 + dwellBlock * 7) < outdoorProb
+    // Hold indoor/outdoor decision steady across the stop (no mid-stop popping onto pathways!)
+    const isOutdoors = hashUnit(a.seed ^ daySalt, 400 + sIdx * 31) < outdoorProb
 
     if (isOutdoors) {
       a.inside = undefined
       a.hidden = false
       a.routeExact = true
       const poi = this.poiByNode.get(stop.node)
-      const paceMult = lotCond === CONDITION_CODE.burning || (lotCond === CONDITION_CODE.invaded && !a.patrol) ? 1.45 : 1.0
+      const isFleeing = Boolean(rState && (lotCond === CONDITION_CODE.burning || (lotCond === CONDITION_CODE.invaded && !a.patrol)))
+      const paceMult = isFleeing ? 1.45 : 1.0
+      // Anchor stop-level homeostatic drives at the stop's midpoint hour so earlier episode
+      // transitions in the Semi-Markov chain stay 100% temporally invariant within a stop!
+      const stopAnchorHour = (stop.from + stop.to) * 0.5
+      const anchorDrives = evaluateInnerDrives({
+        seed: a.seed,
+        year: this.year,
+        calendarDayIndex: this.calendarDayIndex,
+        hour: stopAnchorHour,
+        temperament: a.temperament,
+        calendar: this.calendar,
+        stopActivity: stop.activity,
+        isNightWork: a.nightWork,
+        behavior: 'strolling',
+        inSocialCluster: false,
+        isCrisis: isFleeing,
+      })
+
       if (poi && (OPEN_PLACES.has(poi.type) || (poi.type === 'portico' && poi.r >= 24))) {
-        this.evaluateOpenPiazzaStroll(a, poi, dwellSec, sIdx)
+        this.evaluateStochasticPlazaLife(a, poi, stop, dwellSec, sIdx, h, vBase * paceMult, anchorDrives, isFleeing)
       } else {
-        this.evaluateLocalStreetStroll(a, stop.node, dwellSec, sIdx, vBase * paceMult)
+        this.evaluateStochasticStreetLife(a, stop, dwellSec, sIdx, h, vBase * paceMult, anchorDrives, isFleeing)
       }
+
       if (rState && lotCond === CONDITION_CODE.burning) {
+        this.syncInnerLife(a, 'fleeing', stop.activity, h, {
+          posture: a.walking ? 'walk' : 'idle',
+          placeLabel: stop.label,
+          placeLabelShown: stop.labelShown,
+          isCrisis: true,
+        })
         this.doing(a, phrase(mark('fleeing the fire near {place}'), { place: stop.label }, { place: stop.labelShown }))
       } else if (rState && lotCond === CONDITION_CODE.ruined) {
+        this.syncInnerLife(a, stop.activity === 'work' ? 'tending_work' : 'dallying', stop.activity, h, {
+          posture: a.walking ? 'walk' : 'work',
+          placeLabel: stop.label,
+          placeLabelShown: stop.labelShown,
+          isCrisis: true,
+        })
         this.doing(
           a,
           phrase(
@@ -1945,6 +2459,12 @@ export class Crowd {
           ),
         )
       } else if (rState && lotCond === CONDITION_CODE.invaded) {
+        this.syncInnerLife(a, a.patrol ? 'patrolling' : 'fleeing', stop.activity, h, {
+          posture: a.walking ? 'walk' : 'idle',
+          placeLabel: stop.label,
+          placeLabelShown: stop.labelShown,
+          isCrisis: true,
+        })
         this.doing(
           a,
           phrase(
@@ -1954,14 +2474,17 @@ export class Crowd {
           ),
         )
       } else if (rState && lotCond === CONDITION_CODE.under_construction && (stop.activity === 'work' || stop.activity === 'market')) {
+        this.syncInnerLife(a, 'tending_work', stop.activity, h, {
+          posture: a.walking ? 'walk' : 'work',
+          placeLabel: stop.label,
+          placeLabelShown: stop.labelShown,
+        })
         this.doing(a, phrase(mark('rebuilding and hauling masonry at {place}'), { place: stop.label }, { place: stop.labelShown }))
-      } else {
-        this.describeOutdoorStop(a, stop)
       }
       return
     }
 
-    // Inside real labeled interior room
+    // Inside real labeled interior room — with real sleeping, dining, prayer, work & domestic life!
     a.inside = stop.interior
     a.node = stop.node
     a.x = stop.interior.x
@@ -1969,191 +2492,603 @@ export class Crowd {
     a.z = stop.interior.z
     a.heading = hashUnit(a.seed, 700 + sIdx * 11) * Math.PI * 2
     a.walking = false
-    a.talking = hashU32(a.seed, 710 + sIdx + dwellBlock) % 3 === 0 && !isSleep
+    a.moveSpeed = 0
     a.hidden = false
     a.routeExact = true
+
+    const indoorBeat = Math.floor(dwellSec / 28)
+    let indoorBeh: NpcMicroBehavior = 'sitting_resting'
+    let indoorPosture: NpcPosture = 'idle'
+    let indoorTalk = false
+
+    if (isSleep) {
+      indoorBeh = 'sleeping'
+      indoorPosture = 'sleep'
+      indoorTalk = false
+    } else if (stop.activity === 'meal') {
+      indoorBeh = 'eating_meal'
+      indoorPosture = 'sit'
+      indoorTalk = behHashU32(a.seed, 710 + sIdx + indoorBeat) % 3 === 0
+    } else if (stop.activity === 'worship') {
+      indoorBeh = 'praying'
+      indoorPosture = 'work'
+      indoorTalk = false
+    } else if (stop.activity === 'work') {
+      indoorBeh = 'tending_work'
+      indoorPosture = 'work'
+      indoorTalk = behHashU32(a.seed, 711 + sIdx + indoorBeat) % 4 === 0
+    } else if (stop.activity === 'school') {
+      indoorBeh = 'reading_notice'
+      indoorPosture = 'sit'
+      indoorTalk = behHashU32(a.seed, 712 + sIdx + indoorBeat) % 3 === 0
+    } else {
+      const roll = behHashU32(a.seed ^ daySalt, 713 + sIdx * 19 + indoorBeat * 7) % 5
+      if (roll === 0) {
+        indoorBeh = 'sitting_resting'
+        indoorPosture = 'sit'
+        indoorTalk = false
+      } else if (roll === 1) {
+        indoorBeh = 'chatting_pair'
+        indoorPosture = 'talk'
+        indoorTalk = true
+      } else if (roll === 2) {
+        indoorBeh = 'snacking'
+        indoorPosture = 'eat'
+        indoorTalk = false
+      } else if (roll === 3) {
+        indoorBeh = 'tending_work'
+        indoorPosture = 'work'
+        indoorTalk = false
+      } else {
+        indoorBeh = 'dallying'
+        indoorPosture = 'idle'
+        indoorTalk = false
+      }
+    }
+
+    a.talking = indoorTalk
+    this.syncInnerLife(a, indoorBeh, stop.activity, h, {
+      posture: indoorPosture,
+      placeLabel: stop.label,
+      placeLabelShown: stop.labelShown,
+      roomShown: stop.interior.roomShown,
+      anchorKind: stop.interior.roomKind,
+      isCrisis: Boolean(rState && (lotCond === CONDITION_CODE.quarantined || lotCond === CONDITION_CODE.invaded)),
+      seedSalt: 700 + indoorBeat,
+    })
+
     if (rState && lotCond === CONDITION_CODE.quarantined) {
       this.doing(a, phrase(mark('sheltering indoors during the plague at {place}'), { place: stop.label }, { place: stop.labelShown }))
     } else if (rState && lotCond === CONDITION_CODE.invaded) {
       this.doing(a, phrase(mark('barricaded indoors during the attack at {place}'), { place: stop.label }, { place: stop.labelShown }))
+    } else if (isSleep) {
+      this.doing(a, phrase(mark('sleeping in {room}'), { room: stop.interior.roomShown }))
+    } else if (stop.activity === 'meal') {
+      this.doing(a, phrase(mark('dining in {room} at {place}'),
+        { room: stop.interior.roomShown, place: stop.label },
+        { room: stop.interior.roomShown, place: stop.labelShown }))
     } else {
       this.describeIndoorStop(a, stop)
     }
   }
 
-  private evaluateOpenPiazzaStroll(
+  /**
+   * Stochastic open-plaza life (Forum Romanum, Imperial Fora, Markets, Saepta Julia):
+   * Unrolls a continuous chain of variable-duration Semi-Markov micro-episodes where each resident
+   * physically walks to real nearby urban furniture (benches, exedrae, thermopolia, fountains,
+   * market stalls, noticeboards, votive altars, pigeon flocks) or meanders to clear paving spots,
+   * then sits, eats, drinks, browses, prays, reads, plays, or dallies with smooth turning and zero teleports.
+   */
+  private evaluateStochasticPlazaLife(
     a: Agent,
     poi: GeneratedCity['pois'][number],
+    stop: DayPlanStop,
     dwellSec: number,
     sIdx: number,
+    hour: number,
+    vBase: number,
+    anchorDrives: { energy: number; hunger: number; curiosity: number },
+    isFleeing: boolean,
   ) {
     const pos = this.graph.nodes
     const safeAnchor = this.resolveWalkableOffset(pos[poi.node * 3], pos[poi.node * 3 + 2], 1, 0, 0)
-    const anchorX = safeAnchor.x
-    const anchorZ = safeAnchor.z
     const radius = Math.max(10, Math.min(48, poi.r * 0.92))
-    const legPeriod = 14 // up to 9.5s stroll + >=4.5s pause/talk
-    const strollSpeed = WALK_SPEED * 0.65 // ~0.88 m/s
-    const maxStepDist = strollSpeed * 9.5 // <= ~8.3 m per leg so speed never exceeds strollSpeed
-    const cycle = Math.floor(dwellSec / legPeriod)
-    const inCycle = dwellSec - cycle * legPeriod
+    const strollSpeed = Math.min(1.65, Math.max(0.72, vBase * 0.72))
 
-    const clampStep = (from: readonly [number, number], to: readonly [number, number]): readonly [number, number] => {
-      const dx = to[0] - from[0]
-      const dz = to[1] - from[1]
-      const d = Math.hypot(dx, dz)
-      if (d <= maxStepDist || d < 1e-6) return to
-      const s = maxStepDist / d
-      return [from[0] + dx * s, from[1] + dz * s]
-    }
+    const episodes = unrollStochasticEpisodes({
+      seed: a.seed,
+      year: this.year,
+      calendarDayIndex: this.calendarDayIndex,
+      stopIndex: sIdx,
+      dwellSec,
+      hour: (stop.from + stop.to) * 0.5,
+      stopActivity: stop.activity,
+      body: a.body,
+      temperament: a.temperament,
+      energy: anchorDrives.energy,
+      hunger: anchorDrives.hunger,
+      curiosity: anchorDrives.curiosity,
+      isOpenPlaza: true,
+      isLudiOrFeast: this.calendar.spectacleActive,
+      isNundinae: this.calendar.dayKind === 'nundinae',
+      isSummer: this.calendar.season === 'summer',
+    })
 
-    const pickClearStep = (from: readonly [number, number], fromY: number, k: number): readonly [number, number, number] => {
-      for (let attempt = 0; attempt < 8; attempt++) {
-        const saltBase = 520 + sIdx * 97 + k * 19 + attempt * 2
-        const ang = hashUnit(a.seed, saltBase) * Math.PI * 2
-        const rad = Math.sqrt(hashUnit(a.seed, saltBase + 1)) * radius
-        const rawTarget: readonly [number, number] = [poi.x + Math.cos(ang) * rad, poi.z + Math.sin(ang) * rad]
-        const [tx, tz] = clampStep(from, rawTarget)
-        const end = this.walkSurface.isClearPoint(tx, tz, this.year, 0.36, 0.75)
-        if (!end || Math.abs(end.y - fromY) > 0.85) continue
-        // March every 0.55 m with 0.34 m pedestrian clearance so legs NEVER pierce thin walls, balustrades, or props!
-        if (this.walkSurface.isSegmentClear(from[0], from[1], tx, tz, this.year, 0.55, 0.34, 0.75)) {
-          return [tx, tz, end.y]
+    const isWalkBehavior = (b: NpcMicroBehavior) =>
+      b === 'strolling' || b === 'meandering' || b === 'patrolling' || b === 'fleeing'
+
+    const pickPlazaTarget = (
+      fromX: number,
+      fromZ: number,
+      fromY: number,
+      ep: (typeof episodes)[number],
+    ): { x: number; y: number; z: number; heading: number | null; anchorKind?: string; seatOutward: boolean } => {
+      const walkMode = isFleeing || isWalkBehavior(ep.behavior)
+      const maxStep = Math.min(walkMode ? 12.5 : 10.5, strollSpeed * Math.max(3.5, ep.durationSec * (walkMode ? 0.78 : 0.42)))
+
+      // 1. For situated episodes, seek a real standing 3D prop affordance within reach & clear line of travel!
+      if (!walkMode && ep.preferredAffordances.length > 0) {
+        const spot = this.affordances.findSpotNear(
+          fromX,
+          fromZ,
+          Math.min(maxStep, 14),
+          this.year,
+          ep.preferredAffordances,
+          ep.episodeSeed,
+          this.walkSurface,
+        )
+        if (
+          spot &&
+          Math.hypot(spot.x - fromX, spot.z - fromZ) <= maxStep &&
+          Math.abs(spot.y - fromY) <= 0.85 &&
+          this.walkSurface.isSegmentClear(fromX, fromZ, spot.x, spot.z, this.year, 0.55, 0.34, 0.75)
+        ) {
+          return {
+            x: spot.x,
+            y: spot.y,
+            z: spot.z,
+            heading: spot.heading,
+            anchorKind: spot.kind,
+            seatOutward: spot.seatOutward,
+          }
         }
       }
-      return [from[0], from[1], fromY]
+
+      // 2. Otherwise pick an organic obstacle-cleared paving step inside the plaza radius
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const saltBase = 520 + attempt * 7
+        const ang = behHashUnit(ep.episodeSeed, saltBase) * Math.PI * 2
+        const rad = Math.sqrt(behHashUnit(ep.episodeSeed, saltBase + 1)) * radius
+        let tx = poi.x + Math.cos(ang) * rad
+        let tz = poi.z + Math.sin(ang) * rad
+        const dx = tx - fromX
+        const dz = tz - fromZ
+        const d = Math.hypot(dx, dz)
+        if (d > maxStep && d > 1e-6) {
+          tx = fromX + (dx / d) * maxStep
+          tz = fromZ + (dz / d) * maxStep
+        }
+        const end = this.walkSurface.isClearPoint(tx, tz, this.year, 0.36, 0.75)
+        if (!end || Math.abs(end.y - fromY) > 0.85) continue
+        if (this.walkSurface.isSegmentClear(fromX, fromZ, tx, tz, this.year, 0.55, 0.34, 0.75)) {
+          return { x: tx, y: end.y, z: tz, heading: null, seatOutward: false }
+        }
+      }
+      return { x: fromX, y: fromY, z: fromZ, heading: null, seatOutward: false }
     }
 
-    // Walk deterministically from anchor -> bounded, obstacle-free local steps (cycle is small, <= ~20 per stop)
-    const anchorY = safeAnchor.y
-    let curX = anchorX
-    let curZ = anchorZ
-    let curY = anchorY
-    for (let k = 1; k <= cycle; k++) {
-      const next = pickClearStep([curX, curZ], curY, k)
-      curX = next[0]
-      curZ = next[1]
-      curY = next[2]
-    }
-    const [x0, z0] = [curX, curZ]
-    const [x1, z1] = pickClearStep([x0, z0], curY, cycle + 1)
-    const dist = Math.hypot(x1 - x0, z1 - z0)
-    const walkDur = dist / Math.max(0.5, strollSpeed)
+    let curX = safeAnchor.x
+    let curY = safeAnchor.y
+    let curZ = safeAnchor.z
+    let curHeading = hashUnit(a.seed, 549 + sIdx) * Math.PI * 2
+    let target: ReturnType<typeof pickPlazaTarget> = { x: curX, y: curY, z: curZ, heading: null, seatOutward: false }
 
-    if (inCycle < walkDur && dist > 0.3) {
-      const u = inCycle / walkDur
-      const wx = x0 + (x1 - x0) * u
-      const wz = z0 + (z1 - z0) * u
-      const dx = (x1 - x0) / dist
-      const dz = (z1 - z0) / dist
-      const safe = this.resolveWalkableOffset(wx, wz, -dz, dx, 0)
+    for (let k = 0; k < episodes.length; k++) {
+      target = pickPlazaTarget(curX, curY, curZ, episodes[k])
+      if (k < episodes.length - 1) {
+        const d = Math.hypot(target.x - curX, target.z - curZ)
+        if (d > 0.25) curHeading = Math.atan2(target.x - curX, target.z - curZ)
+        curX = target.x
+        curY = target.y
+        curZ = target.z
+      }
+    }
+
+    const activeEp = episodes[episodes.length - 1]
+    const walkBeh: NpcMicroBehavior = isFleeing ? 'fleeing' : isWalkBehavior(activeEp.behavior) ? activeEp.behavior : 'meandering'
+    const dx = target.x - curX
+    const dz = target.z - curZ
+    const dist = Math.hypot(dx, dz)
+    const speedMult = isFleeing ? 1.35 : activeEp.behavior === 'meandering' ? 0.84 : 1.0
+    const legSpeed = Math.min(2.1, strollSpeed * speedMult)
+    const walkDur = dist / Math.max(0.55, legSpeed)
+    const walkHeading = dist > 0.15 ? Math.atan2(dx, dz) : curHeading
+
+    if (activeEp.elapsedInEpisode < walkDur && dist > 0.30) {
+      // Smooth ease-in/ease-out walk toward target (zero abrupt starts/stops, bounded velocity!)
+      const rawU = activeEp.elapsedInEpisode / walkDur
+      const edgeBlend = Math.min(0.18, 0.65 / Math.max(1.2, walkDur))
+      const u = rawU < edgeBlend
+        ? edgeBlend * smoothstep01(rawU / edgeBlend)
+        : rawU > 1 - edgeBlend
+          ? 1 - edgeBlend * (1 - smoothstep01((rawU - (1 - edgeBlend)) / edgeBlend))
+          : rawU
+      const wx = curX + dx * u
+      const wz = curZ + dz * u
+      const nx = -dz / dist
+      const nz = dx / dist
+      const safe = this.resolveWalkableOffset(wx, wz, nx, nz, 0)
       a.x = safe.x
-      a.z = safe.z
       a.y = safe.y
-      a.heading = Math.atan2(x1 - x0, z1 - z0)
+      a.z = safe.z
+      a.heading = lerpAngle(curHeading, walkHeading, smoothstep01(activeEp.elapsedInEpisode / 0.65))
       a.walking = true
       a.talking = false
-      a.phase = dwellSec * 6 + a.animPhase
-    } else {
-      const safe = this.resolveWalkableOffset(x1, z1, 1, 0, 0)
-      a.x = safe.x
-      a.z = safe.z
-      a.y = safe.y
-      a.heading = Math.atan2(poi.x - safe.x, poi.z - safe.z) + (hashUnit(a.seed, 550 + cycle) - 0.5) * 1.4
-      a.walking = false
-      a.talking = hashU32(a.seed, 560 + cycle) % 3 === 0
-    }
-    a.node = poi.node
-  }
-
-  private evaluateLocalStreetStroll(
-    a: Agent,
-    anchorNode: number,
-    dwellSec: number,
-    sIdx: number,
-    vBase: number,
-  ) {
-    const pos = this.graph.nodes
-    const n1 = this.graph.standingNeighbor(anchorNode, a.seed + sIdx * 19)
-    if (n1 < 0) {
-      a.node = anchorNode
-      const p = this.resolveWalkableOffset(pos[anchorNode * 3], pos[anchorNode * 3 + 2], 1, 0, a.offset)
-      a.x = p.x
-      a.y = p.y
-      a.z = p.z
-      a.heading = hashUnit(a.seed, 601 + sIdx) * Math.PI * 2
-      a.walking = false
-      a.talking = hashU32(a.seed, 602 + sIdx) % 2 === 0
+      a.moveSpeed = legSpeed
+      a.phase = dwellSec * (4.6 + legSpeed * 1.4) + a.animPhase
+      a.node = poi.node
+      this.syncInnerLife(a, walkBeh, stop.activity, hour, {
+        posture: 'walk',
+        placeLabel: stop.label,
+        placeLabelShown: stop.labelShown,
+        updateActivity: true,
+        seedSalt: activeEp.episodeSeed,
+      })
       return
     }
-    // Build a deterministic 1- or 2-edge connected street stroll path so pedestrians flow along boulevards & terraces.
-    // Only chain a second edge when edge 0 completes cleanly at n1 (<= 36 m) so there is zero discontinuity at the corner.
-    const d0 = Math.hypot(pos[n1 * 3] - pos[anchorNode * 3], pos[n1 * 3 + 2] - pos[anchorNode * 3 + 2])
-    const n2 = d0 <= 36 ? this.graph.standingNeighbor(n1, a.seed + sIdx * 37 + 13, anchorNode) : -1
-    const pathNodes = n2 >= 0 ? [anchorNode, n1, n2] : [anchorNode, n1]
-    const segLens: number[] = []
-    const segMaxT: number[] = []
-    let totalSpan = 0
-    for (let k = 0; k < pathNodes.length - 1; k++) {
-      const pA = pathNodes[k], pB = pathNodes[k + 1]
-      const d = Math.hypot(pos[pB * 3] - pos[pA * 3], pos[pB * 3 + 2] - pos[pA * 3 + 2])
-      const isLast = k === pathNodes.length - 2
-      const span = isLast ? Math.max(3, Math.min(32, d)) : Math.max(3, d)
-      segLens.push(span)
-      segMaxT.push(d > 0.1 ? Math.min(1, span / d) : 1)
-      totalSpan += span
-    }
-    const vStroll = vBase * 0.82
-    const walkSec = Math.max(4, totalSpan / Math.max(0.5, vStroll))
-    const pauseSec = 3.2
-    const fullCycle = 2 * (walkSec + pauseSec)
-    // Start smoothly at anchorNode (dwellSec = 0) with zero teleport jump from arrival commute
-    const c = dwellSec % fullCycle
 
-    let distAlong = 0
-    let dir = 1
-    let walking = false
-    if (c < walkSec) {
-      distAlong = (c / walkSec) * totalSpan
-      dir = 1
-      walking = true
-    } else if (c < walkSec + pauseSec) {
-      distAlong = totalSpan
-      dir = 1
-      walking = false
-    } else if (c < 2 * walkSec + pauseSec) {
-      distAlong = (1 - (c - walkSec - pauseSec) / walkSec) * totalSpan
-      dir = -1
-      walking = true
+    // Arrived at target: execute situated micro-behavior with smooth settling turn & natural look-around!
+    const safe = this.resolveWalkableOffset(target.x, target.z, 1, 0, 0)
+    a.x = safe.x
+    a.y = safe.y
+    a.z = safe.z
+    a.node = poi.node
+    a.walking = false
+    a.moveSpeed = 0
+
+    const sitTime = Math.max(0, activeEp.elapsedInEpisode - walkDur)
+    const naturalRestHeading = target.heading !== null
+      ? target.heading
+      : Math.atan2(poi.x - safe.x, poi.z - safe.z) + (behHashUnit(activeEp.episodeSeed, 555) - 0.5) * 1.4
+    // Gentle organic head/body gaze drift while dallying, people-watching, sitting, or browsing
+    const lookAmplitude =
+      activeEp.behavior === 'dozing' ? 0.04
+        : activeEp.behavior === 'praying' || activeEp.behavior === 'reading_notice' ? 0.12
+          : 0.30
+    const gazeSway = Math.sin(sitTime * 0.52 + a.animPhase) * lookAmplitude
+    a.heading = lerpAngle(walkHeading, naturalRestHeading + gazeSway, smoothstep01(sitTime / 0.85))
+
+    const restBeh: NpcMicroBehavior = isWalkBehavior(activeEp.behavior)
+      ? (behHashU32(activeEp.episodeSeed, 561) % 2 === 0 ? 'people_watching' : 'dallying')
+      : activeEp.behavior
+    const seated =
+      restBeh === 'sitting_resting' ||
+      restBeh === 'dozing' ||
+      (target.seatOutward && (restBeh === 'eating_meal' || restBeh === 'snacking' || restBeh === 'drinking_tavern'))
+    const posture = postureForBehavior(restBeh, seated)
+    a.talking = posture === 'talk' || (restBeh === 'browsing_stall' && behHashU32(activeEp.episodeSeed, 563) % 2 === 0)
+
+    this.syncInnerLife(a, restBeh, stop.activity, hour, {
+      posture,
+      placeLabel: stop.label,
+      placeLabelShown: stop.labelShown,
+      anchorKind: target.anchorKind,
+      updateActivity: true,
+      seedSalt: activeEp.episodeSeed,
+    })
+  }
+
+  /**
+   * Stochastic street & neighborhood life (replacing mechanical 1-edge ping-pong treadmills!):
+   * Residents branch naturally across connected neighborhood lanes (1–2 hops from their stop),
+   * and during situated episodes smoothly step off the sidewalk onto real nearby urban props
+   * (benches, thermopolia, taverns, fountains, wells, stalls, shrines, noticeboards) — then rejoin
+   * cleanly at episode end with guaranteed C0 position continuity and zero wall/prop clipping.
+   */
+  private evaluateStochasticStreetLife(
+    a: Agent,
+    stop: DayPlanStop,
+    dwellSec: number,
+    sIdx: number,
+    hour: number,
+    vBase: number,
+    anchorDrives: { energy: number; hunger: number; curiosity: number },
+    isFleeing: boolean,
+  ) {
+    const pos = this.graph.nodes
+    const anchorNode = stop.node
+    const episodes = unrollStochasticEpisodes({
+      seed: a.seed,
+      year: this.year,
+      calendarDayIndex: this.calendarDayIndex,
+      stopIndex: sIdx,
+      dwellSec,
+      hour: (stop.from + stop.to) * 0.5,
+      stopActivity: stop.activity,
+      body: a.body,
+      temperament: a.temperament,
+      energy: anchorDrives.energy,
+      hunger: anchorDrives.hunger,
+      curiosity: anchorDrives.curiosity,
+      isOpenPlaza: false,
+      isLudiOrFeast: this.calendar.spectacleActive,
+      isNundinae: this.calendar.dayKind === 'nundinae',
+      isSummer: this.calendar.season === 'summer',
+    })
+
+    const isWalkBehavior = (b: NpcMicroBehavior) =>
+      b === 'strolling' || b === 'meandering' || b === 'patrolling' || b === 'fleeing'
+
+    // Advance node position cleanly across completed walking episodes (staying <= 2 hops from anchorNode)
+    let curNode = anchorNode
+    let prevNode = -1
+    let hopsFromAnchor = 0
+
+    const chooseNeighbor = (node: number, avoid: number, epSeed: number, wantReturn: boolean): { nb: number; len: number } => {
+      if (wantReturn && avoid >= 0) {
+        const dBack = Math.hypot(pos[avoid * 3] - pos[node * 3], pos[avoid * 3 + 2] - pos[node * 3 + 2])
+        if (dBack > 0.5 && dBack <= 32) return { nb: avoid, len: dBack }
+      }
+      const nb = this.graph.standingNeighbor(node, epSeed, avoid)
+      if (nb >= 0) {
+        const d = Math.hypot(pos[nb * 3] - pos[node * 3], pos[nb * 3 + 2] - pos[node * 3 + 2])
+        return { nb, len: d }
+      }
+      const fallback = this.graph.standingNeighbor(node, epSeed, -1)
+      if (fallback >= 0) {
+        const d = Math.hypot(pos[fallback * 3] - pos[node * 3], pos[fallback * 3 + 2] - pos[node * 3 + 2])
+        return { nb: fallback, len: d }
+      }
+      return { nb: -1, len: 0 }
+    }
+
+    for (let k = 0; k < episodes.length - 1; k++) {
+      const ep = episodes[k]
+      if (!isFleeing && !isWalkBehavior(ep.behavior)) continue
+      const { nb, len } = chooseNeighbor(curNode, prevNode, ep.episodeSeed, hopsFromAnchor >= 2)
+      // Only advance topological node when edge completes cleanly in one episode (<= 26 m)
+      if (nb >= 0 && len >= 2.5 && len <= 26) {
+        prevNode = curNode
+        curNode = nb
+        hopsFromAnchor = curNode === anchorNode ? 0 : Math.min(2, hopsFromAnchor + 1)
+      }
+    }
+
+    const activeEp = episodes[episodes.length - 1]
+    const curBase = this.resolveWalkableOffset(pos[curNode * 3], pos[curNode * 3 + 2], 1, 0, a.offset * 0.65)
+    const walkMode = isFleeing || isWalkBehavior(activeEp.behavior)
+
+    if (walkMode) {
+      const { nb, len } = chooseNeighbor(curNode, prevNode, activeEp.episodeSeed, hopsFromAnchor >= 2)
+      if (nb < 0 || len < 1.5) {
+        a.x = curBase.x; a.y = curBase.y; a.z = curBase.z; a.node = curNode
+        a.heading = behHashUnit(activeEp.episodeSeed, 601) * Math.PI * 2
+        a.walking = false; a.talking = false; a.moveSpeed = 0
+        this.syncInnerLife(a, 'dallying', stop.activity, hour, {
+          posture: 'idle',
+          placeLabel: stop.label,
+          placeLabelShown: stop.labelShown,
+          updateActivity: true,
+          seedSalt: activeEp.episodeSeed,
+        })
+        return
+      }
+
+      const x0 = pos[curNode * 3], z0 = pos[curNode * 3 + 2]
+      const x1 = pos[nb * 3], z1 = pos[nb * 3 + 2]
+      const dx = (x1 - x0) / len
+      const dz = (z1 - z0) / len
+      const vWalk = Math.min(2.15, Math.max(0.75, vBase * (activeEp.behavior === 'meandering' ? 0.72 : 0.88)))
+      const elapsed = activeEp.elapsedInEpisode
+
+      if (len <= 26) {
+        // Complete connected edge walk `curNode -> nb`, followed by a brief natural glance pause at the corner
+        const walkDur = Math.max(2.5, Math.min(activeEp.durationSec * 0.92, len / vWalk))
+        const effSpeed = len / walkDur
+        if (elapsed < walkDur) {
+          const u = elapsed / walkDur
+          const placed = this.resolveWalkableOffset(x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, -dz, dx, a.offset * 0.65)
+          a.x = placed.x; a.y = placed.y; a.z = placed.z
+          a.heading = Math.atan2(dx, dz)
+          a.walking = true
+          a.talking = false
+          a.moveSpeed = effSpeed
+          a.node = u < 0.5 ? curNode : nb
+          a.phase = dwellSec * (4.8 + effSpeed * 1.4) + a.animPhase
+          this.syncInnerLife(a, isFleeing ? 'fleeing' : activeEp.behavior, stop.activity, hour, {
+            posture: 'walk',
+            placeLabel: stop.label,
+            placeLabelShown: stop.labelShown,
+            updateActivity: true,
+            seedSalt: activeEp.episodeSeed,
+          })
+          return
+        }
+        // Brief unhurried pause at `nb` glancing down the crossing lane before the next episode
+        const endPlaced = this.resolveWalkableOffset(x1, z1, -dz, dx, a.offset * 0.65)
+        const pauseT = elapsed - walkDur
+        a.x = endPlaced.x; a.y = endPlaced.y; a.z = endPlaced.z; a.node = nb
+        a.heading = Math.atan2(dx, dz) + Math.sin(pauseT * 0.7 + a.animPhase) * 0.42
+        a.walking = false; a.talking = false; a.moveSpeed = 0
+        this.syncInnerLife(a, 'dallying', stop.activity, hour, {
+          posture: 'idle',
+          placeLabel: stop.label,
+          placeLabelShown: stop.labelShown,
+          updateActivity: true,
+          seedSalt: activeEp.episodeSeed,
+        })
+        return
+      }
+
+      // Long avenue edge (> 26 m): take a smooth out-and-back meander that finishes back at `curNode` (zero jump!)
+      const maxSpan = Math.min(18, len * 0.48, vWalk * Math.max(3, activeEp.durationSec * 0.40))
+      const legDur = Math.max(2.5, maxSpan / vWalk)
+      const midPause = Math.max(1.5, activeEp.durationSec - legDur * 2)
+      let distAlong = 0
+      let dir = 1
+      let walking = false
+      if (elapsed < legDur) {
+        distAlong = (elapsed / legDur) * maxSpan
+        dir = 1
+        walking = true
+      } else if (elapsed < legDur + midPause) {
+        distAlong = maxSpan
+        dir = 1
+        walking = false
+      } else {
+        const backU = Math.min(1, (elapsed - legDur - midPause) / Math.max(0.5, legDur))
+        distAlong = (1 - backU) * maxSpan
+        dir = -1
+        walking = backU < 0.99
+      }
+      const u = distAlong / len
+      const placed = this.resolveWalkableOffset(x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, -dz, dx, a.offset * 0.65)
+      a.x = placed.x; a.y = placed.y; a.z = placed.z
+      a.walking = walking
+      a.talking = false
+      a.moveSpeed = walking ? vWalk : 0
+      a.node = curNode
+      if (walking) {
+        a.heading = Math.atan2(dx * dir, dz * dir)
+        a.phase = dwellSec * (4.8 + vWalk * 1.4) + a.animPhase
+        this.syncInnerLife(a, isFleeing ? 'fleeing' : activeEp.behavior, stop.activity, hour, {
+          posture: 'walk',
+          placeLabel: stop.label,
+          placeLabelShown: stop.labelShown,
+          updateActivity: true,
+          seedSalt: activeEp.episodeSeed,
+        })
+      } else {
+        const pauseT = elapsed - legDur
+        const turnU = smoothstep01(pauseT / Math.max(0.8, midPause))
+        a.heading = lerpAngle(Math.atan2(dx, dz), Math.atan2(-dx, -dz), turnU * 0.7) + Math.sin(pauseT * 0.65) * 0.25
+        this.syncInnerLife(a, 'people_watching', stop.activity, hour, {
+          posture: 'idle',
+          placeLabel: stop.label,
+          placeLabelShown: stop.labelShown,
+          updateActivity: true,
+          seedSalt: activeEp.episodeSeed,
+        })
+      }
+      return
+    }
+
+    // Situated street episode (sit on bench, eat at thermopolium, drink at tavern, browse stall,
+    // draw water at fountain/well, pray at compitum shrine, read noticeboard, play, or dally):
+    // Walks smoothly off the lane to the real prop slot, performs the activity, then walks cleanly back!
+    let spotX = curBase.x
+    let spotY = curBase.y
+    let spotZ = curBase.z
+    let spotHeading = behHashUnit(activeEp.episodeSeed, 611) * Math.PI * 2
+    let anchorKind: string | undefined
+    let seatOutward = false
+
+    const aff = this.affordances.findSpotNear(
+      curBase.x,
+      curBase.z,
+      11.5,
+      this.year,
+      activeEp.preferredAffordances,
+      activeEp.episodeSeed,
+      this.walkSurface,
+    )
+    if (
+      aff &&
+      Math.hypot(aff.x - curBase.x, aff.z - curBase.z) <= 8.5 &&
+      Math.abs(aff.y - curBase.y) <= 0.85 &&
+      this.walkSurface.isSegmentClear(curBase.x, curBase.z, aff.x, aff.z, this.year, 0.55, 0.34, 0.75)
+    ) {
+      spotX = aff.x
+      spotY = aff.y
+      spotZ = aff.z
+      spotHeading = aff.heading
+      anchorKind = aff.kind
+      seatOutward = aff.seatOutward
     } else {
-      distAlong = 0
-      dir = -1
-      walking = false
+      // Quiet alley fallback: step 0.8..2.2 m aside onto clear curb/paving so they don't stand dead center in traffic
+      for (let k = 0; k < 5; k++) {
+        const ang = behHashUnit(activeEp.episodeSeed, 621 + k * 2) * Math.PI * 2
+        const r = 0.8 + behHashUnit(activeEp.episodeSeed, 622 + k * 2) * 1.4
+        const tx = curBase.x + Math.cos(ang) * r
+        const tz = curBase.z + Math.sin(ang) * r
+        const cl = this.walkSurface.isClearPoint(tx, tz, this.year, 0.34, 0.75)
+        if (cl && Math.abs(cl.y - curBase.y) <= 0.75 && this.walkSurface.isSegmentClear(curBase.x, curBase.z, tx, tz, this.year, 0.55, 0.34, 0.75)) {
+          spotX = tx; spotY = cl.y; spotZ = tz
+          spotHeading = Math.atan2(curBase.x - tx, curBase.z - tz)
+          break
+        }
+      }
     }
 
-    // Locate segment along the 1- or 2-edge stroll polyline
-    let segIdx = 0
-    let rem = distAlong
-    while (segIdx < segLens.length - 1 && rem > segLens[segIdx]) {
-      rem -= segLens[segIdx]
-      segIdx++
+    const dx = spotX - curBase.x
+    const dz = spotZ - curBase.z
+    const dist = Math.hypot(dx, dz)
+    const vStep = Math.min(1.35, Math.max(0.70, vBase * 0.72))
+    const rawWalk = dist > 0.35 ? dist / vStep : 0
+    const walkOut = Math.min(rawWalk, activeEp.durationSec * 0.24)
+    const walkBack = walkOut
+    const elapsed = activeEp.elapsedInEpisode
+    const dur = activeEp.durationSec
+    const stepSpeed = walkOut > 0.05 ? dist / walkOut : 0
+
+    if (walkOut > 0.15 && elapsed < walkOut) {
+      const u = elapsed / walkOut
+      const safe = this.resolveWalkableOffset(curBase.x + dx * u, curBase.z + dz * u, -dz / dist, dx / dist, 0)
+      a.x = safe.x; a.y = safe.y; a.z = safe.z
+      a.heading = Math.atan2(dx, dz)
+      a.walking = true; a.talking = false; a.moveSpeed = stepSpeed
+      a.node = curNode
+      a.phase = dwellSec * (4.6 + stepSpeed * 1.4) + a.animPhase
+      this.syncInnerLife(a, 'meandering', stop.activity, hour, {
+        posture: 'walk',
+        placeLabel: stop.label,
+        placeLabelShown: stop.labelShown,
+        updateActivity: true,
+        seedSalt: activeEp.episodeSeed,
+      })
+      return
     }
-    const pA = pathNodes[segIdx], pB = pathNodes[segIdx + 1]
-    const x0 = pos[pA * 3], z0 = pos[pA * 3 + 2]
-    const x1 = pos[pB * 3], z1 = pos[pB * 3 + 2]
-    const rawLen = Math.hypot(x1 - x0, z1 - z0)
-    const u = (rem / Math.max(0.01, segLens[segIdx])) * segMaxT[segIdx]
-    const dx = (x1 - x0) / Math.max(0.01, rawLen)
-    const dz = (z1 - z0) / Math.max(0.01, rawLen)
-    const placed = this.resolveWalkableOffset(x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, -dz, dx, a.offset)
-    a.x = placed.x
-    a.z = placed.z
-    a.y = placed.y
-    a.heading = Math.atan2(dx * dir, dz * dir)
-    a.walking = walking
-    a.talking = !walking && hashU32(a.seed, 620 + Math.floor(dwellSec / fullCycle)) % 3 === 0
-    a.node = u < 0.5 ? pA : pB
-    if (walking) a.phase = dwellSec * 6.5 + a.animPhase
+    if (walkBack > 0.15 && elapsed > dur - walkBack) {
+      const u = Math.min(1, (elapsed - (dur - walkBack)) / walkBack)
+      const safe = this.resolveWalkableOffset(spotX - dx * u, spotZ - dz * u, dz / dist, -dx / dist, 0)
+      a.x = safe.x; a.y = safe.y; a.z = safe.z
+      a.heading = Math.atan2(-dx, -dz)
+      a.walking = true; a.talking = false; a.moveSpeed = stepSpeed
+      a.node = curNode
+      a.phase = dwellSec * (4.6 + stepSpeed * 1.4) + a.animPhase
+      this.syncInnerLife(a, 'strolling', stop.activity, hour, {
+        posture: 'walk',
+        placeLabel: stop.label,
+        placeLabelShown: stop.labelShown,
+        updateActivity: true,
+        seedSalt: activeEp.episodeSeed,
+      })
+      return
+    }
+
+    // Settled at the bench / thermopolium / fountain / stall / shrine / curb
+    a.x = spotX; a.y = spotY; a.z = spotZ; a.node = curNode
+    a.walking = false; a.moveSpeed = 0
+    const sitT = Math.max(0, elapsed - walkOut)
+    const walkH = dist > 0.15 ? Math.atan2(dx, dz) : spotHeading
+    const gazeAmp = activeEp.behavior === 'dozing' ? 0.04 : activeEp.behavior === 'praying' ? 0.10 : 0.28
+    a.heading = lerpAngle(walkH, spotHeading + Math.sin(sitT * 0.55 + a.animPhase) * gazeAmp, smoothstep01(sitT / 0.8))
+
+    const seated =
+      activeEp.behavior === 'sitting_resting' ||
+      activeEp.behavior === 'dozing' ||
+      (seatOutward && (activeEp.behavior === 'eating_meal' || activeEp.behavior === 'snacking' || activeEp.behavior === 'drinking_tavern'))
+    const posture = postureForBehavior(activeEp.behavior, seated)
+    a.talking = posture === 'talk' || (activeEp.behavior === 'browsing_stall' && behHashU32(activeEp.episodeSeed, 629) % 2 === 0)
+
+    this.syncInnerLife(a, activeEp.behavior, stop.activity, hour, {
+      posture,
+      placeLabel: stop.label,
+      placeLabelShown: stop.labelShown,
+      anchorKind,
+      updateActivity: true,
+      seedSalt: activeEp.episodeSeed,
+    })
   }
 
   private describeTransit(a: Agent, target: DayPlanStop, hour: number) {
@@ -2167,22 +3102,6 @@ export class Crowd {
       this.doing(a, phrase(mark('heading to {room} at {place}'),
         { room: target.interior.roomShown, place: target.label },
         { room: target.interior.roomShown, place: target.labelShown }))
-    }
-  }
-
-  private describeOutdoorStop(a: Agent, stop: DayPlanStop) {
-    if (stop.activity === 'patrol') {
-      this.doing(a, phrase(mark('on watch near {place}'), { place: stop.label }, { place: stop.labelShown }))
-    } else if (stop.activity === 'market') {
-      this.doing(a, phrase(mark('browsing stalls at {place}'), { place: stop.label }, { place: stop.labelShown }))
-    } else if (stop.activity === 'work' && a.work) {
-      this.doing(a, phrase(mark('at work: {occupation} outside {place}'),
-        { occupation: a.work.occupation, place: stop.label },
-        { occupation: t(a.work.occupation), place: stop.labelShown }))
-    } else if (stop.activity === 'home') {
-      this.doing(a, phrase(mark('outside {place}'), { place: stop.label }, { place: stop.labelShown }))
-    } else {
-      this.doing(a, phrase(mark('gathering at {place}'), { place: stop.label }, { place: stop.labelShown }))
     }
   }
 
@@ -2315,6 +3234,8 @@ export class Crowd {
   private draw(cam: Vector3, camera?: Camera) {
     if (this.charMeshes.length) return this.drawCharacters(cam, camera)
     const up = new Vector3(0, 1, 0)
+    const xAxis = new Vector3(1, 0, 0)
+    const qTilt = new Quaternion()
     const pos = new Vector3(), scl = new Vector3()
     const r2 = UPDATE_RADIUS * UPDATE_RADIUS
     const visibleForProps: number[] = []
@@ -2329,19 +3250,30 @@ export class Crowd {
       const footY = this.renderFootY(a)
       visibleForProps.push(i)
       const swing = a.walking ? Math.sin(a.phase) * 0.55 : 0
+      const isSeated = a.posture === 'sit' || (a.posture === 'sleep' && !a.inside)
+      const isSleepingIndoors = a.posture === 'sleep' && Boolean(a.inside)
+      const yOff = isSleepingIndoors ? 0.30 * a.scale : isSeated ? -0.26 * a.scale : 0
       this.q.setFromAxisAngle(up, a.heading)
-      pos.set(a.x, footY, a.z)
+      if (isSleepingIndoors) {
+        qTilt.setFromAxisAngle(xAxis, -Math.PI * 0.5)
+        this.q.multiply(qTilt)
+      }
+      pos.set(a.x, footY + yOff, a.z)
       scl.setScalar(a.scale)
       this.m.compose(pos, this.q, scl)
       for (const [name, mesh] of this.meshes) {
         if (!this.uses(a, name)) { mesh.setMatrixAt(i, this.zero); continue }
         if (name === 'legL' || name === 'legR') {
-          this.local.makeTranslation(0, 0.82, 0).multiply(this.tmp.makeRotationX(name === 'legL' ? swing : -swing))
+          const legRot = isSeated ? -1.25 : name === 'legL' ? swing : -swing
+          this.local.makeTranslation(0, 0.82, 0).multiply(this.tmp.makeRotationX(legRot))
           mesh.setMatrixAt(i, this.tmp.multiplyMatrices(this.m, this.local))
         } else if (name === 'armL' || name === 'armR') {
           const side = name === 'armL' ? 0.27 : -0.27
-          const s = name === 'armL' ? -swing * 0.8 : swing * 0.8
-          this.local.makeTranslation(side, 1.42, 0).multiply(this.tmp.makeRotationX(s))
+          let armRot = name === 'armL' ? -swing * 0.8 : swing * 0.8
+          if (a.posture === 'cheer') armRot = -2.45 + Math.sin(a.phase * 1.6) * 0.22
+          else if (a.posture === 'eat' && name === 'armR') armRot = -1.15
+          else if (a.talking) armRot = (name === 'armL' ? -0.55 : -0.68) + Math.sin(a.animPhase * 2.1 + (name === 'armL' ? 0 : 1.7)) * 0.25
+          this.local.makeTranslation(side, 1.42, 0).multiply(this.tmp.makeRotationX(armRot))
           mesh.setMatrixAt(i, this.tmp.multiplyMatrices(this.m, this.local))
         } else mesh.setMatrixAt(i, this.m)
       }
@@ -2461,6 +3393,9 @@ export class Crowd {
       work: a.work,
       activity: a.activity,
       activityShown: a.activityShown,
+      behavior: a.behavior,
+      posture: a.posture,
+      mood: a.innerLife.mood,
       x: a.x,
       y: a.y,
       z: a.z,
@@ -2480,11 +3415,17 @@ export class Crowd {
     this.groundAgent(a)
     const c = this.chars[a.char]
     const lw = this.ensureLivingWorld()
-    const carriedProp: CarriedPropKind = lw && !a.absent ? lw.carriedPropAt(i, this.lastHour, a.carrying, a.walking) : 'none'
+    const carriedProp: CarriedPropKind = lw && !a.absent ? lw.carriedPropAt(i, this.lastHour, a.carrying, a.walking, a.behavior) : 'none'
     return {
       index: i, role: a.role, body: a.body, charId: c?.id,
       seed: a.seed, lot: a.lot, work: a.work, carrying: a.carrying, carriedProp,
       socialCluster: a.socialCluster,
+      behavior: a.behavior,
+      posture: a.posture,
+      moveSpeed: a.moveSpeed,
+      anchorKind: a.anchorKind,
+      circleSize: a.circleSize,
+      innerLife: { ...a.innerLife },
       activity: a.activity, activityShown: a.activityShown, x: a.x, y: a.y, z: a.z,
       schedule: a.schedule.map(stop => ({ ...stop })),
       stopIndex: a.stopIndex,

@@ -47,10 +47,10 @@ type P2 = readonly [number, number];
 
 // --- colours ------------------------------------------------------------------------------------------
 
-const IRON = col(PAL.iron);
-/** forge scale: the blue-black skin iron keeps wherever it is not ground or rubbed */
-const SCALE = col("#3b3f45");
-const BRIGHT = col(PAL.steelBright);
+const IRON = col("#575f68");
+/** forge scale: the blue-black skin iron keeps wherever it is not ground or rubbed, a little warm where it was fired */
+const SCALE = col("#2d3036");
+const BRIGHT = col("#aab2ba");
 /** iron by how much scale is left on it and how far it is worn bright */
 const forged = (scale: number, bright: number): THREE.Color => IRON.clone().lerp(SCALE, clamp(scale, 0, 1)).lerp(BRIGHT, clamp(bright, 0, 1));
 const SOIL = col("#6e533b");
@@ -526,8 +526,10 @@ function grain(base: string, o: { seed?: number; grip?: readonly [number, number
   const seed = o.seed ?? 1;
   return (t, a) => {
     const c = B.clone()
-      .lerp(D, ringNoise(a, 2.6, t * 2.4, seed) * 0.65)
-      .lerp(L, smoothstep(0.5, 0.9, ringNoise(a, 4.4, t * 3.1, seed + 5)) * 0.6);
+      .lerp(D, ringNoise(a, 2.6, t * 2.4, seed) * 0.8)
+      .lerp(L, smoothstep(0.5, 0.9, ringNoise(a, 4.4, t * 3.1, seed + 5)) * 0.6)
+      // fine pores and a long figure that wanders down the helve
+      .lerp(D, smoothstep(0.62, 0.9, ringNoise(a, 15, t * 1.3, seed + 17)) * 0.55);
     if (o.grip) c.lerp(HAND, smoothstep(o.grip[0] - 0.04, o.grip[0] + 0.04, t) * (1 - smoothstep(o.grip[1] - 0.07, o.grip[1] + 0.07, t)) * (0.5 + 0.35 * ringNoise(a, 3, t * 7, seed + 9)));
     for (const s of o.stain ?? []) c.lerp(STAIN, Math.exp(-Math.pow((t - s) / 0.03, 2)) * 0.6);
     if (o.dirt) c.lerp(SOIL_DAMP, o.dirt * smoothstep(0.45, 0.85, ringNoise(a, 3, t * 11, seed + 13)));
@@ -641,7 +643,7 @@ export const FORGE: ItemSet = {
       chamfer: (t) => lerp(0.22, 0.34, eye(st.x(t))),
       paint: (t, k) => {
         const x = st.x(t);
-        return forged(0.3 + 0.55 * eye(x) - 0.4 * face(x) + (k === 4 ? 0.15 : 0), 0.85 * face(x) + 0.6 * peen(x) + (k === 0 ? 0.06 : 0));
+        return forged(0.5 + 0.45 * eye(x) - 0.4 * face(x) + (k === 4 ? 0.15 : 0), 0.85 * face(x) + 0.6 * peen(x) + (k === 0 ? 0.06 : 0));
       },
       polish: (t) => 0.5 * face(st.x(t)) + 0.4 * peen(st.x(t)),
       arris: (t) => lerp(0.75, 0.45, eye(st.x(t))),
@@ -653,21 +655,18 @@ export const FORGE: ItemSet = {
     for (const sz of [-1, 1] as const) {
       T.slab(0.02, 0.011, 0.0016, { color: "#2c2f34", materialType: MAT_METAL, pos: [0.042, HY + 0.008, sz * 0.0436], plumMask: 0.1 });
     }
-    // a rawhide thong through the butt
+    // a rawhide thong whipped round the butt and tied off, its tail left short
+    whipping(T, 0.03, 0.075, 0.0285, PAL.rawhide, 0.82);
     T.cord(
       [
-        [0, 0.04, 0.02],
-        [0.016, 0.022, 0.03],
-        [0.046, -0.014, 0.02],
-        [0.066, -0.036, 0],
-        [0.046, -0.014, -0.02],
-        [0.016, 0.022, -0.03],
-        [0, 0.04, -0.02],
+        [0.026, 0.074, 0.016],
+        [0.034, 0.062, 0.02],
+        [0.036, 0.046, 0.016],
+        [0.034, 0.036, 0.012],
       ],
-      0.0046,
-      { color: PAL.rawhide, bottomColor: PAL.leather, materialType: MAT_LEATHER, segs: 22, sides: 5, plumMask: 0.2 }
+      0.0036,
+      { color: PAL.rawhide, bottomColor: PAL.leather, materialType: MAT_LEATHER, segs: 10, sides: 5, plumMask: 0.2 }
     );
-    T.blob([0.068, -0.04, 0], [0.008, 0.008, 0.008], { color: PAL.leather, materialType: MAT_LEATHER, segs: 6, plumMask: 0.2 });
   }),
 
   // Tongs with a bar of hot iron in the bits: two forged levers halved over one another at the rivet,
@@ -791,7 +790,10 @@ export const FORGE: ItemSet = {
         paint: (v, th, y) => {
           const c = OAK.clone()
             .lerp(OAK_D, ringNoise(th, 6, y * 3, 3) * 0.7 + 0.3 * (1 - smoothstep(0, 0.06, y)))
-            .lerp(OAK_L, smoothstep(0.55, 0.9, ringNoise(th, 11, y * 4, 8)) * 0.4);
+            .lerp(OAK_L, smoothstep(0.55, 0.9, ringNoise(th, 11, y * 4, 8)) * 0.35)
+            // long checks and dark growth streaks down the hewn flats, bruised pale where the hoop rubs
+            .lerp(OAK_D, smoothstep(0.62, 0.9, ringNoise(th, 17, y * 0.9, 12)) * 0.7)
+            .lerp(col("#3a2c20"), smoothstep(0.8, 0.95, ringNoise(th, 23, y * 1.5, 14)) * 0.5);
           return c.lerp(col("#2a211b"), Math.exp(-Math.pow(near(th, splitAt) / 0.022, 2)) * smoothstep(0.3, 0.7, v) * 0.85);
         },
         crease: (v, th) => -0.6 * Math.exp(-Math.pow(near(th, splitAt) / 0.03, 2)) * smoothstep(0.3, 0.7, v),
@@ -1184,19 +1186,24 @@ export const FORGE: ItemSet = {
         rows: 34,
         wobble: 0.012,
         plumMask: 0.25,
-        relief: (v, th) => -0.0042 * dents(v, th),
+        relief: (v, th) => -0.0025 * dents(v, th),
         paint: (v, th, y) => {
           const c = W.clone()
-            .lerp(W_D, ringNoise(th, 5, y * 5, 2) * 0.6)
-            .lerp(W_L, smoothstep(0.55, 0.9, ringNoise(th, 8, y * 6, 7)) * 0.4);
+            .lerp(W_D, ringNoise(th, 5, y * 1.2, 2) * 0.45)
+            .lerp(W_L, smoothstep(0.55, 0.9, ringNoise(th, 8, y * 1.5, 7)) * 0.35)
+            .lerp(W_D, smoothstep(0.6, 0.9, ringNoise(th, 16, y * 0.7, 21)) * 0.6);
           // the lathe's fine rings, and the belt of bruised, furred grain where every blow lands
           c.multiplyScalar(1 + 0.05 * Math.sin(y * 420));
           const belt = smoothstep(0.03, 0.055, y) * (1 - smoothstep(0.11, 0.135, y));
-          return c.lerp(BRUISE, belt * (0.35 + 0.3 * ringNoise(th, 12, y * 40, 9))).lerp(W_D, dents(v, th) * 0.7);
+          return c.lerp(BRUISE, belt * (0.1 + 0.08 * ringNoise(th, 12, y * 14, 9))).lerp(W_D, dents(v, th) * 0.2);
         },
         crease: (v, th) => -0.5 * dents(v, th),
       }
     );
+    // two iron hoops shrunk on against splitting, the lower one rubbed bright by the bench
+    for (const [hy, hr] of [[0.03, 0.1], [0.152, 0.0865]] as const) {
+      T.ring([0, hy, 0], [0, 1, 0], hr + 0.003, 0.0042, { color: PAL.ironDark, topColor: PAL.iron, materialType: MAT_METAL, plumMask: 0.1, sides: 6, segs: 40, bevelBoost: 1.4 });
+    }
     // the handle, one piece with the head: a swelling for the palm, two scored lines, a knob
     T.turned(
       [
@@ -1289,9 +1296,9 @@ export const FORGE: ItemSet = {
   plumb_bob_groma: still(17, { yaw: 0.5, pitch: 0.34 }, (T) => {
     const SX = -0.105;
     const CY = 0.47;
-    const BRASS = col(PAL.brass);
-    const BRASS_B = col(PAL.brassBright);
-    const BRASS_D = col(PAL.brassDark);
+    const BRASS = col(PAL.bronze);
+    const BRASS_B = col(PAL.bronzeBright);
+    const BRASS_D = col(PAL.bronzeDark);
     // turf the staff is planted in
     const EARTH = col("#6a5440");
     T.orb([SX + 0.01, 0.004, 0], [0.105, 0.036, 0.085], {
@@ -1319,7 +1326,7 @@ export const FORGE: ItemSet = {
         [0.02, 0.125],
         [0.0165, 0.129],
       ],
-      { color: PAL.iron, materialType: MAT_METAL, segs: 10, rows: 12, wobble: 0.01, pos: [SX, 0, 0], plumMask: 0.2, paint: (_v, th, y) => forged(0.5 + 0.3 * ringNoise(th, 3, y * 20, 2), 0.1).lerp(SOIL, (1 - smoothstep(0.03, 0.075, y)) * 0.6) }
+      { color: PAL.iron, materialType: MAT_METAL, segs: 10, rows: 12, wobble: 0.01, pos: [SX, 0, 0], scale: [1.3, 1, 1.3], plumMask: 0.2, paint: (_v, th, y) => forged(0.5 + 0.3 * ringNoise(th, 3, y * 20, 2), 0.1).lerp(SOIL, (1 - smoothstep(0.03, 0.075, y)) * 0.6) }
     );
     const ASH = col(PAL.ash);
     const ASH_D = col(PAL.oak);
@@ -1342,6 +1349,7 @@ export const FORGE: ItemSet = {
         rows: 36,
         wobble: 0.012,
         pos: [SX, 0, 0],
+        scale: [1.3, 1, 1.3],
         plumMask: 0.2,
         paint: (_v, th, y) => ASH.clone().lerp(ASH_D, ringNoise(th, 3, y * 4, 4) * 0.55 + 0.3 * smoothstep(0.2, 0.25, y) * (1 - smoothstep(0.3, 0.34, y))),
       }
@@ -1420,7 +1428,7 @@ export const FORGE: ItemSet = {
       T.ring([ex, CY - 0.0165, ez], [-dz, 0, dx], 0.0075, 0.0028, { color: PAL.brassDark, materialType: MAT_BRONZE, plumMask: 0.15, sides: 5, segs: 10 });
       // the line and its plummet
       const top = CY - 0.022;
-      const bobTop = 0.236;
+      const bobTop = 0.3;
       T.cord(
         [
           [ex, top, ez],
@@ -1450,7 +1458,8 @@ export const FORGE: ItemSet = {
           segs: 14,
           rows: 30,
           wobble: 0,
-          pos: [ex, bobTop - 0.116, ez],
+          pos: [ex, bobTop - 0.1, ez],
+          scale: [0.9, 0.86, 0.9],
           plumMask: 0.15,
           // turned bright on the shoulder, two scored lines, tarnish toward the point
           paint: (_v, th, y) => {
@@ -1520,15 +1529,18 @@ export const FORGE: ItemSet = {
       color: PAL.oak,
       materialType: MAT_WOOD_Z,
       nv: 24,
-      cols: [0, 0.06, 0.2, 0.36, 0.5, 0.64, 0.8, 0.94, 1],
+      cols: Array.from({ length: 33 }, (_, i) => i / 32),
       frame: (t) => ({ c: [0, lerp(SH, TIPY - 0.012, t), 0], w: [1, 0, 0], th: [0, 0, 1] }),
       lo: (t) => -wid(lerp(SH, TIPY - 0.012, t)),
       hi: (t) => wid(lerp(SH, TIPY - 0.012, t)),
       thick: (t, s) => lerp(0.0085, 0.006, t) * (1 - 0.25 * Math.pow(Math.abs(s * 2 - 1), 3)) + 0.0115 * Math.exp(-Math.pow((s - 0.5) / 0.13, 2)) * (1 - smoothstep(0.05, 0.5, t)),
       paint: (t, s, side) => {
+        // long grain: sawn streaks that drift across the plank, a few dark growth lines, a pale heart
+        const warp = 0.05 * Math.sin(t * 5 + side) + 0.04 * (vnoise(t * 3, s * 2, 2) - 0.5);
+        const streak = 0.5 + 0.5 * Math.sin((s + warp) * 74 + 3 * vnoise(s * 11, t * 0.8, 5));
         const c = OAK.clone()
-          .lerp(OAK_D, vnoise(s * 9 + side, t * 1.6, 3) * 0.7)
-          .lerp(OAK_L, smoothstep(0.55, 0.9, vnoise(s * 16 + 4, t * 2.2, 6)) * 0.5);
+          .lerp(OAK_D, vnoise(s * 9 + side, t * 1.6, 3) * 0.5 + 0.45 * smoothstep(0.72, 0.95, streak))
+          .lerp(OAK_L, smoothstep(0.55, 0.9, vnoise(s * 16 + 4, t * 2.2, 6)) * 0.4);
         // dug earth dried on the lower blade
         return c.lerp(SOIL, smoothstep(0.35, 0.8, t) * smoothstep(0.35, 0.7, vnoise(s * 7, t * 9, 8)) * 0.75);
       },
@@ -1562,7 +1574,7 @@ export const FORGE: ItemSet = {
       // rust-brown scale on the straps, the cutting edge scoured bright by the ground, earth caked above it
       paint: (t, s, side) => {
         const u = foot(t);
-        return forged(0.6 - 0.4 * smoothstep(0.5, 1, u) * s + 0.25 * vnoise(t * 22, s * 3 + side, 2), 0.7 * smoothstep(0.55, 1, s) * smoothstep(0.45, 0.9, u)).lerp(SOIL, smoothstep(0.4, 0.75, vnoise(t * 16 + 3, s * 4 + side * 2, 7)) * (1 - smoothstep(0.5, 0.85, s)) * (0.25 + 0.45 * smoothstep(0.3, 0.8, u)));
+        return forged(0.6 - 0.4 * smoothstep(0.5, 1, u) * s + 0.25 * vnoise(t * 22, s * 3 + side, 2), 0.55 * smoothstep(0.84, 1, s) * smoothstep(0.45, 0.9, u)).lerp(SOIL, smoothstep(0.4, 0.75, vnoise(t * 16 + 3, s * 4 + side * 2, 7)) * (1 - smoothstep(0.5, 0.85, s)) * (0.25 + 0.45 * smoothstep(0.3, 0.8, u)));
       },
       bevel: (t, s) => 0.14 + 0.8 * smoothstep(0.6, 1, s) * smoothstep(0.4, 0.9, foot(t)) + 0.3 * (1 - smoothstep(0, 0.14, s)),
       crease: (t, s) => -0.4 * (1 - smoothstep(0, 0.2, s)),
@@ -1575,7 +1587,7 @@ export const FORGE: ItemSet = {
         [0.062, EY + 0.03],
         [0.026, EY + 0.052],
       ] as const) {
-        T.rivet([sx * x, y, 0.0108], [0, 0, 1], 0.0068, { color: PAL.iron, topColor: PAL.ironBright, materialType: MAT_METAL, plumMask: 0.1, bevelBoost: 1.6 });
+        T.rivet([sx * x, y, 0.0108], [0, 0, 1], 0.0068, { color: PAL.ironDark, topColor: PAL.iron, materialType: MAT_METAL, plumMask: 0.1, bevelBoost: 1.6 });
         T.rivet([sx * x, y, -0.0108], [0, 0, -1], 0.0055, { color: PAL.ironDark, materialType: MAT_METAL, plumMask: 0.1 });
       }
     }
@@ -1666,7 +1678,7 @@ export const FORGE: ItemSet = {
       // black round the eye, drawn grey along the arms, both ends bright from the rock
       paint: (t, k) => {
         const x = xAt(t);
-        return forged(0.3 + 0.55 * eye(x) + (k === 4 ? 0.12 : 0), 0.75 * smoothstep(0.15, 0.215, Math.abs(x)) + (k === 0 ? 0.05 : 0));
+        return forged(0.5 + 0.45 * eye(x) + (k === 4 ? 0.12 : 0), 0.75 * smoothstep(0.15, 0.215, Math.abs(x)) + (k === 0 ? 0.05 : 0));
       },
       polish: (t) => 0.55 * smoothstep(0.15, 0.215, Math.abs(xAt(t))),
       arris: (t) => lerp(0.75, 0.45, eye(xAt(t))),
@@ -1717,7 +1729,7 @@ export const FORGE: ItemSet = {
       hi: (t) => wide(t),
       thick: (t, s) => lerp(lerp(0.0009, 0.0062, Math.pow(s, 0.55)) + 0.0016 * smoothstep(0.86, 0.96, s), 0.0072, tang(t)) * (1 - 0.5 * smoothstep(0.85, 1, t)),
       // the back keeps its scale, the flat is grey, the edge is whetted bright
-      paint: (t, s) => forged(0.2 + 0.5 * smoothstep(0.55, 0.95, s) + 0.5 * tang(t) + 0.2 * vnoise(t * 30, s * 3, 4), (0.75 * (1 - smoothstep(0.08, 0.3, s)) + 0.2 * smoothstep(0.85, 1, t)) * (1 - tang(t))),
+      paint: (t, s) => forged(0.45 + 0.4 * smoothstep(0.55, 0.95, s) + 0.5 * tang(t) + 0.2 * vnoise(t * 30, s * 3, 4), (0.75 * (1 - smoothstep(0.08, 0.3, s)) + 0.2 * smoothstep(0.85, 1, t)) * (1 - tang(t))),
       bevel: (t, s) => 0.14 + 0.8 * (1 - smoothstep(0.08, 0.28, s)) * (1 - tang(t)) + 0.3 * smoothstep(0.9, 1, s),
       crease: (t) => -0.5 * tang(t),
       caps: [false, true],
@@ -1814,7 +1826,7 @@ export const FORGE: ItemSet = {
       lo: (t) => -wide(t),
       hi: (t) => wide(t),
       thick: (t, s) => lerp(lerp(0.001, 0.0068, Math.pow(s, 0.6)), 0.0075, tang(t)) * (1 - 0.45 * smoothstep(0.85, 1, t)),
-      paint: (t, s) => forged(0.25 + 0.45 * smoothstep(0.5, 0.95, s) + 0.5 * tang(t) + 0.22 * vnoise(t * 16, s * 4, 6), (0.75 * (1 - smoothstep(0.1, 0.32, s)) + 0.25 * smoothstep(0.86, 1, t)) * (1 - tang(t))),
+      paint: (t, s) => forged(0.5 + 0.35 * smoothstep(0.5, 0.95, s) + 0.5 * tang(t) + 0.22 * vnoise(t * 16, s * 4, 6), (0.75 * (1 - smoothstep(0.1, 0.32, s)) + 0.25 * smoothstep(0.86, 1, t)) * (1 - tang(t))),
       bevel: (t, s) => 0.14 + 0.8 * (1 - smoothstep(0.1, 0.3, s)) * (1 - tang(t)) + 0.3 * smoothstep(0.9, 1, s),
       crease: (t) => -0.5 * tang(t),
       caps: [false, true],
@@ -1934,9 +1946,9 @@ export const FORGE: ItemSet = {
       thick: (_t, s) => (s < 0.7 ? lerp(0.0078, 0.0062, s / 0.7) : lerp(0.0062, 0.0008, Math.pow((s - 0.7) / 0.3, 0.8))),
       paint: (t, s, side) => {
         // hammer-black above the grind line, with the flats rubbed grey toward the middle; bright below it
-        const flat = forged(0.75 - 0.3 * smoothstep(0.2, 0.6, s) + 0.3 * (vnoise(t * 9 + side * 3, s * 6, 3) - 0.5), 0.05);
-        const ground = forged(0.05, 0.45 + 0.4 * smoothstep(0.8, 1, s));
-        return flat.lerp(ground, smoothstep(0.66, 0.74, s + 0.02 * Math.sin(t * 40)));
+        const flat = forged(0.9 - 0.2 * smoothstep(0.35, 0.7, s) + 0.34 * (vnoise(t * 9 + side * 3, s * 6, 3) - 0.5), 0.0);
+        const ground = forged(0.05, 0.4 + 0.4 * smoothstep(0.8, 1, s));
+        return flat.lerp(ground, smoothstep(0.665, 0.685, s + 0.035 * (vnoise(t * 4, 1.3, 11) - 0.5)));
       },
       bevel: (_t, s) => 0.14 + 0.8 * smoothstep(0.72, 1, s) + 0.35 * (1 - smoothstep(0, 0.06, s)),
       crease: (t, s) => -0.35 * (1 - smoothstep(0.0, 0.08, t)) - 0.2 * smoothstep(0.1, 0.5, s) * (1 - smoothstep(0.55, 0.68, s)),

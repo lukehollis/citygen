@@ -15,6 +15,7 @@
 import type { DayPlanStop } from './dayPlan'
 import type { CitizenRecord } from './demographics'
 import type { Flow } from './economy'
+import type { NpcMicroBehavior } from './npcBehavior'
 import type { RealityEconomyModifiers } from './realityTypes'
 import { romanCalendarFor, scaleRomanHora, type RomanCalendarDay } from './romanCalendar'
 import { GOODS, seedOf, type Status } from './society'
@@ -32,7 +33,7 @@ export type SocialRelationKind =
   | 'debtor'
   | 'rival'
 
-export type CarriedPropKind = 'none' | 'basket' | 'amphora' | 'scroll' | 'sack' | 'lantern'
+export type CarriedPropKind = 'none' | 'basket' | 'amphora' | 'scroll' | 'sack' | 'lantern' | 'bread' | 'cup'
 
 export interface SocialEdge {
   targetIndex: number
@@ -134,6 +135,20 @@ export interface OutdoorEncounterCluster {
   slotOffset: number
 }
 
+export type SocialCircleKind = 'gossip' | 'orator' | 'tavern' | 'games'
+
+export interface SocialCircleCluster {
+  circleId: number
+  kind: SocialCircleKind
+  anchorNode: number
+  place: string
+  fromHour: number
+  toHour: number
+  memberIndices: number[]
+  slotIndex: number
+  ringSeed: number
+}
+
 export interface AgentEconomySnapshot {
   agentIndex: number
   coinage: CoinageSystem
@@ -231,6 +246,7 @@ export interface CityEconomySummary {
   salutatioQueues: number
   escortRetainers: number
   outdoorClusterPairs: number
+  socialCircles: number
   totalTradeVolumeFormatted: string
   priceIndexPct: number
   topGoods: { goodId: string; label: string; sales: number; unitPriceFormatted: string }[]
@@ -1291,8 +1307,10 @@ export class LivingRomanWorld {
   private escortByRetainer = new Map<number, EscortPlan>()
   private escortedPatrons = new Set<number>()
   private outdoorClustersByAgent = new Map<number, OutdoorEncounterCluster[]>()
+  private socialCirclesByAgent = new Map<number, SocialCircleCluster[]>()
   private totalEdgeCount = 0
   private outdoorClusterPairCount = 0
+  private socialCircleCount = 0
   private corpsCounts = new Map<string, { corpsName: string; agents: number; paySum: number }>()
   private allTxHours: { hour: number; kind: EconomicEventKind; absBase: number; goodId?: string; stockout?: boolean; customsBase?: number; rations?: number }[] = []
   private allEncounterHours: number[] = []
@@ -2577,6 +2595,114 @@ export class LivingRomanWorld {
       }
     }
 
+    // D. Compile 3- to 5-person dynamic outdoor Social Circles (plaza gossips, orator listeners,
+    //    tavern companions, and children's knucklebones games) for daytime non-carrier citizens
+    //    without conflicting with existing salutatio, escort, or 2-person conversation clusters.
+    const daySeedSalt = Math.imul(this.calendar.dayIndex + 37, 0x45d9f3b)
+    const hasOverlapCircle = (idx: number, fromH: number, toH: number): boolean => {
+      if (hasOverlapCluster(idx, fromH, toH)) return true
+      const list = this.socialCirclesByAgent.get(idx)
+      if (!list) return false
+      return list.some(c => !(toH <= c.fromHour - 0.12 || fromH >= c.toHour + 0.12))
+    }
+    const circleBuckets = new Map<string, { node: number; place: string; activity: DayPlanStop['activity']; members: { idx: number; seed: number; body: 'male' | 'female' | 'child'; from: number; to: number }[] }>()
+    const bucketStep = 1.5
+    const circleStartH = Math.max(7.2, this.calendar.dawnHour + 1.0)
+    const circleEndH = Math.min(21.4, this.calendar.duskHour + 1.4)
+
+    for (const a of activeAgents) {
+      if (a.flow >= 0 || this.escortByRetainer.has(a.index)) continue
+      const sal = this.salutatioByClient.get(a.index)
+      for (const st of a.schedule) {
+        if (st.activity === 'patrol' || st.activity === 'freight') continue
+        if (st.node < 0) continue
+        const lo = Math.max(circleStartH, st.from + 0.12)
+        const hi = Math.min(circleEndH, st.to - 0.12)
+        if (hi - lo < 0.35) continue
+        const b0 = Math.floor(lo / bucketStep)
+        const b1 = Math.floor((hi - 0.01) / bucketStep)
+        for (let b = b0; b <= b1; b++) {
+          const bLo = Math.max(lo, b * bucketStep)
+          const bHi = Math.min(hi, (b + 1) * bucketStep)
+          if (bHi - bLo < 0.32) continue
+          if (sal && !(bHi <= sal.fromHour || bLo >= sal.toHour)) continue
+          // Sample ~24% of eligible stop-buckets per day so streets keep a rich mix of solo walkers, pairs & circles
+          if (hashUnit(a.seed ^ daySeedSalt, 1901 + b * 23 + st.node * 7) > 0.24) continue
+          const key = `${st.node}@${b}`
+          let bucket = circleBuckets.get(key)
+          if (!bucket) {
+            bucket = { node: st.node, place: st.labelShown, activity: st.activity, members: [] }
+            circleBuckets.set(key, bucket)
+          }
+          if (bucket.members.length < 24) {
+            bucket.members.push({ idx: a.index, seed: a.seed, body: a.body, from: bLo, to: bHi })
+          }
+        }
+      }
+    }
+
+    let nextCircleId = 1
+    const sortedBucketKeys = Array.from(circleBuckets.keys()).sort()
+    for (const bKey of sortedBucketKeys) {
+      const bucket = circleBuckets.get(bKey)!
+      if (bucket.members.length < 3) continue
+      // Deterministically order members by day-salted hash so circles vary across days yet stay lockstep
+      bucket.members.sort((m1, m2) =>
+        (hashU32(m1.seed ^ daySeedSalt, 1931) - hashU32(m2.seed ^ daySeedSalt, 1931)) || (m1.idx - m2.idx),
+      )
+      let cursor = 0
+      while (cursor + 3 <= bucket.members.length) {
+        const ringSeed = hashU32(bucket.node * 97 + cursor * 13 + nextCircleId * 53, 1949 ^ daySeedSalt)
+        const targetSize = Math.min(bucket.members.length - cursor, 3 + (ringSeed % 3)) // 3..5 citizens
+        const slice = bucket.members.slice(cursor, cursor + targetSize)
+        cursor += targetSize
+
+        let ovLo = 0
+        let ovHi = 24
+        for (const m of slice) {
+          if (m.from > ovLo) ovLo = m.from
+          if (m.to < ovHi) ovHi = m.to
+        }
+        if (ovHi - ovLo < 0.28) continue
+        const cFrom = ovLo + hashUnit(ringSeed, 1951) * Math.max(0, (ovHi - ovLo) - 0.36)
+        const cTo = Math.min(ovHi, cFrom + 0.28 + hashUnit(ringSeed, 1953) * 0.24)
+        if (slice.some(m => hasOverlapCircle(m.idx, cFrom, cTo) || (this.socialCirclesByAgent.get(m.idx)?.length ?? 0) >= 2)) {
+          continue
+        }
+
+        const childCount = slice.filter(m => m.body === 'child').length
+        const kind: SocialCircleKind =
+          childCount >= 2
+            ? 'games'
+            : bucket.activity === 'meal' && !isIronAge
+              ? 'tavern'
+              : (bucket.activity === 'civic' || bucket.activity === 'leisure') && slice.length >= 4 && hashUnit(ringSeed, 1961) < 0.42
+                ? 'orator'
+                : 'gossip'
+
+        const memberIndices = slice.map(m => m.idx)
+        const circleId = nextCircleId++
+        for (let slot = 0; slot < memberIndices.length; slot++) {
+          const mIdx = memberIndices[slot]
+          const rec: SocialCircleCluster = {
+            circleId,
+            kind,
+            anchorNode: bucket.node,
+            place: bucket.place,
+            fromHour: cFrom,
+            toHour: cTo,
+            memberIndices,
+            slotIndex: slot,
+            ringSeed,
+          }
+          const list = this.socialCirclesByAgent.get(mIdx)
+          if (list) list.push(rec)
+          else this.socialCirclesByAgent.set(mIdx, [rec])
+        }
+        this.socialCircleCount++
+      }
+    }
+
     for (const ca of this.agents.values()) {
       ca.events.sort((a, b) => a.hour - b.hour)
       ca.encounters.sort((a, b) => a.hour - b.hour)
@@ -2612,15 +2738,32 @@ export class LivingRomanWorld {
     return null
   }
 
+  activeSocialCircle(agentIndex: number, hour: number): SocialCircleCluster | null {
+    const list = this.socialCirclesByAgent.get(agentIndex)
+    if (!list) return null
+    const h = ((hour % 24) + 24) % 24
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i]
+      if (h >= c.fromHour && h < c.toHour) return c
+    }
+    return null
+  }
+
   /**
    * Fast O(1) deterministic 3D carried-prop resolver for visible outdoor agents.
    * At night, lanterns are restrained and historically grounded — never handed to the whole crowd:
    * night watchmen (Triumviri Nocturni / Vigiles) and escort retainers (*servi lanternarii*)
    * commonly carry light, while only a small minority of lone walking citizens (and very few
-   * standing plaza-goers, at most one partner in a conversation pair, and zero children or
-   * escorted patrons) carry a handheld lantern.
+   * standing plaza-goers, at most one partner in a conversation pair or circle, and zero children
+   * or escorted patrons) carry a handheld lantern.
    */
-  carriedPropAt(agentIndex: number, hour: number, carryingGood: string | null, walking = true): CarriedPropKind {
+  carriedPropAt(
+    agentIndex: number,
+    hour: number,
+    carryingGood: string | null,
+    walking = true,
+    behavior?: NpcMicroBehavior,
+  ): CarriedPropKind {
     const ca = this.agents.get(agentIndex)
     if (!ca) return 'none'
     const h = ((hour % 24) + 24) % 24
@@ -2630,30 +2773,46 @@ export class LivingRomanWorld {
     const isDeepNight = h >= this.calendar.duskHour + 1.45 || h < this.calendar.dawnHour - 0.55
     if (isEarlyTwilight || isDeepNight) {
       const isIronAge = this.year < -625
-      if (ca.input.body !== 'child' && !this.escortedPatrons.has(agentIndex)) {
+      const handsBusyOrResting =
+        behavior === 'sleeping' ||
+        behavior === 'dozing' ||
+        behavior === 'sitting_resting' ||
+        behavior === 'eating_meal' ||
+        behavior === 'drinking_tavern'
+      if (ca.input.body !== 'child' && !this.escortedPatrons.has(agentIndex) && !handsBusyOrResting) {
         const roll = hashUnit(ca.input.seed, 991)
         const cluster = this.activeOutdoorCluster(agentIndex, h)
+        const circle = !cluster ? this.activeSocialCircle(agentIndex, h) : null
         if (cluster) {
           // At most one person in a conversing pair holds a lantern — never both
           const pairChance = isIronAge ? 0.05 : isDeepNight ? 0.12 : 0.08
           if (cluster.side === -1 && hashUnit(ca.input.seed, 993) < pairChance) {
             return 'lantern'
           }
+        } else if (circle) {
+          // At most one person in a multi-person circle holds a lantern
+          const circChance = isIronAge ? 0.04 : isDeepNight ? 0.09 : 0.05
+          if (circle.slotIndex === 0 && hashUnit(ca.input.seed, 995) < circChance) {
+            return 'lantern'
+          }
         } else if (this.escortByRetainer.has(agentIndex)) {
           // Retainer (*servus lanternarius*) lights the way for their empty-handed patron
-          const escortChance = isIronAge ? 0.20 : isDeepNight ? 0.55 : 0.42
+          const escortChance = !walking ? 0.10 : isIronAge ? 0.20 : isDeepNight ? 0.55 : 0.42
           if (roll < escortChance) return 'lantern'
         } else if (isMilitaryRole(ca.input.role)) {
           const mil = militaryProfileFor(this.year, ca.input.seed)
-          const watchChance = mil.nightDutyBias >= 0.7
+          const baseWatch = mil.nightDutyBias >= 0.7
             ? (isDeepNight ? 0.60 : 0.45)
             : (isIronAge ? 0.14 : isDeepNight ? 0.22 : 0.14)
+          const watchChance = walking ? baseWatch : baseWatch * 0.22
           if (roll < watchChance) return 'lantern'
         } else if (ca.input.flow >= 0) {
-          // Night supply porters mostly keep carrying their cargo; only lead carriers hold a lantern
-          const carrierChance = carryingGood
-            ? (isIronAge ? 0.05 : isDeepNight ? 0.10 : 0.07)
-            : (isIronAge ? 0.07 : isDeepNight ? 0.15 : 0.10)
+          // Night supply porters set down lanterns while loading/unloading; lead walking carriers hold one
+          const carrierChance = !walking
+            ? 0.04
+            : carryingGood
+              ? (isIronAge ? 0.05 : isDeepNight ? 0.10 : 0.07)
+              : (isIronAge ? 0.07 : isDeepNight ? 0.15 : 0.10)
           if (roll < carrierChance) return 'lantern'
         } else if (walking) {
           const walkChance = isIronAge ? 0.06 : isDeepNight ? 0.11 : 0.05
@@ -2665,6 +2824,10 @@ export class LivingRomanWorld {
         }
       }
     }
+    if (behavior === 'sleeping' || behavior === 'dozing') return 'none'
+    if (behavior === 'drinking_tavern') return 'cup'
+    if (behavior === 'eating_meal' || behavior === 'snacking') return 'bread'
+    if (behavior === 'drawing_water' && ca.input.body !== 'child') return 'amphora'
     if (carryingGood) return propForGood(carryingGood)
     for (let i = 0; i < ca.carryWindows.length; i++) {
       const w = ca.carryWindows[i]
@@ -2918,6 +3081,7 @@ export class LivingRomanWorld {
       salutatioQueues: this.salutatioByClient.size,
       escortRetainers: this.escortByRetainer.size,
       outdoorClusterPairs: this.outdoorClusterPairCount,
+      socialCircles: this.socialCircleCount,
       totalTradeVolumeFormatted: formatPeriodMoney(totalVolBase, this.coinage),
       priceIndexPct: Math.round(this.coinage.crisisMultiplier * 100),
       topGoods,

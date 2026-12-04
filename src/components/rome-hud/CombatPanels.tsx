@@ -52,7 +52,8 @@ import {
   type WorldGearCacheView,
 } from "./worldGearCaches";
 
-type ArmoryTab = "all" | "weapons" | "armor" | "shields" | "satchel" | "find" | "catalog";
+/** one list of your things; the armorer and the catalogue sit one step inside it, never a row of tabs */
+type ArmoryTab = "all" | "find" | "catalog";
 
 const TOTAL_COMBAT_GEAR = ROMAN_WEAPONS.length + ROMAN_OFFHANDS.length + ROMAN_ARMORS.length;
 
@@ -369,7 +370,7 @@ export function EquipmentPanel({
       return list;
     }
 
-    if (tab === "all" || tab === "weapons") {
+    {
       for (const w of ROMAN_WEAPONS) {
         if (!ownedGear.has(w.id)) continue;
         const onBar = hotbar.indexOf(w.id);
@@ -383,7 +384,7 @@ export function EquipmentPanel({
         });
       }
     }
-    if (tab === "all" || tab === "shields") {
+    {
       for (const o of ROMAN_OFFHANDS) {
         if (!ownedGear.has(o.id)) continue;
         list.push({
@@ -396,7 +397,7 @@ export function EquipmentPanel({
         });
       }
     }
-    if (tab === "all" || tab === "armor") {
+    {
       for (const a of ROMAN_ARMORS) {
         if (!ownedGear.has(a.id)) continue;
         list.push({
@@ -409,7 +410,7 @@ export function EquipmentPanel({
         });
       }
     }
-    if (tab === "all" || tab === "satchel") {
+    {
       for (const s of satchelItems) {
         list.push({
           id: s.id,
@@ -617,7 +618,7 @@ export function EquipmentPanel({
           </p>
         ) : (
           <p className="rh-fine">
-            Find remaining armor &amp; weapons at landmarks across Rome, or spend earned coins in the Armorer tab.
+            Find remaining armor &amp; weapons at landmarks across Rome, or spend earned coins at the armorer.
           </p>
         )}
         <div className="rh-toolbar">
@@ -631,14 +632,6 @@ export function EquipmentPanel({
               <span>Guide to nearest gear cache</span>
             </button>
           )}
-          <button
-            type="button"
-            className="rh-btn rh-btn--small"
-            onClick={() => setTab("find")}
-          >
-            <Icon name="coins" size={14} />
-            <span>Armorer &amp; Locations</span>
-          </button>
         </div>
       </div>
 
@@ -711,31 +704,15 @@ export function EquipmentPanel({
         </ul>
       </div>
 
-      {/* Armory, Satchel, Armorer Shop & 240-Item Roman Compendium Filter Tabs */}
-      <div className="rh-tabs rh-tabs--armory" role="tablist" aria-label="Armory categories">
-        {(
-          [
-            ["all", "Owned"],
-            ["weapons", "Arms"],
-            ["armor", "Armor"],
-            ["shields", "Shields"],
-            ["satchel", "Satchel"],
-            ["find", "Armorer"],
-            ["catalog", "Catalog"],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            className="rh-tab"
-            onClick={() => setTab(id)}
-          >
-            {label}
+      {/* inside the armorer or the catalogue: one quiet way back to your own things */}
+      {tab !== "all" && (
+        <div className="rh-subhead">
+          <button type="button" className="rh-panel-back" onClick={() => setTab("all")} aria-label="Back to your things">
+            <Icon name="back" size={15} />
           </button>
-        ))}
-      </div>
+          <b>{tab === "find" ? "The armorer" : "Every Roman thing"}</b>
+        </div>
+      )}
 
       {/* Search & 12-Category Filter Strip when browsing the 240-Item Roman Compendium */}
       {tab === "catalog" && (
@@ -761,28 +738,19 @@ export function EquipmentPanel({
               {eraOnly ? `Era (${eraCatalogCount})` : "All Eras"}
             </button>
           </div>
-          <div className="rh-compendium-cats" role="group" aria-label="Roman item categories">
-            <button
-              type="button"
-              className="rh-cat-pill"
-              aria-pressed={catalogCat === "all"}
-              onClick={() => setCatalogCat("all")}
-            >
-              All ({ROMAN_ITEMS.length})
-            </button>
+          <select
+            className="rh-compendium-kind"
+            value={catalogCat}
+            onChange={(e) => setCatalogCat(e.target.value as "all" | RomanItemCategory)}
+            aria-label="Kind of thing"
+          >
+            <option value="all">Every kind ({ROMAN_ITEMS.length})</option>
             {ROMAN_ITEM_CATEGORIES.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className="rh-cat-pill"
-                aria-pressed={catalogCat === c.id}
-                onClick={() => setCatalogCat(c.id)}
-                title={`${c.label} (${c.latin}) — ${c.blurb}`}
-              >
-                {c.label.split(" ")[0]}
-              </button>
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
             ))}
-          </div>
+          </select>
         </div>
       )}
 
@@ -818,10 +786,22 @@ export function EquipmentPanel({
           );
         })}
       </ul>
-      {tab !== "catalog" && tab !== "find" && gridEntries.length === 0 && (
-        <p className="rh-muted">
-          No {tab === "all" ? "gear" : tab} found yet. Explore Rome&apos;s weapon racks &amp; chests or visit the Armorer tab.
-        </p>
+      {tab === "all" && gridEntries.length === 0 && (
+        <p className="rh-muted">Nothing yet. Find weapon racks and chests around Rome, or buy from the armorer.</p>
+      )}
+      {tab === "all" && (
+        <nav className="rh-panel-more" aria-label="More things">
+          <button type="button" onClick={() => setTab("find")}>
+            <Icon name="coins" size={15} />
+            Buy from the armorer
+            <Icon name="chevron" size={13} />
+          </button>
+          <button type="button" onClick={() => setTab("catalog")}>
+            <Icon name="scroll" size={15} />
+            Every Roman thing ({ROMAN_ITEMS.length})
+            <Icon name="chevron" size={13} />
+          </button>
+        </nav>
       )}
       {tab === "catalog" && gridEntries.length === 0 && (
         <p className="rh-muted">No Roman items match your filter.</p>
