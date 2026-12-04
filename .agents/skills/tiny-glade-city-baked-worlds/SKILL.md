@@ -1,6 +1,6 @@
 ---
 name: tiny-glade-city-baked-worlds
-description: Implement the Schema v2 canonical offline-baked city world pipeline, compact quantized binary serialization, lazy chunk detail streaming, double-gzip-proof Next.js asset routes, fail-loud HTTP 503 checks, bakedOnly browser mode, and shared UTC world-clock synchronization. Use when baking historical cities offline, adding city world API routes, or debugging binary loading and gzip decoding.
+description: Implement the Schema v2 canonical offline-baked city world pipeline, compact quantized binary serialization, lazy chunk detail streaming, double-gzip-proof Next.js asset routes, fail-loud HTTP 503 checks, bakedOnly browser mode, shared UTC world-clock synchronization, and zero-downtime GCP production deployment to mused.com (`struct26` Next.js standalone + atomic 12-era bake swap). Use when baking historical cities offline, adding city world API routes, debugging binary loading/gzip decoding, or deploying citygen updates to https://mused.com/city/cXNFjbGOE44r/rome/.
 ---
 
 # Tiny Glade Canonical Offline-Baked Worlds
@@ -90,6 +90,81 @@ Keep every visitor synchronized without streaming per-NPC position packets:
 - Anchor the 24-hour cycle to fixed UTC epoch `WORLD_CLOCK_EPOCH_MS = Date.UTC(2026, 0, 1)` and `WORLD_DAY_SECONDS = 720` (12 real minutes per simulated day).
 - Compensate client/server clock skew via NTP midpoint (`estimateClockOffsetMs(sendMs, recvMs, serverNowMs)`), then derive identical `worldHourAt(...)` and `worldAnimSecondsAt(...)` across all sessions.
 - Verify two independent sessions match to `< 1 mm` (`max Δpos < 1e-3 m`) via `bun scripts/verify_<city>_network_sync.ts`.
+
+## 6. Production Deployment to `mused.com` (`struct26` Standalone + Atomic Bake Cutover)
+
+**CRITICAL:** `git push origin main` does **NOT** deploy `https://mused.com/city/cXNFjbGOE44r/rome/`! Pushing code alone leaves the live site serving the previous release and previous baked worlds.
+
+### Production Topology
+- **Public edge (`mused23`, `us-east1-b`):** `/etc/nginx/sites-available/mused.com.conf` proxies `/city/cXNFjbGOE44r/rome/` (with `gzip off;` on `/api/rome/world/asset/`) to internal `http://10.142.0.61:8093`.
+- **App host (`struct26`, `us-east1-b`):** `/etc/nginx/sites-available/mused-map-backend.conf` proxies `:8093` → `127.0.0.1:3050`, served by systemd unit **`citygen-rome.service`** (`/opt/sphr/runtime/node /opt/citygen-rome/current/server.js`, running as `struct:struct`).
+- **Release & shared asset layout on `struct26`:**
+  - `/opt/citygen-rome/releases/<YYYYMMDD-HHMM>/` — Next.js standalone bundle (`.next/server`, `.next/static`, `node_modules`, `server.js`, `package.json`) with symlinks:
+    - `public -> /opt/citygen-rome/shared/public`
+    - `data -> /opt/citygen-rome/shared/data` (`rome_population.sqlite`)
+  - `/opt/citygen-rome/current` → active release symlink.
+  - `/opt/citygen-rome/shared/public/worlds/cities/` — canonical `baked/rome/` (+ `baked/rome-prev/` for instant rollback), `plans/rome.json`, `item-icons/`, `population/`, `props/`, `tours/rome.json`.
+
+### Mandatory Build Environment Variables (Never Omit Either!)
+Build cleanly with **both** public build-time flags:
+```bash
+rm -rf .next
+NEXT_PUBLIC_BASE_PATH=/city/cXNFjbGOE44r/rome \
+NEXT_PUBLIC_ROOT_WORLD=rome \
+  pnpm exec next build --webpack
+rm -rf .next/standalone/.next/static && cp -R .next/static .next/standalone/.next/static
+```
+- **Why BOTH are mandatory:**
+  - Missing `NEXT_PUBLIC_BASE_PATH=/city/cXNFjbGOE44r/rome` breaks all `/_next/static/*`, `/api/*`, and `/worlds/*` asset paths behind nginx.
+  - Missing `NEXT_PUBLIC_ROOT_WORLD=rome` causes `src/app/page.tsx` at `/city/cXNFjbGOE44r/rome/` to silently serve `RomanGladeApp` (Villa Rustica) instead of `RomeTinyGladeApp` (Historical Rome)!
+- **Verify before upload:** confirm `"basePath": "/city/cXNFjbGOE44r/rome"` in `.next/standalone/.next/routes-manifest.json`, `<title>Rome — City Simulations | Mused</title>` + `rome-loader` in `.next/standalone/.next/server/app/index.html`, and `0` `"Tiny Glade"` strings.
+
+### Atomic Zero-Downtime Upload & Cutover Procedure
+1. **Verify local bake & grounding first:** `pnpm bake:rome:verify && bun .agents/skills/tiny-glade-city-navmesh-and-grounding/scripts/audit_baked_npc_grounding.ts`.
+2. **Pack standalone WITHOUT `./public` or `./data`** (so shared symlinks on `struct26` stay intact!) and ALWAYS set **`COPYFILE_DISABLE=1`** on macOS `tar` to avoid AppleDouble `._*` metadata files on Linux:
+   ```bash
+   REL=$(date +%Y%m%d-%H%M)
+   COPYFILE_DISABLE=1 tar -C .next/standalone --exclude='./public' --exclude='./data' -czf - . \
+     | gcloud compute ssh struct26 --zone=us-east1-b --command="
+         set -euo pipefail
+         sudo mkdir -p /opt/citygen-rome/releases/$REL
+         sudo tar -xzf - -C /opt/citygen-rome/releases/$REL
+         sudo ln -sfn /opt/citygen-rome/shared/public /opt/citygen-rome/releases/$REL/public
+         sudo ln -sfn /opt/citygen-rome/shared/data /opt/citygen-rome/releases/$REL/data
+         sudo chown -R struct:struct /opt/citygen-rome/releases/$REL
+       "
+   ```
+3. **Stage updated public assets & gitignored 12-era `baked/rome/`** (always include `plans/rome.json` so its SHA-256 `planHash` matches `baked/rome/manifest.json`; stream `baked/rome/` with uncompressed `tar -cf -` since files are already `.gz`):
+   ```bash
+   COPYFILE_DISABLE=1 tar -C public/worlds/cities -czf - plans/rome.json item-icons population props tours/rome.json \
+     | gcloud compute ssh struct26 --zone=us-east1-b --command="set -euo pipefail; sudo rm -rf /opt/citygen-rome/shared/public-stage-$REL && sudo mkdir -p /opt/citygen-rome/shared/public-stage-$REL && sudo tar -xzf - -C /opt/citygen-rome/shared/public-stage-$REL"
+
+   COPYFILE_DISABLE=1 tar -C public/worlds/cities/baked/rome -cf - . \
+     | gcloud compute ssh struct26 --zone=us-east1-b --command="set -euo pipefail; sudo rm -rf /opt/citygen-rome/shared/public/worlds/cities/baked/rome-next && sudo mkdir -p /opt/citygen-rome/shared/public/worlds/cities/baked/rome-next && sudo tar -xf - -C /opt/citygen-rome/shared/public/worlds/cities/baked/rome-next"
+   ```
+   *(If `data/rome_population.sqlite` changed, also upload it into `/opt/citygen-rome/shared/data/` and `chown struct:struct`.)*
+4. **Atomic cutover + service restart on `struct26`:**
+   ```bash
+   gcloud compute ssh struct26 --zone=us-east1-b --command="
+     set -euo pipefail
+     sudo rsync -a /opt/citygen-rome/shared/public-stage-$REL/ /opt/citygen-rome/shared/public/worlds/cities/
+     sudo rm -rf /opt/citygen-rome/shared/public-stage-$REL
+     cd /opt/citygen-rome/shared/public/worlds/cities/baked
+     sudo rm -rf rome-prev && sudo mv rome rome-prev && sudo mv rome-next rome
+     sudo chown -R struct:struct /opt/citygen-rome/shared/public/worlds/cities
+     sudo ln -sfn /opt/citygen-rome/releases/$REL /opt/citygen-rome/current
+     sudo chown -h struct:struct /opt/citygen-rome/current
+     sudo systemctl restart citygen-rome.service
+     sleep 2 && sudo systemctl is-active citygen-rome.service
+   "
+   ```
+
+### Mandatory 5-Point Live Production Verification (Never Declare Deployed Without All 5!)
+1. `systemctl is-active citygen-rome.service` is `active` on `struct26`.
+2. `https://mused.com/city/cXNFjbGOE44r/rome/` returns `HTTP/2 200`, `cf-cache-status: DYNAMIC`, `<title>Rome — City Simulations | Mused</title>`, `rome-loader` present, and `0` `"Tiny Glade"` strings.
+3. `https://mused.com/city/cXNFjbGOE44r/rome/api/rome/world` returns the exact new `planHash` and `generatedAt` matching local `public/worlds/cities/baked/rome/manifest.json`.
+4. `https://mused.com/city/cXNFjbGOE44r/rome/api/rome/world/asset/a-era-late-antiquity/era.meta.json` returns `HTTP/2 200`, `content-type: application/octet-stream`, `x-baked-encoding: gzip`, and **zero** `content-encoding: gzip`.
+5. Headless Metal WebGL capture directly against `https://mused.com/city/cXNFjbGOE44r/rome/` verifies both the live typed Roman loading tablet and rendered 3D scene with **0 console errors** and **0 failed network requests** (inspected via `read_file`).
 
 ## Additional Resources
 
