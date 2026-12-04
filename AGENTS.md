@@ -21,7 +21,7 @@ When modifying procedural crowds, NPC day plans, social graphs, inventories, cal
 - **Mandatory verification gates (run sequentially, exit 0):**
   1. `pnpm exec tsc --noEmit`, `pnpm exec tsc -p .agents/skills/tiny-glade-living-city-society/scripts/tsconfig.json --noEmit`, and `pnpm exec eslint <touched-files> --max-warnings=0`.
   2. `bun .agents/skills/tiny-glade-living-city-society/scripts/living_city_quality_gate.ts` (8-gate multi-era lockstep, calendar/seasonality, non-anachronism, closed-loop economy, 3D clustering, velocity, API, and daytime street/landmark crowd-density audit).
-  3. `bun .agents/skills/tiny-glade-npc-inner-lives/scripts/audit_npc_inner_lives.ts --city rome` (7-check stochastic inner-life, prop-affordance, multi-person social-circle, circadian sleep/eat, daily variation, velocity, and lockstep anti-drone audit).
+  3. `bun .agents/skills/tiny-glade-npc-inner-lives/scripts/audit_npc_inner_lives.ts --city rome` (6-check stochastic inner-life, prop-affordance, multi-person social-circle, circadian sleep/eat, daily variation, velocity, and lockstep anti-drone audit).
   4. `bun scripts/verify_rome_simulation.ts` (full interior, room-evolution, and generational genealogy regression check).
 
 ## Stochastic NPC Inner Lives & Anti-Drone Behavior Contracts

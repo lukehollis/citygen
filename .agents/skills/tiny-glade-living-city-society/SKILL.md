@@ -106,7 +106,7 @@ pnpm exec eslint <touched-files> --max-warnings=0
 # 2. 8-Gate Living City Society Quality Audit (6 historical eras + lockstep + clustering + API + daytime street/hub crowd density)
 bun .agents/skills/tiny-glade-living-city-society/scripts/living_city_quality_gate.ts
 
-# 2b. 7-Check Stochastic NPC Inner Lives & Anti-Drone Audit (see tiny-glade-npc-inner-lives)
+# 2b. 6-Check Stochastic NPC Inner Lives & Anti-Drone Audit (see tiny-glade-npc-inner-lives)
 bun .agents/skills/tiny-glade-npc-inner-lives/scripts/audit_npc_inner_lives.ts --city rome
 
 # 3. Core Rome simulation & interior/genealogy regression check

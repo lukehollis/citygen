@@ -1814,6 +1814,25 @@ export class LivingRomanWorld {
           }
         }
       }
+      // Sparse outer-suburb fallback: connect to nearest living resident with open edge capacity
+      if (ca.edges.length < 1 && activeAgents.length > 1) {
+        let bestIdx = -1
+        let bestD2 = Infinity
+        for (const cand of activeAgents) {
+          if (cand.index === a.index) continue
+          const cb = this.agents.get(cand.index)
+          if (!cb || cb.edges.length >= 9 || cb.name === ca.name) continue
+          if (ca.input.citizen?.id && ca.input.citizen.id === cb.input.citizen?.id) continue
+          const d2 = (cand.homeX - a.homeX) ** 2 + (cand.homeZ - a.homeZ) ** 2
+          if (d2 < bestD2) {
+            bestD2 = d2
+            bestIdx = cand.index
+          }
+        }
+        if (bestIdx >= 0) {
+          this.linkPair(a.index, bestIdx, 'neighbor', 'neighbor', 'District acquaintance', 'District acquaintance', 34, a.district ?? 'Rome')
+        }
+      }
     }
   }
 
@@ -2614,27 +2633,35 @@ export class LivingRomanWorld {
       if (a.flow >= 0 || this.escortByRetainer.has(a.index)) continue
       const sal = this.salutatioByClient.get(a.index)
       for (const st of a.schedule) {
-        if (st.activity === 'patrol' || st.activity === 'freight') continue
+        if (
+          st.activity === 'patrol' ||
+          st.activity === 'freight' ||
+          st.activity === 'home' ||
+          st.activity === 'school' ||
+          st.activity === 'gym'
+        ) continue
         if (st.node < 0) continue
-        const lo = Math.max(circleStartH, st.from + 0.12)
-        const hi = Math.min(circleEndH, st.to - 0.12)
-        if (hi - lo < 0.35) continue
-        const b0 = Math.floor(lo / bucketStep)
-        const b1 = Math.floor((hi - 0.01) / bucketStep)
+        const lo = Math.max(circleStartH, st.from + 0.08)
+        const hi = Math.min(circleEndH, st.to - 0.08)
+        if (hi - lo < 0.32) continue
+        // Stagger bucket edges per node so the city never has synchronized top-of-bucket lulls!
+        const phaseOff = (st.node % 3) * 0.5
+        const b0 = Math.floor((lo - phaseOff) / bucketStep)
+        const b1 = Math.floor((hi - phaseOff - 0.01) / bucketStep)
         for (let b = b0; b <= b1; b++) {
-          const bLo = Math.max(lo, b * bucketStep)
-          const bHi = Math.min(hi, (b + 1) * bucketStep)
-          if (bHi - bLo < 0.32) continue
+          const bLo = Math.max(lo, b * bucketStep + phaseOff)
+          const bHi = Math.min(hi, (b + 1) * bucketStep + phaseOff)
+          if (bHi - bLo < 0.30) continue
           if (sal && !(bHi <= sal.fromHour || bLo >= sal.toHour)) continue
-          // Sample ~24% of eligible stop-buckets per day so streets keep a rich mix of solo walkers, pairs & circles
-          if (hashUnit(a.seed ^ daySeedSalt, 1901 + b * 23 + st.node * 7) > 0.24) continue
+          // Sample ~46% of eligible stop-buckets per day so plazas & neighborhoods visibly host 3–5 person circles
+          if (hashUnit(a.seed ^ daySeedSalt, 1901 + b * 23 + st.node * 7) > 0.46) continue
           const key = `${st.node}@${b}`
           let bucket = circleBuckets.get(key)
           if (!bucket) {
             bucket = { node: st.node, place: st.labelShown, activity: st.activity, members: [] }
             circleBuckets.set(key, bucket)
           }
-          if (bucket.members.length < 24) {
+          if (bucket.members.length < 48) {
             bucket.members.push({ idx: a.index, seed: a.seed, body: a.body, from: bLo, to: bHi })
           }
         }
@@ -2646,29 +2673,44 @@ export class LivingRomanWorld {
     for (const bKey of sortedBucketKeys) {
       const bucket = circleBuckets.get(bKey)!
       if (bucket.members.length < 3) continue
-      // Deterministically order members by day-salted hash so circles vary across days yet stay lockstep
+      // Sort by arrival window first (quantized to 0.25 h) + day-salted hash so co-present citizens actually overlap!
       bucket.members.sort((m1, m2) =>
-        (hashU32(m1.seed ^ daySeedSalt, 1931) - hashU32(m2.seed ^ daySeedSalt, 1931)) || (m1.idx - m2.idx),
+        (Math.round(m1.from * 4) - Math.round(m2.from * 4)) ||
+        (hashU32(m1.seed ^ daySeedSalt, 1931) - hashU32(m2.seed ^ daySeedSalt, 1931)) ||
+        (m1.idx - m2.idx),
       )
-      let cursor = 0
-      while (cursor + 3 <= bucket.members.length) {
-        const ringSeed = hashU32(bucket.node * 97 + cursor * 13 + nextCircleId * 53, 1949 ^ daySeedSalt)
-        const targetSize = Math.min(bucket.members.length - cursor, 3 + (ringSeed % 3)) // 3..5 citizens
-        const slice = bucket.members.slice(cursor, cursor + targetSize)
-        cursor += targetSize
+      const usedInBucket = new Set<number>()
+      for (let seedIdx = 0; seedIdx < bucket.members.length; seedIdx++) {
+        const anchor = bucket.members[seedIdx]
+        if (usedInBucket.has(anchor.idx)) continue
+        if ((this.socialCirclesByAgent.get(anchor.idx)?.length ?? 0) >= 3) continue
+        const ringSeed = hashU32(bucket.node * 97 + seedIdx * 13 + nextCircleId * 53, 1949 ^ daySeedSalt)
+        const targetSize = 3 + (ringSeed % 3) // 3..5 citizens
 
-        let ovLo = 0
-        let ovHi = 24
-        for (const m of slice) {
-          if (m.from > ovLo) ovLo = m.from
-          if (m.to < ovHi) ovHi = m.to
+        const slice = [anchor]
+        let ovLo = anchor.from
+        let ovHi = anchor.to
+        for (let j = seedIdx + 1; j < bucket.members.length && slice.length < targetSize; j++) {
+          const cand = bucket.members[j]
+          if (usedInBucket.has(cand.idx)) continue
+          if ((this.socialCirclesByAgent.get(cand.idx)?.length ?? 0) >= 3) continue
+          const nextLo = Math.max(ovLo, cand.from)
+          const nextHi = Math.min(ovHi, cand.to)
+          if (nextHi - nextLo < 0.30) continue
+          if (hasOverlapCircle(cand.idx, nextLo, Math.min(nextHi, nextLo + 0.55))) continue
+          slice.push(cand)
+          ovLo = nextLo
+          ovHi = nextHi
         }
-        if (ovHi - ovLo < 0.28) continue
-        const cFrom = ovLo + hashUnit(ringSeed, 1951) * Math.max(0, (ovHi - ovLo) - 0.36)
-        const cTo = Math.min(ovHi, cFrom + 0.28 + hashUnit(ringSeed, 1953) * 0.24)
-        if (slice.some(m => hasOverlapCircle(m.idx, cFrom, cTo) || (this.socialCirclesByAgent.get(m.idx)?.length ?? 0) >= 2)) {
-          continue
-        }
+        if (slice.length < 3) continue
+
+        const dur = Math.min(ovHi - ovLo, 0.45 + hashUnit(ringSeed, 1953) * 0.35)
+        const cFrom = ovLo + hashUnit(ringSeed, 1951) * Math.max(0, (ovHi - ovLo) - dur)
+        const cTo = Math.min(ovHi, cFrom + dur)
+        if (cTo - cFrom < 0.25) continue
+        if (slice.some(m => hasOverlapCircle(m.idx, cFrom, cTo))) continue
+
+        for (const m of slice) usedInBucket.add(m.idx)
 
         const childCount = slice.filter(m => m.body === 'child').length
         const kind: SocialCircleKind =

@@ -692,9 +692,9 @@ function episodeDurationSec(beh: NpcMicroBehavior, epSeed: number, temp: Citizen
       return 14 + skew * 18
     case 'strolling':
     case 'meandering':
-      return 13 + skew * 17
+      return 8.5 + skew * 9.5
     case 'patrolling':
-      return 16 + skew * 18
+      return 10 + skew * 10
     default:
       return 12 + skew * 14
   }
@@ -737,7 +737,7 @@ export function unrollStochasticEpisodes(inp: EpisodeSampleInput): StochasticEpi
   let epIdx = 0
   let prev: NpcMicroBehavior | null = null
 
-  for (let iter = 0; iter < 64; iter++) {
+  for (let iter = 0; iter < 192; iter++) {
     const epSeed = behHashU32(
       inp.seed ^ Math.imul(inp.calendarDayIndex + 19, 0x27d4eb2d),
       1600 + inp.stopIndex * 131 + epIdx * 29,
@@ -754,7 +754,7 @@ export function unrollStochasticEpisodes(inp: EpisodeSampleInput): StochasticEpi
       isMealHour,
     )
     const dur = episodeDurationSec(next, epSeed, inp.temperament)
-    const isCurrent = t + dur > inp.dwellSec || iter === 63
+    const isCurrent = t + dur > inp.dwellSec || iter === 191
     const elapsedInEpisode = isCurrent ? Math.max(0, inp.dwellSec - t) : dur
     out.push({
       episodeIndex: epIdx,
@@ -801,20 +801,20 @@ function pickNextEpisodeBehavior(
     weights.push([b, w * repeatDamp])
   }
 
-  // Movement weights (~52–58% steady-state daytime outdoor walking to stay lively & un-frozen)
-  const walkBoost = prevWasWalk ? 0.85 : 1.55
+  // Movement weights (~54–60% steady-state daytime outdoor walking to stay lively & un-frozen)
+  const walkBoost = prevWasWalk ? 1.05 : 1.78
   if (act === 'patrol') {
-    push('patrolling', 4.8 * walkBoost)
-    push('people_watching', 1.2)
-    push('dallying', 0.5)
-    push('sitting_resting', 0.35 * (1.2 - inp.energy))
+    push('patrolling', 5.6 * walkBoost)
+    push('people_watching', 1.1)
+    push('dallying', 0.45)
+    push('sitting_resting', 0.30 * (1.2 - inp.energy))
   } else {
-    const strollBase = (act === 'leisure' || act === 'civic' || act === 'market' ? 3.9 : act === 'meal' ? 1.5 : 3.2)
-      * (0.82 + temp.stamina * 0.28)
+    const strollBase = (act === 'leisure' || act === 'civic' || act === 'market' ? 4.8 : act === 'meal' ? 2.0 : 4.0)
+      * (0.84 + temp.stamina * 0.28)
       * walkBoost
     push(inp.isOpenPlaza ? 'meandering' : 'strolling', strollBase)
     // Occasional slower meandering vs brisker strolling
-    push(inp.isOpenPlaza ? 'strolling' : 'meandering', strollBase * 0.34)
+    push(inp.isOpenPlaza ? 'strolling' : 'meandering', strollBase * 0.38)
   }
 
   // Sitting & resting on benches / exedrae / fountain rims

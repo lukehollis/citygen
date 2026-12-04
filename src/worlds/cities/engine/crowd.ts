@@ -187,15 +187,15 @@ const CARRYING_ROLES = new Set(['plebeian', 'slave', 'peasant', 'worker', 'commo
 const OUTDOOR_SHARE_BY_ACTIVITY: Record<PlannedActivity, number> = {
   patrol: 0.95,
   freight: 0.94,
-  market: 0.90,
-  leisure: 0.90,
-  civic: 0.88,
-  gym: 0.78,
-  worship: 0.78,
-  work: 0.78,
-  meal: 0.64,
-  school: 0.60,
-  home: 0.48,
+  market: 0.82,
+  leisure: 0.72,
+  civic: 0.80,
+  gym: 0.38,
+  worship: 0.44,
+  work: 0.50,
+  meal: 0.42,
+  school: 0.34,
+  home: 0.28,
 }
 
 /** Compressed adjacency of the street graph, with edge lengths */
@@ -1649,6 +1649,15 @@ export class Crowd {
       return
     }
     this.evaluateDeterministic(a, agentIndex, hour, allowSolve || isEngaged, budget)
+    // If an escort retainer fell through while their patron's A* route was still unsolved,
+    // keep `a.routeExact = false` so the retainer re-evaluates once the patron's route solves!
+    const escCheck = this.livingWorld?.escortPlan(agentIndex)
+    if (escCheck && a.socialCluster !== 'escort') {
+      const patron = this.agents[escCheck.patronIndex]
+      if (patron && !patron.absent && !patron.routeExact) {
+        a.routeExact = false
+      }
+    }
     a.positioned = true
     a.evalStamp = this.evalStamp
     if (isEngaged && !a.inside) {
@@ -1949,7 +1958,8 @@ export class Crowd {
             a.routeExact = patron.routeExact && (!sameStopNear || trail.routeExact)
             a.socialCluster = 'escort'
             const scheduledNow = dayPlanStopAt(a.schedule, h)
-            a.stopIndex = scheduledNow ? a.schedule.indexOf(scheduledNow) : -1
+            // While actively escorting, the retainer's kinematics track the patron's itinerary stop
+            a.stopIndex = patron.stopIndex
             this.syncInnerLife(a, 'escorting', scheduledNow?.activity ?? 'civic', h, {
               posture: 'walk',
               partnerName: esc.patronName,
@@ -2275,7 +2285,7 @@ export class Crowd {
     const spanSec = spanH * secPerHour
     const elapsedSec = elapsedH * secPerHour
 
-    const vBrisk = Math.min(2.25, vBase * 1.35)
+    const vBrisk = Math.min(2.05, vBase * 1.24)
     const maxArriveSec = Math.min(spanSec * 0.48, 62)
     const daySalt = Math.imul(this.calendarDayIndex + 13, 0x27d4eb2d)
 
@@ -2624,7 +2634,8 @@ export class Crowd {
       ep: (typeof episodes)[number],
     ): { x: number; y: number; z: number; heading: number | null; anchorKind?: string; seatOutward: boolean } => {
       const walkMode = isFleeing || isWalkBehavior(ep.behavior)
-      const maxStep = Math.min(walkMode ? 12.5 : 10.5, strollSpeed * Math.max(3.5, ep.durationSec * (walkMode ? 0.78 : 0.42)))
+      const maxStep = Math.min(walkMode ? 19.0 : 10.5, strollSpeed * Math.max(4.0, ep.durationSec * (walkMode ? 0.90 : 0.42)))
+      const minWalkStep = walkMode ? Math.min(maxStep * 0.72, 9.5) : 0
 
       // 1. For situated episodes, seek a real standing 3D prop affordance within reach & clear line of travel!
       if (!walkMode && ep.preferredAffordances.length > 0) {
@@ -2667,6 +2678,10 @@ export class Crowd {
         if (d > maxStep && d > 1e-6) {
           tx = fromX + (dx / d) * maxStep
           tz = fromZ + (dz / d) * maxStep
+        } else if (walkMode && d < minWalkStep && d > 1e-6) {
+          const desired = minWalkStep + behHashUnit(ep.episodeSeed, saltBase + 2) * Math.max(0, maxStep - minWalkStep)
+          tx = fromX + (dx / d) * desired
+          tz = fromZ + (dz / d) * desired
         }
         const end = this.walkSurface.isClearPoint(tx, tz, this.year, 0.36, 0.75)
         if (!end || Math.abs(end.y - fromY) > 0.85) continue
@@ -2827,7 +2842,7 @@ export class Crowd {
     const chooseNeighbor = (node: number, avoid: number, epSeed: number, wantReturn: boolean): { nb: number; len: number } => {
       if (wantReturn && avoid >= 0) {
         const dBack = Math.hypot(pos[avoid * 3] - pos[node * 3], pos[avoid * 3 + 2] - pos[node * 3 + 2])
-        if (dBack > 0.5 && dBack <= 32) return { nb: avoid, len: dBack }
+        if (dBack > 0.5 && dBack <= 36) return { nb: avoid, len: dBack }
       }
       const nb = this.graph.standingNeighbor(node, epSeed, avoid)
       if (nb >= 0) {
@@ -2843,19 +2858,19 @@ export class Crowd {
     }
 
     const edgeSpeedFor = (beh: NpcMicroBehavior) =>
-      Math.min(2.05, Math.max(0.75, vBase * (beh === 'meandering' ? 0.72 : 0.88)))
+      Math.min(2.05, Math.max(0.78, vBase * (beh === 'meandering' ? 0.78 : 0.92)))
     const canCompleteEdge = (len: number, ep: (typeof episodes)[number]) =>
-      len >= 2.5 && len <= Math.min(26, edgeSpeedFor(ep.behavior) * ep.durationSec * 0.86)
+      len >= 2.5 && len <= Math.min(34, edgeSpeedFor(ep.behavior) * ep.durationSec * 0.90)
 
     for (let k = 0; k < episodes.length - 1; k++) {
       const ep = episodes[k]
       if (!isFleeing && !isWalkBehavior(ep.behavior)) continue
-      const { nb, len } = chooseNeighbor(curNode, prevNode, ep.episodeSeed, hopsFromAnchor >= 2)
+      const { nb, len } = chooseNeighbor(curNode, prevNode, ep.episodeSeed, hopsFromAnchor >= 3)
       // Only advance topological node when edge completes cleanly at natural walking speed within the episode
       if (nb >= 0 && canCompleteEdge(len, ep)) {
         prevNode = curNode
         curNode = nb
-        hopsFromAnchor = curNode === anchorNode ? 0 : Math.min(2, hopsFromAnchor + 1)
+        hopsFromAnchor = curNode === anchorNode ? 0 : Math.min(3, hopsFromAnchor + 1)
       }
     }
 
@@ -2864,7 +2879,7 @@ export class Crowd {
     const walkMode = isFleeing || isWalkBehavior(activeEp.behavior)
 
     if (walkMode) {
-      const { nb, len } = chooseNeighbor(curNode, prevNode, activeEp.episodeSeed, hopsFromAnchor >= 2)
+      const { nb, len } = chooseNeighbor(curNode, prevNode, activeEp.episodeSeed, hopsFromAnchor >= 3)
       if (nb < 0 || len < 1.5) {
         a.x = curBase.x; a.y = curBase.y; a.z = curBase.z; a.node = curNode
         a.heading = behHashUnit(activeEp.episodeSeed, 601) * Math.PI * 2
@@ -2888,7 +2903,8 @@ export class Crowd {
 
       if (canCompleteEdge(len, activeEp)) {
         // Complete connected edge walk `curNode -> nb` at bounded natural speed, followed by a brief glance pause
-        const walkDur = Math.max(2.0, len / vWalk)
+        const minPaceDur = Math.min(activeEp.durationSec * 0.88, len / Math.max(0.68, vWalk * 0.72))
+        const walkDur = Math.max(2.0, Math.min(activeEp.durationSec * 0.90, Math.max(len / vWalk, minPaceDur)))
         const effSpeed = len / walkDur
         if (elapsed < walkDur) {
           const u = elapsed / walkDur
@@ -2927,9 +2943,9 @@ export class Crowd {
       }
 
       // Long avenue edge: take a smooth out-and-back meander that finishes back at `curNode` (zero jump!)
-      const maxSpan = Math.min(18, len * 0.48, vWalk * Math.max(3, activeEp.durationSec * 0.40))
-      const legDur = Math.max(2.5, maxSpan / vWalk)
-      const midPause = Math.max(1.5, activeEp.durationSec - legDur * 2)
+      const maxSpan = Math.min(18, len * 0.48, vWalk * Math.max(2.5, activeEp.durationSec * 0.44))
+      const legDur = Math.max(2.2, maxSpan / vWalk)
+      const midPause = Math.max(0.9, activeEp.durationSec - legDur * 2)
       let distAlong = 0
       let dir = 1
       let walking = false
@@ -3387,8 +3403,15 @@ export class Crowd {
     if (!a || a.absent) return
     const lw = this.ensureLivingWorld()
     const esc = lw?.escortPlan(i)
-    const patronNeedsSolve = esc ? !this.agents[esc.patronIndex]?.routeExact : false
-    if (a.routeExact && !patronNeedsSolve) return
+    if (esc) {
+      const patron = this.agents[esc.patronIndex]
+      if (patron && !patron.absent && (!patron.routeExact || patron.evalStamp !== this.evalStamp)) {
+        this.evaluateAgentAt(patron, esc.patronIndex, this.lastHour, true)
+      }
+      this.evaluateAgentAt(a, i, this.lastHour, true)
+      return
+    }
+    if (a.routeExact && a.evalStamp === this.evalStamp) return
     this.evaluateAgentAt(a, i, this.lastHour, true)
   }
 
