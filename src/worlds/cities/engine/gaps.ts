@@ -170,13 +170,16 @@ function plot(out: GapOutput, inp: GapInput, c: V2, rot: number, culture: Cultur
   }
   const pick = rng()
   if (water && (use === 'port' || use === 'commercial' || use === 'industrial' || use === 'market') && pick < 0.7) {
-    // A worn, irregular work yard; only actual wharves and industrial yards keep a constructed surface.
-    const h = S / 2, cut = S * 0.09
-    const outline = [
-      at(-h + cut, -h), at(h - cut * 0.8, -h + 0.12), at(h, -h + cut), at(h - 0.10, h - cut),
-      at(h - cut, h), at(-h + cut * 0.9, h - 0.08), at(-h, h - cut), at(-h + 0.09, -h + cut),
-    ]
-    g.push({ t: 'ext', pts: outline, y: y - 0.25, h: 0.4, c: modern ? '#9a968e' : '#9c8466', top: modern || use === 'port' || use === 'industrial' ? { k: modern ? SURF.paving : SURF.wood, s: PAVING.cobbles, a: 0.4 } : { k: SURF.ground } })
+    // Only modern waterfront industrial yards extrude a raised slab; historic Roman/medieval stone quays & plazas
+    // (such as Tiber Island) already sit on travertine/cobble paving, so never stamp raised brown dirt octagons on top.
+    if (modern) {
+      const h = S / 2, cut = S * 0.09
+      const outline = [
+        at(-h + cut, -h), at(h - cut * 0.8, -h + 0.12), at(h, -h + cut), at(h - 0.10, h - cut),
+        at(h - cut, h), at(-h + cut * 0.9, h - 0.08), at(-h, h - cut), at(-h + 0.09, -h + cut),
+      ]
+      g.push({ t: 'ext', pts: outline, y: y - 0.25, h: 0.4, c: '#9a968e', top: { k: SURF.paving, s: PAVING.cobbles, a: 0.4 } })
+    }
     for (let i = 0; i < 3; i++) spot('goods', at(rng.range(-S / 3, S / 3), rng.range(-S / 3, S / 3)), rot)
   } else if (modern) {
     if (pick < 0.62 && use !== 'garden') {

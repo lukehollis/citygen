@@ -277,9 +277,10 @@ async function runAudit() {
 
   // 5. Continuous C0 Velocity Bound across 16 steps (zero episode-boundary or history-rewrite teleports!)
   let maxSpeed = 0
+  let worstStep = ''
   let compared = 0
   const dtSec = 1.5
-  const prev = new Map<number, { x: number; z: number; walking: boolean; inside: boolean; stopIndex: number; socialCluster?: string }>()
+  const prev = new Map<number, { x: number; z: number; walking: boolean; inside: boolean; stopIndex: number; socialCluster?: string; beh: string }>()
   for (let step = 0; step < 16; step++) {
     const stepH = 15.10 + ((step * dtSec) / WORLD_DAY_SECONDS) * 24
     ctrl.setHour(stepH, true)
@@ -297,7 +298,10 @@ async function runAudit() {
       ) {
         compared++
         const speed = Math.hypot(cur.x - p.x, cur.z - p.z) / dtSec
-        if (speed > maxSpeed) maxSpeed = speed
+        if (speed > maxSpeed) {
+          maxSpeed = speed
+          worstStep = `agent#${i} step=${step} ${p.beh}->${cur.behavior} walk=${p.walking}->${cur.walking} (${p.x.toFixed(1)},${p.z.toFixed(1)})->(${cur.x.toFixed(1)},${cur.z.toFixed(1)})`
+        }
       }
       prev.set(i, {
         x: cur.x,
@@ -306,11 +310,12 @@ async function runAudit() {
         inside: Boolean(cur.inside),
         stopIndex: cur.stopIndex,
         socialCluster: cur.socialCluster,
+        beh: cur.behavior,
       })
     }
   }
   assert(compared >= 1000, `Expected >= 1000 continuous step comparisons, got ${compared}`)
-  assert(maxSpeed > 0.5 && maxSpeed <= 3.3, `Continuous speed violation: maxSpeed=${maxSpeed.toFixed(2)} m/s (${compared} samples)`)
+  assert(maxSpeed > 0.5 && maxSpeed <= 3.3, `Continuous speed violation: maxSpeed=${maxSpeed.toFixed(2)} m/s (${compared} samples; ${worstStep})`)
   console.log(`[PASS] Check 5 — Continuous C0 trajectories: ${compared} step samples, maxSpeed=${maxSpeed.toFixed(2)} m/s (<= 3.3 m/s)`)
 
   // 6. Stochastic Day-to-Day Variety (Day 0 vs Day 1) + Zero Same-Day Lockstep Drift

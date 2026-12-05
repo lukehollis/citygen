@@ -389,9 +389,13 @@ export function countryside(inp: CountrysideInput): Countryside {
           // (the floor's own edge is ragged: a ruled threshold reads from the air as the outline of a stamp)
           if (reg.forest + (smoothNoise(x / 75, z / 75, 43) - 0.5) * 0.22 > 0.36 && reg.forest >= reg.field * 0.92) surface = GroundSurface.Forest
         }
-        // Golden arable grain plains & tilled fields (keep Iron Age pastoral clearings understated!)
+        // Golden arable grain plains & tilled fields (keep Iron Age pastoral clearings understated,
+        // and never paint rural plowed grain stripes inside classical civic/intramural hilltop cores such as the Palatine!)
         const fieldMin = campagna.profile.farming < 0.30 ? 0.34 : 0.24
-        if (reg.field > fieldMin && surface !== GroundSurface.Forest) {
+        const insideCivicCore =
+          (inp.civic?.(p) ?? false) ||
+          (era.culture === 'roman' && Math.hypot(x, z) < 920)
+        if (!insideCivicCore && reg.field > fieldMin && surface !== GroundSurface.Forest) {
           const aw = saturate((reg.field - fieldMin + 0.02) / 0.42)
           const cropNoise = smoothNoise(x / 360, z / 360, 53)
           const cropHex = fieldPalette[Math.min(fieldPalette.length - 1, Math.floor(cropNoise * fieldPalette.length))]

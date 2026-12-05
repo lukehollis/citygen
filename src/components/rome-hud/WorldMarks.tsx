@@ -51,42 +51,58 @@ const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const shortName = (name: string) => name.replace(/\s*\(.*\)$/, "");
 const wrap180 = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
 
-/** True where the HUD's own corners sit, so a mark in the world never lands under their text. */
-export function inHudCorner(x: number, y: number): boolean {
+/** True where the HUD's own corners or active overlays sit, so a mark in the world never lands under their text. */
+export function inHudCorner(
+  x: number,
+  y: number,
+  halfW = 105,
+  plateH = 54,
+  avoidWorldMarks = false
+): boolean {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  if (x < 100 || x > w - 100 || y < 100 || y > h - 120) return true;
-  if (x < 470 && y < 210) return true;
-  if (x > w - 300 && y < 160) return true;
-  // the event card at the top centre: a mark (drawn above its point) never slips under it
-  const r = eventCardRect();
-  if (r && x > r.left - 90 && x < r.right + 90 && y < r.bottom + 70) return true;
-  // someone is speaking: their words win over a mark (a mark is drawn above its point, about 220 px wide)
-  return speechRects().some((b) => x > b.left - 110 && x < b.right + 110 && y > b.top - 6 && y < b.bottom + 52);
+  if (x - halfW < 14 || x + halfW > w - 14 || y - plateH < 14 || y > h - 118) return true;
+  if (x - halfW < 380 && y - plateH < 130) return true;
+  if (x + halfW > w - 280 && y - plateH < 145) return true;
+  const left = x - halfW - 8;
+  const right = x + halfW + 8;
+  const top = y - plateH - 8;
+  const bottom = y + 8;
+  if (overlayRects().some((b) => right > b.left && left < b.right && bottom > b.top && top < b.bottom)) {
+    return true;
+  }
+  if (avoidWorldMarks) {
+    return worldMarkRects().some((b) => right > b.left && left < b.right && bottom > b.top && top < b.bottom);
+  }
+  return false;
 }
 
-/** the event card's box and the speech bubbles' boxes, read at most every 120 ms (the marks ask many times a frame) */
+/** Active HUD overlay boxes, read at most every 120 ms (world marks ask many times a frame). */
 let cardRectAt = -1;
-let cardRect: DOMRect | null = null;
-let bubbleRects: DOMRect[] = [];
+let cachedOverlayRects: DOMRect[] = [];
+let cachedWorldMarkRects: DOMRect[] = [];
 function readOverlays(): void {
   const now = performance.now();
   if (now - cardRectAt <= 120) return;
   cardRectAt = now;
-  const el = document.querySelector(".rh-evbar");
-  const r = el ? el.getBoundingClientRect() : null;
-  cardRect = r && r.width > 0 ? r : null;
-  bubbleRects = Array.from(document.querySelectorAll(".rh-evspeech, .glade-speech-bubble"))
+  cachedOverlayRects = Array.from(
+    document.querySelectorAll(
+      ".rh-evbar, .rh-evspeech, .glade-speech-bubble, .rh-figures, .rh-nameplate, .rh-arena-hud, .rh-guide-card, .rh-panel, .rh-place, .glade-talk-panel"
+    )
+  )
     .map((b) => b.getBoundingClientRect())
-    .filter((b) => b.width > 0);
+    .filter((b) => b.width > 2 && b.height > 2);
+  cachedWorldMarkRects = Array.from(document.querySelectorAll(".rh-wm.is-cache, .rh-wm.is-goal"))
+    .map((b) => b.getBoundingClientRect())
+    .filter((b) => b.width > 2 && b.height > 2);
 }
-function eventCardRect(): DOMRect | null {
+function overlayRects(): DOMRect[] {
   readOverlays();
-  return cardRect;
+  return cachedOverlayRects;
 }
-function speechRects(): DOMRect[] {
+function worldMarkRects(): DOMRect[] {
   readOverlays();
-  return bubbleRects;
+  return cachedWorldMarkRects;
 }
 
 export function formatDistance(m: number): string {
@@ -868,20 +884,24 @@ export default function WorldMarks({
       const view = api.getView();
       const from = walk ?? view;
 
-      const taken: { x: number; y: number }[] = [];
+      const taken: { x: number; y: number; halfW: number; h: number }[] = [];
       for (const s of sitesLive.current) {
         const el = siteRefs.current.get(s.id);
         if (!el) continue;
         const p = api.project(s.x, s.y, s.z);
+        const estW = s.cache ? Math.max(240, s.name.length * 11 + 44) : Math.max(150, s.name.length * 9 + 36);
+        const halfW = Math.max(estW, el.offsetWidth || 0) * 0.5;
+        const plateH = Math.max(s.cache ? 90 : 54, el.offsetHeight || 0);
         // kept clear of each other and of the corners, where the HUD's own text sits
         const crowded = p
-          ? taken.some((t) => Math.abs(t.x - p.x) < 110 && Math.abs(t.y - p.y) < 46) || inHudCorner(p.x, p.y)
+          ? taken.some((t) => Math.abs(t.x - p.x) < t.halfW + halfW + 10 && Math.abs(t.y - p.y) < Math.max(t.h, plateH) + 8) ||
+            inHudCorner(p.x, p.y, halfW, plateH)
           : true;
         if (!p || !p.visible || crowded) {
           el.style.display = "none";
           continue;
         }
-        taken.push(p);
+        taken.push({ x: p.x, y: p.y, halfW, h: plateH });
         el.style.display = "";
         el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
         const dist = el.querySelector("small");
@@ -919,10 +939,11 @@ export default function WorldMarks({
       }
 
       const g = goalLive.current;
+      const inArenaMatch = Boolean(api.getCombatSnapshot()?.match?.active);
       const goalEl = goalRef.current;
       const edgeEl = edgeRef.current;
       let goalShown = false;
-      if (g && ctrl && goalEl) {
+      if (g && !inArenaMatch && ctrl && goalEl) {
         goalShown = place(goalEl, g.x, ctrl.heightAt(g.x, g.z) + 3.4, g.z);
         if (goalShown && from) {
           const dist = goalEl.querySelector("small > i");
@@ -932,7 +953,7 @@ export default function WorldMarks({
         goalEl.style.display = "none";
       }
       if (edgeEl) {
-        if (g && walk && !goalShown) {
+        if (g && !inArenaMatch && walk && !goalShown) {
           const bearing = (Math.atan2(g.x - walk.x, -(g.z - walk.z)) * 180) / Math.PI;
           const right = wrap180(bearing - walk.bearing) >= 0;
           edgeEl.style.display = "";
@@ -944,7 +965,7 @@ export default function WorldMarks({
         }
       }
 
-      // the dotted trail on the ground
+      // the dotted trail on the ground (suppressed during an active Colosseum arena match so no errand trail crosses the sand)
       const canvas = canvasRef.current;
       if (canvas) {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -959,7 +980,7 @@ export default function WorldMarks({
           c.setTransform(dpr, 0, 0, dpr, 0, 0);
           c.clearRect(0, 0, w, h);
           const path = pathRef.current;
-          if (path && walk && ctrl && g) {
+          if (path && walk && ctrl && g && !inArenaMatch) {
             // begin at the point of the path nearest your feet, so what is already behind you is dropped
             const pts = path.pts;
             let seg = 0;

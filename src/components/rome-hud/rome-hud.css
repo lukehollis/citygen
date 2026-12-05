@@ -920,7 +920,16 @@
 }
 
 .rh-root[data-mode="walk"] .rh-panel {
-  max-block-size: calc(100% - 74px - 164px);
+  max-block-size: calc(100% - 74px - 176px);
+}
+
+@media (max-height: 820px) {
+  .rh-panel {
+    max-block-size: calc(100% - 74px - 208px);
+  }
+  .rh-root[data-mode="walk"] .rh-panel {
+    max-block-size: calc(100% - 74px - 188px);
+  }
 }
 
 .rh-panel-head {
@@ -4067,6 +4076,25 @@ button.rh-slot {
   white-space: nowrap;
 }
 
+@media (max-width: 1380px) {
+  .rh-arena-hud-bar {
+    gap: 8px;
+    padding: 5px 10px;
+  }
+  .rh-arena-hud-copy b {
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+  }
+  .rh-arena-hud-copy small {
+    font-size: 11.5px;
+  }
+  .rh-arena-banner {
+    padding: 6px 28px;
+    font-size: 14.5px;
+    letter-spacing: 0.12em;
+  }
+}
+
 /* 3D-projected overhead fighter health plates */
 .rh-foe-bar {
   position: absolute;
@@ -4464,7 +4492,7 @@ button.rh-slot {
 .rh-guide-card {
   position: absolute;
   left: 50%;
-  bottom: 92px;
+  bottom: 96px;
   pointer-events: auto;
   display: grid;
   grid-template-columns: 84px minmax(0, 1fr);
@@ -4475,6 +4503,11 @@ button.rh-slot {
   padding: 15px 18px 16px 14px;
   transform: translateX(-50%);
   animation: rh-guide-rise 0.26s ease-out both;
+}
+
+/* On foot, raise the onboarding card cleanly above the hearts, armor, stamina & held-item strip */
+.rh-root[data-mode="walk"] .rh-guide-card {
+  bottom: 162px;
 }
 
 .rh-guide-card::after {
@@ -4951,9 +4984,9 @@ button.rh-slot {
   margin: 0;
   color: var(--rh-ink);
   font-size: 13px;
-  line-height: 1.35;
+  line-height: 1.38;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }

@@ -95,11 +95,12 @@ function buildBathsOfNero(ctx: MonumentBuildCtx): Solid[] {
   const natU = L * 0.22;
   const natL = L * 0.13;
   const natW = W * 0.34;
-  k.box(natU, 0, by, natL + 3.2, natW + 3.2, 0.65, marble, TG_SURF.grandAshlar, TG_SURF.marblePaving);
-  k.box(natU, 0, by + 0.65, natL, natW, 0.22, P.ceruleanWater);
-  k.colRow(natU + natL / 2 + 1.1, -natW * 0.44, natU + natL / 2 + 1.1, natW * 0.44, 8, by + 0.65, H * 0.34, 0.38, "corinthian", granite);
-  k.box(natU + natL / 2 + 1.1, 0, by + 0.65 + H * 0.34, 1.4, natW * 0.96, 1.1, marble, TG_SURF.grandAshlar);
-  for (const sv of [-1, 1]) k.mossCushions(natU, sv * natW * 0.48, by + 0.68, natL * 0.75, 1.0, 5, 0.38);
+  k.box(natU, 0, by, natL + 3.8, natW + 3.8, 0.62, marble, TG_SURF.grandAshlar, TG_SURF.marblePaving);
+  k.box(natU, 0, by + 0.58, natL - 0.8, natW - 0.8, 0.16, P.ceruleanWater);
+  const natColU = natU + natL / 2 + 1.55;
+  k.colRow(natColU, -natW * 0.44, natColU, natW * 0.44, 8, by + 0.62, H * 0.34, 0.38, "corinthian", granite);
+  k.box(natColU, 0, by + 0.62 + H * 0.34, 1.4, natW * 0.96, 1.1, marble, TG_SURF.grandAshlar);
+  for (const sv of [-1, 1]) k.mossCushions(natU, sv * natW * 0.48, by + 0.66, natL * 0.75, 1.0, 5, 0.38);
 
   // 2. Great Frigidarium Basilica Hall — triple cross-vaulted hall with thermal clerestory & Nero's granite columns
   const frigU = L * 0.01;
@@ -116,17 +117,19 @@ function buildBathsOfNero(ctx: MonumentBuildCtx): Solid[] {
     for (let i = 0; i < 4; i++) {
       const cv = -frigW * 0.42 + (frigW * 0.84 * i) / 3;
       const cu = frigU + su * (frigL / 2 + 1.4);
-      k.box(cu, cv, by, 2.2, 2.2, 2.0, trav, TG_SURF.grandAshlar, undefined, 0, true);
+      // Structural load-bearing column pedestals (never detail:true, so columns stay grounded at far LOD)
+      k.box(cu, cv, by, 2.2, 2.2, 2.0, trav, TG_SURF.grandAshlar, undefined, 0, false);
       k.col(cu, cv, by + 2.0, 0.68, frigH * 0.72, "corinthian", granite);
     }
   }
   k.box(frigU, 0, by + frigH, frigL + 1.2, frigW + 1.2, 0.85, trav, TG_SURF.travertineAshlar);
   const vaultY = by + frigH + 0.85;
   const vaultH = H * 0.24;
-  k.vault(frigU, 0, vaultY, frigL + 0.4, frigW * 0.48, vaultH, P.leadDome, 0, TG_SURF.metalDome, 12);
+  // Step central barrel vault cleanly above flanking transverse groin bays to prevent coplanar z-fighting
+  k.vault(frigU, 0, vaultY, frigL - 0.6, frigW * 0.44, vaultH * 1.04, P.leadDome, 0, TG_SURF.metalDome, 12);
   const baySpan = frigW / 3;
   for (let i = 0; i < 3; i++) {
-    k.vault(frigU, (i - 1) * baySpan, vaultY, baySpan * 0.94, frigL * 0.98, vaultH * 0.96, shade(P.leadDome, 0.95 + i * 0.02), Math.PI / 2, TG_SURF.metalDome, 10);
+    k.vault(frigU, (i - 1) * baySpan, vaultY, baySpan * 0.86, frigL * 0.90, vaultH * 0.82, shade(P.leadDome, 0.94 + i * 0.02), Math.PI / 2, TG_SURF.metalDome, 10);
   }
 
   // 3. Tepidarium warm vaulted chamber bridging Frigidarium to Caldarium
@@ -162,7 +165,10 @@ function buildBathsOfNero(ctx: MonumentBuildCtx): Solid[] {
   const portH = Math.max(5.0, H * 0.26);
   for (const sv of [-1, 1]) {
     const palV = sv * W * 0.335;
-    k.box(palU, palV, by, palL, palW, 0.16, "#8fa257", undefined, { k: SURF.paving, s: PAVING.earth, a: 1.0 });
+    // Warm sanded palaestra exercise court bordered by travertine kerbs (avoid flat bright-lime lawn slabs)
+    k.box(palU, palV, by, palL + 0.8, palW + 0.8, 0.14, trav, TG_SURF.travertineAshlar, TG_SURF.travertineAshlar);
+    k.box(palU, palV, by + 0.05, palL - 0.6, palW - 0.6, 0.14, "#c6ae86", undefined, { k: SURF.paving, s: PAVING.earth, a: 1.0 });
+    k.gardenBed(palU, palV - sv * (palW * 0.24), by + 0.16, palL * 0.72, palW * 0.26, { earthHeight: 0.12, density: 0.8 });
     const colV = palV + sv * (palW / 2 - 2.2);
     k.colRow(palU - palL * 0.45, colV, palU + palL * 0.45, colV, 11, by + 0.16, portH, 0.34, "ionic", marble);
     k.box(palU, colV + sv * 3.1, by + 0.16, palL, 0.85, portH, shade(brick, 0.96), TG_SURF.opusTestaceum);

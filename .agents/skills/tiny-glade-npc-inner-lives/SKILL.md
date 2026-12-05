@@ -60,7 +60,7 @@ Read both focused references before authoring or modifying NPC behaviors in any 
 ### 2. Stochasticity WITH Bit-Exact UTC Lockstep (`max Δpos < 1e-3 m`)
 - **Never** use `Math.random()`, `Date.now()`, or `dt`-accumulated position/state machines for crowd citizens.
 - **Vary day-to-day life deterministically** by mixing `calendarDayIndex` into secondary daily whim rolls (`dayPlan.ts` secondary `whimRng`, social circle formation in `livingWorld.ts`, and `unrollStochasticEpisodes()` seeds) so Day 0 vs. Day 1 differs measurably (`>= 20%` of citizens in different micro-behaviors/spots) while two browser sessions sharing the same UTC timestamp stay `0.000000 m` identical.
-- **Prevent temporal history-rewriting teleports:** ALWAYS pass a stop-invariant anchor hour (`stopAnchorHour = (stop.from + stop.to) * 0.5`) into `unrollStochasticEpisodes()` so earlier episode transitions in the renewal chain NEVER flip mid-stop as `hour` ticks forward! Use live `hour` only for continuous homeostatic drives & mood inside `syncInnerLife()`.
+- **Prevent temporal history-rewriting & stale episode-cache teleports:** ALWAYS pass a stop-invariant anchor hour (`stopAnchorHour = (stop.from + stop.to) * 0.5`) into `unrollStochasticEpisodes()` so earlier episode transitions in the renewal chain NEVER flip mid-stop as `hour` ticks forward! Always clear `a.plazaEpCache` / `a.streetEpCache` in `refreshDemographics()`, key `plazaEpCache` by `(stop.from, stop.to, temperament, prevEp.episodeSeed)`, and disable 6-frame off-camera staggering on clock jumps (`hourJump > 0.02 h`) so multi-session lockstep stays `0.000000 m`. Use live `hour` only for continuous homeostatic drives & mood inside `syncInnerLife()`.
 - **Preserve endpoint-pure `arriveSec`:** Even when adding mid-route dallying pauses during Phase A commutes, keep `arriveSec` strictly a function of straight-line endpoint distance (never `route.totalLen`) and clamp active walking speed `<= vBrisk` (`<= 2.25 m/s`).
 
 ### 3. Guaranteed `C^0` Trajectory Continuity & Prop-Slot Clearance
@@ -80,7 +80,7 @@ Read both focused references before authoring or modifying NPC behaviors in any 
 - **GLB Instanced Crowd (`crowd.ts :: drawCharacters`):** Use ALL 5 baked animation clips (`Walk`, `Idle`, `Sit`, `Cheer`, `Talk`):
   - Scale `Walk` clip FPS by actual `a.moveSpeed / WALK_SPEED` (zero ice-skating).
   - Render indoor `sleeping` agents **horizontally reclined** (`rotX = -Math.PI/2`, `y = footY + 0.30 * scale`, slow breathing `fps = 6`) so night cutaways show people actually sleeping instead of standing upright!
-  - Render outdoor `dozing` agents seated (`Sit`, slow `fps = 8`, slight forward pitch `+0.14 rad`).
+  - Render outdoor `dozing` agents seated (`Sit`, slow `fps = 8`, slight forward pitch `+0.14 rad`) **ONLY when genuinely anchored to a real `seatOutward === true` bench/exedra/planter/curb prop** — NEVER allow outdoor `sitting_resting`, `dozing`, or open-plaza `games` social circles to enter `posture = 'sit'` on bare flagstones without a bench (`seatOutward === false` degrades cleanly to standing `people_watching`/`dallying`/`idle`).
   - Add compact instanced `'bread'` and `'cup'` held props (normalized via `toNonIndexed()` before `mergeGeometries`, zero draw-call bloat, `0` wine cups for children).
 - **R15 Hero Citizens (`romanCharacterRig.ts` + App hero loop):**
   - **NEVER** assign `"walk"` or `"carry_walk"` as a stationary fallback animation (`hc.anim`) — that makes stopped hero citizens walk in place like treadmill drones!

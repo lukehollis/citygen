@@ -150,6 +150,7 @@ interface Agent {
     key: string
     stopKey: string
     epCount: number
+    epSeed: number
     curX: number
     curY: number
     curZ: number
@@ -909,9 +910,9 @@ export class Crowd {
     }
     if (centerClear) return { x: cx, y: centerClear.y, z: cz }
     // Centerline itself grazes a solid prop, balustrade wall, or monument corner: bypass cleanly
-    // using strictly ascending lateral distances so pedestrians sidestep gently instead of leaping across the street.
+    // keeping strictly on the walker's preferred side first so pedestrians never teleport across the street!
     const sign = offset >= 0 ? 1 : -1
-    for (const dist of [0.55, -0.55, 1.15, -1.15, 1.80, -1.80, 2.45, -2.45]) {
+    for (const dist of [0.55, 1.15, 1.75, 2.35, -0.55, -1.15, -1.75, -2.35]) {
       const tx = cx + nx * dist * sign
       const tz = cz + nz * dist * sign
       const res = this.walkSurface.isClearPoint(tx, tz, this.year, 0.34, 0.80)
@@ -919,11 +920,11 @@ export class Crowd {
         return { x: tx, y: res.y, z: tz }
       }
     }
-    // Wide prop/stall fallback: search 8 compass directions anchored to the preferred normal side
-    // so consecutive frames stay coherent on the same side of an obstacle without oscillating.
+    // Wide prop/stall fallback: search lateral-first angles with bounded radius (<= 1.45 m)
+    // so bypassing an obstacle never throws a walker 2.5 m forward/backward along the carriageway.
     const baseAng = Math.atan2(nz * sign, nx * sign)
-    for (const r of [1.0, 1.75, 2.5]) {
-      for (const dk of [0, 1, -1, 2, -2, 3, -3, 4]) {
+    for (const r of [0.9, 1.45]) {
+      for (const dk of [0, 1, -1, 4, 3, -3, 2, -2]) {
         const a = baseAng + (dk / 8) * Math.PI * 2
         const tx = cx + Math.cos(a) * r
         const tz = cz + Math.sin(a) * r
@@ -958,9 +959,57 @@ export class Crowd {
     const dz = (z1 - z0) / segLen
     const cx = x0 + (x1 - x0) * t
     const cz = z0 + (z1 - z0) * t
-    const placed = this.resolveWalkableOffset(cx, cz, -dz, dx, offset)
-    const idealX = cx - dz * offset
-    const idealZ = cz + dx * offset
+    // Smooth lateral normal & corner-offset taper across polyline bends so turning sharp corners
+    // never produces a discontinuous sidewalk jump (corner-whip velocity spike).
+    let nx = -dz, nz = dx
+    let effOff = offset
+    const dStart = d - cum[lo]
+    const dEnd = cum[lo + 1] - d
+    const cornerBlend = Math.min(2.6, segLen * 0.48)
+    if (lo > 0 && dStart < cornerBlend && cornerBlend > 0.05) {
+      const pPrev = nodes[lo - 1]
+      const pdx = x0 - pos[pPrev * 3], pdz = z0 - pos[pPrev * 3 + 2]
+      const pLen = Math.hypot(pdx, pdz)
+      if (pLen > 0.001) {
+        const pnx = -pdz / pLen, pnz = pdx / pLen
+        const dot = Math.max(-1, Math.min(1, pnx * nx + pnz * nz))
+        const u = dStart / cornerBlend // 0 at vertex -> 1 interior
+        const w = u * u * (3 - 2 * u)
+        const mx = pnx + nx, mz = pnz + nz
+        const mLen = Math.hypot(mx, mz)
+        if (mLen > 0.15) {
+          const bnx = (mx / mLen) * (1 - w) + nx * w
+          const bnz = (mz / mLen) * (1 - w) + nz * w
+          const bLen = Math.hypot(bnx, bnz)
+          if (bLen > 0.001) { nx = bnx / bLen; nz = bnz / bLen }
+        }
+        const sharpScale = 0.25 + 0.75 * Math.max(0, (dot + 1) * 0.5)
+        effOff *= sharpScale * (1 - w) + w
+      }
+    } else if (lo + 1 < last && dEnd < cornerBlend && cornerBlend > 0.05) {
+      const pNext = nodes[lo + 2]
+      const ndx = pos[pNext * 3] - x1, ndz = pos[pNext * 3 + 2] - z1
+      const nLen = Math.hypot(ndx, ndz)
+      if (nLen > 0.001) {
+        const nnx = -ndz / nLen, nnz = ndx / nLen
+        const dot = Math.max(-1, Math.min(1, nnx * nx + nnz * nz))
+        const u = dEnd / cornerBlend // 0 at vertex -> 1 interior
+        const w = u * u * (3 - 2 * u)
+        const mx = nnx + nx, mz = nnz + nz
+        const mLen = Math.hypot(mx, mz)
+        if (mLen > 0.15) {
+          const bnx = (mx / mLen) * (1 - w) + nx * w
+          const bnz = (mz / mLen) * (1 - w) + nz * w
+          const bLen = Math.hypot(bnx, bnz)
+          if (bLen > 0.001) { nx = bnx / bLen; nz = bnz / bLen }
+        }
+        const sharpScale = 0.25 + 0.75 * Math.max(0, (dot + 1) * 0.5)
+        effOff *= sharpScale * (1 - w) + w
+      }
+    }
+    const placed = this.resolveWalkableOffset(cx, cz, nx, nz, effOff)
+    const idealX = cx + nx * effOff
+    const idealZ = cz + nz * effOff
     const onIdealLane = Math.abs(placed.x - idealX) < 0.06 && Math.abs(placed.z - idealZ) < 0.06
     return { x: placed.x, y: placed.y, z: placed.z, heading: Math.atan2(dx, dz), node: t < 0.5 ? p0 : p1, segIdx: lo, onIdealLane }
   }
@@ -1316,6 +1365,10 @@ export class Crowd {
 
   /** Call after async Roman demographics summary / era cohort loads to upgrade every agent in-place. */
   refreshDemographics() {
+    for (const a of this.agents) {
+      a.plazaEpCache = undefined
+      a.streetEpCache = undefined
+    }
     this.hydrateCitizens(this.year)
     this.assignDayPlans()
   }
@@ -1391,7 +1444,8 @@ export class Crowd {
       for (const p of src) {
         const w =
           p.id === 'a-forum-square' ? 8
-            : p.type === 'palace' || p.type === 'amphitheater' ? 5
+            : p.id === 'a3-colosseum' ? 10
+              : p.type === 'palace' || p.type === 'amphitheater' ? 5
               : p.type === 'forum' || p.type === 'plaza' || p.type === 'portico' || p.type === 'market' || p.type === 'harbor' ? 4
                 : p.type === 'round_temple' || p.type === 'baths' || p.type === 'thermae' ? 3
                   : 1
@@ -1403,7 +1457,7 @@ export class Crowd {
     const centralLeisureHubs = centralHubsFor(leisurePois)
     const centralWorshipHubs = centralHubsFor(worshipPois)
     const centralPatrolHubs = centralHubsFor(patrolPois)
-    const centralMarketHubs = centralHubsFor(standingPois.filter(p => ['forum', 'plaza', 'market', 'portico', 'harbor'].includes(p.type)))
+    const centralMarketHubs = centralHubsFor(standingPois.filter(p => ['forum', 'plaza', 'market', 'portico', 'harbor', 'amphitheater'].includes(p.type)))
 
     const nearestPlaces = (
       pool: GeneratedCity['pois'],
@@ -2238,7 +2292,8 @@ export class Crowd {
             } else if (circ.kind === 'games') {
               const cheerTurn = turnSlot === circ.slotIndex
               beh = cheerTurn ? 'cheering' : 'playing_games'
-              posture = cheerTurn ? 'cheer' : (circ.slotIndex % 2 === 0 ? 'sit' : 'talk')
+              // Open-plaza game circles stand/lean/gesture around the dice/knucklebones — never float-sit without a bench!
+              posture = cheerTurn ? 'cheer' : (circ.slotIndex % 2 === 0 ? 'idle' : 'talk')
               talking = posture === 'talk'
               a.heading = Math.atan2(ringCx - myX, ringCz - myZ)
             } else if (circ.kind === 'tavern') {
@@ -2318,7 +2373,7 @@ export class Crowd {
     const spanSec = spanH * secPerHour
     const elapsedSec = elapsedH * secPerHour
 
-    const vBrisk = Math.min(2.05, vBase * 1.24)
+    const vBrisk = Math.min(1.92, vBase * 1.20)
     const maxArriveSec = Math.min(spanSec * 0.48, 62)
     const daySalt = Math.imul(this.calendarDayIndex + 13, 0x27d4eb2d)
 
@@ -2660,7 +2715,8 @@ export class Crowd {
       b === 'strolling' || b === 'meandering' || b === 'patrolling' || b === 'fleeing'
 
     const activeEp = episodes[episodes.length - 1]
-    const stopKey = `${this.year}|${this.calendarDayIndex}|${sIdx}|${poi.id}|${isFleeing ? 1 : 0}|${strollSpeed.toFixed(4)}`
+    const prevEp = episodes.length >= 2 ? episodes[episodes.length - 2] : undefined
+    const stopKey = `${this.year}|${this.calendarDayIndex}|${sIdx}|${stop.from.toFixed(3)}|${stop.to.toFixed(3)}|${poi.id}|${a.temperament.archetype}|${isFleeing ? 1 : 0}|${strollSpeed.toFixed(4)}`
     const epKey = `${stopKey}|${episodes.length}|${activeEp.episodeSeed}`
 
     let curX: number
@@ -2744,7 +2800,7 @@ export class Crowd {
         return { x: fromX, y: fromY, z: fromZ, heading: null, seatOutward: false }
       }
 
-      if (prevCache && prevCache.stopKey === stopKey && episodes.length === prevCache.epCount + 1) {
+      if (prevCache && prevCache.stopKey === stopKey && episodes.length === prevCache.epCount + 1 && prevEp && prevCache.epSeed === prevEp.episodeSeed) {
         // Exact incremental step from episode N -> N+1 (algebraically identical to full 0..N replay!)
         const dPrev = Math.hypot(prevCache.target.x - prevCache.curX, prevCache.target.z - prevCache.curZ)
         curHeading = dPrev > 0.25 ? Math.atan2(prevCache.target.x - prevCache.curX, prevCache.target.z - prevCache.curZ) : prevCache.curHeading
@@ -2775,6 +2831,7 @@ export class Crowd {
         key: epKey,
         stopKey,
         epCount: episodes.length,
+        epSeed: activeEp.episodeSeed,
         curX,
         curY,
         curZ,
@@ -2847,13 +2904,23 @@ export class Crowd {
     const gazeSway = Math.sin(sitTime * 0.52 + a.animPhase) * lookAmplitude
     a.heading = lerpAngle(walkHeading, naturalRestHeading + gazeSway, smoothstep01(sitTime / 0.85))
 
-    const restBeh: NpcMicroBehavior = isWalkBehavior(activeEp.behavior)
+    const rawRestBeh: NpcMicroBehavior = isWalkBehavior(activeEp.behavior)
       ? (behHashU32(activeEp.episodeSeed, 561) % 2 === 0 ? 'people_watching' : 'dallying')
       : activeEp.behavior
+    // Only sit outdoors when genuinely anchored to a real bench/exedra/planter/curb prop (`seatOutward`);
+    // otherwise stay standing (`people_watching`/`dallying`) so nobody hovers in a sit pose on bare flagstones.
+    const wantsSeat = rawRestBeh === 'sitting_resting' || rawRestBeh === 'dozing'
+    const restBeh: NpcMicroBehavior = wantsSeat && !target.seatOutward
+      ? (behHashU32(activeEp.episodeSeed, 562) % 2 === 0 ? 'people_watching' : 'dallying')
+      : rawRestBeh
     const seated =
-      restBeh === 'sitting_resting' ||
-      restBeh === 'dozing' ||
-      (target.seatOutward && (restBeh === 'eating_meal' || restBeh === 'snacking' || restBeh === 'drinking_tavern'))
+      target.seatOutward && (
+        restBeh === 'sitting_resting' ||
+        restBeh === 'dozing' ||
+        restBeh === 'eating_meal' ||
+        restBeh === 'snacking' ||
+        restBeh === 'drinking_tavern'
+      )
     const posture = postureForBehavior(restBeh, seated)
     a.talking = posture === 'talk' || (restBeh === 'browsing_stall' && behHashU32(activeEp.episodeSeed, 563) % 2 === 0)
 
@@ -3197,14 +3264,22 @@ export class Crowd {
     const gazeAmp = activeEp.behavior === 'dozing' ? 0.04 : activeEp.behavior === 'praying' ? 0.10 : 0.28
     a.heading = lerpAngle(walkH, spotHeading + Math.sin(sitT * 0.55 + a.animPhase) * gazeAmp, smoothstep01(sitT / 0.8))
 
+    const wantsStreetSeat = activeEp.behavior === 'sitting_resting' || activeEp.behavior === 'dozing'
+    const streetBeh: NpcMicroBehavior = wantsStreetSeat && !seatOutward
+      ? (behHashU32(activeEp.episodeSeed, 628) % 2 === 0 ? 'people_watching' : 'dallying')
+      : activeEp.behavior
     const seated =
-      activeEp.behavior === 'sitting_resting' ||
-      activeEp.behavior === 'dozing' ||
-      (seatOutward && (activeEp.behavior === 'eating_meal' || activeEp.behavior === 'snacking' || activeEp.behavior === 'drinking_tavern'))
-    const posture = postureForBehavior(activeEp.behavior, seated)
-    a.talking = posture === 'talk' || (activeEp.behavior === 'browsing_stall' && behHashU32(activeEp.episodeSeed, 629) % 2 === 0)
+      seatOutward && (
+        streetBeh === 'sitting_resting' ||
+        streetBeh === 'dozing' ||
+        streetBeh === 'eating_meal' ||
+        streetBeh === 'snacking' ||
+        streetBeh === 'drinking_tavern'
+      )
+    const posture = postureForBehavior(streetBeh, seated)
+    a.talking = posture === 'talk' || (streetBeh === 'browsing_stall' && behHashU32(activeEp.episodeSeed, 629) % 2 === 0)
 
-    this.syncInnerLife(a, activeEp.behavior, stop.activity, hour, {
+    this.syncInnerLife(a, streetBeh, stop.activity, hour, {
       posture,
       placeLabel: stop.label,
       placeLabelShown: stop.labelShown,
@@ -3323,6 +3398,8 @@ export class Crowd {
   update(_dt: number, hour: number, cam: Vector3, camera?: Camera) {
     if (!this.agents.length) return
     const h = ((hour % 24) + 24) % 24
+    const rawDelta = Math.abs(h - this.lastHour)
+    const hourJump = !Number.isFinite(this.lastHour) || Math.min(rawDelta, 24 - rawDelta) > 0.02
     this.lastHour = h
     this.evalStamp++
     const nodes = this.graph.nodes
@@ -3342,8 +3419,8 @@ export class Crowd {
       const sz = stop ? nodes[stop.node * 3 + 2] : a.z
       const dCur2 = (a.x - cam.x) ** 2 + (a.z - cam.z) ** 2
       const dStop2 = (sx - cam.x) ** 2 + (sz - cam.z) ** 2
-      // Stagger far-off-camera agents across 6 frames so 4,000+ citizens stay 60fps with zero lockstep drift
-      if (!priority && a.positioned && dCur2 > farCullR2 && dStop2 > farCullR2 && (i + this.evalStamp) % 6 !== 0) {
+      // Stagger far-off-camera agents across 6 frames during smooth playback (never skip on clock jump / tab wake!)
+      if (!hourJump && !priority && a.positioned && dCur2 > farCullR2 && dStop2 > farCullR2 && (i + this.evalStamp) % 6 !== 0) {
         continue
       }
       const nearVisible = dCur2 <= visR2 || dStop2 <= visR2

@@ -848,13 +848,13 @@ function buildInwardCourtyardRoofs(
     k.box(u, v, deckY, terraceW, terraceD, 0.14, deckC, TG_SURF.brickHerringbone, TG_SURF.brickHerringbone);
     for (const sv of [-1, 1]) {
       const pv = v + sv * (terraceD / 2 - 0.1);
-      k.box(u, pv, deckY + 0.12, terraceW, 0.2, 0.56, plasterColor, TG_SURF.travertineAshlar, undefined, 0, true);
-      k.box(u, pv, deckY + 0.68, terraceW + 0.04, 0.24, 0.08, roofBase, TG_SURF.terracottaRoof, undefined, 0, true);
+      k.box(u, pv, deckY + 0.12, terraceW, 0.2, 0.56, plasterColor, TG_SURF.travertineAshlar, undefined, 0, false);
+      k.box(u, pv, deckY + 0.68, terraceW + 0.04, 0.24, 0.08, roofBase, TG_SURF.terracottaRoof, undefined, 0, false);
     }
     for (const su of [-1, 1]) {
       const pu = u + su * (terraceW / 2 - 0.1);
-      k.box(pu, v, deckY + 0.12, 0.2, Math.max(0.3, terraceD - 0.4), 0.56, plasterColor, TG_SURF.travertineAshlar, undefined, 0, true);
-      k.box(pu, v, deckY + 0.68, 0.24, Math.max(0.34, terraceD - 0.36), 0.08, roofBase, TG_SURF.terracottaRoof, undefined, 0, true);
+      k.box(pu, v, deckY + 0.12, 0.2, Math.max(0.3, terraceD - 0.4), 0.56, plasterColor, TG_SURF.travertineAshlar, undefined, 0, false);
+      k.box(pu, v, deckY + 0.68, 0.24, Math.max(0.34, terraceD - 0.36), 0.08, roofBase, TG_SURF.terracottaRoof, undefined, 0, false);
     }
     // the terrace's garden (Seneca, Ep. 122.8; Pliny, NH 19.59): pots along the parapet, and a vine pergola where
     // there is room for one; a position hash, not the shared random stream, decides

@@ -54,29 +54,35 @@ const KIND_TONE: Record<string, Tone> = {
 const TONE_HEX: Record<Tone, string> = { bad: "#ee5a2e", build: "#ffcc55", flood: "#4aa8ea", plain: "#fff4dc" };
 const toneOf = (ev: CityEvent): Tone => KIND_TONE[ev.kind] ?? "plain";
 
-/** Concise timeline strip label sized to its proportional span width (full era title stays in readout & tooltip). */
-function timelineEraLabel(id: string, name: string, widthPct: number): string {
-  const shortById: Record<string, string> = {
-    "a-era-villages": "Iron Age Villages",
-    "a-era-archaic": "Archaic",
-    "a-era-early-republic": "Early Republic",
-    "a-era-middle-republic": "Mid. Rep.",
-    "a-era-late-republic": "Late Rep.",
-    "a-era-early-empire": "Early Empire",
-    "a-era-severan-tetrarchic": "Severan",
-    "a-era-late-antiquity": "Late Empire",
-    "m3-era-gothic-byzantine": "Gothic & Byzantine",
-    "m3-era-carolingian": "Carolingian & Papal",
-    "m3-era-commune": "Tower Commune",
-    "m3-era-avignon": "Avignon",
-    "m3-era-early-ren": "Early Ren.",
-    "m3-era-late-ren": "Late Ren.",
-    "m3-era-baroque": "Baroque",
-    "m3-era-settecento": "18th C.",
-    "m3-era-napoleonic": "19th C.",
+/** Concise timeline strip label sized to its actual pixel band width (full era title stays in readout & tooltip). */
+function timelineEraLabel(id: string, name: string, bandPx: number): string {
+  // Choose pixel-fitted names so narrow spans never truncate with ellipses at 1280px or wider viewports.
+  const tiersById: Record<string, [string, string, string]> = {
+    "a-era-villages": ["Iron Age", "Iron Age", "Iron Age Villages"],
+    "a-era-archaic": ["Kings", "Kings", "Archaic"],
+    "a-era-early-republic": ["E. Rep.", "Early Rep.", "Early Republic"],
+    "a-era-middle-republic": ["Mid.", "Mid Rep.", "Mid Rep."],
+    "a-era-late-republic": ["L. Rep.", "Late Rep.", "Late Rep."],
+    "a-era-early-empire": ["Empire", "Early Empire", "Early Empire"],
+    "a-era-severan-tetrarchic": ["Sev.", "Severan", "Severan"],
+    "a-era-late-antiquity": ["L. Emp.", "Late Emp.", "Late Empire"],
+    "m3-era-gothic-byzantine": ["Gothic", "Byzantine", "Gothic & Byzantine"],
+    "m3-era-carolingian": ["Papal", "Carolingian", "Carolingian & Papal"],
+    "m3-era-commune": ["Comm.", "Commune", "Tower Commune"],
+    "m3-era-avignon": ["Avig.", "Avignon", "Avignon"],
+    "m3-era-early-ren": ["Ren.", "Early Ren.", "Early Ren."],
+    "m3-era-late-ren": ["L. Ren.", "Late Ren.", "Late Ren."],
+    "m3-era-baroque": ["Bar.", "Baroque", "Baroque"],
+    "m3-era-settecento": ["18th", "18th C.", "18th C."],
+    "m3-era-napoleonic": ["19th", "19th C.", "19th C."],
   };
-  if (shortById[id]) return shortById[id];
-  if (widthPct < 5) return name.split(/\s+/)[0] ?? name;
+  const tiers = tiersById[id];
+  if (tiers) {
+    if (bandPx < 74) return tiers[0];
+    if (bandPx < 138) return tiers[1];
+    return tiers[2];
+  }
+  if (bandPx < 74) return name.split(/\s+/)[0] ?? name;
   return name;
 }
 
@@ -185,6 +191,24 @@ export default function TimeMachine({ plan, year, minYear, maxYear, onClose, onE
   const [speed, setSpeed] = useState<number>(25);
   const [failed, setFailed] = useState(false);
   const [mapLabels, setMapLabels] = useState<TimeMachineLabel[]>([]);
+  const [stripWidth, setStripWidth] = useState(() =>
+    typeof window !== "undefined" ? Math.max(640, window.innerWidth - 64) : 1440
+  );
+  useEffect(() => {
+    const el = trackRef.current;
+    const sync = () => {
+      const w = el?.clientWidth || (typeof window !== "undefined" ? window.innerWidth - 64 : 1440);
+      if (w > 100) setStripWidth(w);
+    };
+    sync();
+    window.addEventListener("resize", sync);
+    const ro = typeof ResizeObserver !== "undefined" && el ? new ResizeObserver(sync) : null;
+    if (ro && el) ro.observe(el);
+    return () => {
+      window.removeEventListener("resize", sync);
+      ro?.disconnect();
+    };
+  }, []);
   const [chronicle, setChronicle] = useState<CityEvent[]>(() =>
     data.events
       .filter((e) => e.year <= year)
@@ -598,7 +622,7 @@ export default function TimeMachine({ plan, year, minYear, maxYear, onClose, onE
                   title={`${e.name} (${formatYear(e.from)} – ${formatYear(e.to)})`}
                   style={{ left: pct(e.from), width: `${widthPct}%` }}
                 >
-                  {timelineEraLabel(e.id, e.name, widthPct)}
+                  {timelineEraLabel(e.id, e.name, (widthPct / 100) * stripWidth)}
                 </span>
               );
             })}

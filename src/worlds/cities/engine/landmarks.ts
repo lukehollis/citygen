@@ -2292,7 +2292,7 @@ function stairs(t: Look): Solid[] {
     const u0 = -L / 2 + f * fl * 1.4
     const y0 = y + (rise * f) / flights
     k.steps(u0, 0, y0, W * (f % 2 ? 0.7 : 1), fl, rise / flights, Math.max(6, Math.round(rise / flights / 0.16)), marble, 1)
-    k.box(u0 + fl * 1.2, 0, y0, fl * 0.4, W, rise / flights, shade(marble, 0.97), undefined, MARBLE_FLOOR)
+    k.box(u0 + fl * 1.2, 0, y, fl * 0.4, W, (y0 - y) + rise / flights, shade(marble, 0.97), undefined, MARBLE_FLOOR)
   }
   return k.out
 }

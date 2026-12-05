@@ -582,6 +582,9 @@ export function meshSolid(m: MeshBuilder, s: Solid, lod = 0) {
       const endC = s.c2 ?? shade(s.c, 0.95)
       m.tri([p[1][0], y0, p[1][1]], r1, [p[2][0], y0, p[2][1]], faceColor(endC, faceSeed++))
       m.tri([p[3][0], y0, p[3][1]], r0, [p[0][0], y0, p[0][1]], faceColor(endC, faceSeed++))
+      // close the overhanging eave soffit underside (-Y normal) with typed wood/parent surface so street views show no sky-slit or flat plain slab
+      m.surface = side.k === SURF.roof ? { k: SURF.wood } : side
+      m.quad([p[0][0], y0, p[0][1]], [p[1][0], y0, p[1][1]], [p[2][0], y0, p[2][1]], [p[3][0], y0, p[3][1]], faceColor(shade(endC, 0.72), faceSeed++))
       return
     }
     case 'frustum': {
@@ -610,6 +613,9 @@ export function meshSolid(m: MeshBuilder, s: Solid, lod = 0) {
       m.quad([p[2][0], y0, p[2][1]], r1, r0, [p[3][0], y0, p[3][1]], faceColor(shade(s.c, 0.9), faceSeed++))
       m.tri([p[1][0], y0, p[1][1]], r1, [p[2][0], y0, p[2][1]], faceColor(shade(s.c, 0.95), faceSeed++))
       m.tri([p[3][0], y0, p[3][1]], r0, [p[0][0], y0, p[0][1]], faceColor(shade(s.c, 0.97), faceSeed++))
+      // close overhanging hip/pyramid eave soffit underside (-Y normal) with typed wood/parent surface
+      m.surface = side.k === SURF.roof ? { k: SURF.wood } : side
+      m.quad([p[0][0], y0, p[0][1]], [p[1][0], y0, p[1][1]], [p[2][0], y0, p[2][1]], [p[3][0], y0, p[3][1]], faceColor(shade(s.c, 0.68), faceSeed++))
       return
     }
     case 'dome': {
@@ -669,7 +675,8 @@ export function meshSolid(m: MeshBuilder, s: Solid, lod = 0) {
     }
     case 'ring': {
       const seg = s.seg ?? 40
-      const a0 = s.a0 ?? 0, a1 = s.a1 ?? Math.PI * 2
+      let a0 = s.a0 ?? 0, a1 = s.a1 ?? Math.PI * 2
+      if (a1 < a0) { const tmp = a0; a0 = a1; a1 = tmp }
       const full = Math.abs(a1 - a0 - Math.PI * 2) < 1e-6
       const rot = s.rot ?? 0
       const cr = Math.cos(rot), sr = Math.sin(rot)
@@ -682,15 +689,18 @@ export function meshSolid(m: MeshBuilder, s: Solid, lod = 0) {
       for (let i = 0; i < n; i++) {
         const t0 = a0 + ((a1 - a0) * i) / n, t1 = a0 + ((a1 - a0) * (i + 1)) / n
         m.surface = side
-        m.quad(at(t1, 0, y0), at(t1, 0, y1), at(t0, 0, y1), at(t0, 0, y0), faceColor(s.c, faceSeed++))
-        m.quad(at(t0, s.th, y0), at(t0, s.th, y1), at(t1, s.th, y1), at(t1, s.th, y0), faceColor(shade(s.c, 0.9), faceSeed++))
+        // Outer wall (+radial normal) & inner wall (-radial normal)
+        m.quad(at(t0, 0, y0), at(t0, 0, y1), at(t1, 0, y1), at(t1, 0, y0), faceColor(s.c, faceSeed++))
+        m.quad(at(t1, s.th, y0), at(t1, s.th, y1), at(t0, s.th, y1), at(t0, s.th, y0), faceColor(shade(s.c, 0.9), faceSeed++))
+        // Top cap (+Y normal)
         m.surface = top
-        m.quad(at(t0, 0, y1), at(t1, 0, y1), at(t1, s.th, y1), at(t0, s.th, y1), faceColor(shade(s.c, 1.05), faceSeed++))
+        m.quad(at(t0, 0, y1), at(t0, s.th, y1), at(t1, s.th, y1), at(t1, 0, y1), faceColor(shade(s.c, 1.05), faceSeed++))
       }
       if (!full) {
         m.surface = side
-        m.quad(at(a0, s.th, y0), at(a0, 0, y0), at(a0, 0, y1), at(a0, s.th, y1), faceColor(s.c, faceSeed++))
-        m.quad(at(a1, 0, y0), at(a1, s.th, y0), at(a1, s.th, y1), at(a1, 0, y1), faceColor(s.c, faceSeed++))
+        // Open-arc end caps (outward normals away from the arc)
+        m.quad(at(a0, s.th, y1), at(a0, 0, y1), at(a0, 0, y0), at(a0, s.th, y0), faceColor(s.c, faceSeed++))
+        m.quad(at(a1, 0, y1), at(a1, s.th, y1), at(a1, s.th, y0), at(a1, 0, y0), faceColor(s.c, faceSeed++))
       }
       return
     }
@@ -735,18 +745,19 @@ function meshArcade(m: MeshBuilder, s: Extract<Solid, { t: 'arcade' }>, side: Su
       else m.tri(A, C, B, col)
     }
   }
-  // the soffits of the arches, darker inside
+  // the soffits of the arches, darker inside (normals facing into the arch opening; keep parent masonry/stone surface)
   const inner = faceColor(shade(s.c, 0.72), faceSeed++)
-  m.surface = PLAIN
+  m.surface = side
   for (const h of holes) {
     for (let i = 0; i < h.length; i++) {
       const p = h[i], q = h[(i + 1) % h.length]
       if (p[1] === 0 && q[1] === 0) continue
-      m.quad(at(p[0], -D, p[1]), at(q[0], -D, q[1]), at(q[0], D, q[1]), at(p[0], D, p[1]), inner)
+      m.quad(at(p[0], D, p[1]), at(q[0], D, q[1]), at(q[0], -D, q[1]), at(p[0], -D, p[1]), inner)
     }
   }
+  // top cap (+Y normal)
   m.surface = top
-  m.quad(at(-W / 2, -D, H), at(W / 2, -D, H), at(W / 2, D, H), at(-W / 2, D, H), faceColor(shade(s.c, 1.04), faceSeed++))
+  m.quad(at(-W / 2, -D, H), at(-W / 2, D, H), at(W / 2, D, H), at(W / 2, -D, H), faceColor(shade(s.c, 1.04), faceSeed++))
   m.surface = side
   m.quad(at(-W / 2, D, 0), at(-W / 2, D, H), at(-W / 2, -D, H), at(-W / 2, -D, 0), col)
   m.quad(at(W / 2, -D, 0), at(W / 2, -D, H), at(W / 2, D, H), at(W / 2, D, 0), col)

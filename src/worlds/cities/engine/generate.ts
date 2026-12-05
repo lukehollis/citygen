@@ -486,8 +486,13 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     }
     const fp = poly ?? footprintOf(p)
     // a building keeps a 2 m apron round it; a small freestanding monument (a tomb at a gate, a shrine at the roadside, a
-    // column on its base) stands at the edge of the street, as it did
-    obstacles.add({ life, poly: poly ? fp : footprintOf(p, SMALL_MONUMENTS.has(lm.type) ? 0.5 : 2), kind: 'landmark', id: lm.id })
+    // column on its base) stands at the edge of the street, as it did. When an irregular OSM `poly` is given, keep `poly`
+    // as the `landmark` obstacle so adjacent curving streets (e.g. Via Papalis beside Odeon of Domitian) are never cut,
+    // and also add `footprintOf(p, 0.5)` as a `building` obstacle so procedural houses can never spawn inside the built box
+    // (Circus Maximus, Domus Augustana, Odeon of Domitian, Trajan's Markets).
+    const obsMargin = SMALL_MONUMENTS.has(lm.type) ? 0.5 : 2
+    obstacles.add({ life, poly: poly ? fp : footprintOf(p, obsMargin), kind: 'landmark', id: lm.id })
+    if (poly) obstacles.add({ life, poly: footprintOf(p, 0.5), kind: 'building', id: `lm-box:${lm.id}` })
     placedLandmarks.push({ lm, p, poly: fp })
   }
   for (const w of plan.walls ?? []) {
@@ -648,9 +653,15 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
         }
         // (a harbour levels only its landward half: the water side stays water)
         const landHalf: Placed = { ...p, c: add(p.c, scale(toWater, -p.W / 4)), W: p.W / 2 }
+        const floatingMill = lm.type === 'mill' && wetAt(p.c)
         let y = port ? avgUnder(ground, footprintOf(landHalf)) : flat ? avgUnder(ground, poly) : ground.minUnder(poly)
+        if (floatingMill) {
+          // Floating river mills (mole natanti) ride cleanly on the water surface instead of sinking to the carved riverbed
+          const riverHit = waters.find(w => w.kind === 'river')
+          if (riverHit) y = Math.max(y, riverHit.y - 0.08)
+        }
         // a building of an era when the land here stood above the sea (since sunk, or never filled in): a platform
-        if (seaLevel !== null && y < seaLevel + 0.6) {
+        if (!floatingMill && seaLevel !== null && y < seaLevel + 0.6) {
           y = seaLevel + 1.2
           ground.raise(footprintOf(port ? landHalf : p, 4), y)
         }
@@ -670,7 +681,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
           }
           if (Number.isFinite(open)) p.jetty = Math.max(6, open * 0.2)
         } else if (flat) ground.flatten(footprintOf(p, 6), y)
-        else ground.flatten(poly, y)
+        else if (!floatingMill) ground.flatten(poly, y)
         p.y = y
         groundY = y
         const customHero = tinyGladeArtDB.buildLandmark(lm.type, p, pal, culture, lm)
@@ -1656,6 +1667,10 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
     lanesOf.set(ctx, mine)
     for (const s of mine) laneIndex.add({ life: s.life, line: s.pts, width: s.width + 0.8, kind: 'street', id: s.id })
   }
+  // Shared spatial hash of previously placed lots across all districts so houses straddling district seams
+  // never overlap temporally co-existing neighbours in adjacent districts.
+  const sharedTakenLots = new Map<number, Lot[]>()
+  const sharedLotKey = (x: number, z: number) => (Math.floor(x / 40) + 32768) * 65536 + (Math.floor(z / 40) + 32768)
   for (const [di, ctx] of order) {
     if (!(ctx.life.begun < w1 && (ctx.life.to > w0 || ctx.d.ruin !== undefined))) continue
     if (ctx.life.to <= w0) continue
@@ -1688,12 +1703,18 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       return { from: rb.from, to: rb.to, ctx: { ...ctx, d: dd, culture: c, pal: palOf(c, eraOf((rb.from + rb.to) / 2)) } }
     })() : undefined
     // (with no footprints loaded, nothing takes the houses' places: they stay)
-    const out = districtHouses(ctx, [...through, ...mine], obstacles, ground, drng, owns, budget, mapped ? handover : undefined, mapped, later, renew, frontageBudget, laneIndex)
+    const out = districtHouses(ctx, [...through, ...mine], obstacles, ground, drng, owns, budget, mapped ? handover : undefined, mapped, later, renew, frontageBudget, laneIndex, sharedTakenLots)
     const connectedAutoStreets = ctx.culture === 'roman' || ctx.culture === 'byzantine'
     pushAll(streets, constrained && !connectedAutoStreets ? mine.filter(s => out.streetIds.has(s.id)) : mine)
     pushAll(solids, out.solids)
     pushAll(lots, out.lots)
-    for (const l of out.lots) lotIndex.add(l)
+    for (const l of out.lots) {
+      lotIndex.add(l)
+      const sk = sharedLotKey(l.c[0], l.c[1])
+      const slist = sharedTakenLots.get(sk)
+      if (slist) slist.push(l)
+      else sharedTakenLots.set(sk, [l])
+    }
     pushAll(propSpots, out.spots)
     pushAll(houseWalls, out.walls)
     pushAll(housePlants, out.plants)
@@ -1989,7 +2010,7 @@ export function generateCity(plan: CityPlan, opts: GenerateOptions = {}): Genera
       if (fw && !apronNoHouse) for (const side of [1, -1]) {
         const m0 = add(a.p, scale(a.n, side * (s.width / 2 - fw / 2))), m1 = add(b.p, scale(b.n, side * (s.width / 2 - fw / 2)))
         const life = era.culture === 'early_modern' ? { begun: Math.max(s.life.begun, 1765), from: Math.max(s.life.from, 1766), to: s.life.to } : s.life
-        const parts = clearLine(obstacles, [m0, m1], fw + 0.2, life, o => o.kind === 'street' || o.life.to <= w0 || o.life.begun >= w1)
+        const parts = clearLine(obstacles, [m0, m1], fw + 0.2, life, o => o.kind === 'street' || o.id.startsWith('lm-box:') || o.life.to <= w0 || o.life.begun >= w1)
         for (const part of parts) for (let j = 1; j < part.pts.length; j++) {
           const p0 = part.pts[j - 1], p1 = part.pts[j]
           const mid: V2 = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2], len = dist(p0, p1)

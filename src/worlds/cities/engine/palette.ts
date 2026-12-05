@@ -58,7 +58,7 @@ const roman: Palette = {
   walls: ['#f0e2ce', '#e8d0ae', '#ebd8be', '#dfc29c', '#e6c6a2', '#d9b28c', '#eedec8', '#dfb992'],
   // quiet Mediterranean clay patchwork: sun-bleached buff, dusty rose-ochre, faded sienna, and weathered terracotta
   roofs: ['#b8714f', '#c28862', '#aa6348', '#b58464', '#9e5d45', '#c89b74'],
-  flatRoofs: 0.15,
+  flatRoofs: 0.0,
   stone: '#d7cdbb', marble: '#f3efe7', accent: ['#a8432f', '#c9a227', '#2f5f8f'],
   grass: '#8a9a4e', dirt: '#d6c6a4', field: '#d0bc72', sand: '#e6d6ae', water: '#4a8fa8',
   streetMajor: '#8f8a80', streetMinor: '#dccdac', plaza: '#e3dccd',

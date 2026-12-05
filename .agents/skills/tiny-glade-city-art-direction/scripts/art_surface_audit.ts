@@ -44,7 +44,7 @@ import { pointInPolygon, type V2 } from '../../../../src/worlds/cities/engine/ge
 import { groundReliefForChunk, type GroundReliefQuad } from '../../../../src/worlds/cities/engine/groundRelief'
 import { makeRng } from '../../../../src/worlds/cities/engine/rng'
 import { ruinify } from '../../../../src/worlds/cities/engine/ruins'
-import { MASONRY, PAVING, SURF, type MeshData, type Solid } from '../../../../src/worlds/cities/engine/solids'
+import { MASONRY, MeshBuilder, meshSolid, PAVING, SURF, type MeshData, type Solid } from '../../../../src/worlds/cities/engine/solids'
 import type { CityPlan } from '../../../../src/worlds/cities/engine/types'
 import { PROP_COLLIDERS } from '../../../../src/worlds/cities/engine/walkSurface'
 
@@ -569,6 +569,66 @@ for (const year of years) {
   }
   if (!hasRomeLoader) {
     fail('RomeTinyGladeApp.tsx must wire the period-authentic typed RomeLoadingScreen component')
+  }
+}
+
+// 13. Primitive mesh outward-winding & roof underside soffit closure gate (run once)
+{
+  const checkOutward = (s: Solid, test: (cx: number, cy: number, cz: number, nx: number, ny: number, nz: number) => boolean) => {
+    const mb = new MeshBuilder()
+    meshSolid(mb, s, 0)
+    const md = mb.build()
+    let bad = 0, total = 0
+    for (let i = 0; i < md.indices.length; i += 3) {
+      const ia = md.indices[i] * 3, ib = md.indices[i + 1] * 3, ic = md.indices[i + 2] * 3
+      const ax = md.positions[ia], ay = md.positions[ia + 1], az = md.positions[ia + 2]
+      const bx = md.positions[ib], by = md.positions[ib + 1], bz = md.positions[ib + 2]
+      const cx = md.positions[ic], cy = md.positions[ic + 1], cz = md.positions[ic + 2]
+      const ux = bx - ax, uy = by - ay, uz = bz - az
+      const vx = cx - ax, vy = cy - ay, vz = cz - az
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx
+      if (Math.hypot(nx, ny, nz) < 1e-6) continue
+      total++
+      if (!test((ax + bx + cx) / 3, (ay + by + cy) / 3, (az + bz + cz) / 3, nx, ny, nz)) bad++
+    }
+    return { bad, total }
+  }
+  const ringCheck = (s: Solid, ro: number, ri: number, h: number) =>
+    checkOutward(s, (mx, my, mz, nx, ny, nz) => {
+      if (Math.abs(ny) > Math.hypot(nx, nz) * 2) return my > h * 0.5 ? ny > 0 : ny < 0
+      const r = Math.hypot(mx, mz)
+      if (Math.abs(r - ro) < 0.15) return mx * nx + mz * nz > 0
+      if (Math.abs(r - ri) < 0.15) return mx * nx + mz * nz < 0
+      return true
+    })
+  const rFull = ringCheck({ t: 'ring', x: 0, y: 0, z: 0, rx: 10, rz: 10, th: 4, h: 4, seg: 24, c: '#d8c8b0' }, 10, 6, 4)
+  const rArc = ringCheck({ t: 'ring', x: 0, y: 0, z: 0, rx: 10, rz: 10, th: 4, h: 4, seg: 16, a0: 0, a1: Math.PI, c: '#d8c8b0' }, 10, 6, 4)
+  const arcRes = checkOutward(
+    { t: 'arcade', x: 0, y: 0, z: 0, w: 24, d: 2, h: 6, n: 3, aw: 5, ah: 4.2, c: '#d8c8b0' },
+    (_mx, my, _mz, nx, ny, nz) => {
+      // Top cap (+Y) must face up; inner arch soffits below top must face downward (-Y)
+      if (Math.abs(my - 6) < 0.05 && Math.abs(ny) > Math.hypot(nx, nz) * 2) return ny > 0
+      if (my > 0.2 && my < 5.5 && Math.abs(ny) > Math.hypot(nx, nz) * 0.4) return ny < 0
+      return true
+    },
+  )
+  let missingSoffit = 0
+  for (const kind of ['gable', 'hip', 'pyr'] as const) {
+    const mb = new MeshBuilder()
+    meshSolid(mb, { t: kind, x: 0, y: 0, z: 0, w: 8, d: 6, h: 2.5, c: '#b8714f' }, 0)
+    const md = mb.build()
+    let downTris = 0
+    for (let i = 0; i < md.indices.length; i += 3) {
+      const ia = md.indices[i] * 3, ib = md.indices[i + 1] * 3, ic = md.indices[i + 2] * 3
+      const ux = md.positions[ib] - md.positions[ia], uz = md.positions[ib + 2] - md.positions[ia + 2]
+      const vx = md.positions[ic] - md.positions[ia], vz = md.positions[ic + 2] - md.positions[ia + 2]
+      if (uz * vx - ux * vz < -0.1) downTris++
+    }
+    if (downTris < 2) missingSoffit++
+  }
+  console.log(`primitive winding & soffit gate: ringFull=${rFull.bad}/${rFull.total} bad, ringArc=${rArc.bad}/${rArc.total} bad, arcade=${arcRes.bad}/${arcRes.total} bad, missingRoofSoffits=${missingSoffit}`)
+  if (rFull.bad > 0 || rArc.bad > 0 || arcRes.bad > 0 || missingSoffit > 0) {
+    fail(`primitive winding/soffit failure (ringFull=${rFull.bad}, ringArc=${rArc.bad}, arcade=${arcRes.bad}, missingRoofSoffits=${missingSoffit})`)
   }
 }
 

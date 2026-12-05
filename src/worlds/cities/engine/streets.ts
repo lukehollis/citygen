@@ -163,7 +163,7 @@ export function clearStreets(
     // or under a portico; generated lanes clear their full width and the aprons
     const width = s.auto ? s.width + 0.2 : Math.max(1.2, s.width * DOCUMENTED_CARRIAGEWAY - 2 * OBSTACLE_APRON + 0.2)
     const parts = clearLine(obstacles, s.pts, width, s.life,
-      o => o.kind === 'street' || o.life.to <= window[0] || o.life.begun >= window[1] || !!passes?.(o, s))
+      o => o.kind === 'street' || (!s.auto && o.id.startsWith('lm-box:')) || o.life.to <= window[0] || o.life.begun >= window[1] || !!passes?.(o, s))
     if (!parts.length) continue
     const unchanged = parts.length === 1 && parts[0].life.begun === s.life.begun && parts[0].life.from === s.life.from
       && parts[0].life.to === s.life.to && Math.abs(polylineLength(parts[0].pts) - polylineLength(s.pts)) < 1e-6

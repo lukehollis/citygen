@@ -174,7 +174,7 @@ function buildColossusOfNero(ctx: MonumentBuildCtx): Solid[] {
   const cornY = dieY + dieH;
   const cornH = pedH - stepH - dieH;
   k.box(0, 0, cornY, dieW + 0.64, dieW + 0.64, cornH * 0.58, shade(marble, 1.04), TG_SURF.travertineAshlar, TG_SURF.marblePaving);
-  k.box(0, 0, cornY + cornH * 0.58, dieW * 0.86, dieW * 0.86, cornH * 0.42, shade(bronze, 0.85), undefined, undefined, 0, true);
+  k.box(0, 0, cornY + cornH * 0.58, dieW * 0.86, dieW * 0.86, cornH * 0.42, shade(bronze, 0.85), undefined, undefined, 0, false);
 
   // Colossal Bronze Statue of Sol (Zenodorus; contrapposto stance facing +u, bounded inside +-halfB)
   const statY = y + pedH;
@@ -441,7 +441,7 @@ function buildArchOfTitus(ctx: MonumentBuildCtx): Solid[] {
 
   // Continuous 3-tier entablature, tall attic with CIL VI 945 DIVO TITO inscription & crowning quadriga
   k.box(0, 0, y + bodyH, archL + 0.24, coreD + 0.4, entH * 0.36, pentelic, TG_SURF.grandAshlar);
-  k.box(0, 0, y + bodyH + entH * 0.36, archL + 0.34, coreD + 0.48, entH * 0.32, shade(pentelic, 0.93), undefined, undefined, 0, true);
+  k.box(0, 0, y + bodyH + entH * 0.36, archL + 0.34, coreD + 0.48, entH * 0.32, shade(pentelic, 0.93), TG_SURF.grandAshlar, undefined, 0, false);
   k.box(0, 0, y + bodyH + entH * 0.68, L, W * 0.98, entH * 0.32, ivoryLight, TG_SURF.travertineAshlar, TG_SURF.marblePaving);
 
   const atticY = y + bodyH + entH;

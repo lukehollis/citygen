@@ -57,6 +57,8 @@ export default function CombatHudOverlay({
       const snap = api.getCombatSnapshot();
       if (!snap) return;
 
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
       const npcPlates: { x: number; topY: number; bottomY: number; halfW: number }[] = [];
       for (const npc of snap.npcs) {
         const el = npcRefs.current.get(npc.id);
@@ -66,10 +68,44 @@ export default function CombatHudOverlay({
           el.style.display = "none";
         } else {
           el.style.display = "";
-          el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
-          const plateH = el.offsetHeight || 30;
-          const plateW = el.offsetWidth || 128;
-          npcPlates.push({ x: p.x, topY: p.y - plateH, bottomY: p.y, halfW: plateW * 0.5 + 14 });
+          const plateH = el.offsetHeight || 32;
+          const plateW = el.offsetWidth || 132;
+          const halfW = plateW * 0.5 + 10;
+          const sx = Math.max(halfW + 12, Math.min(vw - halfW - 12, p.x));
+          // Keep fighter health plates cleanly clear of top-left HUD, top-center Arena bar, top-right clock, and bottom vitals
+          let minBottomY = plateH + 24;
+          if (sx - halfW < 365) minBottomY = Math.max(minBottomY, plateH + 132);
+          if (Math.abs(sx - vw * 0.5) < 280 + halfW && snap.match?.active) minBottomY = Math.max(minBottomY, plateH + 138);
+          if (sx + halfW > vw - 275) minBottomY = Math.max(minBottomY, plateH + 118);
+          const maxBottomY = Math.max(minBottomY, vh - 165);
+          let sy = Math.max(minBottomY, Math.min(maxBottomY, p.y));
+          // Declutter simultaneous fighter health bars monotonically (upward first; if out of headroom, scan downward)
+          const hitsAny = (candSy: number) =>
+            npcPlates.find(
+              (prev) =>
+                Math.abs(sx - prev.x) < prev.halfW + halfW - 4 &&
+                candSy > prev.topY - 6 &&
+                candSy - plateH < prev.bottomY + 6
+            );
+          let upSy = sy;
+          for (let k = 0; k < 8; k++) {
+            const hit = hitsAny(upSy);
+            if (!hit) break;
+            upSy = hit.topY - 6;
+          }
+          if (upSy >= minBottomY && !hitsAny(upSy)) {
+            sy = upSy;
+          } else {
+            let downSy = Math.max(minBottomY, sy);
+            for (let k = 0; k < 8; k++) {
+              const hit = hitsAny(downSy);
+              if (!hit) break;
+              downSy = hit.bottomY + plateH + 6;
+            }
+            sy = Math.min(maxBottomY, downSy);
+          }
+          el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`;
+          npcPlates.push({ x: sx, topY: sy - plateH, bottomY: sy, halfW: plateW * 0.5 + 14 });
         }
       }
 
@@ -85,24 +121,34 @@ export default function CombatHudOverlay({
           el.style.display = "";
           const popH = el.offsetHeight || (pop.tone === "callout" ? 26 : 18);
           const popW = el.offsetWidth || (pop.tone === "callout" ? 190 : 90);
+          let sx = Math.max(popW * 0.5 + 16, Math.min(vw - popW * 0.5 - 16, p.x));
           let sy = p.y;
           // Keep speech callouts and combat popups cleanly above any nearby overhead fighter nameplate/HP bar
           for (const plate of npcPlates) {
-            if (Math.abs(p.x - plate.x) <= plate.halfW + popW * 0.35) {
+            if (Math.abs(sx - plate.x) <= plate.halfW + popW * 0.5 + 6) {
               const clearTop = plate.topY - popH * 0.5 - (pop.tone === "callout" ? 12 : 8);
               if (sy > clearTop) sy = clearTop;
             }
           }
           // Stack simultaneous popups near the same X cleanly upward so none collide with each other
           for (const prev of placedPopups) {
-            if (Math.abs(p.x - prev.x) < (prev.halfW + popW * 0.5) * 0.85 && Math.abs(sy - prev.y) < (prev.h + popH) * 0.55 + 4) {
+            if (Math.abs(sx - prev.x) < (prev.halfW + popW * 0.5) * 0.85 && Math.abs(sy - prev.y) < (prev.h + popH) * 0.55 + 4) {
               sy = Math.min(sy, prev.y - (prev.h + popH) * 0.5 - 6);
             }
           }
-          sy = Math.max(82, sy);
-          placedPopups.push({ x: p.x, y: sy, halfW: popW * 0.5, h: popH });
+          const minPopupY = snap.match?.active ? 116 : 84;
+          const tlFloor = sx - popW * 0.5 < 340 ? 124 : minPopupY;
+          sy = Math.max(tlFloor, sy);
+          // If clamped at the top lane and colliding horizontally with another popup, slide sideways cleanly
+          for (const prev of placedPopups) {
+            if (Math.abs(sx - prev.x) < prev.halfW + popW * 0.5 + 6 && Math.abs(sy - prev.y) < (prev.h + popH) * 0.5 + 4) {
+              const dir = sx >= prev.x ? 1 : -1;
+              sx = Math.max(popW * 0.5 + 16, Math.min(vw - popW * 0.5 - 16, prev.x + dir * (prev.halfW + popW * 0.5 + 8)));
+            }
+          }
+          placedPopups.push({ x: sx, y: sy, halfW: popW * 0.5, h: popH });
           el.style.opacity = alpha.toFixed(2);
-          el.style.transform = `translate(${p.x.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -50%)`;
+          el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -50%)`;
         }
       }
     };

@@ -207,13 +207,14 @@ function buildBathsDiocletian(ctx: MonumentBuildCtx): Solid[] {
   }
   const frontU = halfL - 2.6;
   k.arcade(frontU, 0, py, W * 0.74, 2.8, wallH, 18, Math.min((W * 0.74) / 30, wallH * 0.72), wallH * 0.52, brick, Math.PI / 2, TG_SURF.opusTestaceum);
-  k.quoinedWallBox(frontU - 1.2, 0, py, 6.4, Math.min(26, W * 0.14), wallH * 1.28, {
+  const gateSpan = Math.min(26, W * 0.14);
+  k.quoinedWallBox(frontU - 1.2, 0, py, 6.4, gateSpan, wallH * 1.28, {
     wallColor: travertine,
     quoinColor: marble,
     surf: TG_SURF.grandAshlar,
     floors: 2,
   });
-  k.saggingGableRoof(frontU - 1.2, 0, py + wallH * 1.28, 6.2, Math.min(25, W * 0.135), 2.8, {
+  k.saggingGableRoof(frontU - 1.2, 0, py + wallH * 1.28, gateSpan - 0.6, 6.2, 2.8, {
     roofColor: TG_ROMAN_PALETTE.kilnTiles[1],
     gableWallColor: marble,
     turn: Math.PI / 2,
@@ -323,9 +324,17 @@ function buildBathsDiocletian(ctx: MonumentBuildCtx): Solid[] {
     const palD = bW * 0.20;
     const colH = H * 0.25;
     k.gardenBed(blockU, palV, by + 0.04, palW * 0.72, palD * 0.68, { earthHeight: 0.14, density: 0.85 });
-    k.colRow(blockU - palW * 0.36, palV - sv * palD * 0.34, blockU + palW * 0.36, palV - sv * palD * 0.34, 8, by, colH, 0.44, "ionic", marble);
-    k.colRow(blockU - palW * 0.36, palV + sv * palD * 0.34, blockU + palW * 0.36, palV + sv * palD * 0.34, 8, by, colH, 0.44, "ionic", marble);
-    k.saggingGableRoof(blockU, palV + sv * palD * 0.42, by + colH, palW * 0.78, palD * 0.18, 2.2, { roofColor: k.pickKilnTile(), gableWallColor: travertine });
+    const innerColV = palV - sv * palD * 0.34;
+    const outerColV = palV + sv * palD * 0.34;
+    const rearWallV = palV + sv * palD * 0.50;
+    const portD = Math.abs(rearWallV - outerColV) + 0.8;
+    k.colRow(blockU - palW * 0.36, innerColV, blockU + palW * 0.36, innerColV, 8, by, colH, 0.44, "ionic", marble);
+    k.box(blockU, innerColV, by + colH, palW * 0.78, 1.35, 0.65, travertine, TG_SURF.grandAshlar);
+    k.saggingGableRoof(blockU, innerColV - sv * 0.55, by + colH + 0.65, palW * 0.78, 2.6, 1.05, { roofColor: k.pickKilnTile(), gableWallColor: travertine });
+    k.colRow(blockU - palW * 0.36, outerColV, blockU + palW * 0.36, outerColV, 8, by, colH, 0.44, "ionic", marble);
+    k.box(blockU, rearWallV, by, palW * 0.78, 0.9, colH, shade(brick, 0.96), TG_SURF.opusTestaceum);
+    k.box(blockU, (outerColV + rearWallV) * 0.5, by + colH, palW * 0.79, portD, 0.65, travertine, TG_SURF.grandAshlar);
+    k.saggingGableRoof(blockU, (outerColV + rearWallV) * 0.5, by + colH + 0.65, palW * 0.78, portD, 2.0, { roofColor: k.pickKilnTile(), gableWallColor: travertine });
     k.statue(blockU, palV, by + 0.18, 3.0, TG_ROMAN_PALETTE.agedBronze, false, true);
     k.stonePine(-L * 0.24, sv * W * 0.13, py, 13.5);
     k.stonePine(-L * 0.14, sv * W * 0.36, py, 12.0);

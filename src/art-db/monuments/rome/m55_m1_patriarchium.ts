@@ -191,7 +191,7 @@ function buildLateranPatriarchium(ctx: MonumentBuildCtx): Solid[] {
 
   const logg2Y = groundY + loggLowerH + 0.55;
   k.box(loggU, loggV - loggD * 0.2, logg2Y, loggW - 1.2, loggD * 0.52, loggUpperH, plasterWarm, makeFacadeSurf(FACADE.domus, loggUpperH, logg2Y, 4.2, false));
-  k.box(loggU, loggV + loggD * 0.44, logg2Y, loggW - 0.4, 0.55, 1.25, marble, TG_SURF.grandAshlar, undefined, 0, true);
+  k.box(loggU, loggV + loggD * 0.44, logg2Y, loggW - 0.4, 0.65, 1.25, marble, TG_SURF.grandAshlar, undefined, 0, false);
   k.colRow(loggU - loggW * 0.45, loggV + loggD * 0.44, loggU + loggW * 0.45, loggV + loggD * 0.44, loggBays + 1, logg2Y + 1.25, loggUpperH - 1.35, 0.34, ctx.order, marble);
   k.box(loggU, loggV, logg2Y + loggUpperH, loggW + 0.75, loggD + 0.65, 0.52, shade(marble, 0.96), TG_SURF.grandAshlar);
   k.saggingGableRoof(loggU, loggV, logg2Y + loggUpperH + 0.52, loggW - 0.4, loggD - 0.3, Math.min(4.4, loggD * 0.26), {
@@ -321,14 +321,14 @@ function buildUndershotPaddlewheel(
       const su = wheelU + ca * wheelR * frac;
       const sy = Math.max(waterY + 0.04, axleY + sa * wheelR * frac - 0.07);
       for (const side of [-1, 1]) {
-        k.box(su, wheelV + side * (wheelW * 0.43), sy, 0.14, 0.1, 0.14, oak, TG_SURF.timberGrain, undefined, 0, true);
+        k.box(su, wheelV + side * (wheelW * 0.43), sy, 0.14, 0.1, 0.14, oak, TG_SURF.timberGrain, undefined, 0, false);
       }
     }
     const rimA = a + Math.PI / blades;
     const ru = wheelU + Math.cos(rimA) * wheelR * 0.84;
     const ry = Math.max(waterY + 0.04, axleY + Math.sin(rimA) * wheelR * 0.84 - 0.09);
     for (const side of [-1, 1]) {
-      k.box(ru, wheelV + side * (wheelW * 0.44), ry, 0.22, 0.09, 0.18, darkOak, TG_SURF.timberGrain, undefined, 0, true);
+      k.box(ru, wheelV + side * (wheelW * 0.44), ry, 0.22, 0.09, 0.18, darkOak, TG_SURF.timberGrain, undefined, 0, false);
     }
     const padU = Math.max(0.11, Math.abs(ca) * 0.32);
     const padH = Math.max(0.11, Math.abs(sa) * 0.32);

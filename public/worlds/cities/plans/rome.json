@@ -46587,7 +46587,7 @@
       "material": "marble",
       "columns": 6,
       "roof": "gable",
-      "begun": 79,
+      "begun": 81,
       "from": 87,
       "ruin": 600,
       "dating": "documented",
@@ -47132,8 +47132,8 @@
       "name": "Fornix Fabianus (Arch of Fabius)",
       "type": "triumphal_arch",
       "at": [
-        41.891975,
-        12.486627
+        41.891915,
+        12.486735
       ],
       "length_m": 6,
       "width_m": 4,
@@ -51247,7 +51247,7 @@
       "roof": "gable",
       "begun": 312,
       "dating": "documented",
-      "dating_note": "Constantine's first church, built on the barracks of the horse guard he disbanded, c. 312-324 (Liber Pontificalis 34); rebuilt after the earthquake of 896 by Sergius III; burned 1308 and 1361; nave remade by Borromini 1646-1650, east facade by Alessandro Galilei 1735",
+      "dating_note": "Constantine's first church, built on the barracks of the horse guard he disbanded, c. 312-324 (consecrated 318, Liber Pontificalis 34); rebuilt after the earthquake of 896 by Sergius III; burned 1308 and 1361; nave remade by Borromini 1646-1650, east facade by Alessandro Galilei 1735",
       "description": "The cathedral of Rome and 'mother of all churches', the first great church Constantine built, on the land of the Laterani family next to the papal palace. Rebuilt again and again, it keeps Constantine's plan of a nave and four aisles; its facade faces east.",
       "cite": [
         "a-osm",
@@ -51255,7 +51255,7 @@
         "a2-krautheimer",
         "a2-liber-pontificalis"
       ],
-      "from": 324
+      "from": 320
     },
     {
       "id": "a3-lateran-baptistery",
@@ -51516,7 +51516,7 @@
       "rotation_deg": 315,
       "levels": 3,
       "material": "travertine",
-      "begun": -46,
+      "begun": -23,
       "ruin": 500,
       "dating": "documented",
       "dating_note": "planned by Caesar, built by Augustus and dedicated to his nephew Marcellus in 13 or 11 BC (Res Gestae 21; Dio 54.26); 129.8 m across; a fortress of the Fabii, Pierleoni and Savelli in the Middle Ages, the Savelli palace by Baldassarre Peruzzi built on top in 1523-1527; the arcades freed 1926-1932",
@@ -52492,7 +52492,7 @@
       "style": "early christian basilica",
       "material": "brick",
       "roof": "gable",
-      "begun": 319,
+      "begun": 318,
       "to": 1609,
       "dating": "documented",
       "dating_note": "begun by Constantine c. 319-322 over the shrine of St Peter (Liber Pontificalis 34), finished c. 333; a nave of four aisles 120 m long with an atrium to the east; Charlemagne crowned here in 800; demolished in stages from 1506, the last of the nave in 1606-1609",
@@ -52502,7 +52502,7 @@
         "a2-krautheimer",
         "a2-liber-pontificalis"
       ],
-      "from": 333,
+      "from": 320,
       "placement_note": "Layout review 2026-11-30: apse over the tomb of St Peter (under the present papal altar, 41.9022 12.4533), nave running east 120 m; entered at the end of its nave, which runs back from the facade to the apse",
       "entrance": "end"
     },
@@ -54864,11 +54864,11 @@
       "name": "Lateran Patriarchium (the medieval papal palace)",
       "type": "palace",
       "at": [
-        41.8869,
-        12.5057
+        41.88725,
+        12.50575
       ],
-      "length_m": 150,
-      "width_m": 80,
+      "length_m": 134,
+      "width_m": 70,
       "height_m": 20,
       "rotation_deg": 345,
       "levels": 3,

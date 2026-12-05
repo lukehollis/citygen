@@ -1273,7 +1273,7 @@ function buildTempleCastor(ctx: MonumentBuildCtx): Solid[] {
   const plinthH = Math.min(0.55, colH * 0.048);
 
   const placePeristyleCol = (cu: number, cv: number, tint = marble) => {
-    k.box(cu, cv, podTopY, colR * 2.45, colR * 2.45, plinthH, shade(marble, 0.97), TG_SURF.grandAshlar, undefined, 0, true);
+    k.box(cu, cv, podTopY, colR * 2.45, colR * 2.45, plinthH, shade(marble, 0.97), TG_SURF.grandAshlar, undefined, 0, false);
     k.col(cu, cv, podTopY + plinthH, colR, colH - plinthH, "corinthian", tint);
   };
 

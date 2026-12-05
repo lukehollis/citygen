@@ -632,7 +632,7 @@ export class TgCityKit {
     const segs = Math.max(1, Math.min(5, opts.segments ?? (w > 18 ? 3 : 2)));
     const sag = opts.sagAmount ?? Math.min(0.28, h * 0.085);
 
-    // Timber wall-plate & eaves fascia soffit
+    // Timber wall-plate & eaves fascia soffit (non-detail so eaves stay visually sealed at mid/far range)
     this.box(
       u,
       v,
@@ -644,7 +644,7 @@ export class TgCityKit {
       TG_SURF.timberGrain,
       undefined,
       turn,
-      true
+      false
     );
 
     const ct = Math.cos(turn);

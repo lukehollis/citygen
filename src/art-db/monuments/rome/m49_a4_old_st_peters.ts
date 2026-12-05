@@ -202,7 +202,7 @@ export const MONUMENT_SHARD_M49: MonumentBlueprint[] = [
       k.cyl(atriumU, 0, top + 0.32, pignaR * 0.92, 0.72, TG_ROMAN_PALETTE.ceruleanWater, 8);
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
-        k.col(atriumU + Math.cos(a) * pignaR * 0.88, Math.sin(a) * pignaR * 0.88, top + 1.05, 0.22, pignaR * 1.15, "corinthian", TG_ROMAN_PALETTE.porphyry, undefined, true);
+        k.col(atriumU + Math.cos(a) * pignaR * 0.88, Math.sin(a) * pignaR * 0.88, top + 1.05, 0.22, pignaR * 1.15, "corinthian", TG_ROMAN_PALETTE.porphyry, undefined, false);
       }
       k.bellConicalRoof(atriumU, 0, top + 1.05 + pignaR * 1.15, pignaR * 1.02, pignaR * 0.72, TG_ROMAN_PALETTE.agedBronze, TG_SURF.metalDome, 8, TG_ROMAN_PALETTE.giltBronze);
       k.dome(atriumU, 0, top + 1.05, pignaR * 0.34, pignaR * 0.65, TG_ROMAN_PALETTE.giltBronze, 10, TG_SURF.metalDome, true);
@@ -355,6 +355,8 @@ export const MONUMENT_SHARD_M49: MonumentBlueprint[] = [
       // Terraced hanging tumulus garden planted with spindle cypresses & umbrella stone pines
       const moundH = H * 0.155;
       const moundTop = drumTop + moundH;
+      // Internal concrete core drum supporting the upper tumulus tiers & summit tholos
+      k.cyl(0, 0, drumTop, drumR * 0.86, moundH + 0.1, shade(trav, 0.9), 24, drumR * 0.36, TG_SURF.opusTestaceum);
       for (let t = 0; t < 3; t++) {
         const rBot = drumR * (0.94 - (t / 3) * 0.56);
         const rTop = drumR * (0.94 - ((t + 1) / 3) * 0.56);

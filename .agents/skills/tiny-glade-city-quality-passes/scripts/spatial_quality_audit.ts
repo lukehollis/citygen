@@ -322,6 +322,72 @@ for (const year of targetYears) {
     failures.push(`${era.id} (${year}): ${perishableRuinSolids} perishable roof/wood/cloth solids survived in ruined landmarks`)
   }
 
+  // 8. Cross-district house↔house severe overlaps & house↔monument (real rotated footprint) intrusions
+  let severeHouseOverlaps = 0
+  let houseInMonuments = 0
+  const houseOverlapSamples: string[] = []
+  const houseMonumentSamples: string[] = []
+  const activeLots: { idx: number; x: number; z: number; rot: number; w: number; d: number }[] = []
+  for (let i = 0; i < nLots; i++) {
+    if (year < lf[i * 8 + 5] || year >= lf[i * 8 + 6]) continue
+    activeLots.push({ idx: i, x: lf[i * 8], z: lf[i * 8 + 1], rot: lf[i * 8 + 2], w: lf[i * 8 + 3], d: lf[i * 8 + 4] })
+  }
+  const hGrid = new Map<number, number[]>()
+  for (let i = 0; i < activeLots.length; i++) {
+    const b = activeLots[i]
+    const k = keyOf(Math.floor(b.x / 30), Math.floor(b.z / 30))
+    let arr = hGrid.get(k)
+    if (!arr) hGrid.set(k, (arr = []))
+    arr.push(i)
+  }
+  for (let i = 0; i < activeLots.length; i++) {
+    const bi = activeLots[i]
+    const ri = Math.min(bi.w, bi.d) * 0.42
+    const cx = Math.floor(bi.x / 30), cz = Math.floor(bi.z / 30)
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        const arr = hGrid.get(keyOf(cx + dx, cz + dz))
+        if (!arr) continue
+        for (const j of arr) {
+          if (j <= i) continue
+          const bj = activeLots[j]
+          const rj = Math.min(bj.w, bj.d) * 0.42
+          const dist = Math.hypot(bi.x - bj.x, bi.z - bj.z)
+          if (dist < (ri + rj) * 0.65) {
+            severeHouseOverlaps++
+            if (houseOverlapSamples.length < 5) {
+              houseOverlapSamples.push(`lot#${bi.idx}@(${bi.x.toFixed(0)},${bi.z.toFixed(0)}) vs lot#${bj.idx}@(${bj.x.toFixed(0)},${bj.z.toFixed(0)}) d=${dist.toFixed(1)}m`)
+            }
+          }
+        }
+      }
+    }
+  }
+  for (const { st } of closedSites) {
+    if (st.type === 'stairs' || st.type === 'harbor' || st.type === 'wall' || st.type === 'aqueduct' || st.type === 'bridge') continue
+    const hw = st.L * 0.5 - 0.8, hd = st.W * 0.5 - 0.8
+    if (hw <= 1 || hd <= 1) continue
+    const c = Math.cos(-st.rot), s = Math.sin(-st.rot)
+    const maxR = Math.hypot(st.L, st.W) * 0.5 + 20
+    for (const b of activeLots) {
+      if (Math.abs(b.x - st.x) > maxR || Math.abs(b.z - st.z) > maxR) continue
+      const dx = b.x - st.x, dz = b.z - st.z
+      const u = dx * c - dz * s, v = dx * s + dz * c
+      if (Math.abs(u) < hw && Math.abs(v) < hd) {
+        houseInMonuments++
+        if (houseMonumentSamples.length < 5) {
+          houseMonumentSamples.push(`lot#${b.idx}@(${b.x.toFixed(0)},${b.z.toFixed(0)}) in ${st.id}`)
+        }
+      }
+    }
+  }
+  if (severeHouseOverlaps > 0) {
+    failures.push(`${era.id} (${year}): ${severeHouseOverlaps} severe house↔house overlaps (${houseOverlapSamples.join(', ')})`)
+  }
+  if (houseInMonuments > 0) {
+    failures.push(`${era.id} (${year}): ${houseInMonuments} houses stand inside closed monument footprints (${houseMonumentSamples.join(', ')})`)
+  }
+
   eraReports.push({
     year,
     era: era.id,
@@ -340,6 +406,8 @@ for (const year of targetYears) {
     floatingRuinSolids,
     bareRuinTreeTrunks,
     perishableRuinSolids,
+    severeHouseOverlaps,
+    houseInMonuments,
   })
 }
 

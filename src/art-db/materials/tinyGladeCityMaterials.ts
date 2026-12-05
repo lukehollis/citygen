@@ -56,7 +56,7 @@ const LIFE_VERTEX = /* glsl */ `
   {
     float rise = life.y > life.x ? clamp((uYear - life.x) / max(0.001, life.y - life.x), 0.0, 1.0) : 1.0;
     transformed.y = life.w + (transformed.y - life.w) * rise;
-    if (uYear < life.x || uYear >= life.z || (life.y > life.x && rise < 0.02)) transformed = vec3(0.0, -100000.0, 0.0);
+    if (uYear < life.x || uYear >= life.z || (life.y > life.x && rise < 0.25)) transformed = vec3(0.0, -100000.0, 0.0);
   }
   vGroundY = life.w;
 `;

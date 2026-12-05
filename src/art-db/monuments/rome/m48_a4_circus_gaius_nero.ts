@@ -112,6 +112,8 @@ function buildCircusGaiusNero(ctx: MonumentBuildCtx): Solid[] {
     const galV = side * (wid / 2 - margin - galD / 2 - 0.15);
     const galColV = galV - side * (galD * 0.42);
     const galRoofY = corniceY + 0.44 + galleryH;
+    // Continuous marble gallery stylobate supporting the inner summit colonnade across the full galD depth
+    k.box(straightMidU, galV, corniceY, straightLen + 0.4, galD + 0.4, 0.46, shade(travertine, 1.03), TG_SURF.travertineAshlar, TG_SURF.marblePaving);
     for (const [u0, u1] of wingRanges) {
       const wLen = u1 - u0;
       if (wLen < 12) continue;
@@ -331,10 +333,10 @@ function buildVaticanObelisk(ctx: MonumentBuildCtx): Solid[] {
   const astSize = Math.max(0.24, shaftBot * 0.24);
   for (const su of [-1, 1]) {
     for (const sv of [-1, 1]) {
-      k.box(su * astOff, sv * astOff, astragalY, astSize, astSize, astragalH, bronze, undefined, undefined, 0, true);
+      k.box(su * astOff, sv * astOff, astragalY, astSize, astSize, astragalH, bronze, undefined, undefined, 0, false);
     }
   }
-  k.box(0, 0, astragalY, shaftBot * 0.48, shaftBot * 0.48, astragalH, shade(TG_ROMAN_PALETTE.peperino, 0.7), undefined, undefined, 0, true);
+  k.box(0, 0, astragalY, shaftBot * 0.48, shaftBot * 0.48, astragalH, shade(TG_ROMAN_PALETTE.peperino, 0.7), undefined, undefined, 0, false);
 
   // Uninscribed (anepigraphic) monolithic pink-red Aswan granite shaft, pyramidion & antique gilt palla
   const shaftY = astragalY + astragalH;

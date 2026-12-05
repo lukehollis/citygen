@@ -598,6 +598,7 @@ function RomeHud(props: RomeHudProps) {
   const questsRef = useRef<Quest[]>([]);
   const activeIdRef = useRef<string | null>(null);
   const plateRefs = useRef(new Map<string, HTMLButtonElement>());
+  const plateDimsRef = useRef(new Map<string, { w: number; h: number }>());
   const talkAnchorRef = useRef<HTMLDivElement | null>(null);
   const seenPlaces = useRef(new Set<string>());
   const wheelOpen = useRef(false);
@@ -1493,7 +1494,7 @@ function RomeHud(props: RomeHudProps) {
           : promptRef.current?.kind === "notable"
             ? promptRef.current.id
             : null;
-      const takenPlates: { x: number; y: number }[] = [];
+      const takenPlates: { x: number; y: number; halfW: number; h: number }[] = [];
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       for (const n of api.getNotables()) {
@@ -1507,15 +1508,28 @@ function RomeHud(props: RomeHudProps) {
           continue;
         }
         const p = api.project(n.x, n.y + 2.1, n.z);
-        // keep named figure plates clear of HUD corners, viewport edges, and neighboring plates in both walk and aerial modes
+        // keep named figure plates clear of HUD corners, live overlays, viewport edges, caches/goals, and neighboring plates
         const away = walk ? Math.hypot(n.x - walk.x, n.z - walk.z) : 0;
-        const offEdge = !p || p.x < 104 || p.x > vw - 104 || p.y < 76 || p.y > vh - 104;
-        const collides = p ? takenPlates.some((t) => Math.abs(t.x - p.x) < 168 && Math.abs(t.y - p.y) < 48) : true;
-        const crowded = offEdge || collides || (p ? inHudCorner(p.x, p.y) : true) || (walk ? away > 600 : false);
+        const measuredW = el.offsetWidth;
+        const measuredH = el.offsetHeight;
+        if (measuredW > 20 && measuredH > 20) {
+          plateDimsRef.current.set(n.now.notable.id, { w: measuredW, h: measuredH });
+        }
+        const cached = plateDimsRef.current.get(n.now.notable.id);
+        const estW = Math.max(220, n.now.notable.name.length * 12.5 + 48);
+        const halfW = Math.max(110, (measuredW > 20 ? measuredW : (cached?.w ?? estW)) * 0.5);
+        const plateH = Math.max(96, measuredH > 20 ? measuredH : (cached?.h ?? 98));
+        const offEdge = !p || p.x - halfW < 18 || p.x + halfW > vw - 18 || p.y - plateH < 64 || p.y > vh - 118;
+        const collides = p
+          ? takenPlates.some(
+              (t) => Math.abs(t.x - p.x) < t.halfW + halfW + 14 && Math.abs(t.y - p.y) < Math.max(t.h, plateH) + 12
+            )
+          : true;
+        const crowded = offEdge || collides || (p ? inHudCorner(p.x, p.y, halfW, plateH, true) : true) || (walk ? away > 600 : false);
         if (!p || !p.visible || crowded) {
           el.style.display = "none";
         } else {
-          takenPlates.push({ x: p.x, y: p.y });
+          takenPlates.push({ x: p.x, y: p.y, halfW, h: plateH });
           el.style.display = "";
           el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
           const dist = el.querySelector("small > i");
@@ -2093,7 +2107,7 @@ function RomeHud(props: RomeHudProps) {
             <b>{placeTitle}</b>
             <small>{placeNote}</small>
           </div>
-          {viewMode === "walk" && activeQuest && objective && (
+          {viewMode === "walk" && activeQuest && objective && !combatSnap?.match?.active && (
             <div className="rh-objective rh-lit" aria-label="Current errand">
               <small>
                 Errand · {activeQuest.reward} {coin}

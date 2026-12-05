@@ -5,7 +5,7 @@
 import type { Placed } from "@/worlds/cities/engine/landmarks";
 import type { Palette } from "@/worlds/cities/engine/palette";
 import { hashString, makeRng, type Rng } from "@/worlds/cities/engine/rng";
-import type { Solid } from "@/worlds/cities/engine/solids";
+import { SURF, type Solid } from "@/worlds/cities/engine/solids";
 import type {
   Culture,
   Landmark,
@@ -222,21 +222,25 @@ class TinyGladeArtDatabase {
     culture: Culture,
     lm?: Landmark
   ): Solid[] | null {
+    let built: Solid[] | null = null;
     if (lm?.id) {
       const hero = this.monumentsByLandmarkId.get(lm.id);
       if (hero) {
-        return hero.build(this.makeMonumentCtx(p, pal, culture, lm));
+        built = hero.build(this.makeMonumentCtx(p, pal, culture, lm));
       }
     }
-    const candidates = this.archetypesByType.get(type);
-    if (candidates?.length) {
-      for (const arch of candidates) {
-        if (!arch.cultures.includes(culture)) continue;
-        if (arch.matches && !arch.matches(lm, culture, p)) continue;
-        return arch.build(this.makeMonumentCtx(p, pal, culture, lm));
+    if (!built) {
+      const candidates = this.archetypesByType.get(type);
+      if (candidates?.length) {
+        for (const arch of candidates) {
+          if (!arch.cultures.includes(culture)) continue;
+          if (arch.matches && !arch.matches(lm, culture, p)) continue;
+          built = arch.build(this.makeMonumentCtx(p, pal, culture, lm));
+          break;
+        }
       }
     }
-    return null;
+    return built ? promoteLoadBearingDetails(built, p.y) : null;
   }
 
   /**
@@ -386,3 +390,84 @@ class TinyGladeArtDatabase {
 
 export const tinyGladeArtDB = new TinyGladeArtDatabase();
 export type { Rng };
+
+/**
+ * Ensures no monument drops a load-bearing `detail: true` support (column plinth, pedestal, baluster,
+ * or canopy post) at mid/far LOD while leaving a non-detail structural solid directly above it floating.
+ */
+function promoteLoadBearingDetails(solids: Solid[], groundY: number): Solid[] {
+  const boundsOf = (s: Solid): [number, number, number, number, number, number] => {
+    const y0 = "y" in s ? s.y : groundY;
+    const y1 = y0 + ("h" in s ? s.h : 0);
+    switch (s.t) {
+      case "cyl":
+      case "column": {
+        const r = s.t === "cyl" ? Math.max(s.r, s.r2 ?? s.r) : s.r;
+        return [s.x - r, s.x + r, y0, y1, s.z - r, s.z + r];
+      }
+      case "dome":
+        return [s.x - s.r, s.x + s.r, y0, y1, s.z - s.r, s.z + s.r];
+      case "ring":
+        return [s.x - s.rx, s.x + s.rx, y0, y1, s.z - s.rz, s.z + s.rz];
+      case "ext": {
+        let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+        for (const p of s.pts) {
+          if (p[0] < x0) x0 = p[0];
+          if (p[0] > x1) x1 = p[0];
+          if (p[1] < z0) z0 = p[1];
+          if (p[1] > z1) z1 = p[1];
+        }
+        return [x0, x1, y0, y1, z0, z1];
+      }
+      default: {
+        const w = s.t === "frustum" ? Math.max(s.w, s.w2) : s.w;
+        const d = s.t === "frustum" ? Math.max(s.d, s.d2) : s.d;
+        const rot = s.rot ?? 0;
+        const c = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot));
+        const hw = (w * c + d * sn) * 0.5;
+        const hd = (w * sn + d * c) * 0.5;
+        return [s.x - hw, s.x + hw, y0, y1, s.z - hd, s.z + hd];
+      }
+    }
+  };
+
+  const bboxes = solids.map(boundsOf);
+  const overlapsXZ = (a: [number, number, number, number, number, number], b: [number, number, number, number, number, number], pad: number) =>
+    a[0] <= b[1] + pad && a[1] >= b[0] - pad && a[4] <= b[5] + pad && a[5] >= b[4] - pad;
+
+  for (let pass = 0; pass < 3; pass++) {
+    let changed = false;
+    for (let i = 0; i < solids.length; i++) {
+      const s = solids[i];
+      if (s.detail || s.surf?.k === SURF.foliage) continue;
+      const sb = bboxes[i];
+      if (sb[2] <= groundY + 0.55) continue;
+
+      let supportedByStruct = false;
+      for (let j = 0; j < solids.length; j++) {
+        if (i === j) continue;
+        const o = solids[j];
+        if (o.detail || o.surf?.k === SURF.foliage) continue;
+        const ob = bboxes[j];
+        if (ob[2] < sb[2] - 0.01 && ob[3] >= sb[2] - 0.28 && overlapsXZ(sb, ob, 0.25)) {
+          supportedByStruct = true;
+          break;
+        }
+      }
+      if (supportedByStruct) continue;
+
+      for (let j = 0; j < solids.length; j++) {
+        if (i === j) continue;
+        const d = solids[j];
+        if (!d.detail || d.surf?.k === SURF.foliage) continue;
+        const db = bboxes[j];
+        if (db[2] < sb[2] - 0.01 && db[3] >= sb[2] - 0.30 && overlapsXZ(sb, db, 0.28)) {
+          d.detail = false;
+          changed = true;
+        }
+      }
+    }
+    if (!changed) break;
+  }
+  return solids;
+}

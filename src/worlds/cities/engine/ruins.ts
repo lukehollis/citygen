@@ -597,7 +597,26 @@ export function ruinify(solids: Solid[], rng: Rng, ground: number, decay = 0.5):
         break
       }
       case 'frustum': {
-        pushOut({ ...s, h: s.h * rng.range(0.5, 0.85), c: tint(s.c) }, s)
+        // Wide monumental battered halls/substructures (e.g. Tabularium): never leave a giant smooth flat grey lid
+        // from the air; preserve a weathered turf-overgrown base terrace ringed by uneven broken outer masonry walls.
+        if (Math.min(s.w, s.d) > 6 && Math.min(s.w2, s.d2) > 5 && s.h > 4.5) {
+          const baseH = Math.min(3.0, s.h * 0.32)
+          const rawBase: BlockSolid = {
+            t: 'box', x: s.x, y: s.y, z: s.z, w: s.w, d: s.d, h: baseH, rot: s.rot,
+            c: mix(tint(s.c), '#8f8a68', 0.22), surf: s.surf, top: s.top, g: s.g, life: s.life,
+          }
+          const kept: BlockSolid = { ...rawBase, top: robbed(rawBase) }
+          pushOut(kept, s)
+          if (s.w * s.d > 30) turfOn(kept)
+          const shellBox: BlockSolid = {
+            t: 'box', x: s.x, y: s.y + baseH, z: s.z,
+            w: (s.w + s.w2) * 0.5, d: (s.d + s.d2) * 0.5, h: s.h - baseH,
+            rot: s.rot, c: s.c, surf: s.surf, g: s.g, life: s.life,
+          }
+          brokenShell(shellBox, gY)
+        } else {
+          pushOut({ ...s, h: s.h * rng.range(0.5, 0.85), c: tint(s.c) }, s)
+        }
         break
       }
       case 'ext': {

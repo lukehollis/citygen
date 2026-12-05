@@ -67,7 +67,7 @@ export function romanHour(hour: number, year?: number, calendar?: RomanCalendarD
     if (h < 8.5) return "Prime";
     if (h < 11.2) return "Terce";
     if (h < 14.2) return "Sext";
-    if (h < 16.8) return "None";
+    if (h < 16.8) return "Nones";
     if (h < 19.5) return "Vespers";
     return "Compline";
   }

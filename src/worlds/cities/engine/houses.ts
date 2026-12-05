@@ -151,6 +151,7 @@ export function districtHouses(
   ctx: DistrictCtx, streets: StreetLine[], obstacles: Obstacles, ground: Ground, rng: Rng,
   owns: (p: V2) => boolean, budget: number, handover?: number, mapped?: (p: V2) => number | null, later?: DistrictCtx,
   renew?: { from: number; to: number; ctx: DistrictCtx }, frontageBudget = budget, laneIndex?: Obstacles,
+  sharedTaken?: Map<number, Lot[]>,
 ): HouseOutput {
   const out: HouseOutput = { solids: [], lots: [], count: 0, trees: [], spots: [], smoke: [], streetIds: new Set(), walls: [], plants: [] }
   const HEARTH_TRADES = new Set(['bakery', 'pistrinum', 'smithy', 'blacksmith', 'foundry', 'pottery', 'kiln', 'fullery', 'dyeworks', 'glassworks', 'tavern', 'thermopolium', 'forno', 'osteria', 'fabbro', 'bathhouse'])
@@ -182,6 +183,17 @@ export function districtHouses(
       for (const l of taken.get(key(c[0] + dx * CELL, c[1] + dz * CELL)) ?? []) {
         if (rectsOverlap(l.c, l.w, l.d, l.rot, c, w, dd, rot, life ? 0 : slack)
           && (!life || l.life.begun < life.to && life.begun < l.life.to)) return true
+      }
+    }
+    return false
+  }
+  const overlapsShared = (c: V2, w: number, dd: number, rot: number, life: Life) => {
+    if (!sharedTaken) return false
+    const reach = Math.ceil(Math.hypot(w, dd) / CELL)
+    for (let dx = -reach; dx <= reach; dx++) for (let dz = -reach; dz <= reach; dz++) {
+      for (const l of sharedTaken.get(key(c[0] + dx * CELL, c[1] + dz * CELL)) ?? []) {
+        if (rectsOverlap(l.c, l.w, l.d, l.rot, c, w, dd, rot, 0.12)
+          && l.life.begun < life.to && life.begun < l.life.to) return true
       }
     }
     return false
@@ -291,6 +303,8 @@ export function districtHouses(
     // (samples no further apart than an alley is wide, so a lane cannot slip between them,
     // and out to the lot's very corners, which are what reach into a crossing street)
     const samples = rectSamples(c, w, dd, rot, Math.max(3, Math.ceil(Math.max(w, dd) / 2.6) + 1), 1)
+    // Reject any lot whose corners or edges project into open river/sea water (prevents houses overhanging the Tiber)
+    if (samples.some(p => ground.wet(p[0], p[1]))) return 'blocked'
     const span = { ...life, to: rebuild ? rebuild.to : ruin ? ruin.to : life.to }
     const freeSpan = clearSpan(obstacles, samples, span, o => o.kind === 'street' && o.id === street?.id)
     const laneSpan = clearSpan(autoStreets, samples, span, o => o.id === street?.id)
@@ -308,6 +322,7 @@ export function districtHouses(
     const lifeNow: Life = { ...life, to: Math.min(life.to, end) }
     if (lifeNow.to - lifeNow.from < 1 || maskedInfill && lifeNow.from >= (ctx.until ?? ALWAYS)) return 'no'
     if (maskedInfill && overlapsTaken(c, w, dd, rot, lifeNow)) return 'blocked'
+    if (overlapsShared(c, w, dd, rot, lifeNow)) return 'blocked'
     // a shop on the ground floor along a street: busier streets and market quarters have more
     const floors = run?.floors ?? floorsFor(ctx, rng)
     let trade: Trade | null = null, works = false
@@ -724,7 +739,17 @@ function yard(out: HouseOutput, c: V2, w: number, d: number, rot: number, front:
     const wallC = brick ? rng.pick(['#9a5a42', '#a8674a', '#8f5240']) : shade(ctx.pal.stone, 0.95)
     g.push({ t: 'box', x: bw[0], y, z: bw[1], w, d: 0.35, h: 2.1 + 0.3, rot, c: wallC, surf: { k: SURF.masonry, s: brick ? MASONRY.brick : 0, a: brick ? 0.3 : 0.6, b: brick ? 0.6 : 1.2 }, detail: true })
   } else if (rng.chance(0.55)) {
-    g.push({ t: 'box', x: bw[0], y: y + 0.3, z: bw[1], w, d: 0.9, h: 1.3, rot, c: shade('#5c7a3a', rng.range(0.9, 1.1)), surf: { k: SURF.foliage, s: 0, a: 0 }, detail: true })
+    // Organic cluster of irregular low-poly shrub mounds (never a stark bright-green rectangular box hedge!)
+    const nShrubs = Math.max(3, Math.min(10, Math.round(w / 1.15)))
+    const hedgeTones = ['#547037', '#617d3e', '#4c6732', '#6a8446']
+    for (let i = 0; i < nShrubs; i++) {
+      const su = -w * 0.46 + (w * 0.92 * i) / Math.max(1, nShrubs - 1) + rng.range(-0.18, 0.18)
+      const sv = d / 2 - 0.32 + rng.range(-0.18, 0.16)
+      const sp = at(su, sv)
+      const r = rng.range(0.46, 0.72)
+      const h = rng.range(0.78, 1.24)
+      g.push({ t: 'dome', x: sp[0], y: y + 0.25, z: sp[1], r, h, seg: 7, c: shade(rng.pick(hedgeTones), rng.range(0.92, 1.08)), surf: { k: SURF.foliage, s: 0, a: 0 }, detail: true })
+    }
   } else {
     g.push({ t: 'box', x: bw[0], y: y + 0.3, z: bw[1], w, d: 0.1, h: 1.05, rot, c: '#8a6d4c', surf: { k: SURF.wood, s: 0, a: 0 }, detail: true })
   }
@@ -1179,6 +1204,13 @@ function distantHull(parts: Solid[], c: V2, w: number, d: number, rot: number, y
     const rr = along ? rot : rot + Math.PI / 2
     if (mainRoof.t === 'gable') hull.push({ t: 'gable', x: c[0], y: y + wallH, z: c[1], w: rw, d: rd, h: rise, rot: rr, c: roofColor, c2: wallColor, surf: tiles, lod: 'far' })
     else hull.push({ t: 'hip', x: c[0], y: y + wallH, z: c[1], w: rw, d: rd, h: rise, rot: rr, c: roofColor, surf: tiles, lod: 'far' })
+  } else if (culture === 'roman' || culture === 'byzantine' || culture === 'medieval' || culture === 'renaissance') {
+    // Never leave Roman or Medieval far-LOD houses as bare flat-topped beige boxes; crown them with a low pitched tile hip roof.
+    const along = w >= d
+    const rw = along ? w + 0.45 : d + 0.45, rd = along ? d + 0.45 : w + 0.45
+    const rr = along ? rot : rot + Math.PI / 2
+    const rise = Math.max(0.85, Math.min(2.6, Math.min(w, d) * 0.22))
+    hull.push({ t: 'hip', x: c[0], y: y + wallH, z: c[1], w: rw, d: rd, h: rise, rot: rr, c: roofColor, surf: tiles, lod: 'far' })
   } else {
     hull.push({ t: 'box', x: c[0], y: y + wallH, z: c[1], w: w + 0.2, d: d + 0.2, h: 0.35, rot, c: shade(wallColor, 0.92), lod: 'far' })
   }

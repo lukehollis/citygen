@@ -57,8 +57,10 @@ Every narrative must be deterministic, historically grounded, and synchronized a
 3. **Multi-century interior evolution (`interiorEvolution.ts`)**:
    - Re-evaluate room purpose across historical epoch buckets (`interiorEpochBucket`): e.g., temples (`cella_templi` → 391 CE `cella-clausa` → 527/609 CE Christian `presbyterium`), Roman baths (heated `caldarium` → 537 CE dry vaults `sicca`), upper tenement flats (`cenaculum` → 420 CE vacated storage `cella_deserta`), and medieval re-occupation.
    - Run `validateRomanInterior(interior)` on every lot and monument blueprint (`0` errors, solid budget `<= 650` standard / `<= 900` baths, all 7 activity anchors inside real room bounds).
-4. **Monument-specific cutaway geometry (`interiors.ts` + `interiorEvolution.ts`)**:
+4. **Monument-specific cutaway geometry & sloped-terrain plinths (`interiors.ts` + `interiorEvolution.ts`)**:
    - Iconic non-rectangular monuments MUST NOT fall back to a generic 5-room rectangle. Build dedicated architectural cutaways matching the monument's real plan — for example, Hadrian's Pantheon (`"round_temple"`, `a4-pantheon`) builds an octastyle *pronaos*, circular rotunda with *opus sectile* marble floor, 7 columned exedrae, a cutaway coffered dome spring-ring, and an open oculus focus — and synchronize room `id`/`name` strings with `interiorEvolution.ts` transitions (`391 CE cella-clausa`, `609 CE Santa Maria ad Martyres`, verified by `verify_rome_simulation.ts`).
+   - **Zero hillside terrain poking through cutaway ground floors**: Sample 9 points across the rotated lot/site footprint (`footprintGround()`), elevate `floorY = min(cy + 2.2, maxFootprintY + 0.08)`, and add a grounded stone foundation plinth skirt under Floor 0 so sloped Rome hills (Subura, Palatine, Aventine, Abitato) never clip through floor tiles or rugs.
+   - **Accurate medieval canonical hours (`worldModel.ts`)**: Use `"Nones"` (not `"None"`, which reads like a null/missing string in the top-right clock!) for the ninth canonical hour (`15:00`) in medieval eras.
 
 ### C. Plain-Language Room Role Pills, Rich Vignette Pools & Clear UI Counts
 Every room returned by `places.lot(...)` and `projectInteriorRoomLabels(...)` must pair its historical name with a **plain-language role badge** (`role`) and a vivid lived-in story (`story`) from `roomRoleAndStory(..., { culture, year })`:
@@ -80,8 +82,8 @@ In `src/worlds/cities/engine/scene.ts` (`projectAtlasLabels`) and `timeMachineSc
    - Named historical streets & guild vici: `camAlt < 680 m` (unnamed lanes only `< 165 m`, prehistoric tracks `< 120 m`).
    - Piazzas, market courts, quay yards, park glades: `camAlt < 560 m` (minor courtyards `< 195 m`, monument aprons `< 130 m`).
    - Individual buildings & shops: `camAlt < 135 m` and `distCam <= 145 m`.
-3. **Declutter & exact-name deduplication**:
-   - Sort descending by `sortScore`, cap at **24** (far-back) / **22** (city) visible labels, reject any label within `196 × 44 px` (`148 × 36 px` for road shields) of an accepted higher-priority label, and deduplicate exact names per kind (`seenNames`) so synthetic street names (e.g., *"Semita Pagi"*) never appear 3 times on screen simultaneously.
+3. **Declutter, right-drawer clearance & multilingual synonym deduplication**:
+   - Sort descending by `sortScore`, cap at **24** (far-back) / **22** (city) visible labels, reject any label within `196 × 44 px` (`148 × 36 px` for road shields) of an accepted higher-priority label, deduplicate exact names per kind (`seenNames`) AND co-located multilingual monument synonyms (e.g., `Colosseum` + `Colosseo` within `190 m` so a site pill and medieval zone pill never stack on the same monument), and widen interior room-label `rightBound` (`rightInset + 148`) so cutaway labels never touch the right-hand Interior Drawer.
 4. **Click-anywhere resolution**: `pick()` resolves in strict precedence: Resident → Building Lot (`lotAt`) → Landmark (`siteAt`) → Goods Flow → Urban Atlas ground point (`selectAtlasPoint`), so clicking any street, square, park, or hillside always opens a rich historical inspector panel.
 
 ## Additional Resources

@@ -86,6 +86,8 @@ function buildMausoleumAugustus(ctx: MonumentBuildCtx): Solid[] {
   const tum1Y = drum1Top - 0.08;
   const tum1H = hSafe * 0.145;
   const R2 = R * 0.625;
+  // Concentric structural concrete/brick drum inside the earthen tumulus supporting drum2
+  k.cyl(0, 0, tum1Y, R2 * 1.01, tum1H * 0.92, shade(trav, 0.92), 28, R2 * 0.99, TG_SURF.opusTestaceum);
   k.cyl(0, 0, tum1Y, R * 0.955, tum1H, "#597538", 36, R2 * 1.03, TG_SURF.mossVelvet, TG_SURF.shrubFoliage);
   for (let i = 0; i < 20; i++) {
     const a = (i / 20) * Math.PI * 2 + 0.08;
@@ -108,6 +110,8 @@ function buildMausoleumAugustus(ctx: MonumentBuildCtx): Solid[] {
   const tum2Y = drum2Top - 0.08;
   const tum2H = hSafe * 0.13;
   const R3 = R * 0.22;
+  // Concentric structural brick retaining drum inside upper tumulus supporting the summit tholos
+  k.cyl(0, 0, tum2Y, R3 * 1.02, tum2H * 0.92, shade(trav, 0.92), 20, R3 * 0.99, TG_SURF.opusTestaceum);
   k.cyl(0, 0, tum2Y, R2 * 0.95, tum2H, "#4f6d34", 32, R3 * 1.06, TG_SURF.mossVelvet, TG_SURF.shrubFoliage);
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2 + 0.18;

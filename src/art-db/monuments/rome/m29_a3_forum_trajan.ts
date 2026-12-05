@@ -175,7 +175,7 @@ function buildForumOfTrajan(ctx: MonumentBuildCtx): Solid[] {
       for (const side of [-1, 1]) {
         const cu = gateU + side * (gateD / 2 + 0.65);
         const cv = sv * archSpanW * dv;
-        k.box(cu, cv, deckY, 1.3, 1.3, 2.2, shade(travertine, 0.97), TG_SURF.travertineAshlar, undefined, 0, true);
+        k.box(cu, cv, deckY, 1.3, 1.3, 2.2, shade(travertine, 0.97), TG_SURF.travertineAshlar, undefined, 0, false);
         k.col(cu, cv, deckY + 2.2, 0.44, archH - 2.4, "corinthian", giallo);
       }
     }
@@ -199,6 +199,7 @@ function buildForumOfTrajan(ctx: MonumentBuildCtx): Solid[] {
     const wingW = wingV1 - wingV0;
     if (wingW <= 4.5) continue;
     const midV = sv * (wingV0 + wingW / 2);
+    k.box(gateU - gateD * 0.1, midV, deckY, gateD * 0.88, wingW + 0.2, styloH, shade(travertine, 0.97), TG_SURF.travertineAshlar, TG_SURF.marblePaving);
     k.box(gateU + 0.8, midV, deckY, 1.4, wingW, colH + entH, shade(carrara, 0.95), TG_SURF.grandAshlar);
     k.colRow(gateU - gateD * 0.36, sv * (wingV0 + 1.2), gateU - gateD * 0.36, sv * (wingV1 - 1.2), Math.max(3, Math.round(wingW / 4.2)), deckY + styloH, colH, 0.44, "corinthian", PAVONAZZETTO);
     k.box(gateU - gateD * 0.1, midV, deckY + styloH + colH, gateD * 0.8, wingW, entH, carrara, TG_SURF.grandAshlar);

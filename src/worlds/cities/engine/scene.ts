@@ -1399,10 +1399,10 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
     const floor = activeInterior.plan.floors.find(f => f.index === activeInterior!.activeFloor)
     if (!floor) return []
     const occupants = runtime.crowd.agentsInInterior(activeInterior.plan.key, floor.index)
-    const leftBound = Math.max(96, (opts?.leftInset ?? 0) + 96)
-    const rightBound = Math.max(leftBound + 80, width - Math.max(96, (opts?.rightInset ?? 0) + 96))
+    const leftBound = Math.max(118, (opts?.leftInset ?? 0) + 118)
+    const rightBound = Math.max(leftBound + 80, width - Math.max(128, (opts?.rightInset ?? 0) + 148))
     const topBound = Math.max(92, opts?.topInset ?? 92)
-    const bottomBound = Math.max(topBound + 80, height - Math.max(130, opts?.bottomInset ?? 130))
+    const bottomBound = Math.max(topBound + 80, height - Math.max(136, opts?.bottomInset ?? 136))
     const v = new Vector3()
     const projected: ProjectedInteriorRoomLabel[] = floor.rooms.map(room => {
       v.set(room.center[0], floor.y + 1.85, room.center[1]).project(camera)
@@ -2392,6 +2392,14 @@ export function buildMusedCityScene(plan: CityPlan, options: BuildMusedCityScene
       if (!fits(c)) continue
       const dedupeKey = c.name.trim().toLowerCase()
       if (seenNames.has(dedupeKey)) continue
+      // Deduplicate co-located multilingual monument/district synonyms (e.g. "Colosseum" + "Colosseo" within 180 m)
+      const normWord = dedupeKey.replace(/[^a-z0-9]+/g, '')
+      const colocatedSynonym = accepted.some(o => {
+        if (Math.hypot(o.worldX - c.worldX, o.worldZ - c.worldZ) > 190) return false
+        const ow = o.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '')
+        return ow.length >= 6 && normWord.length >= 6 && ow.slice(0, 6) === normWord.slice(0, 6)
+      })
+      if (colocatedSynonym) continue
       const overlaps = accepted.some(o => Math.abs(o.x - c.x) < halfW(o) + halfW(c) + 24 && Math.abs(o.y - c.y) < 40)
       if (overlaps) continue
       seenNames.add(dedupeKey)

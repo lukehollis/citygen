@@ -236,6 +236,8 @@ function buildForumCaesar(ctx: MonumentBuildCtx): Solid[] {
   // --- 3. Caesarian Stone Tabernae Row (SW Clivus Argentarius flank, `+v`) ---
   const outerRimD = Math.max(3.6, W * 0.5 - (courtHalfV + porticoD) - 1.1);
   const outerCenterV = courtHalfV + porticoD + outerRimD * 0.5 + 0.2;
+  // Grounded travertine plinth bridging esplanade paving up to styloY beneath SW tabernae & Basilica Argentaria
+  k.box(porticoMidU, outerCenterV, y + paveH, porticoLen + 1.2, outerRimD + 0.6, stepTotalH, shade(travertine, 0.94), TG_SURF.travertineAshlar, TG_SURF.marblePaving);
   const tabU0 = -L * 0.19;
   const tabU1 = L * 0.42;
   const tabTotalLen = Math.max(14, tabU1 - tabU0);
@@ -386,6 +388,8 @@ function buildForumCaesar(ctx: MonumentBuildCtx): Solid[] {
   const neWallH = H * 0.72;
   const nPassages = 5;
   const neBayW = porticoLen / Math.max(1, nPassages);
+  // Continuous peperino & travertine foundation plinth beneath the NE enclosure arcade
+  k.box(porticoMidU, neWallV, y + paveH, porticoLen + 0.6, Math.min(2.6, outerRimD * 0.68), stepTotalH, shade(travertine, 0.94), TG_SURF.travertineAshlar, TG_SURF.marblePaving);
   k.arcade(
     porticoMidU,
     neWallV,

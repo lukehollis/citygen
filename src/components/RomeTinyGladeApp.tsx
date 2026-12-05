@@ -2997,8 +2997,16 @@ export default function RomeTinyGladeApp() {
           } else {
             setRouteBadges((prev) => (prev.length ? [] : prev));
           }
-          const leftInset = liveRef.current.leftPanelOpen ? 454 : 24;
-          const rightInset = liveRef.current.rightPanelOpen ? 404 : 24;
+          const talkEl = document.querySelector(".glade-talk-panel");
+          const talkRect = talkEl ? talkEl.getBoundingClientRect() : null;
+          const leftInset = Math.max(
+            liveRef.current.leftPanelOpen ? 454 : 24,
+            talkRect && talkRect.width > 0 && talkRect.left < cw * 0.5 ? Math.ceil(talkRect.right + 12) : 0
+          );
+          const rightInset = Math.max(
+            liveRef.current.rightPanelOpen ? 424 : 24,
+            talkRect && talkRect.width > 0 && talkRect.left >= cw * 0.5 ? Math.ceil(cw - talkRect.left + 12) : 0
+          );
           if (cityCtrl.interior) {
             setRoomLabels(
               cityCtrl.projectInteriorRoomLabels(camera, cw, ch, {
@@ -3011,9 +3019,9 @@ export default function RomeTinyGladeApp() {
             setRoomLabels((prev) => (prev.length ? [] : prev));
             if (liveRef.current.showLabels && !walking) {
               const avoidBoxes: { x: number; y: number; hw: number; hh: number }[] = [];
-              // Keep world labels cleanly clear of ALL active HUD chrome (guide card, director bar, corners, dock, time machine)
+              // Keep world labels cleanly clear of ALL active HUD chrome & prominent world marks (panels, talk drawer, guide card, director bar, corners, dock, time machine, goals, notable plates, caches)
               for (const el of document.querySelectorAll(
-                ".tm-read, .tm-slab, .rh-guide-card, .rh-guide-popover, .rh-guide-toast, .rh-evbar, .rh-evspeech, .glade-speech-bubble, .rh-figures, .rh-tl, .rh-tr, .rh-bl, .rh-br, .rh-dock, .rh-toast"
+                ".tm-read, .tm-slab, .rh-guide-card, .rh-guide-popover, .rh-guide-toast, .rh-evbar, .rh-evspeech, .glade-speech-bubble, .glade-talk-panel, .rh-panel, .rh-place, .rh-figures, .rh-tl, .rh-tr, .rh-bl, .rh-br, .rh-dock, .rh-toast, .rh-wm.is-goal, .rh-wm.rh-plate, .rh-wm.is-cache"
               )) {
                 const r = el.getBoundingClientRect();
                 if (r.width < 2 || r.height < 2) continue;

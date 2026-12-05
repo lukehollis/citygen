@@ -800,7 +800,7 @@ function buildTempleOfAntoninusAndFaustina(ctx: MonumentBuildCtx): Solid[] {
   const frontColU = podL / 2 - stairDepth - colR * 1.35;
 
   const placeCipollinoCol = (cu: number, cv: number): void => {
-    // White Carrara marble Attic plinth beneath the sea-green cipollino shaft
+    // White Carrara marble Attic plinth beneath the sea-green cipollino shaft (non-detail structural base)
     k.box(
       cu,
       cv,
@@ -812,7 +812,7 @@ function buildTempleOfAntoninusAndFaustina(ctx: MonumentBuildCtx): Solid[] {
       TG_SURF.grandAshlar,
       undefined,
       0,
-      true
+      false
     );
     k.col(cu, cv, topY + colH * 0.04, colR, colH * 0.92, "corinthian", cipollino);
     // White Carrara marble Corinthian abacus & capital crown
@@ -827,7 +827,7 @@ function buildTempleOfAntoninusAndFaustina(ctx: MonumentBuildCtx): Solid[] {
       TG_SURF.grandAshlar,
       undefined,
       0,
-      true
+      false
     );
   };
 

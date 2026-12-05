@@ -2092,6 +2092,33 @@ function safeGround(heightAt: (x: number, z: number) => number, center: V2): num
   return Number.isFinite(y) ? y : 0
 }
 
+/** Sample center, 4 corners, and 4 edge midpoints of a rotated lot so sloped hills never poke through floor 0. */
+function footprintGround(
+  heightAt: (x: number, z: number) => number,
+  center: V2,
+  w: number,
+  d: number,
+  rot: number,
+): { floorY: number; minY: number } {
+  const cy = safeGround(heightAt, center)
+  let maxY = cy
+  let minY = cy
+  const cs = Math.cos(rot), sn = Math.sin(rot)
+  const hw = w * 0.48, hd = d * 0.48
+  for (const su of [-1, 0, 1]) {
+    for (const sv of [-1, 0, 1]) {
+      if (su === 0 && sv === 0) continue
+      const u = su * hw, v = sv * hd
+      const y = heightAt(center[0] + u * cs - v * sn, center[1] + u * sn + v * cs)
+      if (!Number.isFinite(y)) continue
+      if (y > maxY) maxY = y
+      if (y < minY) minY = y
+    }
+  }
+  const floorY = Math.min(cy + 2.2, maxY > cy + 0.04 ? maxY + 0.08 : cy)
+  return { floorY, minY }
+}
+
 function emptyInterior(key: string, ids: { lot?: number; siteId?: string }): RomanInterior {
   return { key, ...ids, center: [0, 0], w: 0, d: 0, rot: 0, floors: [] }
 }
@@ -2105,7 +2132,8 @@ export function buildLotInterior(city: GeneratedCity, index: number, heightAt: (
   const activeYear = year ?? Math.round((city.window[0] + city.window[1]) / 2)
   const di = city.lots.district[index], district = city.districts[di], culture = district?.culture ?? city.era.culture
   const use = district?.use ?? 'residential', wealth = district?.wealth ?? 0.35
-  const ground = safeGround(heightAt, center), life: Life = { begun: from - 2, from, to }
+  const { floorY: ground, minY: minGround } = footprintGround(heightAt, center, w, d, rot)
+  const life: Life = { begun: from - 2, from, to }
   const fh = floorHeight(culture), rng = makeRng(seedOf(city.era.id, 'roman-interior-lot', index, center[0], center[1], from))
   const isHut = culture === 'prehistoric'
   const wealthy = !isHut && wealth >= 0.62 && count <= 2 && w >= 12 && d >= 12
@@ -2129,6 +2157,15 @@ export function buildLotInterior(city: GeneratedCity, index: number, heightAt: (
           ? buildDomusGround(b, rng, W, D, y, fh, count > 1, index, from, to, activeYear, culture)
           : buildShopFloor(b, rng, W, D, y, fh, count > 1, dwellingGround, shopEvo, rearEvo, culture, activeYear)
         : buildUpperFloor(b, rng, W, D, y, fh, indexFloor === count - 1, wealthy, indexFloor, index, from, to, activeYear, culture)
+    // Add solid masonry foundation plinth under floor 0 on sloped lots so downhill edges never float above terrain
+    if (indexFloor === 0 && emitGeometry && ground - minGround > 0.08 && rooms.length > 0) {
+      const skirtH = Math.min(3.5, (ground - minGround) + 0.45)
+      const [sx, sz] = b.at(0, 0)
+      rooms[0].solids.unshift({
+        t: 'box', x: sx, y: ground - skirtH, z: sz, w: W + 0.36, d: D + 0.36, h: skirtH + 0.02, rot,
+        c: C.stone, surf: STONE, life, g: minGround - 0.4, detail: true,
+      })
+    }
     floors.push({ index: indexFloor, y, rooms })
   }
   const title = city.lots.name[index] || (
@@ -2148,16 +2185,25 @@ export function buildSiteInterior(city: GeneratedCity, siteId: string, heightAt:
   const site = city.sites.find(s => s.id === siteId)
   if (!site) return emptyInterior(`site:${siteId}`, { siteId })
   const activeYear = year ?? Math.round((city.window[0] + city.window[1]) / 2)
-  const center: V2 = [site.x, site.z], ground = safeGround(heightAt, center)
+  const center: V2 = [site.x, site.z]
+  const W = Math.max(6, Math.min(48, site.L - 0.8)), D = Math.max(8, Math.min(44, site.W - 0.8))
+  const { floorY: ground, minY: minGround } = footprintGround(heightAt, center, W, D, site.rot)
   const life: Life = { begun: site.from, from: site.built, to: site.ruin ?? site.to }
   const rng = makeRng(seedOf(city.era.id, 'roman-interior-site', site.id, site.x, site.z, site.built))
   const out: Solid[] = [], b = new SolidBrush(center, site.rot, ground, life, out, emitGeometry)
-  const W = Math.max(6, Math.min(48, site.L - 0.8)), D = Math.max(8, Math.min(44, site.W - 0.8))
   const baths = ['baths', 'thermae', 'gymnasium'].includes(site.type)
   const fh = floorHeight(site.culture)
   const rooms = baths
     ? buildBaths(b, rng, W, D, ground, Math.min(6.4, Math.max(4.8, fh * 1.45)), site.type === 'gymnasium', site.from < -50, site.built, site.to, activeYear)
     : buildMonumentPlan(b, rng, site.type, W, D, ground, Math.min(5.8, Math.max(3.6, fh * 1.25)), site.built, site.to, activeYear, site.name, site.culture)
+  if (emitGeometry && ground - minGround > 0.08 && rooms.length > 0) {
+    const skirtH = Math.min(3.5, (ground - minGround) + 0.45)
+    const [sx, sz] = b.at(0, 0)
+    rooms[0].solids.unshift({
+      t: 'box', x: sx, y: ground - skirtH, z: sz, w: W + 0.5, d: D + 0.5, h: skirtH + 0.02, rot: site.rot,
+      c: C.stone, surf: STONE, life, g: minGround - 0.4, detail: true,
+    })
+  }
   return {
     key: `site:${site.id}`, title: site.name, buildingKind: site.type, year: activeYear,
     siteId: site.id, center, w: site.L, d: site.W, rot: site.rot, floors: [{ index: 0, y: ground, rooms }],
